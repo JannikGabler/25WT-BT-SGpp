@@ -1,0 +1,4 @@
+checked 12582843 inner nodes (3 families, levels 0..20)
+(1) boundary line inner == without-boundary: 0 mismatches
+(2) delta == regular at even positions, delta+boundary inner == delta: 0 mismatches
+(3) mapToDomain(x,0,1) == x: 0 mismatches

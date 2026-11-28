@@ -43,6 +43,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   judged suite; repeated-call gains need dedicated benchmarks (WP-73 / WP-82).
 - **Stale snapshots**: `WP-NN-before/after` of an earlier attempt may already exist (WP-89 found ones from
   rev 765738082) → check the snapshot's rev before reusing it; replace with `--force`.
+- **Retention vs. e2e samples** (WP-90): the e2e harness re-creates the grid per sample in one process →
+  with a retaining `NodeStorage` (WP-91 / 92) later samples find small lines (≤ 4096 nodes) retained →
+  generation slightly optimistic (< 0.1 ms today; more for future expensive / retained families). Fix +
+  refinement cases: WP-95 (owner 11-28: after the refinement); until then note it when generation matters.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -172,3 +176,12 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   48–90 ns against the rule c_f < 0.8 E → still timing-dependent; replaced by a 1-thread first call + probes.
 - WP-35 contraction-proof (`constexpr`) shifted domains in the pinning / cache tests: not needed (d ≤ 3
   products exact; cache tests no longer depend on point bits).
+- WP-90 `NodeStorage` prototype v1 (16-t stress with concurrent `clear()`): the generation of a domain line
+  re-queried the storage for its unit line → two threads waited inside their own generation for each
+  other's lines (hang at 5 % CPU); fixed by the rule "generation never queries the storage or waits; wait
+  only after the own lines" (domain lines from phase-1 handles) + `clear()` keeping in-use entries findable
+  (v2: 50 / 50 + TSan clean). The rule is part of the design.
+- WP-90 design options rejected by the owner in-session (`NodeStorage`): delta lines keyed by level (keys stay
+  level-free); delta lines derived generically by set difference (2× generation for delta lines);
+  `TensorGrid` unchanged or with custom nodes; `shared_ptr<NodeStorage>` per grid; domain lines under the
+  retention formula (unbounded key space).

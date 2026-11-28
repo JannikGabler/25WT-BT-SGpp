@@ -1,0 +1,10 @@
+== bench, OMP_NUM_THREADS=16, 3 runs (prototype; exploratory, not an envcheck'd perf.py measurement)
+bench (a) 14-line batch, all found: 5.01 us per batch (358 ns per line)
+bench (b0) plain parallel measured first: 64.43 ms
+bench (b) cc d2 L20 unit lines cold: storage 50.74 ms, plain parallel 47.90 ms
+bench (a) 14-line batch, all found: 5.08 us per batch (363 ns per line)
+bench (b0) plain parallel measured first: 67.80 ms
+bench (b) cc d2 L20 unit lines cold: storage 51.70 ms, plain parallel 50.42 ms
+bench (a) 14-line batch, all found: 5.10 us per batch (364 ns per line)
+bench (b0) plain parallel measured first: 63.08 ms
+bench (b) cc d2 L20 unit lines cold: storage 51.83 ms, plain parallel 48.11 ms

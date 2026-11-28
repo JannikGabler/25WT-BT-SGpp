@@ -64,7 +64,8 @@ per-MI contributions for error indicators. Note helpful or blocking design choic
 summary; no extra implementation for it. Storage since WP-18: `NodeTable` rows are independent
 `DataVector`s (adding levels appends rows), but views hold raw row pointers → growth needs stable
 / reserved row storage and an incremental storage update; DSG operator data needs invalidation
-(`results/WP-18/design-and-obsolete-code.md`). The master copies this note into the prompts of such
+(`results/WP-18/design-and-obsolete-code.md`). **After WP-92** (WP-90 design): nodes live in
+`NodeStorage` lines that never move; growth adds lines (level-free keys), no table growth. The master copies this note into the prompts of such
 WPs.
 **Renames (WP-88, accepted 2026-11-28)**: entries written before WP-88 use the old names. `NodeGenFunc` →
 `NodeFamily`; `node_gen_funcs::{Equidistant,FirstTypeChebyshev,SecondTypeChebyshev}NodeGenFunc` →
@@ -155,11 +156,10 @@ lower ranks are low / unsized (see their entries).
 | 3 | WP-51 | ≤ 0.04 s (dsg d3, interp/dsg cc d2) | not sized | guess | 1 | M | WP-77 accepted (order part done) → re-measure first | – | – | small, uncertain → measure first |
 | 4 | WP-57 | ≈ 0 | – | meas. | < 1 | S | same session as WP-60 possible | dsg b0 d3 −19 % RSS | – | memory, cheap |
 | 5 | WP-60 | ≤ 0.02 s | – | meas. | < 1 | S | with WP-57; reduces retained cross-call cache bytes | ↓ retained index | – | small, cheap |
-| 6 | WP-58 | ≈ 0 | – | meas. (heaptrack) | 1 | M (shared rows, lifetimes; growth for adaptive) | adaptive-refinement note | −33.5 MB sg d2 L20 | – | memory only, moderate complexity |
-| 21 | WP-44 | 0.2–0.3 s (quad/dsg b0 d7 / d10 ≈ 1.5–2 %) | small (integrand-bound) | meas. (instructions, not e2e) | < 1 | S (+≈ 5 lines) | same files as WP-21 / WP-51 | – | **owner places it** | master's view: ≈ rank 4 (cheap change, largest absolute DSG lever) |
-| 20 | WP-78 | – | cached c1us × 16 t efficiency 0.20 → large relative potential, unsized | guess | 1 | M | – | – | **owner places it** | master's view: size it soon; cached cases now count like the others |
-| 11 | WP-85 | ≈ 0 (try / catch per TG or chunk; cost to measure) | ≈ 0 | guess | < 1 | S (one generic helper for all drivers) | same TG loops as WP-48 / WP-77 (final loop form in since WP-77) | – | owner: plan it (11-22) | robustness, no gain; low with the other non-gain WPs, before the test / hygiene WPs |
-| 7 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
+| 20 | WP-44 | 0.2–0.3 s (quad/dsg b0 d7 / d10 ≈ 1.5–2 %) | small (integrand-bound) | meas. (instructions, not e2e) | < 1 | S (+≈ 5 lines) | same files as WP-21 / WP-51 | – | **owner places it** | master's view: ≈ rank 4 (cheap change, largest absolute DSG lever) |
+| 19 | WP-78 | – | cached c1us × 16 t efficiency 0.20 → large relative potential, unsized | guess | 1 | M | – | – | **owner places it** | master's view: size it soon; cached cases now count like the others |
+| 10 | WP-85 | ≈ 0 (try / catch per TG or chunk; cost to measure) | ≈ 0 | guess | < 1 | S (one generic helper for all drivers) | same TG loops as WP-48 / WP-77 (final loop form in since WP-77) | – | owner: plan it (11-22) | robustness, no gain; low with the other non-gain WPs, before the test / hygiene WPs |
+| 6 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
 |---|---|---|---|---|
@@ -221,32 +221,37 @@ lower ranks are low / unsized (see their entries).
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
 | – | WP-48 | Operator drivers: ordered compensated CT combination (TG-indexed per-TG values + `tools::numerics` compensated sums, as WP-61) in DSG quadrature, SG `interpolate`, SG `interpolateLinear` (scalar + vector) + small-call gate (from WP-08 / WP-61; extension agreed by the owner 2026-11-24) | accepted (2026-11-24; functional; 4523e028b) | measured: all operators bitwise 1 = 2 = 3 = 16 t (0 of 146 reference cases vary, before 53); judged 36.347 → 36.343 s (1.000x; interplin/sg d2 L16 1.117x), `expensive/` 1.000x, memory 1.003 (0 flags); gate refuted (static schedule L2 locality), thread-local TG buffer dropped |
 | – | WP-77 | TG-loop load balance: largest-first TG order (cost ∝ TG points) in SG quadrature / mivec, DSG quadrature (delta TGs), SG global interpolation + SG `interplin` TG loop static → chunked dynamic; optional second variant: split TGs above the balanced share (owner 2026-11-18) (from WP-76 / RP-6; absorbs WP-59 and WP-51's order part) | accepted (2026-11-25; c997a57e1; split variant dropped by the owner; SG interplin dynamic: owner in-session) | measured: suite 36.326 → 35.935 s (1.011x), `expensive/` 17.751 → 15.894 s (1.117x; mivec/sg d15 c100us 1.38x, mivec/dsg 1.60x), interp/sg cc d2 L12 1.49x; bitwise unchanged 1/2/3/16 t; memory geomean 1.005 (3 MEM+ / 2 MEM−); cached SG quad c100us 0.927 (→ WP-87); generation DSG d20 L6 +2.9 ms |
-| 1 | WP-74 | DSG linear interpolation: fused last transform (−1 of d + 1 barriers) + vectorized fiber transform (d ≥ 8) + evaluation chunks by reached slots / 1–4 leaves (from WP-49 / RP-6) | ready (low) | RP-6: ≈ 0.05–0.08 s on the suite (barrier ≈ 14 ms, transform ≈ 30 ms, chunks ≈ 0.03 s); `expensive/interplin/dsg` d5 0.345 → ≈ 0.19 s |
+| 1 | WP-74 | DSG linear interpolation: fused last transform (−1 of d + 1 barriers) + vectorized fiber transform (d ≥ 8) + evaluation chunks by reached slots / 1–4 leaves (from WP-49 / RP-6) | ready (low; after WP-93, owner 11-28) | RP-6: ≈ 0.05–0.08 s on the suite (barrier ≈ 14 ms, transform ≈ 30 ms, chunks ≈ 0.03 s); `expensive/interplin/dsg` d5 0.345 → ≈ 0.19 s |
 | 2 | WP-21 | DSG b1: slack break in the projection DFS + sub-trie reuse per single-node-dimension set (from WP-02) | ready | RP-6: 0.1–0.15 s (builder 0.241 s: d20 0.143, d15 0.098 s); optional serial preparation ≤ 0.03–0.05 s, −8 MB at b1 d20 |
 | 3 | WP-51 | DSG row loop at low d: split the rows of large delta TGs across threads (order part → WP-77) (from WP-45) | ready (low; measure first) | RP-6: ≤ 0.04 s (dsg d3 libgomp 23 %, interp/dsg cc d2 39 %); WP-77 accepted → re-measure first |
 | 4 | WP-57 | Per-thread scratch without zero fill of the max TG size: `DeltaWeightedSumScratch::rowWeights` (one row length used), `GlobalInterpScratch::basisValues` (from WP-05) | ready (low; memory) | judged ≈ 0 (suite DSG d ≥ 3: ≤ 1–2 MiB/thread); 16 MiB/thread at DSG d2 L20; SG interp d2 page faults; RP-5: dsg b0 d3 L16 `DeltaWeightedSumScratch` 8.4 of 22 MB heap → ≈ −19 % RSS (judged memory target) |
-| 5 | WP-60 | DSG quadrature: share 1D weight rows via the unit node table (parallel shared weight table as WP-56) (from WP-56) | ready (low) | ≤ 0.02 s judged (a few ms at dsg cc d5 L12) |
-| 6 | WP-58 | Domain node table shares the unit table's rows when the domain mapping is the identity ([0, 1]^d) (from RP-5; memory) | ready (low; memory) | RP-5: −33.5 MB on both sg d2 L20 cases (equi ≈ −30 % RSS, cc ≈ −11 %); generation −(a few) ms; runtime ≈ 0 |
-| 7 | WP-09 | Multi-point interpolation API (proposal; owner 2026-11-11: acceptance depends on gains and complexity) | ready (proposal) | judged 0; new-API callers cc 6.3–10.6x (+ dedup 7.6–12.9x), generic 19.5–58.8x with WP-07 |
-| 8 | WP-32 | Cache-line-align combigrid's per-thread scratch and shared query data (from WP-23) | ready (rank confirmed by RP-3) | judged build ≈ 0 (base's 64-byte `operator new` protects today); removes the false-sharing risk without it (WP-23 variant: interplin d8 +20–45 % in 3/5 rounds; MinGW builds); prerequisite of WP-33 |
-| 9 | WP-33 | Base's global `operator new` replacement: drop / restrict / keep (from WP-23; base module) | needs decision (after WP-32's summary) | WP-23 variant: memory geomean 0.952 (16 `MEM−`, dsg b1 d15/d20 −24 / −23 MiB), generation 1.1–1.4x (ms); runtime after WP-32 to be measured |
-| 10 | WP-31 | MI-set: `isMIVecDownwardsClosed` in O(n·d) (from WP-03; dead helpers → code-hygiene backlog) | ready | e2e nil (not on pipeline paths); `isDownwardsClosed()` at d20 ≈ 2^d/d fewer lookups |
-| 11 | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | ready (low; WP-77 accepted) | runtime ≈ 0 (cost to measure); `std::terminate` → catchable exception |
+| 5 | WP-60 | DSG quadrature: share 1D weight rows via the unit node table (parallel shared weight table as WP-56) (from WP-56) | ready (low; after WP-92: rows keyed by node line) | ≤ 0.02 s judged (a few ms at dsg cc d5 L12) |
+| – | WP-58 | Domain node table shares the unit table's rows on [0, 1] (from RP-5; memory) | dropped (2026-11-28): merged into WP-92 (WP-90 plan) | WP-92 expects −32 MiB on both sg d2 L20 cases |
+| 6 | WP-09 | Multi-point interpolation API (proposal; owner 2026-11-11: acceptance depends on gains and complexity) | ready (proposal) | judged 0; new-API callers cc 6.3–10.6x (+ dedup 7.6–12.9x), generic 19.5–58.8x with WP-07 |
+| 7 | WP-32 | Cache-line-align combigrid's per-thread scratch and shared query data (from WP-23) | ready (rank confirmed by RP-3) | judged build ≈ 0 (base's 64-byte `operator new` protects today); removes the false-sharing risk without it (WP-23 variant: interplin d8 +20–45 % in 3/5 rounds; MinGW builds); prerequisite of WP-33 |
+| 8 | WP-33 | Base's global `operator new` replacement: drop / restrict / keep (from WP-23; base module) | needs decision (after WP-32's summary) | WP-23 variant: memory geomean 0.952 (16 `MEM−`, dsg b1 d15/d20 −24 / −23 MiB), generation 1.1–1.4x (ms); runtime after WP-32 to be measured |
+| 9 | WP-31 | MI-set: `isMIVecDownwardsClosed` in O(n·d) (from WP-03; dead helpers → code-hygiene backlog) | ready | e2e nil (not on pipeline paths); `isDownwardsClosed()` at d20 ≈ 2^d/d fewer lookups |
+| 10 | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | ready (low; WP-77 accepted) | runtime ≈ 0 (cost to measure); `std::terminate` → catchable exception |
 | – | WP-35 | Fragile tests: time-seeded `equidistant_nodes/sin_func_random_cube_3D` / `linear_func_unit_cube_1D`, timing-dependent `source_function_cache_adaptive/concurrent_operator_calls_on_one_function`, FMA-dependent `shared_cache_and_concurrent_operator_calls`, Eigen / Armadillo-dependent `grid_storage_pinning` + audit (test-only; from WP-29a, owner's PGO build, WP-61 rework; owner 2026-11-24: moved up) | accepted (2026-11-26; commit pending; incl. the owner's follow-up rounds: no-FFT CC fallback, pinning without stored bit patterns) | measured: 0 of 10 000 seeds fail (before 1.0 %), 50/50 normal suites; no-FFT CC weights 1.4e4 → ≤ 2.61 eps / m; `grid_storage_pinning` golden values with tolerance 1e-12 (1 + |g|) in every build (Eigen / Armadillo / no FFT / portable); e2e 1.000x (LTO placement only), memory 1.005 (0 flags); refcheck = known WARN |
-| 12 | WP-54 | TODO inventory of combigrid (all `TODO` / `FIXME` comments, categorized; measurement, no code change) (owner 2026-11-15) | ready (low; before WP-55) | e2e nil; input for WP-55 and the clean-up plan |
-| 13 | WP-55 | Code-hygiene exploration: verify the code-hygiene backlog, find unrecorded problems, propose clean-up WPs (owner 2026-11-15; measurement, no code change) | ready (low; after WP-54) | e2e nil; the master then plans the clean-up WPs |
+| 11 | WP-54 | TODO inventory of combigrid (all `TODO` / `FIXME` comments, categorized; measurement, no code change) (owner 2026-11-15) | ready (low; before WP-55) | e2e nil; input for WP-55 and the clean-up plan |
+| 12 | WP-55 | Code-hygiene exploration: verify the code-hygiene backlog, find unrecorded problems, propose clean-up WPs (owner 2026-11-15; measurement, no code change) | ready (low; after WP-54) | e2e nil; the master then plans the clean-up WPs |
 | – | WP-38 | Code hygiene: copyright-banner check + combigrid leftovers (from WP-29d) | dropped (owner 2026-11-15): merged into the code-hygiene backlog (→ WP-55 + clean-up WPs) | – |
-| 14 | WP-37 | pysgpp `DataVector`: `__iter__` / bounds-checked `__getitem__` (base bindings; from WP-29d) | needs decision (functional change in base's Python API; owner places it) | e2e nil; `list(dv)` / `sum(dv)` / `for x in dv` segfault today |
-| 15 | WP-30 | Vector-valued source functions: specific optimizations (later) | planned (after WP-29) | – |
-| 16 | WP-34 | Python source functions: GIL contention under the operators' OpenMP loops (from WP-25) | planned (owner places it; mechanism needs decision; batch option (b) gone with WP-17) | Python callers only: 16-thread evaluation 24–30 µs vs. 0.66–5.3 µs at 1 thread (36x; WP-17: 25.1 vs. 0.78 µs ≈ 32x); not in the judged suite |
-| 17 | WP-39 | Caching disk tier: append-only log for the persistent hook + parallel load (from WP-28) | planned (owner places it; after WP-27) | storage-policy callers only: LMDB writes 0.7–4.8 µs/point serialized vs. log 25–67 ns/record; load 0.15–0.27 µs/record serial vs. 26–70 ns at 16 t |
-| 18 | WP-41 | Adaptive caching: disk rule weighted by active threads (from WP-27) | planned (late; owner 2026-11-03) | Adaptive callers only: limit-0 exploration at 16 t 244 → ≈ 80 ns per evaluation |
-| 19 | WP-42 | Adaptive caching: "keep" hint / non-myopic decisions (from WP-27) | planned (late; owner 2026-11-03; a hint is API → decision in-session) | Adaptive callers only: h = 0 call then reuse (DSG → SG at 1 µs) 182 vs. 92 ns warm |
-| 20 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
-| 21 | WP-44 | DSG row loop light: single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04) | planned (owner places it; WP-17 rejected 2026-11-04 → row loop unchanged) | ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
-| 22 | WP-07 | Generic barycentric formula: cache the weights | ready (demoted by RP-4: ≈ 0 judged) | RP-4: ≈ 0.003 s judged (cheb1 d5 generic weights 1.1 % of 117 ms; dsg equi d3 ≈ 13 % of 6.5 ms); value only for generic-family users at higher levels; may merge into WP-09 |
-| 23 | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | planned (low; tiny grids untracked) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
+| 13 | WP-37 | pysgpp `DataVector`: `__iter__` / bounds-checked `__getitem__` (base bindings; from WP-29d) | needs decision (functional change in base's Python API; owner places it) | e2e nil; `list(dv)` / `sum(dv)` / `for x in dv` segfault today |
+| 14 | WP-30 | Vector-valued source functions: specific optimizations (later) | planned (after WP-29) | – |
+| 15 | WP-34 | Python source functions: GIL contention under the operators' OpenMP loops (from WP-25) | planned (owner places it; mechanism needs decision; batch option (b) gone with WP-17) | Python callers only: 16-thread evaluation 24–30 µs vs. 0.66–5.3 µs at 1 thread (36x; WP-17: 25.1 vs. 0.78 µs ≈ 32x); not in the judged suite |
+| 16 | WP-39 | Caching disk tier: append-only log for the persistent hook + parallel load (from WP-28) | planned (owner places it; after WP-27) | storage-policy callers only: LMDB writes 0.7–4.8 µs/point serialized vs. log 25–67 ns/record; load 0.15–0.27 µs/record serial vs. 26–70 ns at 16 t |
+| 17 | WP-41 | Adaptive caching: disk rule weighted by active threads (from WP-27) | planned (late; owner 2026-11-03) | Adaptive callers only: limit-0 exploration at 16 t 244 → ≈ 80 ns per evaluation |
+| 18 | WP-42 | Adaptive caching: "keep" hint / non-myopic decisions (from WP-27) | planned (late; owner 2026-11-03; a hint is API → decision in-session) | Adaptive callers only: h = 0 call then reuse (DSG → SG at 1 µs) 182 vs. 92 ns warm |
+| 19 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
+| 20 | WP-44 | DSG row loop light: single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04) | planned (owner places it; WP-17 rejected 2026-11-04 → row loop unchanged) | ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
+| 21 | WP-07 | Generic barycentric formula: cache the weights | ready (demoted by RP-4: ≈ 0 judged) | RP-4: ≈ 0.003 s judged (cheb1 d5 generic weights 1.1 % of 117 ms; dsg equi d3 ≈ 13 % of 6.5 ms); value only for generic-family users at higher levels; may merge into WP-09 |
+| 22 | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | planned (low; tiny grids untracked) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important, decides later) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
+| – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | ready · **owner-placed next** (11-28; prompt on hold) | none (architecture); judged neutral |
+| – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | ready · **owner-placed** (after WP-91) | memory −32 MiB both `quad/sg/*/b0/d2/L20`, −1 MiB dsg d3 L16; generation −4 … −7 ms sg d2 L20; runtime neutral |
+| – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | ready · **owner-placed** (after WP-92, before WP-74) | none (architecture); interp / interplin neutral |
+| – | WP-94 | `InterpolationMethod::basisValues` on spans (no per-TG node copy in SG `fillBasisValues`) (from WP-90) | planned · needs decision (public interface; after WP-92) | unsized (measure first) |
+| – | WP-95 | Benchmarks after the refinement: judged refinement cases + per-sample `NodeStorage` reset in the e2e harness (protected files by patch) (owner 2026-11-28) | planned · **owner-placed** (after WP-63 … 72) | none (measurement quality, coverage) |
 | last | WP-43 | Final clean-up: phase references out of code documentation + phase leftovers | ready (always the last WP of the phase; owner 2026-11-03) | e2e nil (comments / dead code only); code docs readable without the phase's files |
 | – | D-1 | Multi-point interpolation API (evaluate once, interpolate many) | decided 2026-10-24 → WP-09 | – |
 | – | D-2 | Compiler flag `-fno-semantic-interposition` (or hidden visibility) | done: WP-13 accepted 2026-10-26 | measured: e2e 1.023x |
@@ -3086,7 +3091,10 @@ owner 2026-11-26: wait).
 - **Tests**: `grid_storage_pinning`, node-table / view tests of WP-18, a test that a [0, 1] grid
   shares rows and a shifted domain does not. **E2E filter**: `^quad/sg/.*/d2/` (memory) + full
   suite A/A for runtime · **Functional change**: none.
-- **Dependencies**: WP-18 accepted. **Status**: ready (rank 7; low; memory).
+- **Dependencies**: WP-18 accepted. **Status**: **dropped** (2026-11-28): merged into WP-92 (WP-90 plan:
+  the `[0, 1]` domain key returns the unit line itself; expected −32 MiB on both `quad/sg/*/b0/d2/L20`).
+- **Owner 2026-11-28 (WP-90)**: the `NodeStorage` design replaces the `NodeTable`s → WP-58 is
+  subsumed (domain lines on [0, 1] = unit lines).
 - **Related memory note (WP-77 follow-up)**: the per-grid TG processing order is `std::size_t` (8 B per
   TG; DSG d20 L6 grid heap 19.35 → 21.19 MB); a `uint32_t` order halves it (−0.9 MiB) but needs a guard
   for nTG ≥ 2^32; the construction-time size-class buffer may stay in the allocator (avoiding it needs a
@@ -3138,7 +3146,12 @@ owner 2026-11-26: wait).
   first calls and the `off` path) → also parallelize `comp1DWeights` per (dim, level). The index keeps
   the full 1D rule of every level (cc d2 L20: 64 MiB retained; owner: keep, documented) → sharing rows
   with the unit table also reduces retained memory; report `getCrossCallOperatorDataCacheBytes()`.
-- **Dependencies**: WP-56 accepted. **Status**: ready (low).
+- **Owner 2026-11-28 (WP-90)**: rows are keyed by `NodeTable` rows today; after the `NodeStorage`
+  implementation the shared weight rows key by node line → re-specify from WP-90's plan.
+- **From WP-90** (accepted 2026-11-28): WP-92 keys `QuadWeightTable` by (node line, boundary choice) →
+  WP-60 shares the DSG rows the same way, **after WP-92**. A later weight storage on the `NodeStorage`
+  mechanism (with WP-62's rule table) is a follow-up of WP-90 (not planned).
+- **Dependencies**: WP-56 accepted; WP-92 (keys). **Status**: ready (low).
 
 ## WP-61 — SG quadrature: bitwise thread-count-independent results (ordered per-TG sums) (from WP-56)
 - **Source**: WP-56 summary, follow-up 4; planned low by the owner 2026-11-15.
@@ -3253,6 +3266,11 @@ work-gated regions), WP-09 (A5's surplus has the same kernel shape; if WP-09 lan
 it), WP-34 (driver evaluates Python callables serially), WP-42 (index store makes the cache
 unnecessary inside the driver), WP-31 not needed. CLAUDE.md §6 "Not implemented: dimension-adaptive
 refinement" and module-reference "Known limitations" are updated by WP-65 / WP-68.
+**From WP-90** (accepted 2026-11-28): nodes come from the `NodeStorage` (WP-91 / 92 / 93; lines never
+move, level-free keys `(NodeFamily*, nInner, nInnerCoarser, interval)`) → WP-63 (A1) builds on WP-91's
+count-based delta API `genDeltaNodes*(nInner, nInnerCoarser, …)`; growing grids add lines instead of
+growing tables (the PLAN-header note on growing `NodeTable`s is obsolete). Judged refinement cases and
+the per-sample `NodeStorage` reset of the e2e harness follow in **WP-95** (owner 2026-11-28).
 
 | WP | Plan | Scope | Files | Tests | Benchmarks | Depends on | Decisions | Risk |
 |---|---|---|---|---|---|---|---|---|
@@ -3643,7 +3661,9 @@ regenerate everything per step (WP-63 … 72 scope).
   d5 has 16 chunks for 16 threads (model 0.489 = measured 0.49). Expected: fused last transform
   (−1 of d + 1 barriers ≈ 14 ms) + vectorized fiber transform (≈ −30 ms) + chunks (≈ −0.03 s) ≈
   **0.05–0.08 s** on the suite, `expensive/` d5 0.345 → ≈ 0.19 s.
-- **Status**: ready (rank 2; low).
+- **From WP-90** (accepted 2026-11-28; owner: WP-91 → 92 → 93 before WP-74): runs **after WP-93**; the
+  kernels may read the `NodeStorage` lines instead of copying the delta nodes (optional).
+- **Status**: ready (rank 1; low; after WP-93).
 
 ## WP-75 — Strict aliasing: byte-type stores in hot loops (from WP-49)
 - **Source**: WP-49 summary (follow-ups).
@@ -3835,6 +3855,8 @@ regenerate everything per step (WP-63 … 72 scope).
 - **Risk**: low–medium (public API + Python; dedup memory at high d).
 - **Functional change**: agreed (owner 2026-11-17: new public operator); name, result form and
   mechanism decided in-session. Changes to existing operators → BLOCKED with options.
+- **From WP-90** (accepted 2026-11-28): schedule **after WP-92** (reads the grid's nodes via
+  `getDomainNodes`; `NodeTable` getters are gone then).
 - **Status**: ready · unranked (owner places it).
 
 ## WP-81 — Explanation / visualization foundations: exploration + requirements with the owner (owner 2026-11-17; feature exploration)
@@ -4141,7 +4163,243 @@ regenerate everything per step (WP-63 … 72 scope).
   (`typeid` + attributes + `maxLvl` / downwards closure), public `MIVec::operator==` (sequence), all in
   Python. Bitwise unchanged (146 cases, 1 / 16 t), reduced e2e 1.002x (noise), memory 1.000 (0 flags),
   refcheck = known WARN; no protected patch.
+- **Status**: accepted (2026-11-28, 624acb583).
+
+## WP-90 — `NodeStorage`: central lazy node storage replacing the `NodeTable`s — analysis + design with the owner, then implementation plan (owner 2026-11-28; design exploration)
+- **Source**: owner 2026-11-28 (third preparation step for the dimension-adaptive refinement).
+  **Placement**: owner — next WP (before WP-74).
+- **Character**: analysis + architecture design, **interactive**: overview of the code base → design →
+  present it to the owner and get approval in-session → write the implementation plan for the next
+  WP(s). Questions, counter-proposals, problems / caveats explicitly encouraged by the owner. No
+  library changes kept (prototypes / measurements in `results/WP-90/` or a scratch build).
+- **Owner's requirements** (2026-11-28, condensed; quote the original in the prompt):
+  1. A `NodeStorage` stores **all kinds of nodes** the module needs, in particular those of the grids
+     (`SparseGrid`, `DeltasSparseGrid`, `TensorGrid`, `TensorGridView`, …). Main operation: **query
+     nodes for some arguments**. Independent of levels and dimensions: arguments such as the
+     `NodeFamily`, number of nodes, include boundary, regular vs. delta, …. Grids and other concepts
+     reference their nodes in it (e.g. `std::span`).
+  2. **Lazy**: a line is generated on its first query.
+  3. **Deletion modes** per stored line: delete when no longer used by anyone, or keep until explicitly
+     deleted (e.g. `NodeStorage::clear()`). Mode from three thresholds: storage attribute (1) "do not
+     delete if not more than x nodes", storage attribute (2) "always delete if more than x nodes and no
+     longer in use", per-`NodeFamily` suggestion (3) "always keep if no more than x nodes";
+     mode decided by `min{max{(1), (3)}, (2)}`. Session may suggest changes / additions; **simplicity
+     (internal and for users) over a sophisticated retention system**.
+  3a. (owner 2026-11-28, follow-up) Nodes **with and without boundary** can live in the **same memory**:
+     the storage hands out views that include or exclude the boundary nodes (e.g. boundary nodes at the
+     ends of a line → the inner view is a sub-span).
+  3b. (owner 2026-11-28, follow-up) **Minimum**: one static, global `NodeStorage` instance that everyone
+     uses. **Nice-to-have, low priority**: custom storages (the user passes a `NodeStorage` at grid
+     construction, e.g. `SparseGrid`; default = the global one) — only if possible without complex /
+     extensive machinery and without runtime / memory costs.
+  4. Analyze every current way nodes are stored (`NodeTable`s etc.); rewrite them for the new system.
+     **Clean, flawless integration** is very important; changes and full rewrites of parts are
+     acceptable and partly intended (`NodeTable` most likely removed).
+  5. The use cases matter as much as the storage: **owning grids** (no views) count as owning users of
+     their nodes; their connection to their nodes depends on nothing external except the
+     `NodeStorage` (they stay independent objects, as today).
+- **Facts for the session** (master; verify in code): storage since WP-18 = two `NodeTable`s per grid
+  (unit [0,1] + domain, one `DataVector` row per (dim, level), rows shared by dimensions with equal
+  family + count function, row = `firstRowOfDim[dim] + lvl`); domain nodes via `tools::mapToDomain`
+  (bitwise the points of all operators and the source-function cache keys → values must stay bitwise);
+  views hold raw row pointers; consumers keyed by unit rows: `QuadWeightTable`, `DSGQuadIndex`
+  (cross-call cache, `memoryBytes()`), `DSGGlobalInterpIndex` (still regenerates regular SG nodes,
+  hygiene D5), DSG lin-interp index; `NodeFamily` singletons, identity = pointer (WP-88);
+  `SGCoreAttributes` (WP-89) = domain, families, count functions, boundary offset.
+- **Questions the design must answer** (seed list): ownership / lifetime (grid holds a handle / shared
+  ownership of lines and of the storage; global instance: static-initialization / destruction order vs. grids with static lifetime; optional custom storage per grid; Python lifetime);
+  domain nodes (stored lines with the interval as an argument vs. unit lines + mapping; WP-58 sharing
+  on [0,1]); delta lines vs. regular lines for nested families (slices of one line?); exact meaning of
+  the threshold formula (which threshold, ≤ vs. <, defaults, per-family values); thread safety of lazy
+  generation and release (concurrent queries; operator hot paths must not lock or touch reference
+  counts); hot-path access (spans → hoisted raw pointers; WP-18 lessons); growth for refinement (no
+  reallocation of referenced lines); grid equality / copies; cross-call operator data keyed by lines;
+  memory reporting; Python exposure (replacement for `getUnitNodeTable()` / `getDomainNodeTable()`);
+  tests (portability rules) and benchmarks (generation, memory, operator neutrality) for the
+  implementation WPs.
+- **Interactions**: WP-58 (domain rows sharing unit rows; likely subsumed → the plan says so), WP-60
+  (weight rows shared via unit rows; key changes), hygiene D5 (`DSGGlobalInterpIndex` nodes), WP-73 /
+  WP-82 (cross-call data and its retention semantics — keep the two concepts consistent), WP-80 (grid
+  evaluation reads the grid's nodes), WP-63 … 72 (refinement: growing grids, plan
+  `results/WP-62/plan.md`), WP-74 (DSG lin. interp. kernels read node rows; the order of WP-74 and the
+  implementation WP is a plan question).
+- **Deliverables**: `results/WP-90/inventory.md` (all current node storage / consumers), `design.md`
+  (architecture, API sketch, decisions with the owner's answers quoted), `plan.md` (implementation
+  WP(s): scope / files / tests / benchmarks / dependencies / risk, WP-62 plan format), optional
+  prototypes / measurements, summary.
+- **Functional change**: none in this WP. Implementation WP(s): new public `NodeStorage`, removal of
+  `NodeTable`, changed grid node accessors and the integration rewrite agreed in principle (owner
+  2026-11-28); concrete API per the approved design.
+- **Result** (summary `summaries/WP-90-node-storage-design.md`; `results/WP-90/{inventory,design,plan}.md`,
+  prototypes `proto/`): design approved in-session — lines keyed by `(NodeFamily*, nInner,
+  nInnerCoarser, interval)` (level-free; `nInnerCoarser > 0` = delta line), one allocation per line incl.
+  the boundary nodes (inner view = sub-span), domain lines = `mapToDomain` copies, the [0, 1] key returns
+  the unit line (subsumes WP-58); users hold `shared_ptr` handles (`NodeLine`), views raw pointers;
+  storage keeps `{weak, retained}` per key; unit lines retained iff `nStored ≤ min{max{K, S_f}, R}`
+  (K = 4096, R = 2^20, built-in S_f = 0), domain lines never retained; `clear()` drops only the
+  storage's references; never-destroyed global instance + optional custom storage per grid
+  (`NodeStorage&`). Prototype: bitwise node facts 12.6 M nodes / 0 mismatches; stress 50 / 50 runs at
+  16 t + 3 / 3 TSan clean; lookup of 14 existing lines 5.0 µs; cold cc d2 L20 unit lines +1.3–3.7 ms
+  vs. a plain loop. Estimated effects: memory −32 MiB on both `quad/sg/*/b0/d2/L20`, −1 MiB
+  `quad/dsg/equi-exp/b0/d3/L16`; generation −4 … −7 ms sg d2 L20; operators neutral. Plan: WP-91 → 92
+  → 93 before WP-74 (owner 2026-11-28: accepted, placed next).
 - **Status**: accepted (2026-11-28, commit pending).
+
+## WP-91 — `NodeStorage` core: lazy shared node lines + count-based delta API (from WP-90; owner 2026-11-28; architecture / API)
+- **Source**: WP-90 plan §2 / §3 (`results/WP-90/plan.md`; design `results/WP-90/design.md`, approved by
+  the owner in-session). **Placement**: owner 2026-11-28 — next (WP-91 → WP-92 → WP-93 → WP-74).
+- **Scope**: public `NodeLineKey` (+ hash), `misc::NodeLineData`, `NodeLine` (handle), `NodeStorage`
+  (lazy batch queries; parallel generation of the own lines with per-line `exception_ptr`, rethrown
+  after the region; wait only after the own lines; retention `min{max{K, S_f}, R}` for unit lines,
+  domain lines never retained; `clear()` keeps in-use lines valid and findable; threshold setters
+  re-classify; `nLines` / `nRetainedLines` / `memoryBytes`), `getGlobalNodeStorage()` (never
+  destroyed); `NodeFamily`: delta generators by counts `genDeltaNodes*(nInner, nInnerCoarser, …)` +
+  `getSuggestedKeepThreshold()` (default 0); the one library caller of the delta API
+  (`tools/sparse_grid_generation/node_table_generation.cpp: genRow`) adapted; umbrella header; SWIG
+  (`NodeLineKey`, `NodeLine`, `NodeStorage`, getter, changed `NodeFamily` methods; Python
+  `NodeStorage()` with keyword thresholds, `NodeLine.nodes(includeBoundary)` → `DataVector` copy, `clear`,
+  `nLines`, `nRetainedLines`, `memoryBytes`, threshold getters / setters). Grids still use `NodeTable`s.
+- **Files**: new `node_storage/{node_line_key,node_line_key_hash,node_line,node_storage,
+  node_storage_getter}.{hpp,cpp}`, `miscellaneous/node_storage/node_line_data.hpp`; changed
+  `node_families/*` (incl. the missing banner of `node_family.{hpp,cpp}`), `node_table_generation.cpp`,
+  `sgpp_combigrid.hpp`, `combigrid.i`, `constants.hpp` (`constants::node_storage`: K = 4096, R = 2^20).
+- **Implementation notes** (plan §3): start from `results/WP-90/proto/node_storage_proto.hpp` (not
+  from scratch), but generate directly into the line buffer (span overload of the generators or a
+  `DataVector` buffer) instead of copying; own lines largest first; one lock pass per batch (mark
+  created lines in the batch vector instead of the prototype's `unordered_set`); keep the
+  `MIN_NODES_FOR_CONCURRENCY` gating; document the batch semantics (duplicate keys share one line; a
+  batch from inside an OpenMP region generates serially). **Deadlock rule** (prototype v1 hung): the
+  generation never queries the storage or waits; domain lines are mapped from phase-1 handles.
+- **Tests**: new `node_storage_test`: lazy generation; bitwise == family generators (regular, delta,
+  boundary / inner views, 3 families, levels 0–20); level-0 delta == regular (same object); [0, 1]
+  domain key → the unit line object; shifted interval == `mapToDomain` bitwise; retention boundaries
+  (n = T retained, T + 1 released; K vs. S_f vs. R via a test family with S_f > 0; domain lines never
+  retained); `clear()` keeps in-use lines valid / findable; setters re-classify; handles outlive a
+  destroyed custom storage; non-nested delta key throws and leaves the storage usable (also from the
+  parallel path); concurrency stress (16 `std::thread`s, prototype driver as a Boost test, small
+  sizes, thread count from the machine). Adapted: `delta_node_families_test` (count API). TSan run of
+  the stress test (no OpenMP, `results/WP-28/tsan.sh`-style); ASan run. Python: `SG_PYTHON=1` build +
+  WP-50-style checks.
+- **Benchmarks**: new micro (`perf_micro.cpp`): `micro/node_storage/lookup_hit/{d20L6,d2L20}` (batch of
+  existing lines), `micro/node_storage/cold/{cc,equi}/d2L20` (16 t) vs. `micro/gen/sg/*` today;
+  refcheck (`nodeChecksum` bitwise: delta API change) + `ab e2e '^quad/dsg/'` (neutral).
+- **Expected gain**: none (architecture); judged suite neutral. **Memory**: none yet.
+- **Risk**: low–medium (concurrency; public `NodeFamily` change). **Functional change**: agreed (owner
+  2026-11-28, WP-90 design): new public classes, `NodeFamily` delta API by counts.
+- **Dependencies**: WP-90 accepted. **Status**: ready (owner-placed next; prompt on hold, owner 11-28).
+
+## WP-92 — Grids + consumers on `NodeStorage`, `NodeTable` removed (from WP-90; owner 2026-11-28; architecture / API)
+- **Source**: WP-90 plan §2 / §3. **Placement**: owner 2026-11-28 — after WP-91.
+- **Scope**: `SparseGridBase` holds `misc::GridNodes` (lines, unit / domain slots `{ptr, n, line}`,
+  `firstSlotOfDim`, `maxLvl`, `NodeStorage*`); grid generation = de-duplicated key batch → slots
+  (regular `(f, func(l), 0, I_dim)`, boundary view iff `l ≥ offset`; delta `(f, func(l), l > 0 ?
+  func(l − 1) : 0, I_dim)`, boundary view iff `l == offset`; one `getLines` for unit and one for domain
+  keys; [0, 1] domain slots = unit lines); constructors `SparseGrid` / `DeltasSparseGrid(genInstr,
+  NodeStorage& = getGlobalNodeStorage())`; accessors `getUnitNodes` / `getDomainNodes` / `nNodes` /
+  `maxLvl` / `getNodeStorage` replace `getUnitNodeTable` / `getDomainNodeTable`; `TensorGridView` +
+  `TensorGridCTDataIterator` read the slots (`nodeVectorInDim` removed; textbook helpers on spans);
+  `computeMetaValues` from the slots; `QuadWeightTable` keyed by (line, boundary choice); `DSGQuadIndex`
+  `maxLvl`; `DSGGlobalInterpIndex` regular lines from the storage (hygiene **D5**);
+  `DSGLinInterpIndex::collectDeltaNodes` from `getUnitNodes`; remove `NodeTable`,
+  `node_table_generation.*`, dead `extensive_sparse_grid*` / `fast_quadrature.cpp` (hygiene **D2**);
+  SWIG (constructor overloads + keep-alive, accessors, `getNodeStorage`); docs (CLAUDE.md §2 / §6 —
+  add "a custom `NodeStorage` must outlive its grids", "views point into the grid's lines; a
+  `TensorGrid` copy holds its own references" — module reference, python-bindings, Doxygen).
+  `operator==` semantics unchanged. Slots never outlive `lines_` (members of the same grid).
+- **Files**: new `miscellaneous/grid_nodes/{grid_nodes,node_slot}.{hpp,cpp}`,
+  `tools/sparse_grid_generation/grid_node_generation.{hpp,cpp}`; changed `grids/*` (minus
+  `node_table.*`), `miscellaneous/iterators/tensor_grid_ct_data_iterator.hpp`,
+  `miscellaneous/data_contexts/{quadrature_weight_table,deltas_sparse_grid_global_interpolation_index,
+  deltas_sparse_grid_linear_interpolation_index}.*`, `tools/operators/quadrature/
+  deltas_sparse_grid_quadrature_tools.cpp`, `operators/textbook/*`, `constants.hpp`, `combigrid.i`,
+  tests, `perf_micro.cpp` (unprotected), docs (≈ 70 files like WP-18). Protected files: none change
+  (`perf_e2e.cpp` / `perf_reference.cpp` use only kept accessors).
+- **Tests**: pin first (pass on unchanged code): `grid_storage_pinning`, `sparse_grid_core_attributes_test`,
+  `grid_outlives_generation_instruction_test`, operator / kernel pinning suites, caching tests
+  (evaluated points). Rewrite `sparse_grid_storage_test` on the new accessors: unit nodes == family
+  bitwise, domain == `mapToDomain`(unit), [0, 1] domain nodes **are** the unit lines (same pointer),
+  shifted not; slots per dim incl. mixed families / unequal intervals / offsets 0 / 1 / 2 / d = 1 /
+  empty MI set; SG and DSG of one family share lines, two SGs with different offsets share; grid nodes
+  valid after `clear()`; a grid on a custom storage uses only that storage; views == copies;
+  `QuadWeightTable` rows == today's bitwise; `DSGGlobalInterpIndex` nodes == old regenerated nodes
+  bitwise; concurrent grid construction from several `std::thread`s (overlapping families) → identical
+  results; Python checks (accessors, custom-storage keep-alive, `getNodeStorage().nLines()`); ASan.
+- **Benchmarks**: refcheck (1 / 16 t, bitwise, `nodeChecksum`); **full** `ab e2e` + `expensive/`
+  (expect `MEM−` on both `quad/sg/*/b0/d2/L20` ≈ −32 MiB, `quad/dsg/equi-exp/b0/d3/L16` −1 MiB;
+  generation −4 … −7 ms there); micro `gen/*`, `micro/dsg/row_loop/*`, `micro/interplin/sg/*` d2 (view
+  access), `micro/interp/global_tg/*`.
+- **Expected gain**: memory as above (sg d2 L20 ≈ −9 % RSS equi, −4 % cc); runtime neutral.
+- **Risk**: medium–high (lifetime / dangling slots, hot-path access, bitwise nodes, Python, size).
+  **Functional change**: agreed (owner 2026-11-28, WP-90 design): accessors replaced, `NodeTable`
+  removed, constructors take an optional storage.
+- **Retention vs. e2e** (WP-90 feedback): later samples of an e2e case find the small lines (≤ 4096
+  nodes) retained → generation < 0.1 ms optimistic; report if it is visible. No harness change here:
+  owner 2026-11-28 → WP-95 (after the refinement).
+- **Dependencies**: WP-91. Merges WP-58 (dropped) and hygiene D2 / D5. **Status**: ready (owner-placed).
+
+## WP-93 — `TensorGrid` on line handles (from WP-90; owner 2026-11-28; architecture / API)
+- **Source**: WP-90 plan §2 / §3. **Placement**: owner 2026-11-28 — after WP-92, before WP-74.
+- **Scope**: `TensorGrid` = per dimension `NodeLine` + boundary choice + cached pointer / count;
+  constructors `TensorGrid()` and from `(std::vector<NodeLine>, boundary choice per dim)`;
+  `TensorGridView::toTensorGrid()` shares the grid's lines (view gets a cold `const NodeLine*`,
+  32 → 40 B); raw-node constructors removed; node API = the view's (`nGPInDim`, `nodesInDim`,
+  `nodeSpanInDim`, `getNodesPerDim()` by value, `getGPCntPerDim`, `getGridPoint`); grid-point iterators
+  on a per-dimension pointer array; SWIG (constructors; `getNodesPerDim` name unchanged).
+- **Files**: `grids/tensor_grid.*`, `grids/tensor_grid_view.*`, `miscellaneous/iterators/
+  tensor_grid_iterator.hpp`, `miscellaneous/tensor_grid/*`, `combigrid.i`,
+  `tests/operators/quadrature/delta_quadrature_test.cpp`, `tests/grids/tensor_grid_iterator_test.cpp`,
+  `perf_micro.cpp` / `perf_interp_sol.hpp` / `perf_interp_explore.cpp` (unprotected), docs.
+- **Tests**: pin first: `tensor_grid_iterator_test`, `toTensorGrid` / `toTensorGridCTData` tests in
+  `sparse_grid_storage_test`, `delta_quadrature_test`; new: a `TensorGrid` from a view shares the
+  lines (same pointers, outlives the grid), iterators yield the same points in the same order (golden
+  list incl. d = 1, inner-only and boundary dims), `getNodesPerDim()` == the view's; Python
+  `getDomainTensorGrid(i).tensorGrid.getNodesPerDim()` unchanged values.
+- **Benchmarks**: micro `micro/interplin/sg/equi/b1/d2/*`, `micro/interp/global_tg/*`,
+  `micro/dsg/row_loop/*` (view 40 B; WP-18: by-value views +15 % at d2) + `ab e2e '^(interp|interplin)/'`.
+  **Fallback**: if a kernel loses, keep the view at 32 B and offer `toTensorGrid()` through
+  `TensorGridCTDataView` / the grid (which holds the handles).
+- **Expected gain**: none (architecture). **Risk**: low–medium (view size on hot paths, Python API of
+  `TensorGrid`). **Functional change**: agreed (owner 2026-11-28, WP-90 design).
+- **Dependencies**: WP-92. **Status**: ready (owner-placed).
+
+## WP-94 — `InterpolationMethod::basisValues` on spans (from WP-90; public interface)
+- **Source**: WP-90 summary, follow-ups (plan §6).
+- **Location**: `InterpolationMethod::basisValues(pos, const std::vector<double>&, …)` (public virtual,
+  WP-45); SG global interpolation's `fillBasisValues` copies the nodes of every TG and dimension into a
+  vector per call.
+- **Hypothesis**: a `std::span<const double>` signature removes the per-TG-per-dimension copy on the
+  SG global-interpolation hot path (nodes then come straight from the storage lines).
+- **Expected gain**: unsized (copy share of `interp/sg` unknown → measure first). **Risk**: low;
+  public interface change (user interpolation methods), SWIG.
+- **Dependencies**: WP-92 (spans into the lines). **Status**: planned · needs decision (public interface).
+
+## WP-95 — Benchmarks after the dimension-adaptive refinement: refinement cases + `NodeStorage` reset per e2e sample (owner 2026-11-28; benchmark / measurement)
+- **Source**: WP-90 summary, feedback; owner 2026-11-28: "solve the problem introduced to the benchmarks
+  by the new global nodes caching after the dimension-adaptive refinement was implemented because this
+  would also require new benchmark cases covering it, so it would make sense to have a work package for
+  these benchmarking matters."
+- **Placement**: owner — **after the dimension-adaptive refinement** (WP-63 … 72, at least the first
+  usable release WP-63 → 64 → 65 → 68); unranked otherwise.
+- **Problem 1 (retention)**: the e2e harness re-creates the grid per sample in one process → since
+  WP-91 / 92 the global `NodeStorage` keeps small lines (≤ K = 4096 nodes; more for families with a
+  suggested keep threshold S_f > 0) alive between samples → later samples' generation is warm, the
+  generation metric optimistic (< 0.1 ms with the built-in families; grows with retained / expensive
+  families and with refinement, which re-queries lines step by step). Options for the session: per-sample
+  `getGlobalNodeStorage().clear()` (cold every sample), a separate cold / warm metric, or a per-case
+  custom storage; the cost of the reset itself must stay outside the timed region.
+- **Problem 2 (coverage)**: judged-suite cases for the refinement (driver of WP-65 and later parts: e.g.
+  quadrature driver at high d with cheap and `expensive/` integrands, step-wise growth, warm vs. cold
+  storage / caches); reference cases (`perf_reference`) if the results are deterministic. WP-62 / WP-63 …
+  72 feature benchmarks (`perf_adaptive.cpp`, unprotected) are the starting point.
+- **Protected files**: `perf_e2e.cpp`, `perf_reference.cpp`, `perf.py`, reference results / tolerances —
+  changes by patch, the owner applies and rehashes (procedure of WP-76).
+- **Tests / checks**: A/A of the existing cases before / after the harness change (old cases' numbers
+  comparable; generation metric shift reported), refcheck unchanged for old cases, new cases stable
+  (noise per README).
+- **Expected gain**: none (measurement quality, coverage). **Risk**: low (benchmarks only); history
+  break of the generation metric → document.
+- **Dependencies**: WP-91 / WP-92 (storage), WP-63 … 72 (refinement). **Status**: planned · owner-placed
+  (after the refinement).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -4187,12 +4445,12 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
      + `SGGenNodeLookup` alias (`type_defs.hpp`) + `constants::sg_gen_node_lookup` → delete.
   2. `grids/extensive_sparse_grid.{hpp,cpp}` + commented-out `operators/quadrature/fast_quadrature.*`
      (written against the removed TG-vector storage; `DeltasSparseGrid` keeps coefficient-0 TGs) →
-     delete (public? → owner).
+     delete (public? → owner). **→ WP-92 deletes them** (WP-90 plan, accepted 11-28).
   3. `tools::quadrature::getQuadRulesForAllDims` (both overloads; no caller) → delete.
   4. Public `TensorGrid::getNeighborsForLinInterpolation` (no operator uses it; one test) → delete
      or keep as stand-alone API (owner).
   5. `DSGGlobalInterpIndex` still generates the regular SG nodes of every level (could read the
-     unit table; runtime ≈ 0).
+     unit table; runtime ≈ 0). **→ done by WP-92** (regular lines from the `NodeStorage`).
   6. Consider later: view-based grid-point iterator for `TensorGridView` (iterate a sparse grid's
      tensor grids without `toTensorGrid()` copies).
 - **G. From WP-05**: missing copyright banners in
@@ -4220,7 +4478,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   in the SWIG interface → drop it (removes SWIG warning 509; then `python-bindings.md` expects 389
   only); rebuild with `SG_PYTHON=1`, run the Python examples. (`cpp_concepts.hpp` with four concepts in
   one header: kept by the owner.)
-- **N. From WP-88**: the `node_families/getter/*.{hpp,cpp}` files lack the banner (pre-existing, = A1 / B2
+- **N. From WP-88** (WP-90: the banner of `node_families/node_family.{hpp,cpp}` → WP-91): the `node_families/getter/*.{hpp,cpp}` files lack the banner (pre-existing, = A1 / B2
   "node getters"; only the two rewritten barycentric getters got it); `NodeFamily` keeps `TODO: Document`
   blocks; `NodeFamily` is copyable since `const id_` is gone (delete its copy operations?); stale
   git-ignored `*.os` / `*.lint` under `node_families/`.

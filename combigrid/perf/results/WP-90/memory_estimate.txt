@@ -1,0 +1,11 @@
+quad/sg/equi-exp/b0/d2/L20                 now    64.00 MiB  new    32.00 MiB  diff   -32.00 MiB
+quad/sg/cc-uq/b0/d2/L20                    now    64.00 MiB  new    32.00 MiB  diff   -32.00 MiB
+quad/sg/cc-uq/b0/d3/L14                    now     1.00 MiB  new     0.50 MiB  diff    -0.50 MiB
+quad/sg/equi-exp/b0/d5/L10                 now     0.06 MiB  new     0.03 MiB  diff    -0.03 MiB
+quad/dsg/equi-exp/b0/d3/L16                now     2.00 MiB  new     1.00 MiB  diff    -1.00 MiB
+quad/dsg/equi-exp/b0/d5/L12                now     0.13 MiB  new     0.06 MiB  diff    -0.06 MiB
+quad/dsg/cc-uq/b0/d5/L12                   now     0.13 MiB  new     0.06 MiB  diff    -0.06 MiB
+quad/dsg/equi-exp/b1/d20/L6                now     0.00 MiB  new     0.00 MiB  diff    -0.00 MiB
+interp/sg/cc/b0/d2/L12/p64                 now     0.38 MiB  new     0.38 MiB  diff    +0.00 MiB
+interplin/sg/equi/b1/d2/L16/p16384         now     6.00 MiB  new     6.00 MiB  diff    +0.00 MiB
+interplin/sg/equi/b1/d5/L8/p1024           now     0.05 MiB  new     0.05 MiB  diff    +0.00 MiB

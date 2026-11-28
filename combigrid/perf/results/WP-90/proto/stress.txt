@@ -1,0 +1,10 @@
+== optimized build (-O2 -march=native -fopenmp): 50 runs x stress 2000 iterations (timeout 30 s each)
+stress: 207236 lines acquired by 16 threads, 0 mismatches, failure path ok, entries 1, live lines 1
+failed or hung runs: 0 / 50
+== TSan build (-O1 -fsanitize=thread, no OpenMP): 3 runs x stress 1000 iterations
+stress: 103711 lines acquired by 16 threads, 0 mismatches, failure path ok, entries 9, live lines 1
+exit 0
+stress: 103711 lines acquired by 16 threads, 0 mismatches, failure path ok, entries 1, live lines 1
+exit 0
+stress: 103711 lines acquired by 16 threads, 0 mismatches, failure path ok, entries 26, live lines 1
+exit 0
