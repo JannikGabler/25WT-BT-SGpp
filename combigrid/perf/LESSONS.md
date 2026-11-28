@@ -41,6 +41,8 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   harness; WP-48 `micro-t16.md`) → judge small calls with 1-t micro + e2e only.
 - **Cross-call cache in e2e**: the pipelines build a new grid per run → the cache never hits in the
   judged suite; repeated-call gains need dedicated benchmarks (WP-73 / WP-82).
+- **Stale snapshots**: `WP-NN-before/after` of an earlier attempt may already exist (WP-89 found ones from
+  rev 765738082) → check the snapshot's rev before reusing it; replace with `--force`.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 

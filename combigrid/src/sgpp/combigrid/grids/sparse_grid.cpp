@@ -17,8 +17,7 @@ namespace combigrid {
 /// @name Constructors
 /// @{
 
-SparseGrid::SparseGrid(const SGGenInstr& genInstr)
-    : SparseGridBase(genInstr.nDim()), genInstr(genInstr.clone()) {
+SparseGrid::SparseGrid(const SGGenInstr& genInstr) : SparseGridBase(genInstr) {
   std::pair<LvlMIVec, std::vector<CTCoeffType>> mis = genInstr.genReducedMIVecWithCoeffs();
   NodeTable unitNodeTable =
       tools::node_table_generation::genUnitNodeTable(genInstr, mis.first, false);
@@ -27,13 +26,6 @@ SparseGrid::SparseGrid(const SGGenInstr& genInstr)
   setStorage(std::move(mis.first), std::move(mis.second), std::move(domainNodeTable),
              std::move(unitNodeTable));
 }
-
-/// @}
-
-/// @name Getters
-/// @{
-
-const SGGenInstr& SparseGrid::getGenInstr() const noexcept { return *genInstr; }
 
 /// @}
 

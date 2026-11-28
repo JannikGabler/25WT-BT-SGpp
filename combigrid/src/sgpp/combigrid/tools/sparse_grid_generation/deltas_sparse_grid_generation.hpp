@@ -42,8 +42,8 @@ namespace deltas_sparse_grid_generation {
  * @brief Returns, per dimension, the function that maps the index of a delta node to the index
  * of the same node in the (inner) nodes of a higher or equal level.
  *
- * @param deltasSparseGrid Deltas sparse grid (its generation instruction provides the
- *                         node families and level-to-grid-point-count functions).
+ * @param deltasSparseGrid Deltas sparse grid (its core attributes provide the node families
+ *                         and level-to-grid-point-count functions).
  */
 std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& deltasSparseGrid);
 

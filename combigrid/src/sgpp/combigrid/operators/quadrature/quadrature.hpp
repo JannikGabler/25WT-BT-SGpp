@@ -50,7 +50,7 @@ namespace combigrid {
  * table. The results do not depend on the option.
  *
  * @param sourceFunc Source function to integrate.
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @param options    Options (see @c QuadratureOptions).
  * @return Approximated integral value.
  */
@@ -65,7 +65,7 @@ double quadrature(const SourceFunc& sourceFunc, const SparseGrid& sparseGrid,
  * Output k equals the scalar quadrature of output k (as a @c SourceFunc) up to round-off.
  *
  * @param sourceFunc Vector-valued source function to integrate (m = @c sourceFunc.nOutputs()).
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @param result     Output: the m approximated integrals.
  * @param options    Options (see @c QuadratureOptions).
  * @throws std::invalid_argument if the size of @p result is not m.
@@ -78,7 +78,7 @@ void quadrature(const VectorSourceFunc& sourceFunc, const SparseGrid& sparseGrid
  * that returns the m approximated integrals.
  *
  * @param sourceFunc Vector-valued source function to integrate.
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @param options    Options (see @c QuadratureOptions).
  * @return The m approximated integrals.
  */

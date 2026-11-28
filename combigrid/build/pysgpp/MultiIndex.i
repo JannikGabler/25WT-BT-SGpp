@@ -160,6 +160,10 @@ namespace std {
   // Helper for __getitem__ below (C++ operator[] is not wrapped by SWIG, warning 389).
   sgpp::combigrid::MI<unsigned int> __getMI(size_t miIdx) const { return (*$self)[miIdx]; }
 
+  // Sequence equality (C++ friend operator==, which SWIG cannot wrap on its own).
+  bool __eq__(const sgpp::combigrid::MIVec<unsigned int>& other) const { return *$self == other; }
+  bool __ne__(const sgpp::combigrid::MIVec<unsigned int>& other) const { return *$self != other; }
+
   %pythoncode
   %{
     def __len__(self):

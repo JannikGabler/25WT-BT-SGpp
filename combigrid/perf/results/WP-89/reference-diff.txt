@@ -1,0 +1,4 @@
+threads 1: 146 lines
+  bitwise identical
+threads 16: 146 lines
+  bitwise identical

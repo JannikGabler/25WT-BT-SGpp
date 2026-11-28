@@ -11,12 +11,12 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/scalar_values.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -98,13 +98,14 @@ void forEachTensorGrid(const SparseGrid& sparseGrid, const size_t nOutputs, Proc
 std::vector<double> estimateTensorGrids(const SourceFunc& sourceFunc,
                                         const base::DataVector& normPoint,
                                         const SparseGrid& sparseGrid) {
-  const SGGenInstr& genInstr = sparseGrid.getGenInstr();
+  const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
 
   std::vector<double> values(sparseGrid.nTG());
 
   forEachTensorGrid(sparseGrid, 0, [&](const size_t tgIdx, LinInterpScratch& scratch) {
-    values[tgIdx] = processTensorGrid(
-        sourceFunc, normPoint, sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, genInstr, scratch);
+    values[tgIdx] =
+        processTensorGrid(sourceFunc, normPoint, sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid,
+                          coreAttributes, scratch);
   });
 
   return values;
@@ -114,33 +115,33 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const VectorSourceFunc& sourc
                                                    const base::DataVector& normPoint,
                                                    const SparseGrid& sparseGrid) {
   const size_t nOutputs = sourceFunc.nOutputs();
-  const SGGenInstr& genInstr = sparseGrid.getGenInstr();
+  const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
 
   misc::FlatNestedVec<double, 2> values(sparseGrid.nTG(), nOutputs);
 
   forEachTensorGrid(sparseGrid, nOutputs, [&](const size_t tgIdx, LinInterpScratch& scratch) {
     processTensorGrid(sourceFunc, normPoint, sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid,
-                      genInstr, scratch, values[tgIdx]);
+                      coreAttributes, scratch, values[tgIdx]);
   });
 
   return values;
 }
 
 double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& point,
-                         const TensorGridView& unitTG, const SGGenInstr& genInstr,
+                         const TensorGridView& unitTG, const SGCoreAttributes& coreAttributes,
                          LinInterpScratch& scratch) {
-  return sumOverCorners(misc::ScalarValues(sourceFunc), point, unitTG, genInstr, scratch);
+  return sumOverCorners(misc::ScalarValues(sourceFunc), point, unitTG, coreAttributes, scratch);
 }
 
 void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVector& point,
-                       const TensorGridView& unitTG, const SGGenInstr& genInstr,
+                       const TensorGridView& unitTG, const SGCoreAttributes& coreAttributes,
                        LinInterpScratch& scratch, const std::span<double> out) {
   assert(out.size() == sourceFunc.nOutputs());
   assert(scratch.valueBuffer.size() >=
          misc::VectorValues::bufferSize(sourceFunc.nOutputs(), LinInterpScratch::N_ACCS));
 
   const misc::VectorValues values(sourceFunc, scratch.valueBuffer);
-  values.store(sumOverCorners(values, point, unitTG, genInstr, scratch), out.data());
+  values.store(sumOverCorners(values, point, unitTG, coreAttributes, scratch), out.data());
 }
 
 std::pair<double, double> weights1D(const double x, const double lower, const double upper) {
@@ -211,7 +212,8 @@ void moveToCorner(const size_t corner, const double* const bracket, double* cons
  */
 template <typename ValueType>
 typename ValueType::Acc sumOverCorners(const ValueType values, const base::DataVector& point,
-                                       const TensorGridView& unitTG, const SGGenInstr& genInstr,
+                                       const TensorGridView& unitTG,
+                                       const SGCoreAttributes& coreAttributes,
                                        LinInterpScratch& scratch) {
   const size_t nDim = unitTG.nDim();
   typename ValueType::Acc result = values.zeroAcc(LinInterpScratch::RESULT_ACC);
@@ -219,7 +221,7 @@ typename ValueType::Acc sumOverCorners(const ValueType values, const base::DataV
     return result;
   }
 
-  prepareCorners(point, unitTG, genInstr.getDomain(), scratch);
+  prepareCorners(point, unitTG, coreAttributes.getDomain(), scratch);
   const size_t tableDim = scratch.tableDim();
   const size_t nHigh = nDim - tableDim;
   const size_t blockSize = size_t{1} << tableDim;

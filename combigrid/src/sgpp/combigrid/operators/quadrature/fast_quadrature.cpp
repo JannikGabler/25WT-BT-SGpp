@@ -13,7 +13,7 @@
 // namespace combigrid {
 
 // double quadratureFast(const SourceFunc& sourceFunc, const ExtensiveSparseGrid& sparseGrid) {
-//   if (!sparseGrid.getGenInstr().areNodesOfAllDimsNested()) {
+//   if (!sparseGrid.getCoreAttributes().areNodesOfAllDimsNested()) {
 //     throw std::invalid_argument("quadratureFast: A sparse grid with nested nodes is required.");
 //   }
 
@@ -45,7 +45,7 @@
 //   //     }
 //   //   }
 
-//   return sparseGrid.getGenInstr()->getVolumeOfDomain() * result;
+//   return sparseGrid.getCoreAttributes().getVolumeOfDomain() * result;
 // }
 
 // /******************
@@ -65,9 +65,10 @@
 //     return 0;
 //   }
 
-//   const HyperCubeArea& bounds = sparseGrid.getGenInstr()->getDomain();
+//   const HyperCubeArea& bounds = sparseGrid.getCoreAttributes().getDomain();
 //   const GPMI& gpCntPerDim = tgData.tensorGrid.getGPCntPerDim();
-//   const std::vector<NodeFamily*>& nodeFamilies = sparseGrid.getGenInstr()->getNodeFamilies();
+//   const std::vector<NodeFamily*>& nodeFamilies =
+//       sparseGrid.getCoreAttributes().getNodeFamilies();
 //   const misc::DiscRectBB<GPCntType> iterationBB(GPMI(nDim), gpCntPerDim, false);
 
 //   double result = 0.0;

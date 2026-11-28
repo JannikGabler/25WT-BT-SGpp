@@ -10,6 +10,7 @@
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
@@ -65,7 +66,8 @@ bool SparseGridBase::operator==(const SparseGridBase& other) const {
   return true;
 }
 
-SparseGridBase::SparseGridBase(const size_t nDim) : nDim_(nDim), levels_(nDim, 0) {}
+SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes)
+    : nDim_(coreAttributes.nDim()), coreAttributes_(coreAttributes), levels_(nDim_, 0) {}
 
 void SparseGridBase::setStorage(LvlMIVec levels, std::vector<CTCoeffType> coefficients,
                                 NodeTable domainNodeTable, NodeTable unitNodeTable) {

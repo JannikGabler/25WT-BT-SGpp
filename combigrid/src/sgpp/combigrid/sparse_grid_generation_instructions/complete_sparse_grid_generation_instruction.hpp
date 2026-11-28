@@ -6,7 +6,6 @@
 #ifndef COMBIGRID_FULL_SPARSE_GRID_GENERATION_INSTRUCTION_HPP
 #define COMBIGRID_FULL_SPARSE_GRID_GENERATION_INSTRUCTION_HPP
 
-#include <memory>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -47,8 +46,11 @@ class CompleteSGGenInstr : public SGGenInstr {
   /// @copydoc SGGenInstr::genReducedMIVecWithCoeffs
   std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override;
 
-  /// @copydoc SGGenInstr::clone
-  std::unique_ptr<SGGenInstr> clone() const override;
+  /**
+   * @brief Equal if @p other is a @c CompleteSGGenInstr with equal core attributes and the same
+   * maximum level (see @c SGGenInstr::operator==).
+   */
+  bool operator==(const SGGenInstr& other) const override;
 
  private:
   LvlType maxLvl;  ///< Maximum @f$\ell_1@f$ level used by this generator.

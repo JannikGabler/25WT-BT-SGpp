@@ -9,6 +9,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
@@ -16,7 +17,6 @@
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature_options.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
@@ -49,7 +49,7 @@ double quadrature(const SourceFunc& sourceFunc, const DeltasSparseGrid& deltasSp
 
   sourceFunc.finishOperatorCall();
 
-  return deltasSparseGrid.getGenInstr().getVolumeOfDomain() * result;
+  return deltasSparseGrid.getCoreAttributes().getVolumeOfDomain() * result;
 }
 
 void quadrature(const VectorSourceFunc& sourceFunc, const DeltasSparseGrid& deltasSparseGrid,
@@ -68,7 +68,7 @@ void quadrature(const VectorSourceFunc& sourceFunc, const DeltasSparseGrid& delt
   const misc::FlatNestedVec<double, 2> tgValues = estimateDeltaTensorGrids(context, sourceFunc);
   compensatedSums<double>(tgValues, result);
 
-  const double volume = deltasSparseGrid.getGenInstr().getVolumeOfDomain();
+  const double volume = deltasSparseGrid.getCoreAttributes().getVolumeOfDomain();
   for (double& value : result) {
     value *= volume;
   }

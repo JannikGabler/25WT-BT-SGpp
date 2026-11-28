@@ -17,14 +17,13 @@ namespace combigrid {
 /// @name Constructors
 /// @{
 
-DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr)
-    : SparseGridBase(genInstr.nDim()), genInstr(genInstr.clone()) {
+DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr) : SparseGridBase(genInstr) {
   // Checked up front: the node lists are generated in an OpenMP parallel region, which the
   // exception thrown by the delta node generation for non-nested nodes cannot leave.
   if (!genInstr.areNodesOfAllDimsNested()) {
     throw std::invalid_argument(
-        "DeltasSparseGrid: The nodes have to be nested in every dimension w.r.t. the "
-        "level-to-grid-point-count function of that dimension.");
+        "The nodes have to be nested in every dimension w.r.t. the level-to-grid-point-count "
+        "function of that dimension.");
   }
 
   std::pair<LvlMIVec, std::vector<CTCoeffType>> mis = genInstr.genFullMIVecWithCoeffs();
@@ -35,13 +34,6 @@ DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr)
   setStorage(std::move(mis.first), std::move(mis.second), std::move(domainNodeTable),
              std::move(unitNodeTable));
 }
-
-/// @}
-
-/// @name Getters
-/// @{
-
-const SGGenInstr& DeltasSparseGrid::getGenInstr() const noexcept { return *genInstr; }
 
 /// @}
 

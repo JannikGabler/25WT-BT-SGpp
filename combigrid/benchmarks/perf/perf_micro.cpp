@@ -426,7 +426,7 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
     const SparseGrid sg(genInstr);
     const SourceFunc sourceFunc(perf::expSum);
     const TensorGridCTData tgData = sg.getUnitTensorGrid(largestTGIdx(sg)).toTensorGridCTData();
-    const HyperCubeArea& domain = sg.getGenInstr().getDomain();
+    const HyperCubeArea& domain = sg.getCoreAttributes().getDomain();
     const cg::GPMI& nPerDim = tgData.tensorGrid.getGPCntPerDim();
 
     // Per-dimension nodes on the domain and 1D weights
@@ -441,7 +441,7 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
             tgData.tensorGrid.getNodesPerDim()[offset + i] * (domain[k].second - domain[k].first) +
             domain[k].first;
       }
-      sg.getGenInstr()
+      sg.getCoreAttributes()
           .getNodeFamilyForDim(k)
           ->getQuadRule(n, tgData.mi[k] >= boundary)
           ->genWeightsInplace(w[k]);
@@ -795,7 +795,7 @@ void addInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, cons
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));
     run.measure([&]() {
       doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
-          sourceFunc, normPoint, tgData.tensorGrid, unitTG, sg.getGenInstr()));
+          sourceFunc, normPoint, tgData.tensorGrid, unitTG, sg.getCoreAttributes()));
     });
   });
 }
@@ -854,8 +854,8 @@ void addLinearTG(Suite& suite, const size_t nDim, const LvlType maxLvl) {
 
     run.setItems(std::pow(2.0, static_cast<double>(nDim)));
     run.measure([&]() {
-      doNotOptimize(cg::tools::lin_interpolation::processTensorGrid(sourceFunc, normPoint, unitTG,
-                                                                    sg.getGenInstr(), scratch));
+      doNotOptimize(cg::tools::lin_interpolation::processTensorGrid(
+          sourceFunc, normPoint, unitTG, sg.getCoreAttributes(), scratch));
     });
   });
 }
@@ -902,7 +902,7 @@ void addSolInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, c
     sol::tgNodes(tg, domain, unit, mapped);
     std::vector<const cg::InterpolationMethod*> methods;
     for (size_t k = 0; k < nDim; k++) {
-      methods.push_back(sg.getGenInstr().getNodeFamilyForDim(k)->getInterpolationMethod(
+      methods.push_back(sg.getCoreAttributes().getNodeFamilyForDim(k)->getInterpolationMethod(
           static_cast<GPCntType>(unit[k].size())));
     }
     sol::GlobalScratch scratch(nDim);
@@ -1109,13 +1109,13 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_scalar_x_m/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const std::vector<SourceFunc> funcs = cosProdScalarFuncs(m);
-    const cg::SGGenInstr& genInstr = s.sg->getGenInstr();
+    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
       for (const SourceFunc& f : funcs) {
-        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg,
-                                                                         *s.unitTG, genInstr));
+        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
+            f, s.normPoint, *s.tg, *s.unitTG, coreAttributes));
       }
     });
   });
@@ -1123,21 +1123,21 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_vec/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const cg::VectorSourceFunc f = cosProdVectorFunc(m);
-    const cg::SGGenInstr& genInstr = s.sg->getGenInstr();
+    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
     std::vector<double> result(m), scalars;
 
-    cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, genInstr,
-                                                       result);
+    cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG,
+                                                       coreAttributes, result);
     for (const SourceFunc& fk : cosProdScalarFuncs(m)) {
-      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(fk, s.normPoint, *s.tg,
-                                                                           *s.unitTG, genInstr));
+      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(
+          fk, s.normPoint, *s.tg, *s.unitTG, coreAttributes));
     }
     compareResults(run, name, result, scalars);
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
-      cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, genInstr,
-                                                         result);
+      cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG,
+                                                         coreAttributes, result);
       doNotOptimize(result.data());
       perf::clobberMemory();
     });
@@ -1157,14 +1157,14 @@ void addVectorLinearTG(Suite& suite, const size_t nDim, const LvlType maxLvl, co
   suite.addMicro("micro/interplin/tg_scalar_x_m/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s("equi", 1, nDim, maxLvl, 98);
     const std::vector<SourceFunc> funcs = cosProdScalarFuncs(m);
-    const cg::SGGenInstr& genInstr = s.sg->getGenInstr();
+    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
     cg::misc::LinInterpScratch scratch(nDim);
 
     run.setItems(nCorners * static_cast<double>(m));
     run.measure([&]() {
       for (const SourceFunc& f : funcs) {
         doNotOptimize(cg::tools::lin_interpolation::processTensorGrid(f, s.normPoint, *s.unitTG,
-                                                                      genInstr, scratch));
+                                                                      coreAttributes, scratch));
       }
     });
   });
@@ -1172,22 +1172,22 @@ void addVectorLinearTG(Suite& suite, const size_t nDim, const LvlType maxLvl, co
   suite.addMicro("micro/interplin/tg_vec/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s("equi", 1, nDim, maxLvl, 98);
     const cg::VectorSourceFunc f = cosProdVectorFunc(m);
-    const cg::SGGenInstr& genInstr = s.sg->getGenInstr();
+    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
     cg::misc::LinInterpScratch scratch(nDim, m), scalarScratch(nDim);
     std::vector<double> result(m), scalars;
 
-    cg::tools::lin_interpolation::processTensorGrid(f, s.normPoint, *s.unitTG, genInstr, scratch,
-                                                    result);
+    cg::tools::lin_interpolation::processTensorGrid(f, s.normPoint, *s.unitTG, coreAttributes,
+                                                    scratch, result);
     for (const SourceFunc& fk : cosProdScalarFuncs(m)) {
-      scalars.push_back(cg::tools::lin_interpolation::processTensorGrid(fk, s.normPoint, *s.unitTG,
-                                                                        genInstr, scalarScratch));
+      scalars.push_back(cg::tools::lin_interpolation::processTensorGrid(
+          fk, s.normPoint, *s.unitTG, coreAttributes, scalarScratch));
     }
     compareResults(run, name, result, scalars);
 
     run.setItems(nCorners * static_cast<double>(m));
     run.measure([&]() {
-      cg::tools::lin_interpolation::processTensorGrid(f, s.normPoint, *s.unitTG, genInstr, scratch,
-                                                      result);
+      cg::tools::lin_interpolation::processTensorGrid(f, s.normPoint, *s.unitTG, coreAttributes,
+                                                      scratch, result);
       doNotOptimize(result.data());
       perf::clobberMemory();
     });

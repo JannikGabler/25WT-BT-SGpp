@@ -7,8 +7,8 @@
  * @file sparse_grid_construction_test.cpp
  * @brief Boost.Test cases verifying the construction of @c SparseGrid objects from
  * @c CompleteSGGenInstr and @c MIVecSGGenInstr instructions (level multi-indices, combination
- * coefficients, node positions, boundary handling, cached meta values) and the generation
- * instruction stored in the grid.
+ * coefficients, node positions, boundary handling, cached meta values) and the
+ * core attributes stored in the grid.
  *
  * The expected grids are assembled by hand in @c ExpectedSG, a list of owning
  * @c TensorGridCTData. Their multi-indices and coefficients are computed by closed formulas or
@@ -31,6 +31,7 @@
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
@@ -320,7 +321,7 @@ void copySettings(const SGGenInstr& from, SGGenInstr& to) {
 }
 
 /// Checks that @p result has the same settings as @p expected.
-void checkSameSettings(const SGGenInstr& result, const SGGenInstr& expected) {
+void checkSameSettings(const SGCoreAttributes& result, const SGCoreAttributes& expected) {
   BOOST_CHECK_EQUAL(result.nDim(), expected.nDim());
   BOOST_CHECK_EQUAL(result.getBoundaryLevelOffset(), expected.getBoundaryLevelOffset());
   BOOST_CHECK(result.getDomain() == expected.getDomain());
@@ -561,7 +562,7 @@ BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
       }
     }
   }
-  BOOST_CHECK(scaledSG.getGenInstr().getDomain() == domain);
+  BOOST_CHECK(scaledSG.getCoreAttributes().getDomain() == domain);
 }
 
 BOOST_AUTO_TEST_CASE(Coefficients_Sum_To_One) {
@@ -754,7 +755,7 @@ BOOST_AUTO_TEST_CASE(Consistent_With_Gen_Instr) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(Stores_Copy_Of_Complete_SG_Gen_Instr) {
+BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_Complete_SG_Gen_Instr) {
   const LvlType maxLvl = 2;
 
   CompleteSGGenInstr genInstr(maxLvl, 3);
@@ -766,25 +767,27 @@ BOOST_AUTO_TEST_CASE(Stores_Copy_Of_Complete_SG_Gen_Instr) {
 
   const CompleteSGGenInstr originalGenInstr = genInstr;
   const SparseGrid sg(genInstr);
-  const SGGenInstr& storedGenInstr = sg.getGenInstr();
+  const SGCoreAttributes& storedAttributes = sg.getCoreAttributes();
 
-  BOOST_CHECK(&storedGenInstr != &genInstr);
-  BOOST_CHECK(dynamic_cast<const CompleteSGGenInstr*>(&storedGenInstr) != nullptr);
-  checkSameSettings(storedGenInstr, originalGenInstr);
+  BOOST_CHECK(&storedAttributes != &genInstr);
+  checkSameSettings(storedAttributes, originalGenInstr);
 
-  // Later changes of the original instruction affect neither the stored instruction nor the grid
+  // Later changes of the original instruction affect neither the stored attributes nor the grid
   genInstr.setMaxLvl(4);
   genInstr.setNodeFamily(clenshawCurtisNodes);
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(0);
   genInstr.setDomain({-5.0, 5.0});
 
-  checkSameSettings(storedGenInstr, originalGenInstr);
-  checkSG(SparseGrid(storedGenInstr), SparseGrid(originalGenInstr));
+  checkSameSettings(storedAttributes, originalGenInstr);
+  // The stored attributes and the instruction's multi-index recipe reproduce the grid
+  CompleteSGGenInstr rebuiltGenInstr(maxLvl, 3);
+  static_cast<SGCoreAttributes&>(rebuiltGenInstr) = storedAttributes;
+  checkSG(SparseGrid(rebuiltGenInstr), SparseGrid(originalGenInstr));
   checkSG(sg, genExpectedCompleteSG(originalGenInstr, maxLvl));
 }
 
-BOOST_AUTO_TEST_CASE(Stores_Copy_Of_MIVec_SG_Gen_Instr) {
+BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_MIVec_SG_Gen_Instr) {
   const LvlMIVec mis{{3, 0}, {1, 2}};
 
   MIVecSGGenInstr genInstr(mis);
@@ -794,19 +797,21 @@ BOOST_AUTO_TEST_CASE(Stores_Copy_Of_MIVec_SG_Gen_Instr) {
 
   const MIVecSGGenInstr originalGenInstr = genInstr;
   const SparseGrid sg(genInstr);
-  const SGGenInstr& storedGenInstr = sg.getGenInstr();
+  const SGCoreAttributes& storedAttributes = sg.getCoreAttributes();
 
-  BOOST_CHECK(&storedGenInstr != &genInstr);
-  BOOST_CHECK(dynamic_cast<const MIVecSGGenInstr*>(&storedGenInstr) != nullptr);
-  checkSameSettings(storedGenInstr, originalGenInstr);
+  BOOST_CHECK(&storedAttributes != &genInstr);
+  checkSameSettings(storedAttributes, originalGenInstr);
 
-  // Later changes of the original instruction affect neither the stored instruction nor the grid
+  // Later changes of the original instruction affect neither the stored attributes nor the grid
   genInstr.setNodeFamily(equidistantNodes);
   genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(0);
 
-  checkSameSettings(storedGenInstr, originalGenInstr);
-  checkSG(SparseGrid(storedGenInstr), SparseGrid(originalGenInstr));
+  checkSameSettings(storedAttributes, originalGenInstr);
+  // The stored attributes and the instruction's multi-index recipe reproduce the grid
+  MIVecSGGenInstr rebuiltGenInstr(mis);
+  static_cast<SGCoreAttributes&>(rebuiltGenInstr) = storedAttributes;
+  checkSG(SparseGrid(rebuiltGenInstr), SparseGrid(originalGenInstr));
   checkSG(sg, genExpectedMIVecSG({{3, 0}, {1, 2}}, originalGenInstr));
 }
 

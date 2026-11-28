@@ -41,6 +41,7 @@
 #include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
@@ -385,7 +386,7 @@ void setRandomNestedSettings(SGGenInstr& genInstr) {
 }
 
 /// Checks that @p result has the same settings as @p expected.
-void checkSameSettings(const SGGenInstr& result, const SGGenInstr& expected) {
+void checkSameSettings(const SGCoreAttributes& result, const SGCoreAttributes& expected) {
   BOOST_CHECK_EQUAL(result.nDim(), expected.nDim());
   BOOST_CHECK_EQUAL(result.getBoundaryLevelOffset(), expected.getBoundaryLevelOffset());
   BOOST_CHECK(result.getDomain() == expected.getDomain());
@@ -974,7 +975,7 @@ BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(Stores_Copy_Of_Complete_SG_Gen_Instr) {
+BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_Complete_SG_Gen_Instr) {
   const LvlType maxLvl = 3;
 
   CompleteSGGenInstr genInstr(maxLvl, 3);
@@ -985,24 +986,26 @@ BOOST_AUTO_TEST_CASE(Stores_Copy_Of_Complete_SG_Gen_Instr) {
 
   const CompleteSGGenInstr originalGenInstr = genInstr;
   const DeltasSparseGrid deltasSG(genInstr);
-  const SGGenInstr& storedGenInstr = deltasSG.getGenInstr();
+  const SGCoreAttributes& storedAttributes = deltasSG.getCoreAttributes();
 
-  BOOST_CHECK(&storedGenInstr != &genInstr);
-  BOOST_CHECK(dynamic_cast<const CompleteSGGenInstr*>(&storedGenInstr) != nullptr);
-  checkSameSettings(storedGenInstr, originalGenInstr);
+  BOOST_CHECK(&storedAttributes != &genInstr);
+  checkSameSettings(storedAttributes, originalGenInstr);
 
-  // Later changes of the original instruction affect neither the stored instruction nor the grid
+  // Later changes of the original instruction affect neither the stored attributes nor the grid
   genInstr.setMaxLvl(5);
   genInstr.setNodeFamily(clenshawCurtisNodes);
   genInstr.setBoundaryLevelOffset(0);
   genInstr.setDomain({-5.0, 5.0});
 
-  checkSameSettings(storedGenInstr, originalGenInstr);
-  checkSG(DeltasSparseGrid(storedGenInstr), DeltasSparseGrid(originalGenInstr));
+  checkSameSettings(storedAttributes, originalGenInstr);
+  // The stored attributes and the instruction's multi-index recipe reproduce the grid
+  CompleteSGGenInstr rebuiltGenInstr(maxLvl, 3);
+  static_cast<SGCoreAttributes&>(rebuiltGenInstr) = storedAttributes;
+  checkSG(DeltasSparseGrid(rebuiltGenInstr), DeltasSparseGrid(originalGenInstr));
   checkSG(deltasSG, genExpectedCompleteDeltasSG(originalGenInstr, maxLvl));
 }
 
-BOOST_AUTO_TEST_CASE(Stores_Copy_Of_MIVec_SG_Gen_Instr) {
+BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_MIVec_SG_Gen_Instr) {
   const LvlMIVec mis{{3, 0}, {1, 2}};
 
   MIVecSGGenInstr genInstr(mis);
@@ -1012,17 +1015,19 @@ BOOST_AUTO_TEST_CASE(Stores_Copy_Of_MIVec_SG_Gen_Instr) {
 
   const MIVecSGGenInstr originalGenInstr = genInstr;
   const DeltasSparseGrid deltasSG(genInstr);
-  const SGGenInstr& storedGenInstr = deltasSG.getGenInstr();
+  const SGCoreAttributes& storedAttributes = deltasSG.getCoreAttributes();
 
-  BOOST_CHECK(&storedGenInstr != &genInstr);
-  BOOST_CHECK(dynamic_cast<const MIVecSGGenInstr*>(&storedGenInstr) != nullptr);
-  checkSameSettings(storedGenInstr, originalGenInstr);
+  BOOST_CHECK(&storedAttributes != &genInstr);
+  checkSameSettings(storedAttributes, originalGenInstr);
 
   genInstr.setNodeFamily(equidistantNodes);
   genInstr.setBoundaryLevelOffset(0);
 
-  checkSameSettings(storedGenInstr, originalGenInstr);
-  checkSG(DeltasSparseGrid(storedGenInstr), DeltasSparseGrid(originalGenInstr));
+  checkSameSettings(storedAttributes, originalGenInstr);
+  // The stored attributes and the instruction's multi-index recipe reproduce the grid
+  MIVecSGGenInstr rebuiltGenInstr(mis);
+  static_cast<SGCoreAttributes&>(rebuiltGenInstr) = storedAttributes;
+  checkSG(DeltasSparseGrid(rebuiltGenInstr), DeltasSparseGrid(originalGenInstr));
   checkSG(deltasSG, genExpectedMIVecDeltasSG({{3, 0}, {1, 2}}, originalGenInstr));
 }
 

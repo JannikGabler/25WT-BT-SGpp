@@ -11,6 +11,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/deltas_sparse_grid_linear_interpolation_scratch.hpp>
@@ -19,7 +20,6 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation_options.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation_tools.hpp>
 #include <span>
@@ -51,7 +51,7 @@ void interpolateLinearDSG(const base::DataVector& point, const DeltasSparseGrid&
   const std::shared_ptr<const DSGLinInterpIndex> indexPtr =
       dsg::getIndex(deltasSparseGrid, options.useCrossCallOperatorDataCache);
   const DSGLinInterpIndex& index = *indexPtr;
-  const HyperCubeArea& domain = deltasSparseGrid.getGenInstr().getDomain();
+  const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
   const size_t nOutputs = result.size();
   DSGLinInterpContext context(index);
   dsg::prepareContext(index, tools::normalizeDataVector(point, domain), domain, context);

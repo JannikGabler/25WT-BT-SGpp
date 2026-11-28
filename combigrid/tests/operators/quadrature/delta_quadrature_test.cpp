@@ -39,6 +39,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
@@ -217,11 +218,12 @@ Hand-made delta tensor grids
 *****************************/
 
 /// Regular 1D nodes of level @p lvl in dimension @p dim (boundary iff lvl >= offset).
-DataVector regularNodes(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl) {
-  const DataVector innerNodes = genInstr.getNodeFamilyForDim(dim)->genNodesWithoutBoundary(
-      genInstr.getLvl2GPCntFuncForDim(dim)(lvl));
+DataVector regularNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
+                        const LvlType lvl) {
+  const DataVector innerNodes = coreAttributes.getNodeFamilyForDim(dim)->genNodesWithoutBoundary(
+      coreAttributes.getLvl2GPCntFuncForDim(dim)(lvl));
 
-  if (lvl < genInstr.getBoundaryLevelOffset()) {
+  if (lvl < coreAttributes.getBoundaryLevelOffset()) {
     return innerNodes;
   }
 
@@ -245,14 +247,15 @@ std::optional<GPCntType> findNode(const DataVector& nodes, const double x) {
 }
 
 /// Delta nodes of level @p lvl: the regular level-lvl nodes that are no level-(lvl - 1) nodes.
-DataVector expectedDeltaNodes(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl) {
-  const DataVector nodes = regularNodes(genInstr, dim, lvl);
+DataVector expectedDeltaNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
+                              const LvlType lvl) {
+  const DataVector nodes = regularNodes(coreAttributes, dim, lvl);
 
   if (lvl == 0) {
     return nodes;
   }
 
-  const DataVector coarserNodes = regularNodes(genInstr, dim, lvl - 1);
+  const DataVector coarserNodes = regularNodes(coreAttributes, dim, lvl - 1);
   DataVector result;
 
   for (const double node : nodes) {
@@ -466,7 +469,7 @@ std::vector<MIWithCoeff> subTrieLeaves(const DeltaQuadratureData& data, const Lv
  */
 std::pair<std::vector<size_t>, std::vector<MIWithCoeff>> expectedProjectedSubTrie(
     const DeltasSparseGrid& deltasSG, const TensorGridCTDataView& deltaTG) {
-  const SGGenInstr& genInstr = deltasSG.getGenInstr();
+  const SGCoreAttributes& coreAttributes = deltasSG.getCoreAttributes();
   const size_t nDim = deltasSG.nDim();
   const LvlMI& m = deltaTG.mi;
 
@@ -477,13 +480,13 @@ std::pair<std::vector<size_t>, std::vector<MIWithCoeff>> expectedProjectedSubTri
   if (projDims.empty()) projDims.push_back(0);
 
   const auto singleNodeWeight = [&](const size_t dim, const LvlType lvl) {
-    const DataVector nodes = regularNodes(genInstr, dim, lvl);
+    const DataVector nodes = regularNodes(coreAttributes, dim, lvl);
     const GPCntType nNodes = static_cast<GPCntType>(nodes.size());
     const std::optional<GPCntType> idx =
-        findNode(nodes, expectedDeltaNodes(genInstr, dim, m[dim])[0]);
+        findNode(nodes, expectedDeltaNodes(coreAttributes, dim, m[dim])[0]);
     BOOST_REQUIRE(idx.has_value());
-    return genInstr.getNodeFamilyForDim(dim)
-        ->getQuadRule(nNodes, lvl >= genInstr.getBoundaryLevelOffset())
+    return coreAttributes.getNodeFamilyForDim(dim)
+        ->getQuadRule(nNodes, lvl >= coreAttributes.getBoundaryLevelOffset())
         ->genWeights(nNodes)[*idx];
   };
 
@@ -602,7 +605,7 @@ void checkSubTries(const DeltasSparseGrid& deltasSG) {
 class BruteForceGlobalWeights {
  public:
   explicit BruteForceGlobalWeights(const SparseGrid& sg) {
-    const std::vector<NodeFamily*>& nodeFamilies = sg.getGenInstr().getNodeFamilies();
+    const std::vector<NodeFamily*>& nodeFamilies = sg.getCoreAttributes().getNodeFamilies();
 
     for (const auto& tg : sg.domainTensorGrids()) {
       const GPMI& gpCntPerDim = tg.tensorGrid.getGPCntPerDim();
@@ -617,7 +620,7 @@ class BruteForceGlobalWeights {
         entry.nodes.emplace_back(std::vector<double>(nodesBegin, nodesBegin + nNodes));
         entry.weights.push_back(
             nodeFamilies[dim]
-                ->getQuadRule(nNodes, tg.mi[dim] >= sg.getGenInstr().getBoundaryLevelOffset())
+                ->getQuadRule(nNodes, tg.mi[dim] >= sg.getCoreAttributes().getBoundaryLevelOffset())
                 ->genWeights(nNodes));
         offset += nNodes;
       }

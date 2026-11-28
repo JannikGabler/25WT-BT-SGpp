@@ -160,7 +160,7 @@ std::vector<double> checkTensorGrids(const SparseGrid& sg, const size_t nOutputs
     }
   }
 
-  for (double& scale : scales) scale *= sg.getGenInstr().getVolumeOfDomain();
+  for (double& scale : scales) scale *= sg.getCoreAttributes().getVolumeOfDomain();
   return scales;
 }
 
@@ -369,7 +369,7 @@ std::vector<double> checkDeltaTensorGrids(const DeltasSparseGrid& dsg, const siz
     }
   }
 
-  for (double& scale : scales) scale *= dsg.getGenInstr().getVolumeOfDomain();
+  for (double& scale : scales) scale *= dsg.getCoreAttributes().getVolumeOfDomain();
   return scales;
 }
 

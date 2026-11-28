@@ -3,6 +3,7 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
+#include <cstddef>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -11,6 +12,7 @@
 #include <sgpp/combigrid/tools/sparse_grid_generation/extensive_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <sgpp/globaldef.hpp>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -32,8 +34,12 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> MIVecSGGenInstr::genReducedMIVecWi
   return internalGenMIVecWithCoeffs(false);
 }
 
-std::unique_ptr<SGGenInstr> MIVecSGGenInstr::clone() const {
-  return std::make_unique<MIVecSGGenInstr>(*this);
+bool MIVecSGGenInstr::operator==(const SGGenInstr& other) const {
+  if (typeid(other) != typeid(*this) || !SGCoreAttributes::operator==(other)) return false;
+  const LvlMIVec& otherMIVec = static_cast<const MIVecSGGenInstr&>(other).miVecRef;
+  if (&miVecRef == &otherMIVec || miVecRef == otherMIVec) return true;
+  // The closures are generated in a canonical order: equal sets give equal sequences
+  return miVecRef.downwardsClosure() == otherMIVec.downwardsClosure();
 }
 
 std::pair<LvlMIVec, std::vector<CTCoeffType>> MIVecSGGenInstr::internalGenMIVecWithCoeffs(

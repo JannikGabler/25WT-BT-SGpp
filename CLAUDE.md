@@ -37,7 +37,8 @@ modules are irrelevant.
 Pipeline: a generation instruction (`CompleteSGGenInstr(maxLvl, nDim)` or `MIVecSGGenInstr(miVec)`
 for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGridBase`: levels
 `LvlMIVec`, coefficients, two `NodeTable`s = 1D node lists once per (dim, level), on the domain and on
-[0,1]; tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
+[0,1], a copy of the instruction's `SGCoreAttributes` (its base class: domain, node families,
+count functions, boundary offset; `getCoreAttributes()`); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
 `unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies)
 → operators `interpolate`, `interpolateLinear`, `quadrature`. A `DeltasSparseGrid` (nested nodes
@@ -170,11 +171,17 @@ covered by tests.
   new code could completely replace the existing one).
 - **Errors**: `assert` for internal invariants; otherwise throw an exception
 - **Parallelism**: OpenMP in the operator drivers and internally (gated by `constants.hpp`).
+- **Reproducibility** (guideline): results that do not depend on runtime environment factors such as
+  the number of threads or timing (bitwise equal across thread counts and runs) are appreciated, a
+  nice-to-have property, but not required. Suggest it where it is easy to achieve and / or important
+  to have; Document it where it does not hold.
 
 ## 6. Gotchas
 
 - `MIVecSGGenInstr` stores a **reference** to its `LvlMIVec`: keep the vector alive as long as the
-  instruction and any derived `SparseGrid` (`clone()` copies the reference). Python keeps it alive.
+  instruction is used. Grids copy only the instruction's `SGCoreAttributes` (domain, node families,
+  `Lvl2GPCntFunc`s, boundary level offset; `getCoreAttributes()`) and depend on neither afterwards.
+  Python keeps the vector alive for the instruction.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same**
   singleton.

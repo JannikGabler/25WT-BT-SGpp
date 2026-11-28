@@ -52,7 +52,7 @@ namespace combigrid {
  * The results do not depend on the option.
  *
  * @param sourceFunc       Black-box source function to interpolate.
- * @param point            Evaluation point (in the domain of the grid's generation instruction);
+ * @param point            Evaluation point (in the domain of the grid, see @c getCoreAttributes);
  *                         must have @c size() == deltasSparseGrid.nDim().
  * @param deltasSparseGrid Deltas sparse grid (nested nodes) to interpolate on.
  * @param options          Options (see @c LinearInterpolationOptions).

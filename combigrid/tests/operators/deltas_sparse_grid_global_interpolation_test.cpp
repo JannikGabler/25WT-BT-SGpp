@@ -186,16 +186,16 @@ std::string describe(const Config& c, const size_t pointIdx) {
  * points), times max |f| (bounded by 2 for testFunc on the test domains).
  */
 double roundOffScale(const SparseGrid& sg, const DataVector& point) {
-  const SGGenInstr& genInstr = sg.getGenInstr();
-  const DataVector normPoint = tools::normalizeDataVector(point, genInstr.getDomain());
+  const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
+  const DataVector normPoint = tools::normalizeDataVector(point, coreAttributes.getDomain());
   double scale = 0.0;
   for (const auto& tgData : sg.domainTensorGrids()) {
     double product = 1.0;
     for (size_t j = 0; j < sg.nDim(); j++) {
       const GPCntType nNodes = tgData.tensorGrid.getGPCntPerDim()[j];
-      const NodeFamily* nodeFamily = genInstr.getNodeFamilyForDim(j);
+      const NodeFamily* nodeFamily = coreAttributes.getNodeFamilyForDim(j);
       const DataVector nodesVec =
-          nodeFamily->genNodes(nNodes, tgData.mi[j] >= genInstr.getBoundaryLevelOffset());
+          nodeFamily->genNodes(nNodes, tgData.mi[j] >= coreAttributes.getBoundaryLevelOffset());
       const std::vector<double> nodes(nodesVec.begin(), nodesVec.end());
       std::vector<double> weights(nNodes);
       nodeFamily->getInterpolationMethod(nNodes)->basisValues(normPoint[j], nodes, weights);

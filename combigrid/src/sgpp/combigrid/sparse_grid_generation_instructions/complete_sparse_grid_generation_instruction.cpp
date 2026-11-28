@@ -1,9 +1,9 @@
-#include <memory>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -36,8 +36,9 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> CompleteSGGenInstr::genReducedMIVe
   return {miVec, coeff};
 }
 
-std::unique_ptr<SGGenInstr> CompleteSGGenInstr::clone() const {
-  return std::make_unique<CompleteSGGenInstr>(*this);
+bool CompleteSGGenInstr::operator==(const SGGenInstr& other) const {
+  return typeid(other) == typeid(*this) && SGCoreAttributes::operator==(other) &&
+         maxLvl == static_cast<const CompleteSGGenInstr&>(other).maxLvl;
 }
 
 }  // namespace combigrid

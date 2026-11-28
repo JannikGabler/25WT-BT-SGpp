@@ -8,6 +8,8 @@
 
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <utility>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -20,8 +22,9 @@ namespace combigrid {
  * computed on demand by @ref tools::computeCTCoeffs.
  *
  * @note The instruction stores a reference to @c miVec. The caller must
- * keep that vector alive for as long as this instruction (or any sparse
- * grid built from it) is in use.
+ * keep that vector alive for as long as this instruction is in use. A sparse
+ * grid built from the instruction does not depend on either of them after
+ * its construction (it copies only the @c SGCoreAttributes).
  */
 class MIVecSGGenInstr : public SGGenInstr {
  public:
@@ -43,8 +46,19 @@ class MIVecSGGenInstr : public SGGenInstr {
   /// @copydoc SGGenInstr::genReducedMIVecWithCoeffs
   std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override;
 
-  /// @copydoc SGGenInstr::clone
-  std::unique_ptr<SGGenInstr> clone() const override;
+  /**
+   * @brief Equal if @p other is a @c MIVecSGGenInstr with equal core attributes whose referenced
+   * multi-index vector has the same downwards closure (see @c SGGenInstr::operator==).
+   *
+   * The generated multi-indices depend only on that closure (it is enumerated in a canonical
+   * order), so equal instructions generate the same sparse grid: the order of the input, duplicates
+   * and dominated multi-indices do not matter.
+   *
+   * @note Cost: @c O(nMI * nDim) if both vectors are the same object or contain the same
+   * multi-indices in the same order; otherwise both downwards closures are generated (as by the
+   * generation of the grid) and compared.
+   */
+  bool operator==(const SGGenInstr& other) const override;
 
  private:
   std::pair<LvlMIVec, std::vector<CTCoeffType>> internalGenMIVecWithCoeffs(

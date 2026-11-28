@@ -31,6 +31,7 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
@@ -58,16 +59,16 @@ bool bitwiseEqual(const double a, const double b) {
 /// Expected nodes of (dimension @p dim, level @p lvl): the regular nodes (sparse grid) or the
 /// delta nodes (deltas sparse grid) of the node family, on the unit interval or
 /// mapped onto the domain with tools::mapToDomain (@p onDomain).
-DataVector expectedNodes(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl,
-                         const bool deltaNodes, const bool onDomain) {
-  const NodeFamily* const nodeFamily = genInstr.getNodeFamilyForDim(dim);
-  const Lvl2GPCntFunc lvl2GPCntFunc = genInstr.getLvl2GPCntFuncForDim(dim);
-  const LvlType offset = genInstr.getBoundaryLevelOffset();
+DataVector expectedNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
+                         const LvlType lvl, const bool deltaNodes, const bool onDomain) {
+  const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+  const LvlType offset = coreAttributes.getBoundaryLevelOffset();
   DataVector nodes = deltaNodes ? nodeFamily->genDeltaNodes(lvl, lvl2GPCntFunc, lvl == offset)
                                 : nodeFamily->genNodes(lvl2GPCntFunc(lvl) + (lvl >= offset ? 2 : 0),
                                                        lvl >= offset);
   if (onDomain) {
-    const auto [lower, upper] = genInstr.getDomainForDim(dim);
+    const auto [lower, upper] = coreAttributes.getDomainForDim(dim);
     for (double& node : nodes) node = tools::mapToDomain(node, lower, upper - lower);
   }
   return nodes;
@@ -78,7 +79,7 @@ DataVector expectedNodes(const SGGenInstr& genInstr, const size_t dim, const Lvl
 template <typename Grid>
 void checkNodeTable(const Grid& grid, const NodeTable& table, const bool deltaNodes,
                     const bool onDomain) {
-  const SGGenInstr& genInstr = grid.getGenInstr();
+  const SGCoreAttributes& coreAttributes = grid.getCoreAttributes();
   BOOST_REQUIRE_EQUAL(table.nDim(), grid.nDim());
 
   for (size_t dim = 0; dim < grid.nDim(); dim++) {
@@ -88,7 +89,7 @@ void checkNodeTable(const Grid& grid, const NodeTable& table, const bool deltaNo
 
     for (LvlType lvl = 0; lvl <= table.maxLvl(dim); lvl++) {
       BOOST_TEST_CONTEXT("dim " << dim << " lvl " << lvl) {
-        const DataVector expected = expectedNodes(genInstr, dim, lvl, deltaNodes, onDomain);
+        const DataVector expected = expectedNodes(coreAttributes, dim, lvl, deltaNodes, onDomain);
         BOOST_REQUIRE_EQUAL(table.nNodes(dim, lvl), expected.size());
         for (size_t i = 0; i < expected.size(); i++) {
           BOOST_CHECK(bitwiseEqual(table.nodes(dim, lvl)[i], expected[i]));

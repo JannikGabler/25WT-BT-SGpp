@@ -10,10 +10,10 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/node_table.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -73,10 +73,10 @@ void DSGGlobalInterpIndex::setRowOffsets(const DeltasSparseGrid& deltasSparseGri
 
 void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid,
                                         const size_t dim) {
-  const SGGenInstr& genInstr = deltasSparseGrid.getGenInstr();
-  const LvlType boundaryLvlOffset = genInstr.getBoundaryLevelOffset();
-  const NodeFamily* const nodeFamily = genInstr.getNodeFamilyForDim(dim);
-  const Lvl2GPCntFunc lvl2GPCntFunc = genInstr.getLvl2GPCntFuncForDim(dim);
+  const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
+  const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
+  const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
   const NodeIdxLvlMapFunc nodeIdxLvlMapFunc =
       nodeFamily->getNodeIdxMapFromDeltaTGLvlToRegularLvl(lvl2GPCntFunc);
 

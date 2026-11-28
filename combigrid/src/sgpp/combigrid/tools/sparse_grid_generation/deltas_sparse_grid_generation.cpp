@@ -4,8 +4,8 @@
 // sgpp.sparsegrids.org
 
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
@@ -25,9 +25,9 @@ namespace deltas_sparse_grid_generation {
 
 std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& deltasSparseGrid) {
   const size_t nDim = deltasSparseGrid.nDim();
-  const std::vector<NodeFamily*>& nodeFamilies = deltasSparseGrid.getGenInstr().getNodeFamilies();
-  const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs =
-      deltasSparseGrid.getGenInstr().getLvl2GPCntFuncs();
+  const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
+  const std::vector<NodeFamily*>& nodeFamilies = coreAttributes.getNodeFamilies();
+  const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs = coreAttributes.getLvl2GPCntFuncs();
 
   std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs(nDim);
 

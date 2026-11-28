@@ -139,7 +139,7 @@ bool bitwiseEqual(const std::span<const double> a, const std::span<const double>
  * weights of the quadrature rule of the dimension (bitwise).
  */
 void checkWeightsOfAllTensorGrids(const SparseGrid& sg) {
-  const SGGenInstr& genInstr = sg.getGenInstr();
+  const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
   const misc::QuadWeightTable weightTable(sg);
   const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
   misc::QuadratureScratch scratch(sg.nDim());
@@ -151,8 +151,8 @@ void checkWeightsOfAllTensorGrids(const SparseGrid& sg) {
     for (size_t dim = 0; dim < sg.nDim(); dim++) {
       const GPCntType nNodes = tg.nGPInDim(dim);
       const DataVector expected =
-          genInstr.getNodeFamilyForDim(dim)
-              ->getQuadRule(nNodes, tgData.mi[dim] >= genInstr.getBoundaryLevelOffset())
+          coreAttributes.getNodeFamilyForDim(dim)
+              ->getQuadRule(nNodes, tgData.mi[dim] >= coreAttributes.getBoundaryLevelOffset())
               ->genWeights(nNodes);
       const std::span<const double> used(scratch.rows.weightsOfDim[dim], nNodes);
 

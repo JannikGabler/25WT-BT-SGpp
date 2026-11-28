@@ -10,10 +10,10 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/deltas_sparse_grid_global_interpolation_tools.hpp>
 #include <span>
@@ -37,7 +37,7 @@ double interpolate(const SourceFunc& sourceFunc, const base::DataVector& point,
     const std::shared_ptr<const DSGGlobalInterpIndex> indexPtr =
         getIndex(deltasSparseGrid, options.useCrossCallOperatorDataCache);
     const DSGGlobalInterpIndex& index = *indexPtr;
-    const HyperCubeArea& domain = deltasSparseGrid.getGenInstr().getDomain();
+    const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
     result = evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
                                  sourceFunc, runInParallel(index));
   }
@@ -60,7 +60,7 @@ void interpolate(const VectorSourceFunc& sourceFunc, const base::DataVector& poi
     const std::shared_ptr<const DSGGlobalInterpIndex> indexPtr =
         getIndex(deltasSparseGrid, options.useCrossCallOperatorDataCache);
     const DSGGlobalInterpIndex& index = *indexPtr;
-    const HyperCubeArea& domain = deltasSparseGrid.getGenInstr().getDomain();
+    const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
     evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
                         sourceFunc, runInParallel(index), result);
   }

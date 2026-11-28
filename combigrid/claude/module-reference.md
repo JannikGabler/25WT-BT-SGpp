@@ -34,7 +34,9 @@ grids/
                          cache (public clear / entries / bytes); proxy iterator (not SWIG-wrapped)
   cross_call_operator_data_info  CrossCallOperatorDataInfo {operatorName, description, key, bytes}:
                          read-only description of one cache entry (WP-73)
-  sparse_grid            CT sparse grid (+ optional shared SGGenInstr)
+  sparse_grid            CT sparse grid
+  sparse_grid_core_attributes  SGCoreAttributes: domain, node families, Lvl2GPCntFuncs, boundary
+                         level offset (base class of SGGenInstr; copy stored in SparseGridBase, WP-89)
   deltas_sparse_grid     delta representation for the DSG quadrature, global and linear interpolation
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
@@ -160,7 +162,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 ## Key classes / entry points
 
 - `SparseGrid` ([grids/sparse_grid.hpp](../src/sgpp/combigrid/grids/sparse_grid.hpp)): top-level
-  container, constructible from an `SGGenInstr` (copied). Storage in `SparseGridBase` (WP-18):
+  container, constructible from an `SGGenInstr` (only used during the construction). Storage in
+  `SparseGridBase` (WP-18): `getCoreAttributes()` (WP-89: copy of the instruction's
+  `SGCoreAttributes`, not the instruction; the grid does not depend on the instruction or the
+  `LvlMIVec` of an `MIVecSGGenInstr` afterwards; `nDim_` is kept beside it for the inline `nDim()`),
   `getLevels()` (the `LvlMIVec` of the reduced MI set, taken over from the generation),
   `getCoefficients()`, `getDomainNodeTable()` / `getUnitNodeTable()` (`NodeTable`: per (dim, level) one
   node list on the domain / on [0,1], same levels and counts, `nodes(dim, lvl)` /
@@ -251,14 +256,31 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - `TensorGridCTData`
   ([miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp](../src/sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp)):
   `{LvlMI mi, CTCoeffType coefficient, TensorGrid tensorGrid}`.
+- `SGCoreAttributes`
+  ([grids/sparse_grid_core_attributes.hpp](../src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp),
+  WP-89): domain, per-dim `NodeFamily*`, per-dim `Lvl2GPCntFunc`, boundary level offset with their
+  getters / setters, `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
+  `areNodesOfAllDimsNested`, `operator==` (node families by singleton identity, domains with `==`);
+  copyable, virtual destructor. Base class of `SGGenInstr`; the grids
+  store a copy (`getCoreAttributes()`); the node-table generation and the operator kernels take it.
 - `SGGenInstr`
   ([sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp](../src/sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp)):
-  abstract generator holding domain, per-dim `NodeFamily*`, per-dim `Lvl2GPCntFunc`, boundary level
-  offset; subclasses implement `genFullMIVec()` / `genReducedMIVec()` (+ `…WithCoeffs()`) / `clone()`.
+  abstract generator = `SGCoreAttributes` + the MI recipe; subclasses implement `genFullMIVec()` /
+  `genReducedMIVec()` (+ `…WithCoeffs()`) and the **pure virtual** `operator==(const SGGenInstr&)`
+  (an instruction class without it stays abstract; implementations check the exact dynamic type with
+  `typeid`, call `SGCoreAttributes::operator==` and compare their own members: `CompleteSGGenInstr` the
+  max. level, `MIVecSGGenInstr` the downwards closure of the referenced `LvlMIVec`: equal ⇔ same grid,
+  independent of order / duplicates / dominated MIs; fast path O(n·d) for the same object or the same
+  sequence (`MIVec::operator==`, sequence equality, caches ignored), otherwise both closures, which are
+  in canonical colex order, are generated and compared with it). It hides
+  `SGCoreAttributes::operator==`; mixed `attributes == instr` compares the attributes. No `clone()` (removed in WP-89: grids no longer copy
+  the instruction). A grid rebuilt from stored attributes: assign them to the base-class part of a
+  new instruction (`static_cast<SGCoreAttributes&>(instr) = grid.getCoreAttributes()`).
   - `CompleteSGGenInstr(maxLvl, nDim)`: `|ℓ|₁ ≤ maxLvl`; closed-form coefficient `(−1)^q · C(d−1, q)`
     with `q = maxLvl − |ℓ|₁`, so zero-coefficient MIs are never materialized.
   - `MIVecSGGenInstr(const LvlMIVec&)`: external MI set (entry point for adaptive schemes). Stores a
-    **reference** to the input (caller keeps it alive). On construction: (1) downwards closure by
+    **reference** to the input (caller keeps it alive while the instruction is used; grids built
+    from it do not reference it). On construction: (1) downwards closure by
     recursive enumeration over the dimensions (colexicographic order; since WP-03), (2)
     `tools::computeCTCoeffs()` (dimension-separated O(|I|·d)), (3) drops zero-coefficient MIs.
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
@@ -444,8 +466,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   enters (1) in the domain node table (since WP-18 `getDomainNodeTable()` holds `tools::mapToDomain(u,
   a_k, b_k−a_k)` = `std::fma` of the unit nodes of `getUnitNodeTable()`, bitwise the evaluated
   points; weights, basis values and interpolation cells are computed from the unit table) and (2) as the
-  factor |Ω| of quadrature results. `SourceFunc` + `SGGenInstr::setDomain()` handle it.
-- **Node generation**: `NodeFamily` receives the number of *inner* nodes; `SGGenInstr` appends
+  factor |Ω| of quadrature results. `SourceFunc` + `SGCoreAttributes::setDomain()` handle it.
+- **Node generation**: `NodeFamily` receives the number of *inner* nodes; the node-table generation
+  (from the `SGCoreAttributes`) appends
   boundary nodes per `boundaryLevelOffset`. Level → count (`Lvl2GPCntFunc`) and node positions are
   independent abstractions.
 - **On-demand assembly**: tensor grids store only 1D node lists (O(d·n) instead of O(n^d); since

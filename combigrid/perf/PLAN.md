@@ -3290,8 +3290,16 @@ shifts slowly with the total).
 `functions/node_generation_functions/**` → `node_families/**`); the unused name-hash ids are removed, so a
 family's identity is its singleton pointer (stable within a process). A persistent resume (C2 / WP-72,
 D4) that serializes the setup needs a stable family name → a `name()` / enum would be cleaner than the
-removed hashes (decide with D4). `NodeFamily` is copyable now that `const id_` is gone (the owner's
-snapshot branch deleted its copy operations; → hygiene backlog N).
+removed hashes (decide with D4). `NodeFamily` is copyable now that `const id_` is gone (→ hygiene
+backlog N).
+
+**From WP-89** (accepted 2026-11-28): grids store only `SGCoreAttributes` (`getCoreAttributes()`) and do
+not depend on the instruction or its `LvlMIVec` after construction → a driver may grow / mutate its
+`LvlMIVec` between steps without invalidating earlier grids, and can rebuild an instruction from a grid
+via `static_cast<SGCoreAttributes&>(instr) = grid.getCoreAttributes()` (tested). `MIVecSGGenInstr` still
+references the vector (WP-65's owning instruction stays relevant). Instructions compare with `==`
+(`MIVecSGGenInstr`: downwards closures, may generate two closures — not O(1) per step). Grids still
+regenerate everything per step (WP-63 … 72 scope).
 
 **Status** (all): needs decision · unranked.
 
@@ -4094,6 +4102,45 @@ snapshot branch deleted its copy operations; → hygiene backlog N).
   Q1–Q4 in `results/WP-88/inventory.md` (CC class `SecondTypeChebyshevNodes` without alias; class names
   `SGGenInstr` etc. kept; `SGGenInstr::clone()` kept). Bitwise unchanged, suite 1.000x, memory 1.004;
   by-product interp/sg equi d3 1.116x, cheb1 d3 1.030x. New test `node_family_singletons_test.cpp`.
+- **Status**: accepted (2026-11-28, 4e1aecfcd).
+
+## WP-89 — Sparse grids store only the grid-defining attributes, not the generation instruction (owner 2026-11-28; refactoring / API)
+- **Source**: owner 2026-11-28 (second preparation step for the dimension-adaptive refinement).
+  **Placement**: owner — next WP (before WP-74).
+- **Scope** (owner): sparse grids currently hold a copy of the `SGGenInstr` that created them. Move the
+  grid-defining attributes (e.g. node families, domain, level-to-grid-point-count function, boundary
+  level offset — the session inventories them) into a **new class** from which `SGGenInstr` inherits;
+  the sparse grids (`SparseGridBase` / `SparseGrid` / `DeltasSparseGrid`, and any other holder) store only
+  that part. `SGGenInstr::clone()` (owner wrote "copy()"; the session identifies the method) becomes
+  obsolete → remove it with every mention (overrides, callers, tests, SWIG, docs, CLAUDE.md §6 gotcha
+  "`clone()` copies the reference"). The session **proposes the class name** (and file / getter names)
+  and asks the owner in-session before applying it.
+- **Agreed interface changes** (owner 2026-11-28): the new base class, `SGGenInstr` deriving from it,
+  sparse grids exposing that part instead of the instruction (getter return type / name), removal of
+  `clone()`. Anything else observable → ask in-session or BLOCKED.
+- **Check / settle**: lifetime of `MIVecSGGenInstr`'s `LvlMIVec` reference (a grid that no longer stores
+  the instruction should not depend on it any more → update CLAUDE.md §6, python-bindings.md, Python
+  keep-alive); `SparseGrid::operator==`, cross-call operator data keys and `grid_storage_pinning` if they
+  read the stored instruction; SWIG (`combigrid.i`: new class wrapped, `%extend` forwarders if methods move
+  into an unwrapped base); protected benchmarks that use `clone()` / the grid's instruction → patch
+  `results/WP-89/protected.patch`, applied by the owner in-session (as WP-88).
+- **Expected gain**: none (refactoring); results bitwise unchanged; memory ≈ 1.000 (possibly a little less
+  per grid).
+- **Benchmarks** (owner 2026-11-28: small refactoring, no extensive benchmarking): tests (debug + normal,
+  Python), refcheck, `perf_reference` before / after diff (bitwise), one reduced `ab e2e` sanity run on
+  a small filter (one case per operator × SG / DSG, generation included); micro only if a hot path changes.
+- **Interactions**: WP-63 … 72 (WP-65 adds an owning generation instruction for the adaptive driver; plan
+  §3 of `results/WP-62/plan.md`), WP-73 (cross-call data keys), WP-80 (grid evaluation reads the grid's
+  domain / node families).
+- **Result** (summary `summaries/WP-89-grid-defining-attributes.md`): new public `SGCoreAttributes`
+  (`grids/sparse_grid_core_attributes.{hpp,cpp}`; owner's name) = domain, node families, count functions,
+  boundary offset + their getters / setters / helpers; `SGGenInstr : SGCoreAttributes` keeps the `gen*`
+  virtuals; grids store `const SGCoreAttributes` (`getCoreAttributes()`; Python returns a copy);
+  `clone()` + `getGenInstr()` removed; grids no longer depend on the instruction or its `LvlMIVec`.
+  In-session additions (owner): `SGCoreAttributes::operator==`, pure-virtual `SGGenInstr::operator==`
+  (`typeid` + attributes + `maxLvl` / downwards closure), public `MIVec::operator==` (sequence), all in
+  Python. Bitwise unchanged (146 cases, 1 / 16 t), reduced e2e 1.002x (noise), memory 1.000 (0 flags),
+  refcheck = known WARN; no protected patch.
 - **Status**: accepted (2026-11-28, commit pending).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
@@ -4175,8 +4222,14 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   one header: kept by the owner.)
 - **N. From WP-88**: the `node_families/getter/*.{hpp,cpp}` files lack the banner (pre-existing, = A1 / B2
   "node getters"; only the two rewritten barycentric getters got it); `NodeFamily` keeps `TODO: Document`
-  blocks; `NodeFamily` is copyable since `const id_` is gone (delete its copy operations, as the owner's
-  snapshot branch does); stale git-ignored `*.os` / `*.lint` of the snapshot branch under `node_families/`.
+  blocks; `NodeFamily` is copyable since `const id_` is gone (delete its copy operations?); stale
+  git-ignored `*.os` / `*.lint` under `node_families/`.
+- **O. From WP-89**: `SGCoreAttributes::resize()` is unused, leaves null node families / count functions
+  and can desynchronize `MIVecSGGenInstr::nDim()` from its `LvlMIVec` → remove?; `setLvl2GPCntFuncForDim`
+  uses `.at`, the other per-dim setters do not (make consistent); `SparseGridBase::nDim_` duplicates
+  `coreAttributes_.nDim()` (kept for the inline `noexcept` getter); the three generation-instruction
+  headers lack the banner, use `#ifndef` guards and keep `TODO: Document` on the `gen*` methods (= A1 / G);
+  commented-out `fast_quadrature.cpp` has no trailing newline (→ D2).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
   `liblmdb-dev`).

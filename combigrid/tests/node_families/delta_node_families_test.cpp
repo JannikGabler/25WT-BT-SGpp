@@ -7,8 +7,8 @@
  * @file delta_node_families_test.cpp
  * @brief Boost.Test cases for the delta-node functionality of the node families:
  * @c tools::getDeltaNodeCnt, @c NodeFamily::genDeltaNodes* (the nodes a level adds to the
- * previous level), @c NodeFamily::isNested (and @c SGGenInstr::areNodesOfAllDimsNested) and the
- * node index maps @c getNodeIdxMapBetweenLvls / @c getNodeIdxMapFromDeltaTGLvlToRegularLvl.
+ * previous level), @c NodeFamily::isNested (and @c SGCoreAttributes::areNodesOfAllDimsNested) and
+ * the node index maps @c getNodeIdxMapBetweenLvls / @c getNodeIdxMapFromDeltaTGLvlToRegularLvl.
  *
  * Expected delta nodes are computed only from @c NodeFamily::genNodesWithoutBoundary as the set
  * difference of two consecutive levels, independently of the delta node generation code.

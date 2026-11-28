@@ -55,7 +55,7 @@ namespace combigrid {
  * between the grid points of a tensor grid.
  *
  * @param sourceFunc Source function to integrate.
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @return Approximated integral.
  * @throws base::not_implemented_exception if a node family defines no quadrature rule, as @c
  * quadrature.
@@ -71,7 +71,7 @@ double textbookQuadrature(const SourceFunc& sourceFunc, const SparseGrid& sparse
  * the vector-valued variant run this computation.
  *
  * @param sourceFunc Vector-valued source function.
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  */
 base::DataVector textbookQuadrature(const VectorSourceFunc& sourceFunc,
                                     const SparseGrid& sparseGrid);

@@ -15,14 +15,15 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_global_interpolation.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <span>
 #include <stdexcept>
 #include <vector>
+#include "sgpp/combigrid/type_defs.hpp"
 
 namespace sgpp {
 namespace combigrid {
@@ -109,8 +110,8 @@ base::DataVector combineTensorGrids(const VectorSourceFunc& sourceFunc,
     throw std::invalid_argument("The size of the point is not the dimensionality of the grid");
   }
 
-  const base::DataVector unitPoint =
-      tools::normalizeDataVector(point, sparseGrid.getGenInstr().getDomain());
+  const HyperCubeArea& domain = sparseGrid.getCoreAttributes().getDomain();
+  const base::DataVector unitPoint = tools::normalizeDataVector(point, domain);
 
   base::DataVector result(sourceFunc.nOutputs());
 

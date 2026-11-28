@@ -9,8 +9,8 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/grids/node_table.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/node_table_generation.hpp>
@@ -67,16 +67,16 @@ std::vector<std::pair<size_t, LvlType>> layOutRows(const std::vector<size_t>& sa
 }
 
 /// Writes the unit nodes of (dimension @p dim, level @p lvl) to @p out.
-void genRow(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl, const bool deltaNodes,
-            base::DataVector& out) {
-  const NodeFamily* const nodeFamily = genInstr.getNodeFamilyForDim(dim);
-  const LvlType boundaryLvlOffset = genInstr.getBoundaryLevelOffset();
-  const GPCntType nNodes = compNodeCnt(genInstr, dim, lvl, deltaNodes);
+void genRow(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
+            const bool deltaNodes, base::DataVector& out) {
+  const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
+  const GPCntType nNodes = compNodeCnt(coreAttributes, dim, lvl, deltaNodes);
   out.resize(nNodes);
 
   if (deltaNodes) {
-    nodeFamily->genDeltaNodes(lvl, genInstr.getLvl2GPCntFuncForDim(dim), std::span<double>(out),
-                              lvl == boundaryLvlOffset);
+    nodeFamily->genDeltaNodes(lvl, coreAttributes.getLvl2GPCntFuncForDim(dim),
+                              std::span<double>(out), lvl == boundaryLvlOffset);
   } else {
     nodeFamily->genNodes(nNodes, out, lvl >= boundaryLvlOffset);
   }
@@ -89,24 +89,24 @@ void genRow(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl, con
  * scheduled dynamically). Every row is allocated by the thread that generates it: a single buffer
  * of all nodes would be zero-filled serially (2D, level 20, 16 threads: 81 ms instead of 22 ms).
  */
-NodeTable genUnitNodeTable(const SGGenInstr& genInstr, const LvlMIVec& levels,
+NodeTable genUnitNodeTable(const SGCoreAttributes& coreAttributes, const LvlMIVec& levels,
                            const bool deltaNodes) {
-  assert(levels.nDim() == genInstr.nDim());
+  assert(levels.nDim() == coreAttributes.nDim());
 
   std::vector<LvlType> maxLvls = compMaxLvls(levels);
   std::vector<size_t> firstRowOfDim;
   const std::vector<std::pair<size_t, LvlType>> rows =
-      layOutRows(findDimsWithSameNodes(genInstr, false), maxLvls, firstRowOfDim);
+      layOutRows(findDimsWithSameNodes(coreAttributes, false), maxLvls, firstRowOfDim);
 
   size_t nNodes = 0;
-  for (const auto& [dim, lvl] : rows) nNodes += compNodeCnt(genInstr, dim, lvl, deltaNodes);
+  for (const auto& [dim, lvl] : rows) nNodes += compNodeCnt(coreAttributes, dim, lvl, deltaNodes);
   const bool parallel = nNodes >= constants::sparse_grid_storage::MIN_NODES_FOR_CONCURRENCY;
 
   NodeTable table(std::move(firstRowOfDim), std::move(maxLvls), rows.size());
 
 #pragma omp parallel for schedule(dynamic) if (parallel)
   for (size_t r = 0; r < rows.size(); r++) {
-    genRow(genInstr, rows[r].first, rows[r].second, deltaNodes, table.rowNodes(r));
+    genRow(coreAttributes, rows[r].first, rows[r].second, deltaNodes, table.rowNodes(r));
   }
 
   return table;
@@ -117,15 +117,15 @@ NodeTable genUnitNodeTable(const SGGenInstr& genInstr, const LvlMIVec& levels,
  * intervals share unit rows only), each one the mapped copy of the unit row of its (dimension,
  * level); in parallel as the generation of the unit table.
  */
-NodeTable mapOntoDomain(const SGGenInstr& genInstr, const NodeTable& unitNodeTable) {
+NodeTable mapOntoDomain(const SGCoreAttributes& coreAttributes, const NodeTable& unitNodeTable) {
   const size_t nDim = unitNodeTable.nDim();
-  assert(genInstr.nDim() == nDim);
+  assert(coreAttributes.nDim() == nDim);
 
   std::vector<LvlType> maxLvls(nDim);
   for (size_t dim = 0; dim < nDim; dim++) maxLvls[dim] = unitNodeTable.maxLvl(dim);
   std::vector<size_t> firstRowOfDim;
   const std::vector<std::pair<size_t, LvlType>> rows =
-      layOutRows(findDimsWithSameNodes(genInstr, true), maxLvls, firstRowOfDim);
+      layOutRows(findDimsWithSameNodes(coreAttributes, true), maxLvls, firstRowOfDim);
 
   size_t nNodes = 0;
   for (const auto& [dim, lvl] : rows) nNodes += unitNodeTable.nNodes(dim, lvl);
@@ -137,7 +137,7 @@ NodeTable mapOntoDomain(const SGGenInstr& genInstr, const NodeTable& unitNodeTab
   for (size_t r = 0; r < rows.size(); r++) {
     const auto [dim, lvl] = rows[r];
     const std::span<const double> unitNodes = unitNodeTable.nodeSpan(dim, lvl);
-    const std::pair<double, double> interval = genInstr.getDomainForDim(dim);
+    const std::pair<double, double> interval = coreAttributes.getDomainForDim(dim);
     const double width = interval.second - interval.first;
     base::DataVector& out = table.rowNodes(r);
     out.resize(unitNodes.size());
@@ -149,16 +149,19 @@ NodeTable mapOntoDomain(const SGGenInstr& genInstr, const NodeTable& unitNodeTab
   return table;
 }
 
-std::vector<size_t> findDimsWithSameNodes(const SGGenInstr& genInstr, const bool sameDomain) {
-  const size_t nDim = genInstr.nDim();
+std::vector<size_t> findDimsWithSameNodes(const SGCoreAttributes& coreAttributes,
+                                          const bool sameDomain) {
+  const size_t nDim = coreAttributes.nDim();
   std::vector<size_t> result(nDim);
 
   for (size_t dim = 0; dim < nDim; dim++) {
     result[dim] = dim;
     for (size_t other = 0; other < dim; other++) {
-      if (genInstr.getNodeFamilyForDim(other) == genInstr.getNodeFamilyForDim(dim) &&
-          genInstr.getLvl2GPCntFuncForDim(other) == genInstr.getLvl2GPCntFuncForDim(dim) &&
-          (!sameDomain || genInstr.getDomainForDim(other) == genInstr.getDomainForDim(dim))) {
+      if (coreAttributes.getNodeFamilyForDim(other) == coreAttributes.getNodeFamilyForDim(dim) &&
+          coreAttributes.getLvl2GPCntFuncForDim(other) ==
+              coreAttributes.getLvl2GPCntFuncForDim(dim) &&
+          (!sameDomain ||
+           coreAttributes.getDomainForDim(other) == coreAttributes.getDomainForDim(dim))) {
         result[dim] = other;
         break;
       }
@@ -168,10 +171,10 @@ std::vector<size_t> findDimsWithSameNodes(const SGGenInstr& genInstr, const bool
   return result;
 }
 
-GPCntType compNodeCnt(const SGGenInstr& genInstr, const size_t dim, const LvlType lvl,
+GPCntType compNodeCnt(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
                       const bool deltaNodes) {
-  const Lvl2GPCntFunc lvl2GPCntFunc = genInstr.getLvl2GPCntFuncForDim(dim);
-  const LvlType boundaryLvlOffset = genInstr.getBoundaryLevelOffset();
+  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+  const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
 
   if (deltaNodes) {
     return getDeltaNodeCnt(lvl, lvl2GPCntFunc, lvl == boundaryLvlOffset);

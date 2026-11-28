@@ -8,9 +8,9 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
-#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
@@ -36,7 +36,7 @@ double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& p
 
   // The cell is computed in normalized coordinates, with the nodes on the unit interval
   const base::DataVector normPoint =
-      normalizeDataVector(point, sparseGrid.getGenInstr().getDomain());
+      normalizeDataVector(point, sparseGrid.getCoreAttributes().getDomain());
 
   // One value per tensor grid, stored at its index
   const std::vector<double> tgValues = estimateTensorGrids(sourceFunc, normPoint, sparseGrid);
@@ -57,7 +57,7 @@ void interpolateLinear(const VectorSourceFunc& sourceFunc, const base::DataVecto
   }
 
   const base::DataVector normPoint =
-      normalizeDataVector(point, sparseGrid.getGenInstr().getDomain());
+      normalizeDataVector(point, sparseGrid.getCoreAttributes().getDomain());
 
   // m values per tensor grid, stored at its index
   const FlatNestedVec<double, 2> tgValues = estimateTensorGrids(sourceFunc, normPoint, sparseGrid);

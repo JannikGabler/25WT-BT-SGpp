@@ -516,6 +516,19 @@ class MIVec {
 
   /// @brief Swaps the contents of @p a and @p b (see @ref swap(MIVec&)).
   friend void swap(MIVec& a, MIVec& b) noexcept { a.swap(b); }
+
+  /**
+   * @brief Sequence equality: the same dimensionality, the same number of multi-indices and the
+   * same multi-indices in the same order (like @c std::vector; the cached values are ignored).
+   *
+   * Unlike the comparisons of @c MI, different dimensionalities compare unequal instead of
+   * throwing. Set semantics (order, duplicates) are not considered; compare
+   * @ref downwardsClosure results for "the same downwards closure" (they are in a canonical order).
+   * @c operator!= is its C++20 rewrite.
+   */
+  friend bool operator==(const MIVec& a, const MIVec& b) noexcept {
+    return a.nDim_ == b.nDim_ && a.nMI_ == b.nMI_ && a.data_ == b.data_;
+  }
 #endif
 
   /**************

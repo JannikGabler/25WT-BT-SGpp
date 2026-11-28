@@ -62,7 +62,7 @@ namespace combigrid {
  * @param sourceFunc Source function to interpolate.
  * @param point      Evaluation point (domain coordinates); @c size() must equal
  *                   @c sparseGrid.nDim().
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @return Interpolated value.
  * @throws std::invalid_argument if the size of @p point is not the dimensionality of the grid.
  */
@@ -80,7 +80,7 @@ double textbookInterpolateLinear(const SourceFunc& sourceFunc, const base::DataV
  *
  * @param sourceFunc Vector-valued source function.
  * @param point      Evaluation point; @c size() must equal @c sparseGrid.nDim().
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @return Interpolated values.
  * @throws std::invalid_argument if the size of @p point is not the dimensionality of the grid.
  */

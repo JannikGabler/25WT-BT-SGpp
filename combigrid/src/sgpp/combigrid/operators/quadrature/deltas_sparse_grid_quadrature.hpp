@@ -39,7 +39,7 @@ namespace combigrid {
  * builds them. The results do not depend on the option.
  *
  * @param sourceFunc       Black-box source function to integrate.
- * @param deltasSparseGrid Deltas sparse grid with attached generation instruction.
+ * @param deltasSparseGrid Deltas sparse grid.
  * @param options          Options (see @c DeltasSparseGridQuadratureOptions).
  * @return Approximated integral.
  */
@@ -57,7 +57,7 @@ double quadrature(
  *
  * @param sourceFunc       Vector-valued source function to integrate (m = @c
  *                         sourceFunc.nOutputs()).
- * @param deltasSparseGrid Deltas sparse grid with attached generation instruction.
+ * @param deltasSparseGrid Deltas sparse grid.
  * @param result           Output: the m approximated integrals.
  * @param options          Options (see @c DeltasSparseGridQuadratureOptions).
  * @throws std::invalid_argument if the size of @p result is not m.
@@ -73,7 +73,7 @@ void quadrature(
  * returns the m approximated integrals.
  *
  * @param sourceFunc       Vector-valued source function to integrate.
- * @param deltasSparseGrid Deltas sparse grid with attached generation instruction.
+ * @param deltasSparseGrid Deltas sparse grid.
  * @param options          Options (see @c DeltasSparseGridQuadratureOptions).
  * @return The m approximated integrals.
  */

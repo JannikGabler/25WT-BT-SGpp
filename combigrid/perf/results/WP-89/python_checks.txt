@@ -1,0 +1,37 @@
+ok   default nDim / offset
+ok   default domain
+ok   default equidistant
+ok   equidistant + doubling nested
+ok   volume after setDomain
+ok   unique node families
+ok   CompleteSGGenInstr is an SGCoreAttributes
+ok   SGCoreAttributes(genInstr)
+ok   copy independent of instruction
+ok   SGGenInstr has no clone
+ok   SparseGrid has no getGenInstr
+ok   SparseGrid.getCoreAttributes
+ok   SparseGrid: setters on the copy do not change the grid
+ok   SparseGrid keeps no _genInstr
+ok   SparseGrid: later instruction changes ignored
+ok   DeltasSparseGrid has no getGenInstr
+ok   DeltasSparseGrid.getCoreAttributes
+ok   DeltasSparseGrid: setters on the copy do not change the grid
+ok   DeltasSparseGrid keeps no _genInstr
+ok   DeltasSparseGrid: later instruction changes ignored
+ok   SparseGrid outlives instruction and LvlMIVec
+ok   SparseGrid keeps the domain
+ok   DeltasSparseGrid outlives instruction and LvlMIVec
+ok   DeltasSparseGrid keeps the domain
+ok   SGCoreAttributes ==
+ok   SGCoreAttributes != after a change
+ok   CC and Cheb2 singletons compare equal
+ok   CompleteSGGenInstr ==
+ok   CompleteSGGenInstr maxLvl differs
+ok   LvlMIVec sequence equality
+ok   MIVecSGGenInstr equal content
+ok   MIVecSGGenInstr same closure (order, dominated MI)
+ok   MIVecSGGenInstr other closure
+ok   different instruction classes unequal
+ok   grid attributes == instruction attributes
+ok   mixed attributes / instruction compares the attributes (as in C++)
+FAILURES: 0

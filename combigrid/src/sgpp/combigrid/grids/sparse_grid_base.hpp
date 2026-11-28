@@ -13,6 +13,7 @@
 #include <ranges>
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/node_table.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/cross_call_operator_data_cache/cross_call_operator_data_cache.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_ct_data_iterator.hpp>
@@ -27,6 +28,12 @@ namespace combigrid {
 /**
  * @brief Storage of the tensor grids of a combination-technique sparse grid (base class of
  * @c SparseGrid and @c DeltasSparseGrid).
+ *
+ * Besides the tensor grids, the grid stores a copy of the core attributes of the generation
+ * instruction it was built from (@ref getCoreAttributes: domain, node families,
+ * level-to-grid-point-count functions, boundary level offset), not the instruction itself: after
+ * its construction the grid does not depend on the instruction (nor, for an @c MIVecSGGenInstr,
+ * on its @c LvlMIVec).
  *
  * The tensor grids are stored as a struct of arrays:
  * - the level multi-indices of all tensor grids, contiguously (@ref getLevels, an @c LvlMIVec
@@ -60,6 +67,13 @@ class SparseGridBase {
 
   /// @brief Returns the spatial dimensionality.
   size_t nDim() const noexcept { return nDim_; }
+
+  /**
+   * @brief Returns the grid-defining core attributes (domain, node families,
+   * level-to-grid-point-count functions, boundary level offset): a copy of those of the
+   * generation instruction the grid was built from.
+   */
+  const SGCoreAttributes& getCoreAttributes() const noexcept { return coreAttributes_; }
 
   /// @brief Returns the number of tensor grids.
   size_t nTG() const noexcept { return coefficients_.size(); }
@@ -204,10 +218,11 @@ class SparseGridBase {
   /// @{
 
   /**
-   * @brief Constructs an empty sparse grid with the given number of dimensions.
-   * @param nDim Number of spatial dimensions.
+   * @brief Constructs an empty sparse grid with the given core attributes (copied; their
+   * dimensionality is that of the grid).
+   * @param coreAttributes Grid-defining attributes, e.g. those of a generation instruction.
    */
-  explicit SparseGridBase(size_t nDim);
+  explicit SparseGridBase(const SGCoreAttributes& coreAttributes);
 
   /// @}
 
@@ -242,6 +257,7 @@ class SparseGridBase {
   void computeMetaValues();
 
   const size_t nDim_;                      ///< Spatial dimensionality (fixed at construction).
+  const SGCoreAttributes coreAttributes_;  ///< See @ref getCoreAttributes.
   LvlMIVec levels_;                        ///< Level multi-indices of the tensor grids.
   std::vector<CTCoeffType> coefficients_;  ///< Combination coefficients of the tensor grids.
   NodeTable domainNodeTable_;              ///< Node lists per (dimension, level), on the domain.

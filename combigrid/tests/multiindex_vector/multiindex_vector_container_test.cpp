@@ -538,3 +538,31 @@ BOOST_AUTO_TEST_CASE(lookup_accepts_views_and_proxies) {
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(MIVec_equality)
+
+// Sequence equality: dimensionality, number and order of the multi-indices; caches are ignored.
+BOOST_AUTO_TEST_CASE(sequence_equality) {
+  const LvlMIVec vec{{2, 0}, {1, 1}};
+  BOOST_TEST((vec == LvlMIVec{{2, 0}, {1, 1}}));
+  BOOST_TEST(!(vec != LvlMIVec{{2, 0}, {1, 1}}));
+  BOOST_TEST((vec != LvlMIVec{{1, 1}, {2, 0}}));          // other order
+  BOOST_TEST((vec != LvlMIVec{{2, 0}, {1, 1}, {1, 1}}));  // duplicate
+  BOOST_TEST((vec != LvlMIVec{{2, 0}, {1, 2}}));          // other entry
+  BOOST_TEST((vec != LvlMIVec{{2, 0, 0}, {1, 1, 0}}));    // other dimensionality: no throw
+  BOOST_TEST((LvlMIVec(2, 0) == LvlMIVec(2, 0)));
+  BOOST_TEST((LvlMIVec(2, 0) != LvlMIVec(3, 0)));
+  BOOST_TEST((LvlMIVec(0, 3) == LvlMIVec(0, 3)));
+  BOOST_TEST((LvlMIVec(0, 3) != LvlMIVec(0, 2)));
+
+  // Filled caches do not matter
+  const LvlMIVec cached{{2, 0}, {1, 1}};
+  cached.componentWiseMax();
+  cached.paretoMaxima();
+  BOOST_TEST((cached == vec));
+
+  // Downwards closures are in a canonical order: equal sets give equal closures
+  BOOST_TEST((LvlMIVec{{1, 1}, {2, 0}}.downwardsClosure() == vec.downwardsClosure()));
+}
+
+BOOST_AUTO_TEST_SUITE_END()

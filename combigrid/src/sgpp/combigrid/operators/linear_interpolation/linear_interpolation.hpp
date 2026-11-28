@@ -35,8 +35,7 @@ namespace combigrid {
  *
  * @param sourceFunc Black-box source function to interpolate.
  * @param point      Evaluation point; must have @c size() == sparseGrid.nDim().
- * @param sparseGrid Sparse grid to interpolate on. Must have an attached
- *                   generation instruction.
+ * @param sparseGrid Sparse grid to interpolate on.
  * @return Interpolated value.
  */
 double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& point,
@@ -52,7 +51,7 @@ double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& p
  *
  * @param sourceFunc Vector-valued source function (m = @c sourceFunc.nOutputs()).
  * @param point      Evaluation point; must have @c size() == sparseGrid.nDim().
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @param result     Output: the m interpolated values.
  * @throws std::invalid_argument if the size of @p result is not m.
  */
@@ -65,7 +64,7 @@ void interpolateLinear(const VectorSourceFunc& sourceFunc, const base::DataVecto
  *
  * @param sourceFunc Vector-valued source function.
  * @param point      Evaluation point; must have @c size() == sparseGrid.nDim().
- * @param sparseGrid Sparse grid with attached generation instruction.
+ * @param sparseGrid Sparse grid.
  * @return The m interpolated values.
  */
 base::DataVector interpolateLinear(const VectorSourceFunc& sourceFunc,
