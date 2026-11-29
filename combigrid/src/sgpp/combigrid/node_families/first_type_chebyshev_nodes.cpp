@@ -1,3 +1,9 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
+#include <cassert>
 #include <cmath>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
@@ -6,8 +12,9 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_first_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
+#include <stdexcept>
 
 namespace sgpp {
 namespace combigrid {
@@ -18,31 +25,30 @@ namespace node_families {
 Node generation
 **************/
 
-void FirstTypeChebyshevNodes::genNodesWithoutBoundary(const GPCntType nNodes, base::DataVector& out,
-                                                      size_t startIdx) const {
-  assert(out.size() >= startIdx + nNodes);
+void FirstTypeChebyshevNodes::genNodesWithoutBoundary(const GPCntType nNodes,
+                                                      const std::span<double> out) const {
+  assert(out.size() == nNodes);
 
   const double f1 = M_PI / (2 * static_cast<double>(nNodes));
 
-  for (GPCntType i = 0; i < nNodes; i++) {
+  for (size_t i = 0; i < nNodes; i++) {  // 64-bit indices: no zero extension per store
     const double f2 = 2 * static_cast<double>(nNodes - 1 - i) + 1;  // Reverse order
     const double nonTransformedNode = std::cos(f1 * f2);
-    out[startIdx++] = nonTransformedNode / 2 + 0.5;
+    out[i] = nonTransformedNode / 2 + 0.5;
   }
 }
 
-void FirstTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const LvlType lvl,
-                                                           const Lvl2GPCntFunc lvl2GPCntFunc,
+void FirstTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
+                                                           const GPCntType nInnerNodesOfCoarserSet,
                                                            const std::span<double> out) const {
-  assert(out.size() == tools::getDeltaNodeCnt(lvl, lvl2GPCntFunc, false));
-
-  if (isNested(lvl2GPCntFunc)) {
-    throw base::not_implemented_exception("Unknown level-to-grid-point-count function.");
-  } else {
+  if (nInnerNodesOfCoarserSet == 0) {
+    genNodesWithoutBoundary(nInnerNodes, out);
+  } else if (nInnerNodesOfCoarserSet != nInnerNodes) {
     throw std::invalid_argument(
-        "Chebyshev nodes of the first type are not nested w.r.t. the provided "
-        "level-to-grid-point-count function.");
+        "FirstTypeChebyshevNodes::genDeltaNodesWithoutBoundary: only the trivially nested pairs "
+        "of node sets are supported.");
   }
+  assert(out.size() == nInnerNodes - nInnerNodesOfCoarserSet);
 }
 
 /******

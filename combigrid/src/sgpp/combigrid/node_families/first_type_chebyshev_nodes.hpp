@@ -1,3 +1,8 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file first_type_chebyshev_nodes.hpp
  * @brief Chebyshev nodes of the first kind (Gauss-Chebyshev nodes).
@@ -5,6 +10,7 @@
 #pragma once
 
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
@@ -21,15 +27,23 @@ namespace node_families {
  */
 class FirstTypeChebyshevNodes : public NodeFamily {
  public:
+  // The overloads of the base class (DataVector / out-of-place variants)
+  using NodeFamily::genDeltaNodesWithoutBoundary;
+  using NodeFamily::genNodesWithoutBoundary;
+
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamily::genNodesWithoutBoundary
-  void genNodesWithoutBoundary(GPCntType nNodes, base::DataVector& out,
-                               size_t startIdx = 0) const override;
+  /// @copydoc NodeFamily::genNodesWithoutBoundary(GPCntType, std::span<double>) const
+  void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
 
-  /// @copydoc NodeFamily::genDeltaNodesWithoutBoundary
-  void genDeltaNodesWithoutBoundary(LvlType lvl, Lvl2GPCntFunc lvl2GPCntFunc,
+  /**
+   * @brief Delta nodes (@ref NodeFamily::genDeltaNodesWithoutBoundary) of the trivially nested
+   * pairs only: all nodes for an empty coarser set (m = 0), none for m = n.
+   * @throws std::invalid_argument for every other pair (the nested pairs n = (2k + 1) m, e.g.
+   * a tripling growth, are not supported).
+   */
+  void genDeltaNodesWithoutBoundary(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
                                     std::span<double> out) const override;
 
   /******

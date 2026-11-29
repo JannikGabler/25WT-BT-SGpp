@@ -74,8 +74,9 @@ void genRow(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlT
   const GPCntType nNodes = compNodeCnt(coreAttributes, dim, lvl, deltaNodes);
   out.resize(nNodes);
 
-  if (deltaNodes) {
-    nodeFamily->genDeltaNodes(lvl, coreAttributes.getLvl2GPCntFuncForDim(dim),
+  if (deltaNodes) {  // The nodes level lvl adds to level lvl - 1 (all nodes at level 0)
+    const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+    nodeFamily->genDeltaNodes(lvl2GPCntFunc(lvl), lvl > 0 ? lvl2GPCntFunc(lvl - 1) : 0,
                               std::span<double>(out), lvl == boundaryLvlOffset);
   } else {
     nodeFamily->genNodes(nNodes, out, lvl >= boundaryLvlOffset);
@@ -100,7 +101,7 @@ NodeTable genUnitNodeTable(const SGCoreAttributes& coreAttributes, const LvlMIVe
 
   size_t nNodes = 0;
   for (const auto& [dim, lvl] : rows) nNodes += compNodeCnt(coreAttributes, dim, lvl, deltaNodes);
-  const bool parallel = nNodes >= constants::sparse_grid_storage::MIN_NODES_FOR_CONCURRENCY;
+  const bool parallel = nNodes >= constants::node_storage::MIN_NODES_FOR_CONCURRENCY;
 
   NodeTable table(std::move(firstRowOfDim), std::move(maxLvls), rows.size());
 
@@ -129,7 +130,7 @@ NodeTable mapOntoDomain(const SGCoreAttributes& coreAttributes, const NodeTable&
 
   size_t nNodes = 0;
   for (const auto& [dim, lvl] : rows) nNodes += unitNodeTable.nNodes(dim, lvl);
-  const bool parallel = nNodes >= constants::sparse_grid_storage::MIN_NODES_FOR_CONCURRENCY;
+  const bool parallel = nNodes >= constants::node_storage::MIN_NODES_FOR_CONCURRENCY;
 
   NodeTable table(std::move(firstRowOfDim), std::move(maxLvls), rows.size());
 

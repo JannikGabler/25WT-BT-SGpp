@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-90 (2026-11-28; accepted, commit pending) · Next free WP number: 96 ·
+Last processed: WP-91 (2026-11-29; accepted, commit pending) · Next free WP number: 96 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -58,9 +58,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (WP-90 plan) | ready · **owner-placed** (11-28) · prompt on hold |
-| next+1 | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58 + hygiene D2 / D5 (sg d2 L20 −32 MiB) | ready · **owner-placed** |
-| next+2 | WP-93 | `TensorGrid` on line handles (view 32 → 40 B, fallback planned); then WP-74 | ready · **owner-placed** |
+| next | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58 + hygiene D2 / D5 (sg d2 L20 −32 MiB) + `NodeFamily` `DataVector&` overloads removed (owner 11-29) | in progress · **owner-placed** |
+| next+1 | WP-93 | `TensorGrid` on line handles (view 32 → 40 B, fallback planned); then WP-74 | ready · **owner-placed** |
 | – | WP-63 … 72 | Dimension-adaptive CT implementation (A1 nestedness + std CC growth, A2 core, A3 quad driver, A4 non-nested / vector, A5 interp, A6 Python, B1 lazy, B2 buffering, C1 stored values, C2 resume) | needs decision (D1–D9) · **unranked** (owner places them) |
 | – | WP-84 | Quadrature rules for inner-only nodes: equi / CC below an offset ≥ 2 override `getQuadRule(n, includeBoundary)` (CC → Fejér-2; equi: session proposes; results at b ≥ 2 change, agreed 11-22) | ready · **unranked** (owner places it) |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point (cache warm-up, testing; name / result / dedup in-session; owner's request) | ready · **unranked** (owner places it) |
@@ -94,12 +93,12 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-91** (`NodeStorage` core; WP-90 plan, owner 11-28: WP-91 → 92 → 93 next, before WP-74) — **prompt on
-hold** (owner 11-28: wait); the owner commits "Accept WP-90" first. Then WP-92, WP-93, WP-74, WP-21 / WP-51
-(re-measure). Design: `results/WP-90/design.md` (approved in-session), plan `results/WP-90/plan.md`. Since
-WP-89 grids store `SGCoreAttributes`, not the instruction; PLAN entries before WP-88 use `NodeGenFunc`
-(map in the PLAN header). WPs 63–72, 84, 80, 81 wait for the owner. Hygiene → **Code-hygiene backlog** → WP-54 → WP-55; numerics →
-**Numerics backlog** (both at the end of PLAN.md).
+**WP-92** (grids + consumers on `NodeStorage`, `NodeTable` removed; owner 11-28: WP-91 → 92 → 93 before
+WP-74) — **prompt issued 2026-11-29**. Then WP-93, WP-74, WP-21 / WP-51 (re-measure). Design:
+`results/WP-90/design.md`, plan `results/WP-90/plan.md`; WP-91 facts in its summary. Since WP-89 grids store
+`SGCoreAttributes`; PLAN entries before WP-88 use `NodeGenFunc` (map in the PLAN header). WPs 63–72, 84, 80,
+81 wait for the owner. Hygiene → **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**
+(both at the end of PLAN.md).
 
 ## Open decisions for the owner
 
@@ -128,15 +127,14 @@ WP-89 grids store `SGCoreAttributes`, not the instruction; PLAN entries before W
 ## Re-profiling
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
-1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90
+1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91
 (features / functional / tests / refactoring / design, ≈ 1.000x) do not count. Rule: such WPs (also WP-91 …
 93) count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-
-- 2026-11-28 WP-90 **accepted** (owner; commit pending): `NodeStorage` design + plan. New WP-91 / 92 / 93
-  (owner: next, before WP-74), WP-94 (needs decision); WP-58 dropped (merged into WP-92; ranks 7 … 23 →
-  6 … 22, no reordering); WP-74 after WP-93, WP-60 / WP-80 after WP-92. RP counter stays 1. WP-91 prompt
-  on hold. Owner: the e2e retention issue (warm `NodeStorage` samples) is solved together with new
-  refinement cases in **WP-95**, after WP-63 … 72 (open decision closed).
+- 2026-11-29 WP-91 **accepted** (owner; commit pending): `NodeStorage` core (nodes bitwise, `^quad/dsg/` 0.999x,
+  memory 1.009, 0 flags; micro gen dsg d3 L16 0.980). Owner: drop the `NodeFamily` `DataVector&` generator
+  overloads **in WP-92, no rename** of the virtuals (`using` lines stay). WP-92 scope + candidates
+  (parallel chunks for the largest line) added; WP-63 (A1) note: count-based `isNested(n, m)`; hygiene P.
+  RP counter stays 1 (architecture). WP-92 prompt issued.

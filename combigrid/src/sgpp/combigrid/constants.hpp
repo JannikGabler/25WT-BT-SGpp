@@ -138,8 +138,6 @@ namespace sparse_grid_storage {
 /// Minimum number of tensor grids for a parallel pass over their levels (the cached maxima of the
 /// grid-point counts).
 constexpr size_t MIN_TG_FOR_CONCURRENCY = 10000;
-/// Minimum number of nodes of a node table for generating its rows in parallel.
-constexpr size_t MIN_NODES_FOR_CONCURRENCY = 1 << 14;
 /**
  * Tensor grids with fewer than 1 / SMALL_TG_POINT_SHARE_DIVISOR of all grid points keep their
  * index order at the end of the largest-first processing order of the operators
@@ -152,6 +150,27 @@ constexpr size_t MIN_NODES_FOR_CONCURRENCY = 1 << 14;
 constexpr size_t SMALL_TG_POINT_SHARE_DIVISOR = 4096;
 
 }  // namespace sparse_grid_storage
+
+/**
+ * @brief Constants of the node storage (@c NodeStorage): parallel generation and the default
+ * thresholds of the retention rule (a unit line with n stored nodes, incl. the two boundary
+ * nodes, is retained iff n <= min{max{K, S_f}, R},
+ * S_f = @c NodeFamily::getSuggestedNodeStorageKeepThreshold()).
+ */
+namespace node_storage {
+
+/// Minimum number of nodes of the lines a @c NodeStorage batch generates (resp. of a
+/// @c NodeTable) for generating them in parallel.
+constexpr size_t MIN_NODES_FOR_CONCURRENCY = 1 << 14;
+
+/// Default keep threshold K: with the doubling growth, the regular lines up to level 10 (2049
+/// stored nodes) and the delta lines up to level 11 (2050) of a family, 8221 nodes (64 KiB).
+constexpr size_t DEFAULT_KEEP_THRESHOLD = 4096;
+/// Default release threshold R: upper bound of the retained lines (8 MiB per line), also for
+/// families that suggest a larger keep threshold.
+constexpr size_t DEFAULT_RELEASE_THRESHOLD = size_t{1} << 20;
+
+}  // namespace node_storage
 
 /**
  * @brief Constants controlling combination-technique coefficient

@@ -1,0 +1,9 @@
+# Intermediate variant (32-bit store indices, before the final loop fix): whole-process perf stat of perf_micro, instructions vs. cycles (diagnostic only)
+micro/gen/sg/cc/b0/d2/L20$ WP-91-before: instructions:u=6.674e+09 cycles:u=5.989e+09 
+micro/gen/sg/cc/b0/d2/L20$ WP-91-after: instructions:u=6.719e+09 cycles:u=6.053e+09 
+micro/gen/sg/cc/b0/d2/L20$ WP-91-before: instructions:u=6.654e+09 cycles:u=5.917e+09 
+micro/gen/sg/cc/b0/d2/L20$ WP-91-after: instructions:u=6.726e+09 cycles:u=6.067e+09 
+micro/gen/dsg/equi/b0/d3/L16$ WP-91-before: instructions:u=1.806e+09 cycles:u=4.129e+09 
+micro/gen/dsg/equi/b0/d3/L16$ WP-91-after: instructions:u=1.686e+09 cycles:u=3.976e+09 
+micro/gen/dsg/equi/b0/d3/L16$ WP-91-before: instructions:u=1.645e+09 cycles:u=3.93e+09 
+micro/gen/dsg/equi/b0/d3/L16$ WP-91-after: instructions:u=1.843e+09 cycles:u=4.043e+09 

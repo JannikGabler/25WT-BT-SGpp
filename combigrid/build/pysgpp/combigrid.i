@@ -52,6 +52,77 @@ namespace std {
 %include "CachedSourceFunc.i"
 
 // ---------------------------------------------------------------------------
+// Node storage
+// ---------------------------------------------------------------------------
+
+// NodeLineKey: the C++ aggregate with its four fields (nodeFamily is a non-owning pointer to a
+// node-family singleton; interval is read and written as a tuple copy, %naturalvar). Python gets
+// a constructor NodeLineKey(nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet=0,
+// interval=(0.0, 1.0)) with keywords, == and a hash consistent with it (NodeLineKeyHash, which is
+// not wrapped itself).
+%naturalvar sgpp::combigrid::NodeLineKey::interval;
+%feature("kwargs") sgpp::combigrid::NodeLineKey::NodeLineKey;
+%extend sgpp::combigrid::NodeLineKey {
+  NodeLineKey(const sgpp::combigrid::NodeFamily* nodeFamily, sgpp::combigrid::GPCntType nInnerNodes,
+              sgpp::combigrid::GPCntType nInnerNodesOfCoarserSet = 0,
+              std::pair<double, double> interval = std::pair<double, double>(0.0, 1.0)) {
+    return new sgpp::combigrid::NodeLineKey{nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet,
+                                            interval};
+  }
+
+  size_t __hash__() const { return sgpp::combigrid::NodeLineKeyHash()(*$self); }
+}
+%include "combigrid/src/sgpp/combigrid/node_storage/node_line_key.hpp"
+
+// NodeLine: a shared handle (owned by Python, copies share the line). nodes(includeBoundary)
+// returns a DataVector copy of the nodes (C++: a std::span into the line); key() a reference into
+// the line (_owner). Null handles (C++ default constructor) cannot be created from Python.
+%ignore sgpp::combigrid::NodeLine::NodeLine();
+%ignore sgpp::combigrid::NodeLine::NodeLine(std::shared_ptr<const misc::NodeLineData>);
+%ignore sgpp::combigrid::NodeLine::nodes;
+%ignore sgpp::combigrid::NodeLine::operator bool;
+%rename(nodes) sgpp::combigrid::NodeLine::nodesCopy;
+%pythonappend sgpp::combigrid::NodeLine::key %{
+  val._owner = self
+%}
+%extend sgpp::combigrid::NodeLine {
+  sgpp::base::DataVector nodesCopy(bool includeBoundary) const {
+    const std::span<const double> nodes = $self->nodes(includeBoundary);
+    sgpp::base::DataVector result(nodes.size());
+    std::copy(nodes.begin(), nodes.end(), result.begin());
+    return result;
+  }
+}
+%include "combigrid/src/sgpp/combigrid/node_storage/node_line.hpp"
+
+namespace std {
+  // NodeStorage.getLines (keys as a list / tuple of NodeLineKey, result as a tuple of NodeLine)
+  %template(NodeLineKeyVector) vector<sgpp::combigrid::NodeLineKey>;
+  %template(NodeLineVector) vector<sgpp::combigrid::NodeLine>;
+}
+
+// With %feature("kwargs") SWIG copies the default arguments of the constructor verbatim into the
+// wrapper (constants::node_storage::...), which is compiled at global scope: the alias makes them
+// resolve there.
+%{
+namespace constants = sgpp::combigrid::constants;
+%}
+// NodeStorage: NodeStorage(keepThreshold=4096, releaseThreshold=2**20) with keywords; getLines
+// takes a sequence of keys (C++: std::span) and returns a tuple of handles. getGlobalNodeStorage()
+// returns a non-owning proxy of the process-wide storage (never destroyed). Lines obtained from a
+// storage stay valid after the storage was cleared or deleted.
+%feature("kwargs") sgpp::combigrid::NodeStorage::NodeStorage;
+%ignore sgpp::combigrid::NodeStorage::getLines(std::span<const NodeLineKey>);
+%extend sgpp::combigrid::NodeStorage {
+  std::vector<sgpp::combigrid::NodeLine> getLines(
+      const std::vector<sgpp::combigrid::NodeLineKey>& keys) {
+    return $self->getLines(keys);
+  }
+}
+%include "combigrid/src/sgpp/combigrid/node_storage/node_storage.hpp"
+%include "combigrid/src/sgpp/combigrid/node_storage/node_storage_getter.hpp"
+
+// ---------------------------------------------------------------------------
 // Sparse grid generation instructions
 // ---------------------------------------------------------------------------
 

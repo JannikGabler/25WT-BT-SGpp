@@ -64,6 +64,15 @@
 // types are not wrapped).
 %ignore sgpp::combigrid::NodeFamily::getQuadRule;
 %ignore sgpp::combigrid::NodeFamily::getInterpolationMethod;
+// The in-place overloads writing to a std::span (no typemap) are hidden; Python uses the
+// overloads returning a DataVector (or writing into a DataVector). The delta generators take the
+// node counts of the pair of node sets: genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, ...).
+%ignore sgpp::combigrid::NodeFamily::genNodes(GPCntType, std::span<double>, bool) const;
+%ignore sgpp::combigrid::NodeFamily::genNodesWithBoundary(GPCntType, std::span<double>) const;
+%ignore sgpp::combigrid::NodeFamily::genNodesWithoutBoundary(GPCntType, std::span<double>) const;
+%ignore sgpp::combigrid::NodeFamily::genDeltaNodes(GPCntType, GPCntType, std::span<double>, bool) const;
+%ignore sgpp::combigrid::NodeFamily::genDeltaNodesWithBoundary(GPCntType, GPCntType, std::span<double>) const;
+%ignore sgpp::combigrid::NodeFamily::genDeltaNodesWithoutBoundary(GPCntType, GPCntType, std::span<double>) const;
 %include "combigrid/src/sgpp/combigrid/node_families/node_family.hpp"
 
 %include "combigrid/src/sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp"

@@ -44,6 +44,9 @@
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_storage/node_line_key.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
@@ -87,6 +90,10 @@ using sgpp::combigrid::GPCntType;
 using sgpp::combigrid::HyperCubeArea;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
+using sgpp::combigrid::NodeFamily;
+using sgpp::combigrid::NodeLine;
+using sgpp::combigrid::NodeLineKey;
+using sgpp::combigrid::NodeStorage;
 using sgpp::combigrid::SourceFunc;
 using sgpp::combigrid::SparseGrid;
 using sgpp::combigrid::TensorGrid;
@@ -1256,6 +1263,61 @@ void addGridConstruction(Suite& suite, const std::string& gridName, const std::s
                  });
 }
 
+/*******************************************************************************
+Node storage
+*******************************************************************************/
+
+/// Keys of the regular unit lines of levels 0 ... maxLvl of one node family (doubling growth),
+/// optionally followed by the same lines on a shifted interval.
+std::vector<NodeLineKey> regularLineKeys(const NodeFamily* nodeFamily, const LvlType maxLvl,
+                                         const bool alsoShifted) {
+  std::vector<NodeLineKey> keys;
+  for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
+    keys.push_back({nodeFamily, cg::doublingLvl2GPCntFunction(lvl), 0, {0.0, 1.0}});
+  }
+  if (alsoShifted) {
+    for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
+      keys.push_back({nodeFamily, cg::doublingLvl2GPCntFunction(lvl), 0, {-0.5, 1.25}});
+    }
+  }
+  return keys;
+}
+
+/// A batch query whose lines all exist (held by the benchmark): the lookup cost per grid
+/// construction (the keys of a d-dimensional grid of one family; d20L6: unit and shifted lines of
+/// levels 0-6, d2L20: unit lines of levels 0-20). Items: keys.
+void addNodeStorageLookupHit(Suite& suite, const std::string& name, const LvlType maxLvl,
+                             const bool alsoShifted) {
+  suite.addMicro("micro/node_storage/lookup_hit/" + name, [=](MicroRun& run) {
+    NodeStorage storage;
+    const std::vector<NodeLineKey> keys =
+        regularLineKeys(cg::getClenshawCurtisNodes(), maxLvl, alsoShifted);
+    const std::vector<NodeLine> held = storage.getLines(keys);
+    run.setItems(static_cast<double>(keys.size()));
+    run.measure([&]() {
+      const std::vector<NodeLine> lines = storage.getLines(keys);
+      doNotOptimize(lines.data());
+    });
+  });
+}
+
+/// Cold generation of the regular unit lines of levels 0-20 (the unit nodes of a d = 2, L = 20
+/// grid with boundary level offset 0) in a fresh storage per call; to be run with 16 threads and
+/// compared with micro/gen/sg/cc/b0/d2/L20 (which also maps the domain table). Items: nodes.
+void addNodeStorageCold(Suite& suite, const std::string& nodes) {
+  suite.addMicro("micro/node_storage/cold/" + nodes + "/d2L20", [=](MicroRun& run) {
+    const std::vector<NodeLineKey> keys = regularLineKeys(perf::nodeFamilyByName(nodes), 20, false);
+    size_t nNodes = 0;
+    for (const NodeLineKey& key : keys) nNodes += key.nStoredNodes();
+    run.setItems(static_cast<double>(nNodes));
+    run.measure([&]() {
+      NodeStorage storage;
+      const std::vector<NodeLine> lines = storage.getLines(keys);
+      doNotOptimize(lines.back().nodes(true).data());
+    });
+  });
+}
+
 /// Downwards closure of an anisotropic multi-index set (fresh copy per call: no cached data).
 void addClosure(Suite& suite, const size_t nDim, const LvlType maxSum, const size_t nMI) {
   suite.addMicro("micro/mivec/downwards_closure/d" + std::to_string(nDim) + "/S" +
@@ -1657,6 +1719,11 @@ int main(int argc, char** argv) {
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 0, 3, 16);
   // WP-77: the grid also computes the largest-first tensor-grid order (19448 tensor grids)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 1, 10, 7);
+  // WP-91: node storage (lookup of existing lines; cold generation, run with 16 threads)
+  addNodeStorageLookupHit(suite, "d20L6", 6, true);
+  addNodeStorageLookupHit(suite, "d2L20", 20, false);
+  addNodeStorageCold(suite, "cc");
+  addNodeStorageCold(suite, "equi");
   addClosure(suite, 10, 10, 300);
   addClosure(suite, 20, 6, 100);
   addClosure(suite, 5, 16, 1000);  // WP-03: the MI sets of the mivec e2e cases

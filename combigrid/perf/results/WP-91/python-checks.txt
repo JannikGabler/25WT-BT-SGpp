@@ -1,0 +1,12 @@
+# WP-91 python_checks.py at OMP_NUM_THREADS=1 and 16 (SG_PYTHON=1 OPT=0 build), then the newest earlier check scripts at 16 threads (WP-79/82/83 scripts use pre-WP-88 names)
+python checks: 0 failure(s)
+python checks: 0 failure(s)
+== combigrid/perf/results/WP-79/python_checks.py: AttributeError: module 'pysgpp' has no attribute 'getClenshawCurtisNodeGenFunc'. Did you mean: 'getClenshawCurtisNodes'?
+== combigrid/perf/results/WP-82/python_checks.py: AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+== combigrid/perf/results/WP-83/python_checks.py: AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+== combigrid/perf/results/WP-88/python_checks.py: WP-88 python checks OK, quadrature = 0.25
+== combigrid/perf/results/WP-89/python_checks.py: FAILURES: 0
+final lib + final .i (scratch wrapper), OMP_NUM_THREADS=1: python checks: 0 failure(s)
+final lib + final .i (scratch wrapper), OMP_NUM_THREADS=16: python checks: 0 failure(s)
+after the owner-requested renames (scratch wrapper), OMP_NUM_THREADS=1: python checks: 0 failure(s)
+after the owner-requested renames (scratch wrapper), OMP_NUM_THREADS=16: python checks: 0 failure(s)

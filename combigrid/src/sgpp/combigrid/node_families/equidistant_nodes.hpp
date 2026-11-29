@@ -1,3 +1,8 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file equidistant_nodes.hpp
  * @brief Equidistant 1D node generator on @f$[0,1]@f$.
@@ -11,6 +16,7 @@
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/trapezoidal_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
@@ -30,15 +36,23 @@ namespace node_families {
  */
 class EquidistantNodes : public NodeFamily {
  public:
+  // The overloads of the base class (DataVector / out-of-place variants)
+  using NodeFamily::genDeltaNodesWithoutBoundary;
+  using NodeFamily::genNodesWithoutBoundary;
+
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamily::genNodesWithoutBoundary
-  void genNodesWithoutBoundary(GPCntType nNodes, base::DataVector& out,
-                               size_t startIdx = 0) const override;
+  /// @copydoc NodeFamily::genNodesWithoutBoundary(GPCntType, std::span<double>) const
+  void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
 
-  /// @copydoc NodeFamily::genDeltaNodesWithoutBoundary
-  void genDeltaNodesWithoutBoundary(LvlType lvl, Lvl2GPCntFunc lvl2GPCntFunc,
+  /**
+   * @brief Delta nodes (@ref NodeFamily::genDeltaNodesWithoutBoundary): the set of m inner nodes
+   * is a subset of the set of n iff (m + 1) divides (n + 1); the delta nodes are the
+   * @f$j/(n+1)@f$ whose index j is no multiple of (n + 1) / (m + 1).
+   * @throws std::invalid_argument if the sets are not nested.
+   */
+  void genDeltaNodesWithoutBoundary(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
                                     std::span<double> out) const override;
 
   /******

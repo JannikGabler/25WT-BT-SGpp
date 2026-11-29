@@ -24,6 +24,10 @@ functions/
 node_families/         NodeFamily (abstract 1D node family), EquidistantNodes,
                        FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (= Clenshaw-Curtis;
                        namespace node_families), getter/ (static singletons, get*Nodes())
+node_storage/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), NodeStorage (lazy
+                       shared 1D node lines), getGlobalNodeStorage() (WP-91; grids still hold
+                       their NodeTables until WP-92); internals in miscellaneous/node_storage/
+                       (NodeLineData, NodeStorageEntry)
 grids/
   tensor_grid            stand-alone anisotropic tensor grid (per-dim node lists)
   tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + shared node table)
@@ -378,11 +382,37 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same singleton; CC
   quadrature, closed-form barycentric weights), `getFirstTypeChebyshevNodes()` (generic
   barycentric weights; quadrature since WP-83: `FejerFirstQuadRule`, see "Quadrature rules").
+  Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` overloads;
+  the virtual one is `genNodesWithoutBoundary(n, std::span<double>)`) and the delta generators
+  `genDeltaNodes*(nInnerNodes, nInnerNodesOfCoarserSet, …)` = the inner nodes of the set of n not
+  in the set of m, bitwise the regular nodes of n at their positions; level ℓ of a growth f is the
+  pair (f(ℓ), f(ℓ−1)), level 0 (f(0), 0) = the regular nodes. Equi / CC: nested iff (m+1) | (n+1)
+  (any ratio, not only doubling); cheb1: only (n, 0) and (n, n); a non-nested pair throws
+  `std::invalid_argument`. `getSuggestedNodeStorageKeepThreshold()` (virtual, default 0) is the family's S_f
+  for the `NodeStorage` retention rule.
   Identity is the singleton pointer (node-table row sharing compares `NodeFamily*`; `operator==`
   compares the dynamic type); node families, interpolation methods and quadrature rules carry no
   ids (removed in WP-88 with their FNV-1a hashing). The generic `getBarycentricFormula()` is one
   stateless instance shared by every family that uses it (equi, cheb1), the CC formula is
   `getOptBarycentricFormula()`.
+- `NodeStorage` ([node_storage/node_storage.hpp](../src/sgpp/combigrid/node_storage/node_storage.hpp),
+  WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe storage of 1D node
+  lines keyed by `NodeLineKey` (family pointer, nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
+  line), interval (bitwise; [0, 1] = unit line)); no levels or dimensions. Every line stores
+  `[0, inner…, 1]` in one allocation that never moves; `NodeLine::nodes(includeBoundary)` is the
+  whole line or its inner sub-span. Domain lines are `tools::mapToDomain` copies of the unit line;
+  the [0, 1] key returns the unit line itself. Users hold `NodeLine` handles (`shared_ptr`); the
+  storage keeps `{weak, retained}` per key: unit lines with n stored nodes ≤ min{max{K, S_f}, R}
+  (K = 4096, R = 2^20: `constants::node_storage`) are retained until `clear()`, domain lines never.
+  `clear()` drops only the storage's references (lines in use stay valid and findable); the
+  threshold setters re-classify. Batches (`getLines`): unit lines of the domain keys first, then one
+  lock pass (create missing lines; duplicates share), own lines generated outside the lock (OpenMP,
+  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY` (also used by the `NodeTable`
+  generation until WP-92), serial inside a parallel region; per-line
+  `exception_ptr`, failed lines removed, first error rethrown), then waiting (`atomic::wait`) for
+  lines other callers generate. Deadlock rule: generation never queries the storage or waits.
+  `getGlobalNodeStorage()`: function-local `static NodeStorage*`, never destroyed. Tests:
+  `tests/node_storage/node_storage_test.cpp`; TSan: `combigrid/perf/results/WP-91/tsan.sh`.
 - `Lvl2GPCntFunc`: function pointer; `linearLvl2GPCntFunction` (ℓ+1),
   `doublingLvl2GPCntFunction` (2^{ℓ+1}−1 inner nodes, CC-compatible; the Doxygen comment has a typo,
   the code is `tools::pow(2, lvl+1) - 1`).
@@ -467,7 +497,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   a_k, b_k−a_k)` = `std::fma` of the unit nodes of `getUnitNodeTable()`, bitwise the evaluated
   points; weights, basis values and interpolation cells are computed from the unit table) and (2) as the
   factor |Ω| of quadrature results. `SourceFunc` + `SGCoreAttributes::setDomain()` handle it.
-- **Node generation**: `NodeFamily` receives the number of *inner* nodes; the node-table generation
+- **Node generation**: `NodeFamily` receives the number of *inner* nodes (delta nodes: the counts
+  of the pair of node sets, WP-91); the node-table generation
   (from the `SGCoreAttributes`) appends
   boundary nodes per `boundaryLevelOffset`. Level → count (`Lvl2GPCntFunc`) and node positions are
   independent abstractions.

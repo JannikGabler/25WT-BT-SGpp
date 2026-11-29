@@ -1,0 +1,30 @@
+# WP-91 TSan, final sources (bash combigrid/perf/results/WP-91/tsan.sh <dir> 3 2000; -O1 -fsanitize=thread, OpenMP pragmas off)
+# an earlier version had 1 report (memoryBytes read nNodes of a line under generation) -> fixed (count from the key)
+== run 1 / 3
+Running 12 test cases...
+168436 lines acquired by 16 threads
+
+Test module "NodeStorageTSan" has passed with:
+  12 test cases out of 21 passed
+  9 test cases out of 21 skipped
+  89 assertions out of 89 passed
+
+== run 2 / 3
+Running 12 test cases...
+168436 lines acquired by 16 threads
+
+Test module "NodeStorageTSan" has passed with:
+  12 test cases out of 21 passed
+  9 test cases out of 21 skipped
+  89 assertions out of 89 passed
+
+== run 3 / 3
+Running 12 test cases...
+168436 lines acquired by 16 threads
+
+Test module "NodeStorageTSan" has passed with:
+  12 test cases out of 21 passed
+  9 test cases out of 21 skipped
+  89 assertions out of 89 passed
+
+TSan after renames: exit 0, reports 0, 1 run passed

@@ -8,7 +8,7 @@ Read on demand:
 
 | Topic | File |
 |---|---|
-| Directory layout, key classes (incl. DSG operators, cross-call operator data cache, source-function caching), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
+| Directory layout, key classes (incl. DSG operators, cross-call operator data cache, source-function caching, node storage), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
 | SCons internals, flag sources, optional deps (Eigen/Armadillo/Dakota), test options, CI matrix, other pointers | [combigrid/claude/build-and-ci.md](combigrid/claude/build-and-ci.md) |
 | Python bindings (pysgpp) | [combigrid/claude/python-bindings.md](combigrid/claude/python-bindings.md) |
 | Thesis (math, proofs, algorithms, benchmarks) | [combigrid/claude/bachelor-thesis/README.md](combigrid/claude/bachelor-thesis/README.md) |
@@ -64,6 +64,11 @@ reference:
   `TemporaryStorage` / `PersistentStorage` (LMDB), `Adaptive`). Needs Boost ≥ 1.81 + xxHash ≥ 0.8 at
   build time (LMDB for the storage policies), else the constructors throw
   `base::dependency_exception`.
+- **Node storage**: `NodeStorage` (`getGlobalNodeStorage()` = process-wide, never destroyed) hands
+  out shared, lazily generated 1D node lines (`NodeLine`) keyed by `NodeLineKey` (family, inner
+  count, inner count of the coarser set (> 0: delta line), interval; no levels); retains small unit
+  lines, never domain lines; `clear()` keeps lines in use valid. Grids do not use it yet (they
+  hold `NodeTable`s). `NodeFamily` delta generators take counts: `genDeltaNodes*(n, m, …)`.
 
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);

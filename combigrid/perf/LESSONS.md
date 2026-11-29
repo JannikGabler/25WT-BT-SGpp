@@ -185,3 +185,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   level-free); delta lines derived generically by set difference (2× generation for delta lines);
   `TensorGrid` unchanged or with custom nodes; `shared_ptr<NodeStorage>` per grid; domain lines under the
   retention formula (unbounded key space).
+- WP-91 block-major delta-node loop (`NodeFamily` delta generators, blocks outer, r − 1 positions inner;
+  `micro/gen/dsg/equi/b0/d3/L16`): 0.855, inner trip count 1 for doubling, not vectorized → offset-major loop.
+- WP-91 `size_t` counters for the node values (span generators, equi / CC): `gen/sg/cc/b0/d2/L20` 0.989 → 0.999
+  but the equi loops lost vectorization (AVX2: no packed 64-bit int → double) → 32-bit node numbers, 64-bit
+  output index. Remaining `gen/dsg/equi/b0/d3/L16` 0.980 (−36 µs, strided stores of the offset-major loop): a
+  stride-1 version would recover it but is a separate fast path (owner prefers one generic path) → not done.

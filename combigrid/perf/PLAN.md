@@ -247,8 +247,8 @@ lower ranks are low / unsized (see their entries).
 | 21 | WP-07 | Generic barycentric formula: cache the weights | ready (demoted by RP-4: ≈ 0 judged) | RP-4: ≈ 0.003 s judged (cheb1 d5 generic weights 1.1 % of 117 ms; dsg equi d3 ≈ 13 % of 6.5 ms); value only for generic-family users at higher levels; may merge into WP-09 |
 | 22 | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | planned (low; tiny grids untracked) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important, decides later) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
-| – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | ready · **owner-placed next** (11-28; prompt on hold) | none (architecture); judged neutral |
-| – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | ready · **owner-placed** (after WP-91) | memory −32 MiB both `quad/sg/*/b0/d2/L20`, −1 MiB dsg d3 L16; generation −4 … −7 ms sg d2 L20; runtime neutral |
+| – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | accepted (11-29) | architecture: nodes bitwise, `^quad/dsg/` 0.999x, memory 1.009 (0 flags) |
+| – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | in progress (prompt issued 2026-11-29) | memory −32 MiB both `quad/sg/*/b0/d2/L20`, −1 MiB dsg d3 L16; generation −4 … −7 ms sg d2 L20; runtime neutral |
 | – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | ready · **owner-placed** (after WP-92, before WP-74) | none (architecture); interp / interplin neutral |
 | – | WP-94 | `InterpolationMethod::basisValues` on spans (no per-TG node copy in SG `fillBasisValues`) (from WP-90) | planned · needs decision (public interface; after WP-92) | unsized (measure first) |
 | – | WP-95 | Benchmarks after the refinement: judged refinement cases + per-sample `NodeStorage` reset in the e2e harness (protected files by patch) (owner 2026-11-28) | planned · **owner-placed** (after WP-63 … 72) | none (measurement quality, coverage) |
@@ -3255,6 +3255,10 @@ owner 2026-11-26: wait).
   integrands in short regions (→ WP-48 / driver's work gate).
 
 ## WP-63 … WP-72 — Dimension-adaptive CT: implementation (from WP-62; plan §6)
+- **From WP-91** (2026-11-29, for WP-63 / A1): keys are counts, lines never move, `NodeStorage` batches are
+  incremental. Still level-based / doubling-only: `NodeFamily::isNested(Lvl2GPCntFunc)` (throws for unknown
+  growths although the count-based delta generators handle any (m + 1) | (n + 1) for equi / CC) and
+  `getNodeIdxMap*` → a count-based `isNested(n, m)` would make them consistent.
 Common to all: **needs decision** (D1–D9 open) and **not ranked** (owner places them). Feature WPs:
 tests first, an example, feature benchmarks in a new **unprotected** `perf_adaptive.cpp`; the
 judged suite stays neutral (refcheck + `ab e2e` only where judged code is touched: WP-63). The
@@ -4243,7 +4247,7 @@ regenerate everything per step (WP-63 … 72 scope).
   vs. a plain loop. Estimated effects: memory −32 MiB on both `quad/sg/*/b0/d2/L20`, −1 MiB
   `quad/dsg/equi-exp/b0/d3/L16`; generation −4 … −7 ms sg d2 L20; operators neutral. Plan: WP-91 → 92
   → 93 before WP-74 (owner 2026-11-28: accepted, placed next).
-- **Status**: accepted (2026-11-28, commit pending).
+- **Status**: accepted (2026-11-28, fd9163a3b).
 
 ## WP-91 — `NodeStorage` core: lazy shared node lines + count-based delta API (from WP-90; owner 2026-11-28; architecture / API)
 - **Source**: WP-90 plan §2 / §3 (`results/WP-90/plan.md`; design `results/WP-90/design.md`, approved by
@@ -4286,7 +4290,8 @@ regenerate everything per step (WP-63 … 72 scope).
 - **Expected gain**: none (architecture); judged suite neutral. **Memory**: none yet.
 - **Risk**: low–medium (concurrency; public `NodeFamily` change). **Functional change**: agreed (owner
   2026-11-28, WP-90 design): new public classes, `NodeFamily` delta API by counts.
-- **Dependencies**: WP-90 accepted. **Status**: ready (owner-placed next; prompt on hold, owner 11-28).
+- **Dependencies**: WP-90 accepted. **Status**: accepted (2026-11-29, commit pending; summary
+  `summaries/WP-91-node-storage-core.md`).
 
 ## WP-92 — Grids + consumers on `NodeStorage`, `NodeTable` removed (from WP-90; owner 2026-11-28; architecture / API)
 - **Source**: WP-90 plan §2 / §3. **Placement**: owner 2026-11-28 — after WP-91.
@@ -4335,7 +4340,25 @@ regenerate everything per step (WP-63 … 72 scope).
 - **Retention vs. e2e** (WP-90 feedback): later samples of an e2e case find the small lines (≤ 4096
   nodes) retained → generation < 0.1 ms optimistic; report if it is visible. No harness change here:
   owner 2026-11-28 → WP-95 (after the refinement).
-- **Dependencies**: WP-91. Merges WP-58 (dropped) and hygiene D2 / D5. **Status**: ready (owner-placed).
+- **From WP-91** (summary, accepted 2026-11-29): names as implemented — `NodeFamily::getSuggestedNodeStorageKeepThreshold()`,
+  `constants::node_storage::MIN_NODES_FOR_CONCURRENCY` (also used by the `NodeTable` generation until this WP),
+  delta generators `genDeltaNodes*(nInnerNodes, nInnerNodesOfCoarserSet, …)` (equi / CC nested iff
+  (m + 1) | (n + 1); cheb1 only (n, 0) / (n, n)), span overloads `genNodesWithoutBoundary(n, std::span<double>)`
+  (pure virtual) with `using NodeFamily::gen…` lines in the three families; internal
+  `miscellaneous/node_storage/node_storage_entry.hpp`; SWIG `combigrid.i` has a wrapper-local alias
+  `namespace constants = sgpp::combigrid::constants` for default arguments. Lookup of existing lines
+  247 ns / key (3.46 µs per d20 L6 batch); cold d2 L20 at 16 t: cc 43.4 ms / equi 3.8 ms vs. today's
+  `gen/sg/cc/b0/d2/L20` 63 ms.
+- **Added scope (owner 2026-11-29)**: remove the in-place `base::DataVector& out` overloads of the
+  `NodeFamily` generators (`genNodes*(n, DataVector&, …, startIdx)`), keep the span and out-of-place
+  variants; **no rename** of the virtuals (the `using` lines stay). Python loses the in-place `DataVector`
+  variants (document in `python-bindings.md`).
+- **Candidate (from WP-91, session decides after measuring)**: cold sg d2 L20 generation is bounded by the
+  single largest line (2^21 + 1 nodes on one thread: 43 of 63 ms at 16 t); generating one line in
+  parallel chunks would cut it to a few ms. Keep it generic (no special path per family) or report it as
+  a follow-up.
+- **Dependencies**: WP-91 (accepted). Merges WP-58 (dropped) and hygiene D2 / D5. **Status**: in progress
+  (prompt issued 2026-11-29).
 
 ## WP-93 — `TensorGrid` on line handles (from WP-90; owner 2026-11-28; architecture / API)
 - **Source**: WP-90 plan §2 / §3. **Placement**: owner 2026-11-28 — after WP-92, before WP-74.
@@ -4488,6 +4511,10 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `coreAttributes_.nDim()` (kept for the inline `noexcept` getter); the three generation-instruction
   headers lack the banner, use `#ifndef` guards and keep `TODO: Document` on the `gen*` methods (= A1 / G);
   commented-out `fast_quadrature.cpp` has no trailing newline (→ D2).
+- **P. From WP-91**: Python check scripts `results/WP-50`, `WP-79`, `WP-82`, `WP-83` `/python_checks.py` use
+  pre-WP-88 names (stale, results only; WP-88 / 89 / 91 scripts pass); pre-existing cpplint warnings in
+  `node_families/equidistant_nodes.cpp` (`TODO`, `else [[unlikely]]`) reappear whenever the file is re-linted.
+  The `node_families/` + `getter/` banners of N were added by WP-91.
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
   `liblmdb-dev`).
