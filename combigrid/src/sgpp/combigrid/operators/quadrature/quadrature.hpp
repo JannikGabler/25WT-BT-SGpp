@@ -44,9 +44,9 @@ namespace combigrid {
  * though the coefficients are large integers of alternating sign.
  *
  * @note Data kept across calls (@c QuadratureOptions::useCrossCallOperatorDataCache, default
- * off): the 1D quadrature weight table of the grid (one double per node of every (dimension,
- * level) row of the unit node table; e.g. 32 MiB for 2 dimensions with Clenshaw-Curtis nodes of
- * level 20), shared with the vector-valued overloads. Without it, every call computes the
+ * off): the 1D quadrature weight table of the grid (one double per node of every distinct unit
+ * node list of the (dimension, level) pairs; e.g. 32 MiB for 2 dimensions with Clenshaw-Curtis
+ * nodes of level 20), shared with the vector-valued overloads. Without it, every call computes the
  * table. The results do not depend on the option.
  *
  * @param sourceFunc Source function to integrate.

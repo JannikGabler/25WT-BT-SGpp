@@ -25,17 +25,17 @@ node_families/         NodeFamily (abstract 1D node family), EquidistantNodes,
                        FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (= Clenshaw-Curtis;
                        namespace node_families), getter/ (static singletons, get*Nodes())
 node_storage/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), NodeStorage (lazy
-                       shared 1D node lines), getGlobalNodeStorage() (WP-91; grids still hold
-                       their NodeTables until WP-92); internals in miscellaneous/node_storage/
+                       shared 1D node lines), getGlobalNodeStorage() (WP-91; grids take their
+                       lines from it since WP-92); internals in miscellaneous/node_storage/
                        (NodeLineData, NodeStorageEntry)
 grids/
   tensor_grid            stand-alone anisotropic tensor grid (per-dim node lists)
-  tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + shared node table)
-  node_table             NodeTable: 1D node lists once per (dim, level); dims with the same nodes /
-                         counts (and, on the domain, interval) share rows (WP-18)
-  sparse_grid_base       common base, struct of arrays: levels (LvlMIVec), coefficients, two
-                         NodeTables (domain, unit), cached maxima, cross-call operator data
-                         cache (public clear / entries / bytes); proxy iterator (not SWIG-wrapped)
+  tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + the grid's node
+                         slots; 32 B)
+  sparse_grid_base       common base, struct of arrays: levels (LvlMIVec), coefficients,
+                         misc::SGNodes (node lines + unit / domain slots, WP-92), cached maxima,
+                         cross-call operator data cache (public clear / entries / bytes); proxy
+                         iterator (not SWIG-wrapped)
   cross_call_operator_data_info  CrossCallOperatorDataInfo {operatorName, description, key, bytes}:
                          read-only description of one cache entry (WP-73)
   sparse_grid            CT sparse grid
@@ -44,8 +44,10 @@ grids/
   deltas_sparse_grid     delta representation for the DSG quadrature, global and linear interpolation
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
-  extensive_sparse_grid  commented out
 miscellaneous/         (namespace misc)
+  sparse_grid_nodes/     SGNodes (the nodes of a sparse grid: its NodeLines, per (dim, level) a
+                         unit and a domain NodeSlot {nodes, nNodes, line}, firstSlotOfDim, maxLvl,
+                         NodeStorage& (as a pointer); WP-92), NodeSlot
   tensor_grid/           TensorGridCTData {mi, coefficient, tensorGrid} (owning copy) and
                          TensorGridCTDataView (what the domain / unit accessors and ranges of a grid yield)
   iterators/             tensor_grid_ct_data_iterator: random-access proxy iterator of the grids
@@ -61,8 +63,8 @@ miscellaneous/         (namespace misc)
                          lookup per dimension (DSG linear interpolation; reusable for other DSG
                          operators)
   data_contexts/         read-only data of one operator call (QuadratureContext with the
-                         QuadWeightTable of the call: SG 1D quadrature weights per unit-node-table
-                         row, computed once (std::call_once) on first use or eagerly by all
+                         QuadWeightTable of the call: SG 1D quadrature weights per distinct (unit
+                         node line, boundary choice) of the grid's slots (WP-92), computed once (std::call_once) on first use or eagerly by all
                          threads (computeAllRows, largest row first), shared by all threads;
                          GenericDSGOperatorContext; DSGLinInterpIndex (per grid) and
                          DSGLinInterpContext (per call) of the DSG linear interpolation;
@@ -123,8 +125,7 @@ operators/
                          DeltasSparseGrid (deltas_sparse_grid_linear_interpolation.cpp)
   quadrature/            quadrature() for SparseGrid (quadrature.cpp) and DeltasSparseGrid
                          (deltas_sparse_grid_quadrature.cpp); quadrature_rules/ (Clenshaw-Curtis,
-                         Fejér's first rule (cheb1), Simpson, trapezoidal, getters);
-                         fast_quadrature.* commented out
+                         Fejér's first rule (cheb1), Simpson, trapezoidal, getters)
   textbook/              textbookQuadrature(), textbookInterpolate(), textbookInterpolateLinear()
                          for SparseGrid: naive per-tensor-grid reference implementations, one
                          .cpp per operator with all helpers in an anonymous namespace (WP-79)
@@ -171,17 +172,24 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `SGCoreAttributes`, not the instruction; the grid does not depend on the instruction or the
   `LvlMIVec` of an `MIVecSGGenInstr` afterwards; `nDim_` is kept beside it for the inline `nDim()`),
   `getLevels()` (the `LvlMIVec` of the reduced MI set, taken over from the generation),
-  `getCoefficients()`, `getDomainNodeTable()` / `getUnitNodeTable()` (`NodeTable`: per (dim, level) one
-  node list on the domain / on [0,1], same levels and counts, `nodes(dim, lvl)` /
-  `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes; lists shared by dims with equal node
-  family and count function, on the domain also equal interval; both built eagerly at
-  construction, the domain table as `mapToDomain` copy of the unit one). Every tensor-grid accessor
+  `getCoefficients()`, `getDomainNodes(dim, lvl)` / `getUnitNodes(dim, lvl)` (spans; per (dim,
+  level) the nodes on the domain / on [0,1], levels 0 … `maxLvl(dim)` (0 for an empty MI set),
+  `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes), `getNodeStorage()` (WP-92). The nodes
+  are slots (`misc::SGNodes`, `getSGNodes()`, internal) into shared `NodeLine`s of a
+  `NodeStorage` (constructor argument, default `getGlobalNodeStorage()`; a custom one must outlive
+  the grid): grid generation (`tools::sparse_grid_node_generation::genSGNodes`) collects per (dim,
+  level) the unit key — regular `(f, func(l), 0, [0,1])`, boundary view iff `l ≥ offset`; delta
+  `(f, func(l), l > 0 ? func(l − 1) : 0, [0,1])`, boundary view iff `l == offset` — and the same key
+  on the domain interval, de-duplicates them and queries them in one `getLines` batch; on [0, 1]
+  the domain key is the unit key (the same line, no copy). Lines are shared by all dims, grids and
+  grid types with the same key (SG + DSG of one family: level 0 only; grids with different offsets:
+  all, with different views); every dim has its own 16-byte slots, the grid holds its lines. Every tensor-grid accessor
   names its coordinates, there is no default iteration: `getDomainTensorGrid(i | mi)` /
   `getUnitTensorGrid(i | mi)` (by mi: iterator into the matching range), ranges
   `domainTensorGrids()` / `unitTensorGrids()` (`TensorGridRange` = `std::ranges::subrange` of the
   proxy iterator: range-for, `size`, `[]`); they yield `TensorGridCTDataView`s
   (`toTensorGridCTData()` copies); kernels take `TensorGridView` (`nGPInDim(dim)`,
-  `nodesInDim(dim)` pointers into a table). Grids are not copyable. Computed with the grid
+  `nodesInDim(dim)` pointers into the grid's lines). Grids are not copyable. Computed with the grid
   (`computeMetaValues`, one pass over the levels): `getMaxTGGPCnt()`,
   `getMaxTGSumOverGPCntsPerDim()` and (WP-77) `getTGProcessingOrder()` (internal to the operators,
   not in Python): the TG indices largest first, by a size class of nGP (bit width + 3 mantissa
@@ -216,7 +224,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   global weights with the 1D quadrature weights replaced by the 1D basis values at x
   (`InterpolationMethod::basisValues`: barycentric formulas O(n) per row, user methods O(n²) by
   probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, per (dim, level) the
-  regular nodes, method and delta order. Per call, one parallel region: basis values per row
+  regular nodes (copied from the regular unit lines of the grid's `NodeStorage`, one batch, WP-92;
+  copies because `InterpolationMethod::basisValues` takes a `std::vector`, see WP-94), method and
+  delta order. Per call, one parallel region: basis values per row
   (largest first), then `dsg_weighted_sum::processDeltaTensorGrid` per delta TG (largest first;
   the DSG quadrature's kernel with the basis values as 1D weights);
   the delta-TG sums are added in grid order (bitwise independent of the thread count — matters for
@@ -382,15 +392,17 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same singleton; CC
   quadrature, closed-form barycentric weights), `getFirstTypeChebyshevNodes()` (generic
   barycentric weights; quadrature since WP-83: `FejerFirstQuadRule`, see "Quadrature rules").
-  Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` overloads;
-  the virtual one is `genNodesWithoutBoundary(n, std::span<double>)`) and the delta generators
+  Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
+  out-of-place `DataVector` overloads; the in-place `DataVector&` ones were removed in WP-92; the
+  virtual one is `genNodesWithoutBoundary(n, std::span<double>)`, the families keep `using
+  NodeFamily::gen…` lines so the base overloads stay visible through the concrete type) and the delta generators
   `genDeltaNodes*(nInnerNodes, nInnerNodesOfCoarserSet, …)` = the inner nodes of the set of n not
   in the set of m, bitwise the regular nodes of n at their positions; level ℓ of a growth f is the
   pair (f(ℓ), f(ℓ−1)), level 0 (f(0), 0) = the regular nodes. Equi / CC: nested iff (m+1) | (n+1)
   (any ratio, not only doubling); cheb1: only (n, 0) and (n, n); a non-nested pair throws
   `std::invalid_argument`. `getSuggestedNodeStorageKeepThreshold()` (virtual, default 0) is the family's S_f
   for the `NodeStorage` retention rule.
-  Identity is the singleton pointer (node-table row sharing compares `NodeFamily*`; `operator==`
+  Identity is the singleton pointer (node-line keys compare `NodeFamily*`; `operator==`
   compares the dynamic type); node families, interpolation methods and quadrature rules carry no
   ids (removed in WP-88 with their FNV-1a hashing). The generic `getBarycentricFormula()` is one
   stateless instance shared by every family that uses it (equi, cheb1), the CC formula is
@@ -407,8 +419,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `clear()` drops only the storage's references (lines in use stay valid and findable); the
   threshold setters re-classify. Batches (`getLines`): unit lines of the domain keys first, then one
   lock pass (create missing lines; duplicates share), own lines generated outside the lock (OpenMP,
-  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY` (also used by the `NodeTable`
-  generation until WP-92), serial inside a parallel region; per-line
+  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY`, serial inside a parallel
+  region; per-line
   `exception_ptr`, failed lines removed, first error rethrown), then waiting (`atomic::wait`) for
   lines other callers generate. Deadlock rule: generation never queries the storage or waits.
   `getGlobalNodeStorage()`: function-local `static NodeStorage*`, never destroyed. Tests:
@@ -493,9 +505,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 ## Design rationale (thesis §5)
 
 - **Two domains**: weights and interpolation math live on [0,1]^d. The user domain Ω = ∏[a_k, b_k]
-  enters (1) in the domain node table (since WP-18 `getDomainNodeTable()` holds `tools::mapToDomain(u,
-  a_k, b_k−a_k)` = `std::fma` of the unit nodes of `getUnitNodeTable()`, bitwise the evaluated
-  points; weights, basis values and interpolation cells are computed from the unit table) and (2) as the
+  enters (1) in the domain nodes (`getDomainNodes()` = `tools::mapToDomain(u, a_k, b_k−a_k)` =
+  `std::fma` of the unit nodes of `getUnitNodes()`, bitwise the evaluated points; on [0, 1] the
+  same line; weights, basis values and interpolation cells are computed from the unit nodes) and (2) as the
   factor |Ω| of quadrature results. `SourceFunc` + `SGCoreAttributes::setDomain()` handle it.
 - **Node generation**: `NodeFamily` receives the number of *inner* nodes (delta nodes: the counts
   of the pair of node sets, WP-91); the node-table generation

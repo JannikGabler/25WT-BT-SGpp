@@ -9,7 +9,6 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
@@ -98,9 +97,6 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
   const std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs =
       compNodeIdxLvlMapFuncs(deltasSparseGrid);
 
-  // The maximum level per dimension is the one of the node table
-  const NodeTable& nodeTable = deltasSparseGrid.getDomainNodeTable();
-
   FlatNestedVec<double, 3> weights;
   weights.reserveSubVecs(1, nDim);
   base::DataVector sortedWeights;  // Weights of one level, sorted by node position
@@ -111,7 +107,7 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
 
     weights.appendSubVec(1);  // weights[dim]
 
-    for (LvlType lvl = 0; lvl <= nodeTable.maxLvl(dim); lvl++) {
+    for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
       const bool includeBoundary = lvl >= boundaryLvlOffset;
       const GPCntType nNodes = lvl2GPCntFunc(lvl) + (includeBoundary ? 2 : 0);
 

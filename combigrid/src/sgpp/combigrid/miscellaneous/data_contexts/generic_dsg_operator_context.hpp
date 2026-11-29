@@ -19,6 +19,7 @@ namespace combigrid {
 
 namespace misc {
 
+// TODO: Document (add a explanation why this struct is generic for all dsg operators)
 /**
  * @brief Read-only data of one delta-quadrature call, shared by all functions and threads.
  *
@@ -29,7 +30,7 @@ namespace misc {
  */
 struct GenericDSGOperatorContext {
   // Top-level arguments
-  const DeltasSparseGrid& deltasSparseGrid;  ///< The grid (its node table holds the nodes).
+  const DeltasSparseGrid& deltasSparseGrid;  ///< The grid (with its nodes).
 
   // Precomputed values
   /// @brief @c weights1D[dim][lvl]: 1D quadrature weights of level @c lvl in delta order (see

@@ -11,6 +11,8 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 
 namespace sgpp {
@@ -32,10 +34,11 @@ namespace combigrid {
  *
  * Each tensor grid (a @c TensorGridCTDataView, see @c SparseGridBase) has the level multi-index,
  * the CT coefficient of that multi-index (0 for multi-indices of the closure that are not
- * combined; unlike @c SparseGrid, such tensor grids are kept) and the delta tensor grid. The node
- * tables hold the delta nodes of every (dimension, level), on the unit interval and on the
- * domain; for nested nodes, the rows of a dimension together are the nodes of its finest level,
- * each stored once. The grid copies the core attributes of the generation instruction
+ * combined; unlike @c SparseGrid, such tensor grids are kept) and the delta tensor grid. The
+ * nodes of every (dimension, level) are its delta nodes, on the unit interval and on the domain
+ * (delta node lines of a @c NodeStorage); for nested nodes, the lists of a dimension together are
+ * the nodes of its finest level, each stored once. The grid copies the core attributes of the
+ * generation instruction
  * (@c SparseGridBase::getCoreAttributes), not the instruction itself: it does not depend on the
  * instruction (nor on the @c LvlMIVec of an @c MIVecSGGenInstr) after its construction.
  */
@@ -50,10 +53,13 @@ class DeltasSparseGrid : public SparseGridBase {
    * @param genInstruction Generation instruction, only used during the construction (the grid
    *                       copies its core attributes); its nodes must be nested in every
    *                       dimension.
+   * @param nodeStorage    Storage of the node lines (see @c SparseGridBase::getNodeStorage);
+   *                       must outlive the grid.
    * @throws std::invalid_argument if the nodes are not nested in some dimension (see
    * @c SGCoreAttributes::areNodesOfAllDimsNested).
    */
-  DeltasSparseGrid(const SGGenInstr& genInstruction);
+  DeltasSparseGrid(const SGGenInstr& genInstruction,
+                   NodeStorage& nodeStorage = getGlobalNodeStorage());
 
   /// @}
 };

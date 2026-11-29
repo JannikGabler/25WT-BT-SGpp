@@ -8,10 +8,13 @@
 #include <cstddef>
 #include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp>
+#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
 #include <vector>
@@ -48,9 +51,9 @@ SparseGridBase::const_iterator SparseGridBase::findTensorGrid(const TensorGridRa
                               [&mi](const TensorGridCTDataView& data) { return data.mi == mi; });
 }
 
-// TODO: Maybe change logic to only compare the nDim, nTG, levels, coefficients, node gen funcs,
-// lvl2GPCnt funcs, and domain bounds. The node tables are derived from these values and do not need
-// to be compared.
+// TODO: Maybe change logic to only compare the nDim, nTG, levels, coefficients, node families,
+// lvl2GPCnt funcs, and domain bounds. The nodes are derived from these values and do not need to
+// be compared.
 bool SparseGridBase::operator==(const SparseGridBase& other) const {
   if (nDim() != other.nDim() || nTG() != other.nTG()) {
     return false;
@@ -66,32 +69,32 @@ bool SparseGridBase::operator==(const SparseGridBase& other) const {
   return true;
 }
 
-SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes)
-    : nDim_(coreAttributes.nDim()), coreAttributes_(coreAttributes), levels_(nDim_, 0) {}
+SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes,
+                               std::pair<LvlMIVec, std::vector<CTCoeffType>> mis,
+                               const bool deltaNodes, NodeStorage& nodeStorage)
+    : nDim_(coreAttributes.nDim()),
+      coreAttributes_(coreAttributes),
+      levels_(std::move(mis.first)),
+      coefficients_(std::move(mis.second)),
+      nodes_(tools::sparse_grid_node_generation::genSGNodes(coreAttributes_, levels_, deltaNodes,
+                                                            nodeStorage)) {
+  assert(levels_.nDim() == nDim_ && nodes_.nDim() == nDim_);
+  assert(levels_.size() == coefficients_.size());
 
-void SparseGridBase::setStorage(LvlMIVec levels, std::vector<CTCoeffType> coefficients,
-                                NodeTable domainNodeTable, NodeTable unitNodeTable) {
-  assert(levels.nDim() == nDim_ && domainNodeTable.nDim() == nDim_ &&
-         unitNodeTable.nDim() == nDim_);
-  assert(levels.size() == coefficients.size());
-
-  levels_ = std::move(levels);
-  coefficients_ = std::move(coefficients);
-  domainNodeTable_ = std::move(domainNodeTable);
-  unitNodeTable_ = std::move(unitNodeTable);
   computeMetaValues();
 }
 
 /**
  * One pass over the contiguous levels (in parallel: a deltas sparse grid in high dimensions has
- * hundreds of thousands of tensor grids), with the counts read from the node table; then the
+ * hundreds of thousands of tensor grids), with the counts read from the node slots; then the
  * serial counting sort of the size classes (O(nTG)).
  */
 void SparseGridBase::computeMetaValues() {
   const size_t nDim = nDim_;
   const size_t nTG = this->nTG();
   const LvlType* const lvls = levels_.data();
-  const NodeTable& table = domainNodeTable_;
+  const size_t* const firstSlotOfDim = nodes_.firstSlotOfDim();
+  const misc::NodeSlot* const slots = nodes_.unitSlots();
   std::vector<tools::sparse_grid::SizeClassType> sizeClasses(nTG);
   size_t maxGPCnt = 0, maxSum = 0, totalGPCnt = 0;
   const bool parallel = nTG >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
@@ -102,7 +105,7 @@ void SparseGridBase::computeMetaValues() {
     size_t product = (nDim == 0) ? 0 : 1;
     size_t sum = 0;
     for (size_t dim = 0; dim < nDim; dim++) {
-      const GPCntType nNodes = table.nNodes(dim, lvls[tg * nDim + dim]);
+      const GPCntType nNodes = slots[firstSlotOfDim[dim] + lvls[tg * nDim + dim]].nNodes;
       product *= nNodes;
       sum += nNodes;
     }

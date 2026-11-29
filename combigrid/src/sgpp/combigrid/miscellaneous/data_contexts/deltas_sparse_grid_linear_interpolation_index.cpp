@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <iterator>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/miscellaneous/closure_trie/closure_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
@@ -105,14 +104,12 @@ size_t DSGLinInterpIndex::memoryBytes() const noexcept {
 }
 
 void DSGLinInterpIndex::collectDeltaNodes(const DeltasSparseGrid& deltasSparseGrid) {
-  const NodeTable& unitNodeTable = deltasSparseGrid.getUnitNodeTable();
-
   rowOffset_.assign(1, 0);
   nodeOffset.assign(1, 0);
   for (size_t dim = 0; dim < nDim(); dim++) {
-    rowOffset_.push_back(rowOffset_.back() + unitNodeTable.maxLvl(dim) + 1);
-    for (LvlType lvl = 0; lvl <= unitNodeTable.maxLvl(dim); lvl++) {
-      appendSorted(unitNodeTable.nodeSpan(dim, lvl), nodes);
+    rowOffset_.push_back(rowOffset_.back() + deltasSparseGrid.maxLvl(dim) + 1);
+    for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
+      appendSorted(deltasSparseGrid.getUnitNodes(dim, lvl), nodes);
       nodeOffset.push_back(nodes.size());
     }
   }

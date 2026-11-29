@@ -36,8 +36,9 @@ modules are irrelevant.
 
 Pipeline: a generation instruction (`CompleteSGGenInstr(maxLvl, nDim)` or `MIVecSGGenInstr(miVec)`
 for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGridBase`: levels
-`LvlMIVec`, coefficients, two `NodeTable`s = 1D node lists once per (dim, level), on the domain and on
-[0,1], a copy of the instruction's `SGCoreAttributes` (its base class: domain, node families,
+`LvlMIVec`, coefficients, `misc::SGNodes` = per (dim, level) a slot into a shared 1D node line of
+a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
+`SGCoreAttributes` (its base class: domain, node families,
 count functions, boundary offset; `getCoreAttributes()`); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
 `unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies)
@@ -49,9 +50,9 @@ once per call (thread-count independent); the `SparseGrid` operators implement t
 per-tensor-grid reference versions for reading and as test oracles (same results within
 round-off, same evaluation points); not for production.
 User functions are wrapped in `SourceFunc` (f: Ω → ℝ^m: `VectorSourceFunc`); weights, basis values
-and interpolation cells live on [0,1]^d (`getUnitNodeTable()`), the source function is evaluated at
-the domain nodes (`getDomainNodeTable()`, mapped with `tools::mapToDomain`, bitwise the points of
-all operators). Everything public is also in Python. Details of the following in the module
+and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`), the source function is evaluated
+at the domain nodes (`getDomainNodes(dim, lvl)`, mapped with `tools::mapToDomain`, bitwise the points
+of all operators; `nNodes`, `maxLvl`, `getNodeStorage`). Everything public is also in Python. Details of the following in the module
 reference:
 - **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls,
   controlled by the operator's options (last, defaulted argument, field
@@ -67,8 +68,10 @@ reference:
 - **Node storage**: `NodeStorage` (`getGlobalNodeStorage()` = process-wide, never destroyed) hands
   out shared, lazily generated 1D node lines (`NodeLine`) keyed by `NodeLineKey` (family, inner
   count, inner count of the coarser set (> 0: delta line), interval; no levels); retains small unit
-  lines, never domain lines; `clear()` keeps lines in use valid. Grids do not use it yet (they
-  hold `NodeTable`s). `NodeFamily` delta generators take counts: `genDeltaNodes*(n, m, …)`.
+  lines, never domain lines; `clear()` keeps lines in use valid. Grids take their lines from it
+  (`SparseGrid` / `DeltasSparseGrid(genInstr, NodeStorage& = getGlobalNodeStorage())`) and hold
+  them. `NodeFamily` delta generators take counts: `genDeltaNodes*(n, m, …)`; the generators have
+  span and out-of-place overloads (no in-place `DataVector&` ones).
 
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
@@ -194,6 +197,10 @@ covered by tests.
 - Zero-coefficient tensor grids are never stored in a `SparseGrid` (`CompleteSGGenInstr` and
   `MIVecSGGenInstr`); a `DeltasSparseGrid` keeps every MI of the downwards closure.
 - `SparseGrid::operator==` is O(nTG²) — avoid in loops.
+- A custom `NodeStorage` passed to a grid must outlive the grid (it is queried later, e.g. by
+  operator data; Python keeps it alive). Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes`
+  spans) point into the grid's node lines and are valid while the grid lives; a `TensorGrid` copy
+  (`toTensorGrid()`) holds its own nodes.
 - Cross-call operator data cache: an operator touches it only with its option on (off = no read,
   no write, no lock); per-grid data of a new operator goes through
   `tools::cross_call::getOperatorData` and reports `memoryBytes()`; results must not depend on the

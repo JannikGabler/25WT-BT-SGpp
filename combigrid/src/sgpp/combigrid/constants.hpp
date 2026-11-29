@@ -130,8 +130,7 @@ constexpr size_t FSG_MIN_MI_PER_THREAD = 500;
 }  // namespace sg_gen_instr
 
 /**
- * @brief Constants of the storage of the tensor grids of a sparse grid (@c SparseGridBase,
- * @c NodeTable).
+ * @brief Constants of the storage of the tensor grids of a sparse grid (@c SparseGridBase).
  */
 namespace sparse_grid_storage {
 
@@ -159,8 +158,8 @@ constexpr size_t SMALL_TG_POINT_SHARE_DIVISOR = 4096;
  */
 namespace node_storage {
 
-/// Minimum number of nodes of the lines a @c NodeStorage batch generates (resp. of a
-/// @c NodeTable) for generating them in parallel.
+/// Minimum number of nodes of the lines a @c NodeStorage batch generates for generating them in
+/// parallel.
 constexpr size_t MIN_NODES_FOR_CONCURRENCY = 1 << 14;
 
 /// Default keep threshold K: with the doubling growth, the regular lines up to level 10 (2049

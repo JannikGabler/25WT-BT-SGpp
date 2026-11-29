@@ -24,9 +24,9 @@ struct QuadratureOptions {
    * cross-call operator data cache (and stores them there if they are not present), instead of
    * computing them for this call only.
    *
-   * Stored data: the weights of every (dimension, level) row of the unit node table (one double
-   * per node of the row). They depend on the grid only, so scalar and vector-valued calls share
-   * them. The results are the same with and without reuse.
+   * Stored data: the weights of every distinct (unit node line, boundary choice) of the
+   * (dimension, level) pairs of the grid (one double per node). They depend on the grid only,
+   * so scalar and vector-valued calls share them. The results are the same with and without reuse.
    *
    * Default @c false: one call computes the weights once for all of its tensor grids, which is a
    * small part of the call unless the grid is dominated by a few long 1D rules (e.g. 2 dimensions

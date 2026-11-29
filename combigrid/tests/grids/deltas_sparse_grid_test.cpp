@@ -38,7 +38,6 @@
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -942,7 +941,7 @@ BOOST_AUTO_TEST_CASE(MIVec_Matches_Complete) {
 }
 
 BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
-  // The node table holds the delta nodes of the unit domain mapped onto the domain with
+  // The domain nodes are the delta nodes of the unit domain mapped onto the domain with
   // tools::mapToDomain (bitwise); multi-indices and coefficients do not depend on the domain
   CompleteSGGenInstr unitGenInstr(3, 3);
   unitGenInstr.setBoundaryLevelOffset(1);
@@ -959,17 +958,16 @@ BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
     BOOST_CHECK(deltasSG.getDomainTensorGrid(tg).mi == unitDeltasSG.getDomainTensorGrid(tg).mi);
   }
   BOOST_CHECK(std::ranges::equal(deltasSG.getCoefficients(), unitDeltasSG.getCoefficients()));
-  const NodeTable& table = deltasSG.getDomainNodeTable();
-  const NodeTable& unitTable = unitDeltasSG.getDomainNodeTable();
   for (size_t dim = 0; dim < 3; dim++) {
     const double width = domain[dim].second - domain[dim].first;
-    for (LvlType lvl = 0; lvl <= table.maxLvl(dim); lvl++) {
-      BOOST_REQUIRE_EQUAL(table.nNodes(dim, lvl), unitTable.nNodes(dim, lvl));
-      for (GPCntType i = 0; i < table.nNodes(dim, lvl); i++) {
-        const double expected =
-            tools::mapToDomain(unitTable.nodes(dim, lvl)[i], domain[dim].first, width);
-        BOOST_CHECK(std::bit_cast<uint64_t>(table.nodes(dim, lvl)[i]) ==
-                    std::bit_cast<uint64_t>(expected));
+    BOOST_REQUIRE_EQUAL(deltasSG.maxLvl(dim), unitDeltasSG.maxLvl(dim));
+    for (LvlType lvl = 0; lvl <= deltasSG.maxLvl(dim); lvl++) {
+      const std::span<const double> nodes = deltasSG.getDomainNodes(dim, lvl);
+      const std::span<const double> unitNodes = unitDeltasSG.getDomainNodes(dim, lvl);
+      BOOST_REQUIRE_EQUAL(nodes.size(), unitNodes.size());
+      for (size_t i = 0; i < nodes.size(); i++) {
+        const double expected = tools::mapToDomain(unitNodes[i], domain[dim].first, width);
+        BOOST_CHECK(std::bit_cast<uint64_t>(nodes[i]) == std::bit_cast<uint64_t>(expected));
       }
     }
   }

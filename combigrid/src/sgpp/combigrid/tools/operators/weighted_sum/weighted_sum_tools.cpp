@@ -21,8 +21,9 @@ namespace weighted_sum {
 
 /**
  * Determines the iterated dimensions of @p tg (see WeightedSumScratch) with their nodes (from the
- * node table, in domain coordinates) and weights (scratch.weightsOfDim, set by the caller), all at
- * node index 0, the first grid point and the weight products of the first grid point.
+ * node lines of the grid, in domain coordinates) and weights (scratch.weightsOfDim, set by the
+ * caller), all at node index 0, the first grid point and the weight products of the first grid
+ * point.
  */
 void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
   const size_t nDim = tg.nDim();

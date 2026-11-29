@@ -31,7 +31,6 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
@@ -42,6 +41,7 @@
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
@@ -192,14 +192,13 @@ void checkVectorQuadrature(const SGGenInstr& genInstr, const size_t nOutputs) {
   }
 }
 
-/// Node table with empty node lists (level 1 of dimension 0 and 2, level 0 of dimension 1):
-/// the tensor grids of the levels (0, 0, 0), (1, 1, 0), (0, 1, 1) have the counts (3, 0, 5),
-/// (0, 3, 5), (3, 3, 0).
-NodeTable tableWithEmptyLists() {
-  NodeTable table({0, 2, 4}, {1, 1, 1}, 6);
-  const size_t sizes[] = {3, 0, 0, 3, 5, 0};
-  for (size_t row = 0; row < 6; row++) table.rowNodes(row).resize(sizes[row]);
-  return table;
+/// Node slots with empty node lists (level 1 of dimension 0 and 2, level 0 of dimension 1;
+/// slots of dimension d start at FIRST_SLOT_OF_DIM[d]): the tensor grids of the levels (0, 0, 0),
+/// (1, 1, 0), (0, 1, 1) have the counts (3, 0, 5), (0, 3, 5), (3, 3, 0).
+const size_t FIRST_SLOT_OF_DIM[] = {0, 2, 4};
+std::vector<misc::NodeSlot> slotsWithEmptyLists() {
+  static const double nodes[] = {0.1, 0.3, 0.5, 0.7, 0.9};
+  return {{nodes, 3, 0}, {nodes, 0, 0}, {nodes, 0, 0}, {nodes, 3, 0}, {nodes, 5, 0}, {nodes, 0, 0}};
 }
 
 }  // namespace
@@ -260,9 +259,9 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
   const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
   misc::QuadratureScratch scratch(3, 3);
 
-  const NodeTable table = tableWithEmptyLists();
+  const std::vector<misc::NodeSlot> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
-    const TensorGridView tg(lvls, table);
+    const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data());
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);
     std::vector<double> out(3, std::numeric_limits<double>::quiet_NaN());
     tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch, out);
@@ -513,9 +512,10 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
       3);
   misc::DeltaWeightedSumScratch scratch(3, dsg.getMaxTGSumOverGPCntsPerDim(), 3);
 
-  const NodeTable table = tableWithEmptyLists();
+  const std::vector<misc::NodeSlot> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
-    const TensorGridCTDataView tgData{lvls, 1, TensorGridView(lvls, table)};
+    const TensorGridCTDataView tgData{lvls, 1,
+                                      TensorGridView(lvls, FIRST_SLOT_OF_DIM, slots.data())};
     BOOST_REQUIRE_EQUAL(tgData.tensorGrid.nGP(), 0u);
     std::vector<double> out(3, std::numeric_limits<double>::quiet_NaN());
     tools::dsg_weighted_sum::processDeltaTensorGrid(data.context, sourceFunc, tgData, scratch, out);

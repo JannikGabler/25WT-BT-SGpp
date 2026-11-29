@@ -11,6 +11,8 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 
 namespace sgpp {
@@ -30,8 +32,9 @@ namespace combigrid {
  * @f$c_{\vec{\ell}}@f$ is the integer combination coefficient. A
  * @c SparseGrid stores the tensor grids with a non-zero coefficient (see
  * @c SparseGridBase: their level multi-indices and coefficients, and the 1D
- * node lists once per (dimension, level), on the unit interval and mapped onto
- * the domain of the generation instruction) and a copy of the instruction's core
+ * nodes once per (dimension, level), on the unit interval and mapped onto
+ * the domain of the generation instruction, in shared node lines of a @c NodeStorage) and a copy
+ * of the instruction's core
  * attributes (@c SparseGridBase::getCoreAttributes), not the instruction itself.
  */
 class SparseGrid : public SparseGridBase {
@@ -48,8 +51,10 @@ class SparseGrid : public SparseGridBase {
    *
    * @param genInstruction Generation instruction that fully describes the
    * sparse grid; only used during the construction (the grid copies its core attributes).
+   * @param nodeStorage    Storage of the node lines (see @c SparseGridBase::getNodeStorage);
+   * must outlive the grid.
    */
-  SparseGrid(const SGGenInstr& genInstruction);
+  SparseGrid(const SGGenInstr& genInstruction, NodeStorage& nodeStorage = getGlobalNodeStorage());
 
   /// @}
 };

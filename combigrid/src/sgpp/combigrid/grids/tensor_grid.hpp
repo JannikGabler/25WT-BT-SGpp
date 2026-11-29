@@ -29,9 +29,9 @@ namespace combigrid {
  * grid points themselves are the Cartesian product of the per-dimension
  * node sets. Tensor grids of this form are the elementary components of a
  * combination-technique sparse grid. A sparse grid does not store @c TensorGrid
- * objects (its tensor grids share the node lists of its @c NodeTable, see
+ * objects (its tensor grids share the node lines of the grid, see
  * @c TensorGridView); @c TensorGridView::toTensorGrid copies one into a
- * stand-alone @c TensorGrid.
+ * stand-alone @c TensorGrid, which holds its own copy of the nodes.
  *
  * The dimensionality of a @c TensorGrid is fixed at construction time:
  * copy assignment is intentionally unavailable.

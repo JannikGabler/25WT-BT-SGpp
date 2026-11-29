@@ -30,12 +30,6 @@ GPCntType nDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInnerNodesOf
 Regular nodes
 **************/
 
-void NodeFamily::genNodes(const GPCntType nNodes, base::DataVector& out, const bool includeBoundary,
-                          const size_t startIdx) const {
-  assert(out.size() >= nNodes + startIdx);
-  genNodes(nNodes, std::span<double>(out).subspan(startIdx, nNodes), includeBoundary);
-}
-
 void NodeFamily::genNodes(const GPCntType nNodes, const std::span<double> out,
                           const bool includeBoundary) const {
   if (includeBoundary) {
@@ -49,12 +43,6 @@ base::DataVector NodeFamily::genNodes(const GPCntType nNodes, const bool include
   base::DataVector result(nNodes);
   genNodes(nNodes, std::span<double>(result), includeBoundary);
   return result;
-}
-
-void NodeFamily::genNodesWithBoundary(const GPCntType nNodes, base::DataVector& out,
-                                      const size_t startIdx) const {
-  assert(out.size() >= nNodes + startIdx);
-  genNodesWithBoundary(nNodes, std::span<double>(out).subspan(startIdx, nNodes));
 }
 
 void NodeFamily::genNodesWithBoundary(const GPCntType nNodes, const std::span<double> out) const {
@@ -73,12 +61,6 @@ base::DataVector NodeFamily::genNodesWithBoundary(const GPCntType nNodes) const 
   base::DataVector result(nNodes);
   genNodesWithBoundary(nNodes, std::span<double>(result));
   return result;
-}
-
-void NodeFamily::genNodesWithoutBoundary(const GPCntType nNodes, base::DataVector& out,
-                                         const size_t startIdx) const {
-  assert(out.size() >= nNodes + startIdx);
-  genNodesWithoutBoundary(nNodes, std::span<double>(out).subspan(startIdx, nNodes));
 }
 
 base::DataVector NodeFamily::genNodesWithoutBoundary(const GPCntType nNodes) const {

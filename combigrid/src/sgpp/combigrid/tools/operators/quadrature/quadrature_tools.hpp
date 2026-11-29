@@ -61,7 +61,7 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::QuadratureContext
  *
  * Looks up the 1D quadrature weights of @p tg (@ref getWeights) and sums the weight times the
  * source function over the grid points (@c tools::weighted_sum::sumOverRows): the nodes are read
- * from the node table of the sparse grid (in domain coordinates), the grid points are visited row
+ * from the node lines of the sparse grid (in domain coordinates), the grid points are visited row
  * by row, the dimensions with one node are
  * not iterated (constant coordinate and weight factor), and a step to the next row updates only
  * the coordinates and the partial weight products of the dimensions that changed. The source

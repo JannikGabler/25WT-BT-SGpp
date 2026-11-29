@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -34,8 +35,10 @@ namespace misc {
  * <b>Rows.</b> One row per (dimension j, level l), l = 0, ..., maxLvl(j) (the maximum level of
  * dimension j over the multi-indices of the grid), row(j, l) = rowOffset(j) + l. A row holds the
  * nodes of the tensor grids of level l in dimension j (the regular nodes, as the
- * @c SparseGrid operator generates them, including the boundary nodes if l is at least the
- * boundary level offset), their 1D interpolation method, and the delta order: entry k is the
+ * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
+ * boundary level offset; copied from the regular unit lines of the grid's @c NodeStorage, as
+ * @c InterpolationMethod::basisValues takes a @c std::vector), their 1D interpolation method, and
+ * the delta order: entry k is the
  * index (in the regular nodes) of the k-th node in delta order, i.e. the delta nodes of the
  * levels 0, 1, ..., l, each in the order of the deltas sparse grid's tensor grids (as
  * @c tools::dsg_quadrature::comp1DWeights lists the quadrature weights).
@@ -111,8 +114,14 @@ class DSGGlobalInterpIndex {
   /// @brief Sets the row offsets (the maximum levels of the dimensions).
   void setRowOffsets(const DeltasSparseGrid& deltasSparseGrid);
 
-  /// @brief Appends the rows of dimension @p dim (nodes, method, delta order, weight layout).
-  void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim);
+  /// @brief Returns per row the regular unit line of its (dimension, level), obtained from the node
+  /// storage of @p deltasSparseGrid in one batch.
+  std::vector<NodeLine> getRegularLines(const DeltasSparseGrid& deltasSparseGrid) const;
+
+  /// @brief Appends the rows of dimension @p dim (nodes, method, delta order, weight layout);
+  /// @p lines as returned by @ref getRegularLines.
+  void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim,
+                    const std::vector<NodeLine>& lines);
 
   CTCoeffTrie coeffTrie_;                              ///< See @ref coeffTrie.
   std::vector<size_t> rowOffset_;                      ///< Per dimension (+ end): first row.

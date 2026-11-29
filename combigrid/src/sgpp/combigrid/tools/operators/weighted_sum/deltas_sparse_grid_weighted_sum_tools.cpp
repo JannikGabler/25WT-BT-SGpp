@@ -91,7 +91,7 @@ void prepareDeltaTensorGrid(const GenericDSGOperatorContext& context,
 
   compSubTrie(context, deltaTGData.mi, scratch);
 
-  // The nodes are read from the node table, which stores them on the domain
+  // The nodes are read from the domain nodes of the grid
   size_t projDepth = 0;
 
   for (size_t dim = 0; dim < nDim; dim++) {
@@ -107,8 +107,8 @@ void prepareDeltaTensorGrid(const GenericDSGOperatorContext& context,
   }
 
   // The row loop reads the nodes of the row dimension from a copy in the scratch: read from the
-  // node table was slower at the same instructions (lower IPC, also in the source function called
-  // from the loop). Copying the nodes of all projected dimensions gained nothing more.
+  // node lists of the grid was slower at the same instructions (lower IPC, also in the source
+  // function called from the loop). Copying the nodes of all projected dimensions gained nothing more.
   const GPCntType nRowNodes = scratch.gpCntOfProjDepth[0];
   if (scratch.rowNodes.size() < nRowNodes) {
     scratch.rowNodes.resize(nRowNodes);

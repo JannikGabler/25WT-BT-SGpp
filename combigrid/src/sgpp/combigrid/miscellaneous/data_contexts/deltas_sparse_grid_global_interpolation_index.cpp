@@ -7,16 +7,19 @@
 #include <cassert>
 #include <cstddef>
 #include <numeric>
-#include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_storage/node_line_key.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
+#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <vector>
 
 namespace sgpp {
@@ -28,9 +31,10 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
     : coeffTrie_(deltasSparseGrid.getLevels().getView(), deltasSparseGrid.getCoefficients()) {
   setRowOffsets(deltasSparseGrid);
 
+  const std::vector<NodeLine> lines = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());
   for (size_t dim = 0; dim < nDim(); dim++) {
-    addRowsOfDim(deltasSparseGrid, dim);
+    addRowsOfDim(deltasSparseGrid, dim, lines);
   }
 
   rowsBySize_.resize(nRows());
@@ -62,17 +66,32 @@ size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
 }
 
 void DSGGlobalInterpIndex::setRowOffsets(const DeltasSparseGrid& deltasSparseGrid) {
-  // The maximum level per dimension is the one of the node table
-  const NodeTable& nodeTable = deltasSparseGrid.getDomainNodeTable();
-
+  // The maximum level per dimension is the one of the grid's nodes
   rowOffset_.assign(1, 0);
   for (size_t dim = 0; dim < deltasSparseGrid.nDim(); dim++) {
-    rowOffset_.push_back(rowOffset_.back() + nodeTable.maxLvl(dim) + 1);
+    rowOffset_.push_back(rowOffset_.back() + deltasSparseGrid.maxLvl(dim) + 1);
   }
 }
 
-void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid,
-                                        const size_t dim) {
+/**
+ * The regular unit lines are shared with every sparse grid of the same node family and with the
+ * other dimensions of the same family (the batch returns duplicate keys as the same line).
+ */
+std::vector<NodeLine> DSGGlobalInterpIndex::getRegularLines(
+    const DeltasSparseGrid& deltasSparseGrid) const {
+  std::vector<NodeLineKey> keys;
+  keys.reserve(nRows());
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    for (LvlType lvl = 0; lvl <= maxLvl(dim); lvl++) {
+      keys.push_back(tools::sparse_grid_node_generation::unitLineKey(
+          deltasSparseGrid.getCoreAttributes(), dim, lvl, false));
+    }
+  }
+  return deltasSparseGrid.getNodeStorage().getLines(keys);
+}
+
+void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, const size_t dim,
+                                        const std::vector<NodeLine>& lines) {
   const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
   const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
   const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
@@ -86,7 +105,9 @@ void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid
     // The nodes and the method of the tensor grids of level lvl in the SparseGrid operator
     const bool withBoundary = (lvl >= boundaryLvlOffset);
     const GPCntType nNodes = lvl2GPCntFunc(lvl) + (withBoundary ? 2 : 0);
-    const base::DataVector nodes = nodeFamily->genNodes(nNodes, withBoundary);
+    const std::span<const double> nodes = lines[row(dim, lvl)].nodes(withBoundary);
+    assert(nodes.size() == nNodes);
+
     rowNodes.emplace_back(nodes.begin(), nodes.end());
     rowDim_.push_back(dim);
     rowMethods.push_back(nodeFamily->getInterpolationMethod(nNodes));

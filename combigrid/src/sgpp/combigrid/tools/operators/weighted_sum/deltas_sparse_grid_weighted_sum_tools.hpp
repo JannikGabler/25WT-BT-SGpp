@@ -107,7 +107,7 @@ void compSubTrie(const misc::GenericDSGOperatorContext& context, LvlMIView delta
 
 /**
  * @brief Prepares @p scratch for iterating over the grid points of @p deltaTGData: computes the
- * sub-trie (@ref compSubTrie), sets the nodes of the projected dimensions (from the node table of
+ * sub-trie (@ref compSubTrie), sets the nodes of the projected dimensions (from the node lines of
  * the grid, in domain coordinates) and the current grid point to the first one.
  */
 void prepareDeltaTensorGrid(const misc::GenericDSGOperatorContext& context,

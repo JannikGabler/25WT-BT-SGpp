@@ -39,24 +39,13 @@ class NodeFamily {
   /// @name Node generation
   /// @{
 
-  // TODO: Delete (only keep void genNodes(GPCntType nNodes, std::span<double> out, bool
-  // includeBoundary))
   /**
-   * @brief Generates @p nNodes nodes (with or without boundary nodes).
+   * @brief Generates @p nNodes nodes (with or without boundary nodes) into a span of exactly
+   * @p nNodes entries.
    *
    * Dispatches to @ref genNodesWithBoundary or @ref genNodesWithoutBoundary
    * depending on @p includeBoundary.
    *
-   * @param nNodes          Number of inner (resp. inner+boundary) nodes.
-   * @param out             Output vector (filled in starting at @p startIdx).
-   * @param includeBoundary Whether to include the @c 0 / @c 1 boundary nodes.
-   * @param startIdx        Offset at which to start writing into @p out.
-   */
-  void genNodes(GPCntType nNodes, base::DataVector& out, bool includeBoundary,
-                size_t startIdx = 0) const;
-
-  /**
-   * @brief In-place variant of @ref genNodes writing to a span of exactly @p nNodes entries.
    * @param nNodes          Number of inner (resp. inner+boundary) nodes.
    * @param out             Output, @c out.size() == @p nNodes.
    * @param includeBoundary Whether to include the @c 0 / @c 1 boundary nodes.
@@ -72,20 +61,10 @@ class NodeFamily {
    */
   base::DataVector genNodes(GPCntType nNodes, bool includeBoundary) const;
 
-  // TODO: Delete (only keep void genNodesWithBoundary(GPCntType nNodes, std::span<double> out))
   /**
    * @brief Generates the node sequence with boundary nodes: @c 0, the @p nNodes - 2 nodes of
-   * @ref genNodesWithoutBoundary, @c 1 (@p nNodes = 1: the midpoint @c 0.5; 2: @c 0 and @c 1).
-   *
-   * @param nNodes   Total number of nodes (including boundaries).
-   * @param out      Output vector.
-   * @param startIdx Output offset.
-   */
-  void genNodesWithBoundary(GPCntType nNodes, base::DataVector& out, size_t startIdx = 0) const;
-
-  /**
-   * @brief In-place variant of @ref genNodesWithBoundary writing to a span of exactly @p nNodes
-   * entries.
+   * @ref genNodesWithoutBoundary, @c 1 (@p nNodes = 1: the midpoint @c 0.5; 2: @c 0 and @c 1),
+   * into a span of exactly @p nNodes entries.
    * @param nNodes Total number of nodes (including boundaries).
    * @param out    Output, @c out.size() == @p nNodes.
    */
@@ -97,17 +76,6 @@ class NodeFamily {
    * @return Newly allocated node vector.
    */
   base::DataVector genNodesWithBoundary(GPCntType nNodes) const;
-
-  // TODO: Delete (only keep virtual void genNodesWithoutBoundary(GPCntType nNodes,
-  // std::span<double> out))
-  /**
-   * @brief Generates the interior node sequence (no boundary nodes).
-   *
-   * @param nNodes   Number of interior nodes.
-   * @param out      Output vector.
-   * @param startIdx Output offset.
-   */
-  void genNodesWithoutBoundary(GPCntType nNodes, base::DataVector& out, size_t startIdx = 0) const;
 
   /**
    * @brief Generates the @p nNodes interior nodes (no boundary nodes) in ascending order into

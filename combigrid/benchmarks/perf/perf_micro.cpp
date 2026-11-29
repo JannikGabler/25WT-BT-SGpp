@@ -1243,13 +1243,17 @@ double heapBytesInUse() {
 
 /// Construction of a complete sparse grid of type Grid (SparseGrid or DeltasSparseGrid); the
 /// counter grid_heap_bytes is the heap memory held by one grid after its construction.
+/// With @p shifted, on perf::shiftedDomain (name suffix "/shifted": domain lines of their own).
 template <typename Grid>
 void addGridConstruction(Suite& suite, const std::string& gridName, const std::string& nodes,
-                         const LvlType boundary, const size_t nDim, const LvlType maxLvl) {
-  suite.addMicro("micro/gen/" + gridName + "/" + cfg(nodes, boundary, nDim, maxLvl),
+                         const LvlType boundary, const size_t nDim, const LvlType maxLvl,
+                         const bool shifted = false) {
+  suite.addMicro("micro/gen/" + gridName + "/" + cfg(nodes, boundary, nDim, maxLvl) +
+                     (shifted ? "/shifted" : ""),
                  [=](MicroRun& run) {
                    CompleteSGGenInstr genInstr(maxLvl, nDim);
-                   perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
+                   perf::configure(genInstr, nodes, boundary,
+                                   shifted ? perf::shiftedDomain(nDim) : perf::unitDomain(nDim));
                    const double before = heapBytesInUse();
                    {
                      const Grid grid(genInstr);
@@ -1719,6 +1723,10 @@ int main(int argc, char** argv) {
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 0, 3, 16);
   // WP-77: the grid also computes the largest-first tensor-grid order (19448 tensor grids)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 1, 10, 7);
+  // WP-92: grids on the node storage ([0, 1]: the domain nodes are the unit lines; shifted: domain
+  // lines of their own)
+  addGridConstruction<SparseGrid>(suite, "sg", "equi", 0, 2, 20);
+  addGridConstruction<SparseGrid>(suite, "sg", "cc", 0, 2, 20, true);
   // WP-91: node storage (lookup of existing lines; cold generation, run with 16 threads)
   addNodeStorageLookupHit(suite, "d20L6", 6, true);
   addNodeStorageLookupHit(suite, "d2L20", 20, false);

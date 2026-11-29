@@ -31,8 +31,8 @@ namespace misc {
  *
  * <b>Corner coordinates.</b> The tensor grid of level @f$\vec{\ell}@f$ has the nodes
  * @f$N_j(\ell_j) = \bigcup_{\lambda \leq \ell_j} D_j(\lambda)@f$ in dimension j, where
- * @f$D_j(\lambda)@f$ are the delta nodes of level @f$\lambda@f$ (nested nodes; the index takes
- * them from the unit node table of the grid). For a query coordinate
+ * @f$D_j(\lambda)@f$ are the delta nodes of level @f$\lambda@f$ (nested nodes; the index copies
+ * them from the unit nodes of the grid, @c SparseGridBase::getUnitNodes). For a query coordinate
  * @f$x_j@f$, the bracketing coordinates of the levels @f$0, 1, \ldots@f$ form a chain: each one
  * appears first at some level @f$\lambda@f$, at most @ref maxNewCoords of them per level (2 at
  * level 0; at level @f$\lambda > 0@f$ the number of delta nodes in a gap of

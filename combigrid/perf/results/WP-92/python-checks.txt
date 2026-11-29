@@ -1,0 +1,6 @@
+== OMP_NUM_THREADS=1
+python checks: OK (0 failures)
+exit 0
+== OMP_NUM_THREADS=16
+python checks: OK (0 failures)
+exit 0

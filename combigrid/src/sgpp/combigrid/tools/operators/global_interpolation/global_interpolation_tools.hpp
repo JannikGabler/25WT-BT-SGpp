@@ -13,13 +13,13 @@
  * of the interpolation method of dimension k (@c InterpolationMethod::basisValues), computed
  * once per tensor grid and dimension. The sum is the weighted sum over the grid points
  * (@c tools::weighted_sum::sumOverRows) with the basis values as 1D weights: nodes read from the
- * node table of the sparse grid, grid points visited row by row, dimensions with one node
+ * node lines of the sparse grid, grid points visited row by row, dimensions with one node
  * (basis value 1) skipped, scratch reused across tensor grids. For m outputs, the same operations
  * are performed per output.
  *
  * The basis values are computed on @f$[0,1]^d@f$, from the normalized query point and the unit
- * nodes (@c SparseGridBase::getUnitNodeTable); the source function is evaluated at the domain
- * nodes (@c SparseGridBase::getDomainNodeTable).
+ * nodes (@c SparseGridBase::getUnitNodes); the source function is evaluated at the domain
+ * nodes (@c SparseGridBase::getDomainNodes).
  */
 #pragma once
 

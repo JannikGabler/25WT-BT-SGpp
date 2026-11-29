@@ -5,16 +5,16 @@
 
 /**
  * @file tensor_grid_view.hpp
- * @brief Read-only view of a tensor grid of a sparse grid: its levels and the shared node lists
- * of the sparse grid.
+ * @brief Read-only view of a tensor grid of a sparse grid: its levels and the node slots of the
+ * sparse grid.
  */
 #pragma once
 
 #include <cassert>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
@@ -25,32 +25,32 @@ namespace combigrid {
  * @brief Read-only, non-owning view of a tensor grid of a @c SparseGrid or @c DeltasSparseGrid.
  *
  * A sparse grid stores no tensor grid objects: a tensor grid is given by its level multi-index
- * @f$\vec{\ell}@f$, and its nodes in dimension @f$k@f$ are the node list of
- * @f$(k, \ell_k)@f$ in the node table of the sparse grid (@c NodeTable), which all tensor grids
- * share. The view refers to both; it is valid as long as the sparse grid exists and is cheap to
- * copy (pass it by value).
+ * @f$\vec{\ell}@f$, and its nodes in dimension @f$k@f$ are the nodes of @f$(k, \ell_k)@f$ of the
+ * sparse grid (a @c misc::NodeSlot into one of the node lines the grid holds, shared by all its
+ * tensor grids). The view refers to the levels and the slots; it points into the lines of the
+ * sparse grid, so it is valid as long as the sparse grid exists, and it is cheap to copy (pass it
+ * by value).
  *
- * The nodes are those of the table: in domain coordinates (@c SparseGridBase::getDomainNodeTable,
+ * The nodes are in domain coordinates (@c SparseGridBase::getDomainNodes,
  * @c SparseGridBase::getDomainTensorGrid) or on the unit interval
- * (@c SparseGridBase::getUnitNodeTable, @c SparseGridBase::getUnitTensorGrid). Grid points are
- * indexed as in
- * @c TensorGrid (linear index, first dimension fastest). @ref toTensorGrid copies the tensor grid
- * into a stand-alone @c TensorGrid (e.g. for its grid-point iterators).
+ * (@c SparseGridBase::getUnitNodes, @c SparseGridBase::getUnitTensorGrid). Grid points are indexed
+ * as in @c TensorGrid (linear index, first dimension fastest). @ref toTensorGrid copies the tensor
+ * grid into a stand-alone @c TensorGrid (e.g. for its grid-point iterators), which holds its own
+ * nodes.
  */
 class TensorGridView {
  public:
   /**
    * @brief Constructs the view of the tensor grid of level @p lvls.
-   * @param lvls  Level multi-index (the storage must outlive the view).
-   * @param table Node table of the sparse grid (must outlive the view).
+   * @param lvls           Level multi-index (the storage must outlive the view).
+   * @param firstSlotOfDim Per dimension: the slot of level 0 in @p slots (see
+   *                       @c misc::SGNodes; must outlive the view).
+   * @param slots          Node slots per (dimension, level) (must outlive the view, as the
+   *                       nodes they point to).
    */
-  TensorGridView(const LvlMIView lvls, const NodeTable& table) noexcept
-      : lvls_(lvls.data()),
-        nDim_(lvls.size()),
-        firstRowOfDim_(table.firstRowOfDim_.data()),
-        rows_(table.rows_.data()) {
-    assert(lvls.size() == table.nDim());
-  }
+  TensorGridView(const LvlMIView lvls, const size_t* firstSlotOfDim,
+                 const misc::NodeSlot* slots) noexcept
+      : lvls_(lvls.data()), nDim_(lvls.size()), firstSlotOfDim_(firstSlotOfDim), slots_(slots) {}
 
   /// @name Getters
   /// @{
@@ -62,16 +62,10 @@ class TensorGridView {
   LvlMIView getLevels() const noexcept { return LvlMIView(lvls_, nDim_); }
 
   /// @brief Returns the number of grid points in dimension @p dim.
-  GPCntType nGPInDim(const size_t dim) const noexcept {
-    return static_cast<GPCntType>(rows_[row(dim)].size());
-  }
+  GPCntType nGPInDim(const size_t dim) const noexcept { return slot(dim).nNodes; }
 
   /// @brief Returns the first node of dimension @p dim (@ref nGPInDim "nGPInDim(dim)" nodes).
-  const double* nodesInDim(const size_t dim) const noexcept { return rows_[row(dim)].data(); }
-
-  /// TODO: Document
-  /// Note that this method copies the nodes and is therefore inefficient.
-  const base::DataVector& nodeVectorInDim(const size_t dim) const { return rows_[row(dim)]; }
+  const double* nodesInDim(const size_t dim) const noexcept { return slot(dim).nodes; }
 
   /// @brief Returns the nodes of dimension @p dim.
   std::span<const double> nodeSpanInDim(const size_t dim) const noexcept {
@@ -131,18 +125,18 @@ class TensorGridView {
   /// @}
 
  private:
-  /// @brief Returns the row of the node table of dimension @p dim.
-  size_t row(const size_t dim) const noexcept {
+  /// @brief Returns the node slot of dimension @p dim.
+  const misc::NodeSlot& slot(const size_t dim) const noexcept {
     assert(dim < nDim_);
-    return firstRowOfDim_[dim] + lvls_[dim];
+    return slots_[firstSlotOfDim_[dim] + lvls_[dim]];
   }
 
-  // The rows of the node table are read through raw pointers (copied from the table at
-  // construction): a node list is then two dependent loads away instead of four.
+  // The slots of the grid are read through raw pointers: a node list is two dependent loads away
+  // (the slot of level 0 of the dimension, then the slot itself).
   const LvlType* lvls_;           ///< Level multi-index (nDim_ entries).
   size_t nDim_;                   ///< Dimensionality.
-  const size_t* firstRowOfDim_;   ///< NodeTable: per dimension, the row of level 0.
-  const base::DataVector* rows_;  ///< NodeTable: per row, its node list.
+  const size_t* firstSlotOfDim_;  ///< Per dimension: the slot of level 0.
+  const misc::NodeSlot* slots_;   ///< Per (dimension, level): its nodes.
 };
 
 }  // namespace combigrid

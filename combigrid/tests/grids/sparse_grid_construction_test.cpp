@@ -531,7 +531,7 @@ BOOST_AUTO_TEST_CASE(Boundary_Level_Offset) {
 }
 
 BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
-  // The node table holds the nodes of the unit domain mapped onto the domain with
+  // The domain nodes are the nodes of the unit domain mapped onto the domain with
   // tools::mapToDomain (bitwise); multi-indices and coefficients do not depend on the domain
   CompleteSGGenInstr unitGenInstr(3, 2);
   unitGenInstr.setNodeFamilies({clenshawCurtisNodes, equidistantNodes});

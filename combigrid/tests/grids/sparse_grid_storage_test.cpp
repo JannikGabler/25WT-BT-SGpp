@@ -6,10 +6,11 @@
 /**
  * @file sparse_grid_storage_test.cpp
  * @brief Boost.Test cases for the storage of the tensor grids shared by @c SparseGrid and
- * @c DeltasSparseGrid (@c SparseGridBase): the struct of arrays (levels, coefficients), the node
- * tables (@c NodeTable: one node list per distinct (dimension, level), on the unit interval and on
- * the domain, shared by the dimensions with the same nodes), the views (@c TensorGridView,
- * @c TensorGridCTDataView), the iterator, the cached maxima and the equality.
+ * @c DeltasSparseGrid (@c SparseGridBase): the struct of arrays (levels, coefficients), the nodes
+ * (@c misc::SGNodes: per (dimension, level) a slot into a node line of a @c NodeStorage, on the
+ * unit interval and on the domain; lines shared between dimensions, grids and grid types), the
+ * views (@c TensorGridView, @c TensorGridCTDataView), the iterator, the cached maxima and the
+ * equality.
  *
  * The expected node lists are generated from the node families (and mapped with
  * @c tools::mapToDomain), independently of the generation code of the grids, and compared
@@ -26,24 +27,29 @@
 #include <cstdint>
 #include <iterator>
 #include <ranges>
+#include <set>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -76,58 +82,67 @@ DataVector expectedNodes(const SGCoreAttributes& coreAttributes, const size_t di
   return nodes;
 }
 
-/// Checks @p table, one of the node tables of @p grid: every (dimension, level up to the maximum
-/// level of the levels of the grid) has the expected nodes, bitwise.
+/// Maximum level of dimension @p dim over the tensor grids of @p grid (0 if there are none).
+LvlType maxLvlOfTGs(const SparseGridBase& grid, const size_t dim) {
+  LvlType maxLvl = 0;
+  for (const auto& tg : grid.domainTensorGrids()) maxLvl = std::max(maxLvl, tg.mi[dim]);
+  return maxLvl;
+}
+
+/// Checks the nodes of @p grid: every (dimension, level up to the maximum level of the levels of
+/// the grid) has the expected nodes, bitwise, in both coordinates; on [0, 1] the domain nodes are
+/// the unit nodes (the same memory), on other intervals they are not.
 template <typename Grid>
-void checkNodeTable(const Grid& grid, const NodeTable& table, const bool deltaNodes,
-                    const bool onDomain) {
+void checkNodes(const Grid& grid, const bool deltaNodes) {
   const SGCoreAttributes& coreAttributes = grid.getCoreAttributes();
-  BOOST_REQUIRE_EQUAL(table.nDim(), grid.nDim());
 
   for (size_t dim = 0; dim < grid.nDim(); dim++) {
-    LvlType maxLvl = 0;
-    for (const auto& tg : grid.domainTensorGrids()) maxLvl = std::max(maxLvl, tg.mi[dim]);
-    BOOST_CHECK_EQUAL(table.maxLvl(dim), maxLvl);
+    BOOST_CHECK_EQUAL(grid.maxLvl(dim), maxLvlOfTGs(grid, dim));
+    const bool unitInterval = coreAttributes.getDomainForDim(dim) == std::pair{0.0, 1.0};
 
-    for (LvlType lvl = 0; lvl <= table.maxLvl(dim); lvl++) {
+    for (LvlType lvl = 0; lvl <= grid.maxLvl(dim); lvl++) {
       BOOST_TEST_CONTEXT("dim " << dim << " lvl " << lvl) {
-        const DataVector expected = expectedNodes(coreAttributes, dim, lvl, deltaNodes, onDomain);
-        BOOST_REQUIRE_EQUAL(table.nNodes(dim, lvl), expected.size());
-        for (size_t i = 0; i < expected.size(); i++) {
-          BOOST_CHECK(bitwiseEqual(table.nodes(dim, lvl)[i], expected[i]));
-        }
+        const std::span<const double> unit = grid.getUnitNodes(dim, lvl);
+        const std::span<const double> domain = grid.getDomainNodes(dim, lvl);
+        const DataVector expectedUnit = expectedNodes(coreAttributes, dim, lvl, deltaNodes, false);
+        const DataVector expectedDomain = expectedNodes(coreAttributes, dim, lvl, deltaNodes, true);
+        BOOST_REQUIRE_EQUAL(grid.nNodes(dim, lvl), expectedUnit.size());
+        BOOST_REQUIRE_EQUAL(unit.size(), expectedUnit.size());
+        BOOST_REQUIRE_EQUAL(domain.size(), expectedUnit.size());
+        BOOST_CHECK(std::ranges::equal(unit, expectedUnit, bitwiseEqual));
+        BOOST_CHECK(std::ranges::equal(domain, expectedDomain, bitwiseEqual));
+        if (!unit.empty()) BOOST_CHECK_EQUAL(domain.data() == unit.data(), unitInterval);
       }
     }
   }
 }
 
-/// Checks both node tables of @p grid and that the tensor grids refer to their lists.
+/// Checks the nodes of @p grid and that the tensor grids refer to them (no copies).
 template <typename Grid>
-void checkNodeTable(const Grid& grid, const bool deltaNodes) {
-  for (const bool onDomain : {true, false}) {
-    BOOST_TEST_CONTEXT("on domain " << onDomain) {
-      checkNodeTable(grid, onDomain ? grid.getDomainNodeTable() : grid.getUnitNodeTable(),
-                     deltaNodes, onDomain);
-    }
-  }
+void checkNodesAndViews(const Grid& grid, const bool deltaNodes) {
+  checkNodes(grid, deltaNodes);
 
-  // Each tensor grid refers to the lists of its levels (no copies): the domain variant to the
-  // domain table, the unit variant to the unit table; both have the same levels, coefficient and
-  // counts
-  const NodeTable& table = grid.getDomainNodeTable();
-  const NodeTable& unitTable = grid.getUnitNodeTable();
+  // Each tensor grid refers to the nodes of its levels: the domain variant to the domain nodes,
+  // the unit variant to the unit nodes; both have the same levels, coefficient and counts
   for (size_t idx = 0; idx < grid.nTG(); idx++) {
     const TensorGridCTDataView tg = grid.getDomainTensorGrid(idx);
     const TensorGridCTDataView unitTG = grid.getUnitTensorGrid(idx);
     BOOST_CHECK(unitTG.mi == tg.mi);
     BOOST_CHECK_EQUAL(unitTG.coefficient, tg.coefficient);
     for (size_t dim = 0; dim < grid.nDim(); dim++) {
-      BOOST_CHECK_EQUAL(tg.tensorGrid.nodesInDim(dim), table.nodes(dim, tg.mi[dim]));
-      BOOST_CHECK_EQUAL(tg.tensorGrid.nGPInDim(dim), table.nNodes(dim, tg.mi[dim]));
-      BOOST_CHECK_EQUAL(unitTG.tensorGrid.nodesInDim(dim), unitTable.nodes(dim, tg.mi[dim]));
+      BOOST_CHECK_EQUAL(tg.tensorGrid.nodesInDim(dim), grid.getDomainNodes(dim, tg.mi[dim]).data());
+      BOOST_CHECK_EQUAL(tg.tensorGrid.nGPInDim(dim), grid.nNodes(dim, tg.mi[dim]));
+      BOOST_CHECK_EQUAL(unitTG.tensorGrid.nodesInDim(dim),
+                        grid.getUnitNodes(dim, tg.mi[dim]).data());
       BOOST_CHECK_EQUAL(unitTG.tensorGrid.nGPInDim(dim), tg.tensorGrid.nGPInDim(dim));
     }
   }
+}
+
+/// Start of the node line the unit nodes of (dimension @p dim, level @p lvl) of @p grid lie in.
+const double* unitLineStart(const SparseGridBase& grid, const size_t dim, const LvlType lvl) {
+  const misc::SGNodes& nodes = grid.getSGNodes();
+  return nodes.lines()[nodes.unitSlot(dim, lvl).line].nodes(true).data();
 }
 
 /// Generation instruction with per-dimension nodes (equi / cc / cheb1 by the letters of
@@ -151,46 +166,17 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
 
 BOOST_AUTO_TEST_SUITE(sparse_grid_storage)
 
-BOOST_AUTO_TEST_CASE(Node_Table_Layout) {
-  // Two rows of dimension 0 (3 and 0 nodes), dimension 1 shares them, dimension 2 has its own
-  NodeTable table({0, 0, 2}, {1, 0, 1}, 4);
-  const size_t sizes[] = {3, 0, 1, 2};
-  for (size_t row = 0; row < 4; row++) table.rowNodes(row).resize(sizes[row]);
-  BOOST_CHECK_EQUAL(table.nDim(), 3u);
-  BOOST_CHECK_EQUAL(table.nRows(), 4u);
-  BOOST_CHECK_EQUAL(table.nStoredNodes(), 6u);
-  BOOST_CHECK(table.sharesRowsWith(0, 1));
-  BOOST_CHECK(!table.sharesRowsWith(0, 2));
-  BOOST_CHECK_EQUAL(table.nNodes(0, 0), 3u);
-  BOOST_CHECK_EQUAL(table.nNodes(0, 1), 0u);
-  BOOST_CHECK_EQUAL(table.nNodes(1, 0), 3u);
-  BOOST_CHECK_EQUAL(table.nNodes(2, 0), 1u);
-  BOOST_CHECK_EQUAL(table.nNodes(2, 1), 2u);
-
-  for (size_t row = 0; row < table.nRows(); row++) {
-    for (double& node : table.rowNodes(row)) node = static_cast<double>(row) + 0.5;
-  }
-  BOOST_CHECK_EQUAL(table.nodes(1, 0), table.nodes(0, 0));
-  BOOST_CHECK_EQUAL(table.nodes(2, 1)[1], 3.5);
-  BOOST_CHECK_EQUAL(table.nodeSpan(2, 0).size(), 1u);
-
-  NodeTable copy = table;
-  BOOST_CHECK(copy == table);
-  copy.rowNodes(3)[0] = -0.0;
-  BOOST_CHECK(!(copy == table));
-}
-
 BOOST_AUTO_TEST_CASE(Nodes_Of_Sparse_Grids) {
   const HyperCubeArea shifted{{-1.0, 2.0}, {0.5, 0.75}, {-1.0, 2.0}};
   for (const LvlType boundary : {0u, 1u, 2u}) {
     for (const std::string families : {"eee", "ccc", "hhh", "ceh", "cec"}) {
       for (const bool unit : {true, false}) {
         BOOST_TEST_CONTEXT(families << " b" << boundary << " unit " << unit) {
-          const HyperCubeArea domain = unit ? HyperCubeArea(3, {0.0, 1.0}) : shifted;
-          const CompleteSGGenInstr genInstr = makeGenInstr(4, families, domain, boundary);
-          checkNodeTable(SparseGrid(genInstr), false);
+          const CompleteSGGenInstr genInstr =
+              makeGenInstr(4, families, unit ? HyperCubeArea(3, {0.0, 1.0}) : shifted, boundary);
+          checkNodesAndViews(SparseGrid(genInstr), false);
           if (families.find('h') == std::string::npos) {
-            checkNodeTable(DeltasSparseGrid(genInstr), true);
+            checkNodesAndViews(DeltasSparseGrid(genInstr), true);
           }
         }
       }
@@ -198,41 +184,56 @@ BOOST_AUTO_TEST_CASE(Nodes_Of_Sparse_Grids) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(Each_Distinct_List_Stored_Once) {
-  // Dimensions 0 and 2 have the same nodes and domain interval: shared; dimension 1 another
-  // family, dimension 3 the same family as 0 but another interval (shared on the unit interval)
-  const HyperCubeArea domain{{0.0, 1.0}, {0.0, 1.0}, {0.0, 1.0}, {-1.0, 1.0}};
-  const CompleteSGGenInstr genInstr = makeGenInstr(5, "cecc", domain, 1);
-  for (const bool delta : {false, true}) {
-    BOOST_TEST_CONTEXT("deltas " << delta) {
-      const NodeTable table = delta ? DeltasSparseGrid(genInstr).getDomainNodeTable()
-                                    : SparseGrid(genInstr).getDomainNodeTable();
-      BOOST_CHECK(table.sharesRowsWith(0, 2));
-      BOOST_CHECK(!table.sharesRowsWith(0, 1));
-      BOOST_CHECK(!table.sharesRowsWith(0, 3));
-      BOOST_CHECK(!table.sharesRowsWith(1, 3));
-      BOOST_CHECK_EQUAL(table.nRows(), 3u * 6u);  // 3 distinct lists per level 0, ..., 5
+BOOST_AUTO_TEST_CASE(One_Dimension_And_Empty_Multi_Index_Set) {
+  for (const LvlType boundary : {0u, 1u, 2u}) {
+    BOOST_TEST_CONTEXT("b" << boundary) {
+      const CompleteSGGenInstr genInstr = makeGenInstr(6, "c", {{-2.0, 3.0}}, boundary);
+      checkNodesAndViews(SparseGrid(genInstr), false);
+      checkNodesAndViews(DeltasSparseGrid(genInstr), true);
 
-      size_t nNodes = 0;
-      for (const size_t dim : {0, 1, 3}) {
-        for (LvlType lvl = 0; lvl <= 5; lvl++) nNodes += table.nNodes(dim, lvl);
+      // No tensor grids: the nodes of level 0 of every dimension
+      const LvlMIVec empty(2, 0);
+      MIVecSGGenInstr emptyInstr(empty);
+      emptyInstr.setNodeFamily(getEquidistantNodes());
+      emptyInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+      emptyInstr.setBoundaryLevelOffset(boundary);
+      const SparseGrid sg(emptyInstr);
+      BOOST_CHECK_EQUAL(sg.nTG(), 0u);
+      for (size_t dim = 0; dim < 2; dim++) {
+        BOOST_CHECK_EQUAL(sg.maxLvl(dim), 0u);
+        BOOST_CHECK_EQUAL(sg.nNodes(dim, 0),
+                          doublingLvl2GPCntFunction(0) + (boundary == 0 ? 2 : 0));
       }
-      BOOST_CHECK_EQUAL(table.nStoredNodes(), nNodes);
-
-      const NodeTable unitTable = delta ? DeltasSparseGrid(genInstr).getUnitNodeTable()
-                                        : SparseGrid(genInstr).getUnitNodeTable();
-      BOOST_CHECK(unitTable.sharesRowsWith(0, 2));
-      BOOST_CHECK(unitTable.sharesRowsWith(0, 3));
-      BOOST_CHECK(!unitTable.sharesRowsWith(0, 1));
-      BOOST_CHECK_EQUAL(unitTable.nRows(), 2u * 6u);
+      checkNodes(sg, false);
     }
   }
 }
 
-BOOST_AUTO_TEST_CASE(Unit_And_Domain_Tables_Group_Dimensions_Differently) {
-  // One node family: all dimensions share their unit rows (up to level 4, of dimension 1); on the
-  // domain, dimensions 0 and 2 share theirs (up to level 3, of dimension 2), dimension 1 has its
-  // own
+BOOST_AUTO_TEST_CASE(Each_Distinct_List_Stored_Once) {
+  // Dimensions 0 and 2 have the same nodes and domain interval: the same lines; dimension 1
+  // another family, dimension 3 the same family as 0 but another interval (the same unit lines,
+  // domain lines of its own). On [0, 1] the domain lines are the unit lines.
+  const HyperCubeArea domain{{0.0, 1.0}, {0.0, 1.0}, {0.0, 1.0}, {-1.0, 1.0}};
+  const CompleteSGGenInstr genInstr = makeGenInstr(5, "cecc", domain, 1);
+  const SparseGrid sg(genInstr);
+  const DeltasSparseGrid dsg(genInstr);
+  for (const SparseGridBase* grid :
+       {static_cast<const SparseGridBase*>(&sg), static_cast<const SparseGridBase*>(&dsg)}) {
+    // 6 levels: unit lines of cc and equi, domain lines of cc on [-1, 1]
+    BOOST_CHECK_EQUAL(grid->getSGNodes().lines().size(), 3u * 6u);
+    for (LvlType lvl = 0; lvl <= 5; lvl++) {
+      BOOST_CHECK_EQUAL(grid->getDomainNodes(0, lvl).data(), grid->getDomainNodes(2, lvl).data());
+      BOOST_CHECK_EQUAL(grid->getUnitNodes(0, lvl).data(), grid->getUnitNodes(3, lvl).data());
+      BOOST_CHECK(grid->getDomainNodes(0, lvl).data() != grid->getDomainNodes(3, lvl).data());
+      BOOST_CHECK(grid->getUnitNodes(0, lvl).data() != grid->getUnitNodes(1, lvl).data());
+    }
+  }
+  checkNodes(sg, false);
+  checkNodes(dsg, true);
+}
+
+BOOST_AUTO_TEST_CASE(Dimensions_Have_Their_Own_Maximum_Levels) {
+  // One node family: dimensions share the lines of their common levels, each has its own levels
   const LvlMIVec mis{{1, 0, 0}, {0, 4, 0}, {0, 0, 3}};
   MIVecSGGenInstr genInstr(mis);
   genInstr.setNodeFamily(getClenshawCurtisNodes());
@@ -241,38 +242,83 @@ BOOST_AUTO_TEST_CASE(Unit_And_Domain_Tables_Group_Dimensions_Differently) {
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);
   const DeltasSparseGrid dsg(genInstr);
-  for (const NodeTable* unitTable : {&sg.getUnitNodeTable(), &dsg.getUnitNodeTable()}) {
-    BOOST_CHECK(unitTable->sharesRowsWith(0, 1) && unitTable->sharesRowsWith(0, 2));
-    BOOST_CHECK_EQUAL(unitTable->nRows(), 5u);
-  }
-  for (const NodeTable* table : {&sg.getDomainNodeTable(), &dsg.getDomainNodeTable()}) {
-    BOOST_CHECK(table->sharesRowsWith(0, 2) && !table->sharesRowsWith(0, 1));
-    BOOST_CHECK_EQUAL(table->nRows(), 4u + 5u);
-    BOOST_CHECK_EQUAL(table->maxLvl(0), 1u);
-    BOOST_CHECK_EQUAL(table->maxLvl(2), 3u);
-  }
-  checkNodeTable(sg, false);
-  checkNodeTable(dsg, true);
-}
-
-BOOST_AUTO_TEST_CASE(Shared_Rows_Reach_The_Maximum_Level_Of_All_Sharing_Dimensions) {
-  const LvlMIVec mis{{1, 4}, {3, 0}};
-  MIVecSGGenInstr genInstr(mis);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
-  for (const bool delta : {false, true}) {
-    BOOST_TEST_CONTEXT("deltas " << delta) {
-      const NodeTable table = delta ? DeltasSparseGrid(genInstr).getDomainNodeTable()
-                                    : SparseGrid(genInstr).getDomainNodeTable();
-      BOOST_CHECK(table.sharesRowsWith(0, 1));
-      BOOST_CHECK_EQUAL(table.maxLvl(0), 3u);
-      BOOST_CHECK_EQUAL(table.maxLvl(1), 4u);
-      BOOST_CHECK_EQUAL(table.nRows(), 5u);
-      for (LvlType lvl = 0; lvl <= 3; lvl++) {
-        BOOST_CHECK_EQUAL(table.nodes(0, lvl), table.nodes(1, lvl));
-      }
+  for (const SparseGridBase* grid :
+       {static_cast<const SparseGridBase*>(&sg), static_cast<const SparseGridBase*>(&dsg)}) {
+    BOOST_CHECK_EQUAL(grid->maxLvl(0), 1u);
+    BOOST_CHECK_EQUAL(grid->maxLvl(1), 4u);
+    BOOST_CHECK_EQUAL(grid->maxLvl(2), 3u);
+    BOOST_CHECK_EQUAL(grid->getSGNodes().nSlots(), 2u + 5u + 4u);
+    // 5 unit lines (levels 0-4), 5 domain lines of dimension 1
+    BOOST_CHECK_EQUAL(grid->getSGNodes().lines().size(), 5u + 5u);
+    for (LvlType lvl = 0; lvl <= 3; lvl++) {
+      BOOST_CHECK_EQUAL(grid->getUnitNodes(1, lvl).data(), grid->getUnitNodes(2, lvl).data());
     }
   }
+  checkNodesAndViews(sg, false);
+  checkNodesAndViews(dsg, true);
+}
+
+BOOST_AUTO_TEST_CASE(Grids_Share_Node_Lines) {
+  NodeStorage storage;
+  const HyperCubeArea unit(2, {0.0, 1.0});
+  const SparseGrid sg0(makeGenInstr(4, "cc", unit, 0), storage);
+  const SparseGrid sg2(makeGenInstr(4, "cc", unit, 2), storage);
+  const DeltasSparseGrid dsg(makeGenInstr(4, "cc", unit, 0), storage);
+
+  // Different boundary level offsets: the same lines, the boundary nodes in or out of the view
+  for (LvlType lvl = 0; lvl <= 4; lvl++) {
+    BOOST_CHECK_EQUAL(unitLineStart(sg0, 0, lvl), unitLineStart(sg2, 0, lvl));
+    BOOST_CHECK_EQUAL(sg0.getUnitNodes(0, lvl).data() + (lvl < 2 ? 1 : 0),
+                      sg2.getUnitNodes(0, lvl).data());
+  }
+  // A sparse grid and a deltas sparse grid of one family: the line of level 0 (its delta nodes
+  // are its regular nodes); the delta lines of the other levels are lines of their own
+  BOOST_CHECK_EQUAL(sg0.getUnitNodes(0, 0).data(), dsg.getUnitNodes(0, 0).data());
+  for (LvlType lvl = 1; lvl <= 4; lvl++) {
+    BOOST_CHECK(unitLineStart(sg0, 0, lvl) != unitLineStart(dsg, 0, lvl));
+  }
+  // 5 regular lines + 4 delta lines (level 0 shared)
+  BOOST_CHECK_EQUAL(storage.nLines(), 9u);
+  BOOST_CHECK_EQUAL(&sg0.getNodeStorage(), &storage);
+}
+
+BOOST_AUTO_TEST_CASE(Custom_Storage_And_Clear) {
+  // A grid on a custom storage takes all its lines from it (the global storage is not used), and
+  // its nodes stay valid after the storage was cleared
+  const HyperCubeArea domain{{-0.25, 1.5}, {0.0, 1.0}};
+  const CompleteSGGenInstr genInstr = makeGenInstr(5, "ec", domain, 1);
+  const size_t nGlobalLines = getGlobalNodeStorage().nLines();
+  NodeStorage storage;
+  {
+    const SparseGrid sg(genInstr, storage);
+    const DeltasSparseGrid dsg(genInstr, storage);
+    BOOST_CHECK_EQUAL(&sg.getNodeStorage(), &storage);
+    BOOST_CHECK_EQUAL(&dsg.getNodeStorage(), &storage);
+    BOOST_CHECK_EQUAL(getGlobalNodeStorage().nLines(), nGlobalLines);
+    BOOST_CHECK(storage.nLines() > 0);
+
+    storage.clear();
+    BOOST_CHECK_EQUAL(storage.nRetainedLines(), 0u);
+    // The lines in use stay valid (and findable): the distinct lines of both grids (level 0 is
+    // shared, on the unit interval and on the shifted one)
+    std::set<const double*> distinct;
+    for (const SparseGridBase* grid :
+         {static_cast<const SparseGridBase*>(&sg), static_cast<const SparseGridBase*>(&dsg)}) {
+      for (const NodeLine& line : grid->getSGNodes().lines())
+        distinct.insert(line.nodes(true).data());
+    }
+    BOOST_CHECK_EQUAL(distinct.size(),
+                      sg.getSGNodes().lines().size() + dsg.getSGNodes().lines().size() - 3);
+    BOOST_CHECK_EQUAL(storage.nLines(), distinct.size());
+    checkNodesAndViews(sg, false);
+    checkNodesAndViews(dsg, true);
+  }
+  // Without users, only the retained lines are left (none after the clear)
+  BOOST_CHECK_EQUAL(storage.nLines(), 0u);
+
+  // The default: the global storage
+  const SparseGrid sg(genInstr);
+  BOOST_CHECK_EQUAL(&sg.getNodeStorage(), &getGlobalNodeStorage());
 }
 
 BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
@@ -328,7 +374,9 @@ BOOST_AUTO_TEST_CASE(Domain_And_Unit_Ranges) {
       const auto findByMI = [&](const LvlMI& mi) {
         return onDomain ? dsg.getDomainTensorGrid(mi) : dsg.getUnitTensorGrid(mi);
       };
-      const NodeTable& table = onDomain ? dsg.getDomainNodeTable() : dsg.getUnitNodeTable();
+      const auto nodesOf = [&](const size_t dim, const LvlType lvl) {
+        return (onDomain ? dsg.getDomainNodes(dim, lvl) : dsg.getUnitNodes(dim, lvl)).data();
+      };
 
       BOOST_CHECK_EQUAL(tgs.size(), dsg.nTG());
       BOOST_CHECK_EQUAL(static_cast<size_t>(std::distance(tgs.begin(), tgs.end())), dsg.nTG());
@@ -338,7 +386,7 @@ BOOST_AUTO_TEST_CASE(Domain_And_Unit_Ranges) {
         BOOST_CHECK(tgs[static_cast<std::ptrdiff_t>(idx)] == tg);
         BOOST_CHECK_EQUAL((tgs.begin() + static_cast<std::ptrdiff_t>(idx))->coefficient,
                           tg.coefficient);
-        BOOST_CHECK_EQUAL(tg.tensorGrid.nodesInDim(0), table.nodes(0, tg.mi[0]));
+        BOOST_CHECK_EQUAL(tg.tensorGrid.nodesInDim(0), nodesOf(0, tg.mi[0]));
         idx++;
       }
       BOOST_CHECK_EQUAL(idx, dsg.nTG());
@@ -347,7 +395,7 @@ BOOST_AUTO_TEST_CASE(Domain_And_Unit_Ranges) {
       const auto found = findByMI(LvlMI{2, 1});
       BOOST_REQUIRE(found != tgs.end());
       BOOST_CHECK(found->mi == LvlMI({2, 1}));
-      BOOST_CHECK_EQUAL(found->tensorGrid.nodesInDim(1), table.nodes(1, 1));
+      BOOST_CHECK_EQUAL(found->tensorGrid.nodesInDim(1), nodesOf(1, 1));
       BOOST_CHECK(findByMI(LvlMI{4, 0}) == tgs.end());
 
       // Algorithms of std::ranges on the proxies
@@ -396,18 +444,17 @@ BOOST_AUTO_TEST_CASE(Equality) {
 }
 
 BOOST_AUTO_TEST_CASE(Delta_Node_Counts) {
-  // The rows of a deltas sparse grid hold the delta nodes of each level, incl. the boundary
+  // The node lists of a deltas sparse grid are the delta nodes of each level, incl. the boundary
   // nodes at the boundary level offset
   for (const LvlType boundary : {0u, 1u, 3u}) {
     const CompleteSGGenInstr genInstr =
         makeGenInstr(4, "e", HyperCubeArea(1, {0.0, 1.0}), boundary);
     const DeltasSparseGrid dsg(genInstr);
-    const NodeTable& table = dsg.getDomainNodeTable();
     size_t nNodes = 0;
     for (LvlType lvl = 0; lvl <= 4; lvl++) {
-      BOOST_CHECK_EQUAL(table.nNodes(0, lvl),
+      BOOST_CHECK_EQUAL(dsg.nNodes(0, lvl),
                         tools::getDeltaNodeCnt(lvl, doublingLvl2GPCntFunction, lvl == boundary));
-      nNodes += table.nNodes(0, lvl);
+      nNodes += dsg.nNodes(0, lvl);
     }
     // Nested nodes: the delta nodes of all levels are the nodes of the finest level
     BOOST_CHECK_EQUAL(nNodes, doublingLvl2GPCntFunction(4) + (boundary <= 4 ? 2 : 0));

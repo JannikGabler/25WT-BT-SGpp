@@ -232,8 +232,8 @@ namespace std {
 // the macro below and forward to the inherited C++ methods. Not declared again are the ranges
 // (domainTensorGrids / unitTensorGrids; as in C++, a grid has no default iteration and no
 // indexing: every accessor names the coordinates of the nodes it returns; len(grid) = nTG), the
-// getters internal to the operators (getCrossCallOperatorDataCache, getTGProcessingOrder) and
-// the protected methods for manual assembly.
+// getters internal to the operators (getCrossCallOperatorDataCache, getTGProcessingOrder,
+// getSGNodes) and the protected constructor used by both grids.
 //  - getDomainTensorGrid(idx) / getUnitTensorGrid(idx): the C++ methods return a
 //    TensorGridCTDataView into the grid's storage (not wrapped); these return an owned copy
 //    (TensorGridCTData) with the nodes in domain coordinates / on the unit interval.
@@ -246,17 +246,27 @@ namespace std {
 //  - getCoreAttributes: an owned copy of the grid's core attributes (SGCoreAttributes; C++ returns
 //    a const reference). A copy, because SWIG drops the const of a returned reference: setters
 //    called on it would change the attributes stored in the grid without regenerating its nodes.
-//  - getDomainNodes(dim, lvl) / getUnitNodes(dim, lvl): copy of the node list of (dim, lvl) of the
-//    grid's domain / unit node table (NodeTable, not wrapped); nNodes(dim, lvl), maxLvl(dim): its
-//    size and the levels (the same for both tables).
+//  - getDomainNodes(dim, lvl) / getUnitNodes(dim, lvl): copy of the nodes of (dim, lvl) in domain
+//    coordinates / on the unit interval (C++: a std::span into the grid's node line);
+//    nNodes(dim, lvl), maxLvl(dim): their number and the levels (the same in both coordinates).
+//  - getNodeStorage: the NodeStorage the grid obtained its node lines from (a non-owning proxy).
 //  - operator== compares grids of the same class only.
-// Keep-alive references: getLevels returns a reference into the grid (_owner). The grid does not
-// reference its generation instruction, so the instruction need not be kept alive by the grid.
+// Keep-alive references: getLevels and getNodeStorage return references owned elsewhere (_owner:
+// the grid). The grid does not reference its generation instruction, so the instruction need not
+// be kept alive by the grid. A custom NodeStorage passed to the constructor
+// (SparseGrid(genInstr, nodeStorage)) must outlive the grid: the grid keeps it alive
+// (_nodeStorage, see below).
 // (No '#' comments inside the %pythoncode of the macro: '#' is the stringification operator of
 // SWIG macros.)
 %define COMBIGRID_SPARSE_GRID_BASE_METHODS(Class)
 %pythonappend sgpp::combigrid::Class::getLevels %{
   val._owner = self
+%}
+%pythonappend sgpp::combigrid::Class::getNodeStorage %{
+  val._owner = self
+%}
+%pythonappend sgpp::combigrid::Class::Class %{
+  self._nodeStorage = args[1] if len(args) > 1 else None
 %}
 %newobject sgpp::combigrid::Class::getDomainTensorGrid(const sgpp::combigrid::LvlMI&) const;
 %newobject sgpp::combigrid::Class::getUnitTensorGrid(const sgpp::combigrid::LvlMI&) const;
@@ -309,26 +319,26 @@ namespace std {
   }
 
   sgpp::base::DataVector getDomainNodes(size_t dim, sgpp::combigrid::LvlType lvl) const {
-    const auto nodes = $self->getDomainNodeTable().nodeSpan(dim, lvl);
+    const std::span<const double> nodes = $self->getDomainNodes(dim, lvl);
     sgpp::base::DataVector result(nodes.size());
     std::copy(nodes.begin(), nodes.end(), result.begin());
     return result;
   }
 
   sgpp::base::DataVector getUnitNodes(size_t dim, sgpp::combigrid::LvlType lvl) const {
-    const auto nodes = $self->getUnitNodeTable().nodeSpan(dim, lvl);
+    const std::span<const double> nodes = $self->getUnitNodes(dim, lvl);
     sgpp::base::DataVector result(nodes.size());
     std::copy(nodes.begin(), nodes.end(), result.begin());
     return result;
   }
 
   size_t nNodes(size_t dim, sgpp::combigrid::LvlType lvl) const {
-    return $self->getDomainNodeTable().nNodes(dim, lvl);
+    return $self->nNodes(dim, lvl);
   }
 
-  sgpp::combigrid::LvlType maxLvl(size_t dim) const {
-    return $self->getDomainNodeTable().maxLvl(dim);
-  }
+  sgpp::combigrid::LvlType maxLvl(size_t dim) const { return $self->maxLvl(dim); }
+
+  sgpp::combigrid::NodeStorage& getNodeStorage() const { return $self->getNodeStorage(); }
 
   size_t getMaxTGGPCnt() const { return $self->getMaxTGGPCnt(); }
 

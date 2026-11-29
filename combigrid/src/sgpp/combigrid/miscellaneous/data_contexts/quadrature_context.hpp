@@ -25,7 +25,7 @@ namespace misc {
  * same context serves both value types of the kernels.
  */
 struct QuadratureContext {
-  const SparseGrid& sparseGrid;  ///< The grid (its node table holds the nodes on the domain).
+  const SparseGrid& sparseGrid;  ///< The grid (its nodes on the domain and on [0, 1]).
 
   /// The 1D quadrature weights of the grid, shared by all threads (computed on first use).
   const QuadWeightTable& weightTable;

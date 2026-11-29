@@ -22,8 +22,9 @@ namespace combigrid {
  * or @c DeltasSparseGrid, as obtained by indexing or iterating the grid.
  *
  * The grid stores the levels of all tensor grids contiguously, the coefficients in one array and
- * the node lists once per (dimension, level) (@c NodeTable); the view refers to them and is valid
- * as long as the grid exists. It has the members of the owning @c TensorGridCTData (to which
+ * the nodes once per (dimension, level) (slots into the node lines the grid holds, see
+ * @c misc::SGNodes); the view refers to them and is valid as long as the grid exists. It has the
+ * members of the owning @c TensorGridCTData (to which
  * @ref toTensorGridCTData copies it).
  */
 struct TensorGridCTDataView {

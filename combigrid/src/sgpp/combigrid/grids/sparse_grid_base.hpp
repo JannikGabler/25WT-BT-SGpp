@@ -12,14 +12,16 @@
 #include <cstddef>
 #include <ranges>
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/cross_call_operator_data_cache/cross_call_operator_data_cache.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_ct_data_iterator.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace sgpp {
@@ -39,13 +41,21 @@ namespace combigrid {
  * - the level multi-indices of all tensor grids, contiguously (@ref getLevels, an @c LvlMIVec
  *   taken over from the generation of the multi-index set);
  * - the combination coefficients in one array (@ref getCoefficients);
- * - the 1D node lists once per (dimension, level) (see @c NodeTable), in domain coordinates
- *   (@ref getDomainNodeTable) and on the unit interval (@ref getUnitNodeTable): the nodes of tensor
- * grid
- *   @f$\vec{\ell}@f$ in dimension @f$k@f$ are the list of @f$(k, \ell_k)@f$, the number of grid
- *   points per dimension follows from it. The source function is evaluated at the domain
- *   coordinates; the operators compute their weights (quadrature weights, basis values, the
- *   interpolation cell) on @f$[0,1]^d@f$, from the unit nodes.
+ * - the 1D nodes once per (dimension, level), in domain coordinates (@ref getDomainNodes) and on
+ *   the unit interval (@ref getUnitNodes), for the levels @f$0, \ldots,@f$ @ref maxLvl of every
+ *   dimension: the nodes of tensor grid @f$\vec{\ell}@f$ in dimension @f$k@f$ are those of
+ *   @f$(k, \ell_k)@f$, the number of grid points per dimension follows from them. The source
+ *   function is evaluated at the domain coordinates; the operators compute their weights
+ *   (quadrature weights, basis values, the interpolation cell) on @f$[0,1]^d@f$, from the unit
+ *   nodes.
+ *
+ * The nodes are not copies of the grid's own: they live in shared 1D node lines (@c NodeLine) of
+ * a @c NodeStorage (@ref getNodeStorage; by default the global one), which the grid obtains at
+ * its construction and holds until its destruction. Grids with the same node family, counts and
+ * interval share these lines (also a @c SparseGrid and a @c DeltasSparseGrid at the levels where
+ * their node lists coincide, and grids with different boundary level offsets); on the unit
+ * interval @f$[0, 1]@f$ the domain nodes are the unit nodes (the same memory). A custom
+ * @c NodeStorage must outlive the grids that use it.
  *
  * Tensor grid @c i is accessed as a @c TensorGridCTDataView (level multi-index, coefficient,
  * @c TensorGridView), with its nodes either in domain coordinates or on the unit interval: every
@@ -54,7 +64,8 @@ namespace combigrid {
  * @ref getUnitTensorGrid(size_t) const "getUnitTensorGrid(i)"), by level multi-index, or by
  * iterating one of the two ranges (<tt>for (const auto& tgData : grid.domainTensorGrids())</tt>,
  * @ref unitTensorGrids). Both variants of a tensor grid have the same level multi-index,
- * coefficient and grid-point counts. The views refer to the storage of the grid.
+ * coefficient and grid-point counts. The views refer to the storage of the grid and point into its
+ * node lines: they are valid as long as the grid exists.
  */
 class SparseGridBase {
  public:
@@ -115,10 +126,10 @@ class SparseGridBase {
   const_iterator getUnitTensorGrid(const LvlMIView& mi) const noexcept;
 
   /// @brief Returns the tensor grids with their nodes in domain coordinates, in their order.
-  TensorGridRange domainTensorGrids() const noexcept { return tensorGrids(domainNodeTable_); }
+  TensorGridRange domainTensorGrids() const noexcept { return tensorGrids(nodes_.domainSlots()); }
 
   /// @brief Returns the tensor grids with their nodes on the unit interval, in their order.
-  TensorGridRange unitTensorGrids() const noexcept { return tensorGrids(unitNodeTable_); }
+  TensorGridRange unitTensorGrids() const noexcept { return tensorGrids(nodes_.unitSlots()); }
 
   /// @brief Returns the level multi-indices of the tensor grids, in the order of the tensor grids.
   const LvlMIVec& getLevels() const noexcept { return levels_; }
@@ -126,11 +137,44 @@ class SparseGridBase {
   /// @brief Returns the combination coefficients of the tensor grids, in their order.
   std::span<const CTCoeffType> getCoefficients() const noexcept { return coefficients_; }
 
-  /// @brief Returns the 1D node lists per (dimension, level), in domain coordinates.
-  const NodeTable& getDomainNodeTable() const noexcept { return domainNodeTable_; }
+  /**
+   * @brief Returns the 1D nodes of (dimension @p dim, level @p lvl) in domain coordinates (in
+   * ascending order; the coordinates at which the operators evaluate the source function).
+   * @param dim Dimension in @c [0, nDim()).
+   * @param lvl Level in @c [0, maxLvl(dim)].
+   * @return View into the node line of the grid, valid as long as the grid exists.
+   */
+  std::span<const double> getDomainNodes(const size_t dim, const LvlType lvl) const noexcept {
+    return nodes_.domainSlot(dim, lvl).span();
+  }
 
-  /// @brief Returns the 1D node lists per (dimension, level), on the unit interval.
-  const NodeTable& getUnitNodeTable() const noexcept { return unitNodeTable_; }
+  /**
+   * @brief Returns the 1D nodes of (dimension @p dim, level @p lvl) on the unit interval (in
+   * ascending order; as the node family of the dimension generates them).
+   * @param dim Dimension in @c [0, nDim()).
+   * @param lvl Level in @c [0, maxLvl(dim)].
+   * @return View into the node line of the grid, valid as long as the grid exists.
+   */
+  std::span<const double> getUnitNodes(const size_t dim, const LvlType lvl) const noexcept {
+    return nodes_.unitSlot(dim, lvl).span();
+  }
+
+  /// @brief Returns the number of 1D nodes of (dimension @p dim, level @p lvl) (the same in both
+  /// coordinates).
+  GPCntType nNodes(const size_t dim, const LvlType lvl) const noexcept {
+    return nodes_.nNodes(dim, lvl);
+  }
+
+  /// @brief Returns the maximum level of dimension @p dim over the tensor grids (0 if there are
+  /// none): the grid has the nodes of the levels 0, ..., maxLvl(dim).
+  LvlType maxLvl(const size_t dim) const noexcept { return nodes_.maxLvl(dim); }
+
+  /// @brief Returns the node storage the grid obtained its node lines from (and queries later
+  /// node lines from, e.g. for operator data).
+  NodeStorage& getNodeStorage() const noexcept { return nodes_.storage(); }
+
+  /// @brief Returns the nodes of the grid (lines and slots); internal to the operators.
+  const misc::SGNodes& getSGNodes() const noexcept { return nodes_; }
 
   /// @brief Returns the maximum number of grid points of a tensor grid.
   size_t getMaxTGGPCnt() const noexcept { return maxTGGPCnt_; }
@@ -218,34 +262,29 @@ class SparseGridBase {
   /// @{
 
   /**
-   * @brief Constructs an empty sparse grid with the given core attributes (copied; their
-   * dimensionality is that of the grid).
-   * @param coreAttributes Grid-defining attributes, e.g. those of a generation instruction.
-   */
-  explicit SparseGridBase(const SGCoreAttributes& coreAttributes);
-
-  /// @}
-
-  /// @name Setters
-  /// @{
-
-  /**
-   * @brief Takes over the storage of the tensor grids and computes the cached maxima.
+   * @brief Constructs the grid of the tensor grids @p mis: copies the core attributes, takes over
+   * the level multi-indices and coefficients, obtains the nodes of all their (dimension, level)
+   * pairs from @p nodeStorage and computes the cached maxima.
    *
-   * @param levels          Level multi-indices of the tensor grids (moved in by the caller).
-   * @param coefficients    Their combination coefficients.
-   * @param domainNodeTable Node lists of all (dimension, level) of @p levels, on the domain.
-   * @param unitNodeTable   The same node lists on the unit interval.
+   * @param coreAttributes Grid-defining attributes, e.g. those of a generation instruction
+   *                       (copied; their dimensionality is that of the grid).
+   * @param mis            Level multi-indices of the tensor grids and their combination
+   *                       coefficients (moved in).
+   * @param deltaNodes     Whether the nodes of a level are its delta nodes
+   *                       (@c DeltasSparseGrid) or its regular nodes (@c SparseGrid).
+   * @param nodeStorage    Storage of the node lines; must outlive the grid.
    */
-  void setStorage(LvlMIVec levels, std::vector<CTCoeffType> coefficients, NodeTable domainNodeTable,
-                  NodeTable unitNodeTable);
+  SparseGridBase(const SGCoreAttributes& coreAttributes,
+                 std::pair<LvlMIVec, std::vector<CTCoeffType>> mis, bool deltaNodes,
+                 NodeStorage& nodeStorage);
 
   /// @}
 
  private:
-  /// @brief Returns the tensor grids with the nodes of @p table (one of the two node tables).
-  TensorGridRange tensorGrids(const NodeTable& table) const noexcept {
-    const const_iterator first(levels_.data(), coefficients_.data(), &table, 0);
+  /// @brief Returns the tensor grids with the nodes of @p slots (one of the two slot arrays).
+  TensorGridRange tensorGrids(const misc::NodeSlot* slots) const noexcept {
+    const const_iterator first(levels_.data(), coefficients_.data(), nDim_, nodes_.firstSlotOfDim(),
+                               slots, 0);
     return {first, first + static_cast<std::ptrdiff_t>(nTG())};
   }
 
@@ -260,8 +299,7 @@ class SparseGridBase {
   const SGCoreAttributes coreAttributes_;  ///< See @ref getCoreAttributes.
   LvlMIVec levels_;                        ///< Level multi-indices of the tensor grids.
   std::vector<CTCoeffType> coefficients_;  ///< Combination coefficients of the tensor grids.
-  NodeTable domainNodeTable_;              ///< Node lists per (dimension, level), on the domain.
-  NodeTable unitNodeTable_;                ///< The same on the unit interval.
+  misc::SGNodes nodes_;                    ///< Nodes per (dimension, level), unit and domain.
 
   size_t maxTGGPCnt_ = 0;                  ///< See @ref getMaxTGGPCnt.
   size_t maxTGSumOverGPCntsPerDim_ = 0;    ///< See @ref getMaxTGSumOverGPCntsPerDim.

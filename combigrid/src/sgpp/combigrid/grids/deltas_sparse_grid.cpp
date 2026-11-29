@@ -5,8 +5,9 @@
 
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/node_table_generation.hpp>
+#include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -14,26 +15,31 @@
 namespace sgpp {
 namespace combigrid {
 
-/// @name Constructors
-/// @{
+namespace {
 
-DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr) : SparseGridBase(genInstr) {
-  // Checked up front: the node lists are generated in an OpenMP parallel region, which the
-  // exception thrown by the delta node generation for non-nested nodes cannot leave.
+/**
+ * Checks that the nodes of @p genInstr are nested and returns its full multi-index set (the
+ * downwards closure, with zero coefficients) with the coefficients. Checked up front for all
+ * dimensions and levels at once: the delta node generation of the node storage would report
+ * only the first non-nested pair of node counts it generates.
+ */
+std::pair<LvlMIVec, std::vector<CTCoeffType>> genNestedFullMIVecWithCoeffs(
+    const SGGenInstr& genInstr) {
   if (!genInstr.areNodesOfAllDimsNested()) {
     throw std::invalid_argument(
         "The nodes have to be nested in every dimension w.r.t. the level-to-grid-point-count "
         "function of that dimension.");
   }
-
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> mis = genInstr.genFullMIVecWithCoeffs();
-  NodeTable unitNodeTable =
-      tools::node_table_generation::genUnitNodeTable(genInstr, mis.first, true);
-  NodeTable domainNodeTable = tools::node_table_generation::mapOntoDomain(genInstr, unitNodeTable);
-
-  setStorage(std::move(mis.first), std::move(mis.second), std::move(domainNodeTable),
-             std::move(unitNodeTable));
+  return genInstr.genFullMIVecWithCoeffs();
 }
+
+}  // namespace
+
+/// @name Constructors
+/// @{
+
+DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeStorage& nodeStorage)
+    : SparseGridBase(genInstr, genNestedFullMIVecWithCoeffs(genInstr), true, nodeStorage) {}
 
 /// @}
 

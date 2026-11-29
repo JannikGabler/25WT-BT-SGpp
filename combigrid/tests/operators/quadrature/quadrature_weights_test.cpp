@@ -27,7 +27,6 @@
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
-#include <sgpp/combigrid/grids/node_table.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
@@ -164,12 +163,11 @@ void checkWeightsOfAllTensorGrids(const SparseGrid& sg) {
 
 /// The weights of every (dimension, level) of @p sg in @p table, concatenated (dimension-major).
 std::vector<double> allWeights(const SparseGrid& sg, const misc::QuadWeightTable& table) {
-  const NodeTable& unitTable = sg.getUnitNodeTable();
   std::vector<double> result;
   for (size_t dim = 0; dim < sg.nDim(); dim++) {
-    for (LvlType lvl = 0; lvl <= unitTable.maxLvl(dim); lvl++) {
+    for (LvlType lvl = 0; lvl <= sg.maxLvl(dim); lvl++) {
       const double* const weights = table.weights(dim, lvl);
-      result.insert(result.end(), weights, weights + unitTable.nNodes(dim, lvl));
+      result.insert(result.end(), weights, weights + sg.nNodes(dim, lvl));
     }
   }
   return result;
@@ -199,8 +197,8 @@ BOOST_AUTO_TEST_CASE(Tensor_Grids_Use_The_Rule_Weights_Bitwise) {
 }
 
 BOOST_AUTO_TEST_CASE(Weight_Table_Shares_Rows_Of_Dimensions_With_The_Same_Rule) {
-  // Unequal domains do not matter (the weights are those on [0, 1]); dimensions with different
-  // node families have rows of their own
+  // Unequal domains do not matter (the weights are those on [0, 1]); dimensions with the same unit
+  // node lines share their rows, dimensions with different node families have rows of their own
   for (const std::string nodes : {"cc", "mixed"}) {
     const WeightConfig config{nodes, false, 1, true, 3, false};
     BOOST_TEST_CONTEXT(toString(config)) {
@@ -209,8 +207,8 @@ BOOST_AUTO_TEST_CASE(Weight_Table_Shares_Rows_Of_Dimensions_With_The_Same_Rule) 
       const SparseGrid sg(*genInstr);
       const misc::QuadWeightTable table(sg);
 
-      for (LvlType lvl = 0; lvl <= sg.getUnitNodeTable().maxLvl(0); lvl++) {
-        const bool shared = sg.getUnitNodeTable().sharesRowsWith(0, 1);
+      for (LvlType lvl = 0; lvl <= sg.maxLvl(0); lvl++) {
+        const bool shared = sg.getUnitNodes(0, lvl).data() == sg.getUnitNodes(1, lvl).data();
         BOOST_CHECK_EQUAL(shared, nodes == "cc");
         BOOST_CHECK_EQUAL(table.weights(0, lvl) == table.weights(1, lvl), shared);
         BOOST_CHECK(table.weights(0, lvl) == table.weights(2, lvl));
@@ -235,15 +233,13 @@ BOOST_AUTO_TEST_CASE(Weight_Table_Is_Thread_Count_Independent) {
     BOOST_TEST_CONTEXT(nThreads << " threads") {
       const misc::QuadWeightTable table(sg);
       std::vector<std::vector<double>> seen(static_cast<size_t>(nThreads));
-      const NodeTable& unitTable = sg.getUnitNodeTable();
-
 #pragma omp parallel num_threads(nThreads)
       {
         // Request the rows in a thread-dependent order first, then collect them in the fixed one
         const size_t thread = static_cast<size_t>(omp_get_thread_num());
         for (size_t i = 0; i < 2 * 13; i++) {
           const size_t dim = (i + thread) % 2;
-          const LvlType lvl = static_cast<LvlType>((i / 2 + thread) % (unitTable.maxLvl(dim) + 1));
+          const LvlType lvl = static_cast<LvlType>((i / 2 + thread) % (sg.maxLvl(dim) + 1));
           table.weights(dim, lvl);
         }
         seen[thread] = allWeights(sg, table);

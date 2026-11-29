@@ -47,6 +47,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   with a retaining `NodeStorage` (WP-91 / 92) later samples find small lines (≤ 4096 nodes) retained →
   generation slightly optimistic (< 0.1 ms today; more for future expensive / retained families). Fix +
   refinement cases: WP-95 (owner 11-28: after the refinement); until then note it when generation matters.
+  WP-92: visible in the 1-t micro `gen/*` numbers (repeated constructions in one process).
+- **Bimodal row-loop micro** (WP-92): `micro/dsg/row_loop/equi/b0/d10/L7/s256` switches within a process
+  between ≈ 124 and ≈ 200 ms per sample (IPC 3.3 vs. 1.8, op-cache misses 1–2 vs. ≈ 5 / kI; code placement);
+  a build may land in the slow mode more often → judge it over many processes / rounds, not one run.
+- **Integrand-specific placement** (WP-92): `quad/sg/cc-uq/b0/d2/L20` operator 0.933 with an unchanged
+  operator path (same points, weights, order, integrand code), not reproducible with `exp` → investigated
+  in WP-96; until resolved, treat ±4 % on this case's operator as possibly layout-driven.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 

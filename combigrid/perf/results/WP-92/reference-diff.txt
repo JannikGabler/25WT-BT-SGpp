@@ -1,0 +1,4 @@
+perf_reference output, WP-92-before vs. WP-92-after (146 cases each):
+--threads 1: identical (diff empty)
+--threads 16: identical (diff empty)
+WP-92-final (setStorage removed, GridNodes -> SGNodes) vs. WP-92-before: --threads 1 identical, --threads 16 identical

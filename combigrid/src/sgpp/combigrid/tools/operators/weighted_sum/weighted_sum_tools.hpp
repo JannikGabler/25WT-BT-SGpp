@@ -13,8 +13,8 @@
  * global interpolation with the 1D basis values at the query point
  * (@c tools::global_interpolation::processTensorGrid). The caller points
  * @c misc::WeightedSumScratch::weightsOfDim to the 1D weights, then prepares the row loop (@ref
- * setUpIterDims) and runs it (@ref sumOverRows). The nodes are read from the node table of the
- * sparse grid, which stores them in domain coordinates.
+ * setUpIterDims) and runs it (@ref sumOverRows). The nodes are read from the domain nodes of the
+ * sparse grid (through the view of the tensor grid).
  */
 #pragma once
 
@@ -31,7 +31,7 @@ namespace weighted_sum {
 
 /**
  * @brief Sets up the iterated dimensions of the row loop (@ref sumOverRows) over @p tg, using
- * its nodes (in domain coordinates, from the node table of the sparse grid) and the weights that
+ * its nodes (in domain coordinates, from the node lines of the sparse grid) and the weights that
  * @c scratch.weightsOfDim points to (one per node, per dimension), and moves
  * @c scratch.gp to the first grid point.
  *

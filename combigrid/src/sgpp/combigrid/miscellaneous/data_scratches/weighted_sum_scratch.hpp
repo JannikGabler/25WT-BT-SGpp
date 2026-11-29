@@ -29,7 +29,7 @@ namespace misc {
  * of the quadrature call, @c misc::QuadWeightTable) and the 1D basis values at the query point for
  * the global interpolation (in @c misc::GlobalInterpScratch). The scratch points to them
  * (@ref weightsOfDim) and holds the state of the row-wise iteration over the grid points; the
- * nodes are read from the node table of the sparse grid (in domain coordinates). Its size does
+ * nodes are read from the node lines of the sparse grid (in domain coordinates). Its size does
  * not depend on the number of grid points.
  *
  * The iteration runs over the "iterated dimensions": the row dimension (the first dimension with
@@ -79,7 +79,7 @@ struct WeightedSumScratch {
   /// @brief @c nGPOfIterDim[j]: number of nodes of the @c j-th iterated dimension.
   GPMI nGPOfIterDim;
   /// @brief @c nodesOfIterDim[j]: start of the nodes of the @c j-th iterated dimension (in the
-  /// node table of the sparse grid).
+  /// node lines of the sparse grid).
   std::vector<const double*> nodesOfIterDim;
   /// @brief @c weightsOfIterDim[j]: start of the weights of the @c j-th iterated dimension (see
   /// @ref weightsOfDim).

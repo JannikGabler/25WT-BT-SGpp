@@ -21,9 +21,9 @@
  * the order of @c c.
  *
  * The cell and the weights are computed on @f$[0,1]^d@f$, from the normalized query point and the
- * unit nodes (@c SparseGridBase::getUnitNodeTable); outside the nodes of a dimension, the cell is
+ * unit nodes (@c SparseGridBase::getUnitNodes); outside the nodes of a dimension, the cell is
  * bounded by 0 resp. 1. The corners are mapped onto the domain with @c tools::mapToDomain, which
- * gives bitwise the domain nodes (@c SparseGridBase::getDomainNodeTable).
+ * gives bitwise the domain nodes (@c SparseGridBase::getDomainNodes).
  */
 #pragma once
 

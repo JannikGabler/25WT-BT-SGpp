@@ -137,7 +137,7 @@ std::shared_ptr<const misc::QuadWeightTable> getWeightTable(const SparseGrid& sp
                                                             const bool useCache) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "quadrature (SparseGrid)",
-      .description = "1D quadrature weights per (dimension, level) row of the unit node table",
+      .description = "1D quadrature weights per distinct unit node list of the grid",
       .key = ""};
   return cross_operator_call::getOperatorData<misc::QuadWeightTable>(
       sparseGrid, useCache, DESCRIPTOR,
