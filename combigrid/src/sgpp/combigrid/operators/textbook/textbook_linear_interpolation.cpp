@@ -80,7 +80,7 @@ base::DataVector interpolateTensorGrid(const VectorSourceFunc& sourceFunc,
   std::vector<std::pair<double, double>> cells, weights;
 
   for (size_t dim = 0; dim < nDim; dim++) {
-    cells.push_back(enclosingCell(unitPoint[dim], unitTG.nodeSpanInDim(dim)));
+    cells.push_back(enclosingCell(unitPoint[dim], unitTG.nodesInDim(dim)));
     weights.push_back(linearWeights(unitPoint[dim], cells[dim]));
   }
 

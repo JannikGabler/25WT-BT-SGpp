@@ -16,7 +16,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/cross_call_operator_data_cache/cross_call_operator_data_cache.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_ct_data_iterator.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -126,10 +126,12 @@ class SparseGridBase {
   const_iterator getUnitTensorGrid(const LvlMIView& mi) const noexcept;
 
   /// @brief Returns the tensor grids with their nodes in domain coordinates, in their order.
-  TensorGridRange domainTensorGrids() const noexcept { return tensorGrids(nodes_.domainSlots()); }
+  TensorGridRange domainTensorGrids() const noexcept {
+    return tensorGrids(nodeHandler_.domainSlots());
+  }
 
   /// @brief Returns the tensor grids with their nodes on the unit interval, in their order.
-  TensorGridRange unitTensorGrids() const noexcept { return tensorGrids(nodes_.unitSlots()); }
+  TensorGridRange unitTensorGrids() const noexcept { return tensorGrids(nodeHandler_.unitSlots()); }
 
   /// @brief Returns the level multi-indices of the tensor grids, in the order of the tensor grids.
   const LvlMIVec& getLevels() const noexcept { return levels_; }
@@ -145,7 +147,7 @@ class SparseGridBase {
    * @return View into the node line of the grid, valid as long as the grid exists.
    */
   std::span<const double> getDomainNodes(const size_t dim, const LvlType lvl) const noexcept {
-    return nodes_.domainSlot(dim, lvl).span();
+    return nodeHandler_.domainNodes(dim, lvl);
   }
 
   /**
@@ -156,25 +158,25 @@ class SparseGridBase {
    * @return View into the node line of the grid, valid as long as the grid exists.
    */
   std::span<const double> getUnitNodes(const size_t dim, const LvlType lvl) const noexcept {
-    return nodes_.unitSlot(dim, lvl).span();
+    return nodeHandler_.unitNodes(dim, lvl);
   }
 
   /// @brief Returns the number of 1D nodes of (dimension @p dim, level @p lvl) (the same in both
   /// coordinates).
   GPCntType nNodes(const size_t dim, const LvlType lvl) const noexcept {
-    return nodes_.nNodes(dim, lvl);
+    return nodeHandler_.nNodes(dim, lvl);
   }
 
   /// @brief Returns the maximum level of dimension @p dim over the tensor grids (0 if there are
   /// none): the grid has the nodes of the levels 0, ..., maxLvl(dim).
-  LvlType maxLvl(const size_t dim) const noexcept { return nodes_.maxLvl(dim); }
+  LvlType maxLvl(const size_t dim) const noexcept { return nodeHandler_.maxLvl(dim); }
 
   /// @brief Returns the node storage the grid obtained its node lines from (and queries later
   /// node lines from, e.g. for operator data).
-  NodeStorage& getNodeStorage() const noexcept { return nodes_.storage(); }
+  NodeStorage& getNodeStorage() const noexcept { return nodeHandler_.storage(); }
 
   /// @brief Returns the nodes of the grid (lines and slots); internal to the operators.
-  const misc::SGNodes& getSGNodes() const noexcept { return nodes_; }
+  const misc::SGNodesHandler& getSGNodesHandler() const noexcept { return nodeHandler_; }
 
   /// @brief Returns the maximum number of grid points of a tensor grid.
   size_t getMaxTGGPCnt() const noexcept { return maxTGGPCnt_; }
@@ -282,9 +284,9 @@ class SparseGridBase {
 
  private:
   /// @brief Returns the tensor grids with the nodes of @p slots (one of the two slot arrays).
-  TensorGridRange tensorGrids(const misc::NodeSlot* slots) const noexcept {
-    const const_iterator first(levels_.data(), coefficients_.data(), nDim_, nodes_.firstSlotOfDim(),
-                               slots, 0);
+  TensorGridRange tensorGrids(const std::span<const std::span<const double>> slots) const noexcept {
+    const const_iterator first(levels_.data(), coefficients_.data(), nDim_,
+                               nodeHandler_.firstSlotOfDim().data(), slots.data(), 0);
     return {first, first + static_cast<std::ptrdiff_t>(nTG())};
   }
 
@@ -299,7 +301,7 @@ class SparseGridBase {
   const SGCoreAttributes coreAttributes_;  ///< See @ref getCoreAttributes.
   LvlMIVec levels_;                        ///< Level multi-indices of the tensor grids.
   std::vector<CTCoeffType> coefficients_;  ///< Combination coefficients of the tensor grids.
-  misc::SGNodes nodes_;                    ///< Nodes per (dimension, level), unit and domain.
+  misc::SGNodesHandler nodeHandler_;       ///< Nodes per (dimension, level), unit and domain.
 
   size_t maxTGGPCnt_ = 0;                  ///< See @ref getMaxTGGPCnt.
   size_t maxTGSumOverGPCntsPerDim_ = 0;    ///< See @ref getMaxTGSumOverGPCntsPerDim.

@@ -161,7 +161,7 @@ void prepareCorners(const base::DataVector& point, const TensorGridView& unitTG,
   double* const factors = scratch.factors();
 
   for (size_t k = 0; k < nDim; k++) {
-    const std::pair<double, double> neighbors = findNeighbors(point[k], unitTG.nodeSpanInDim(k));
+    const std::pair<double, double> neighbors = findNeighbors(point[k], unitTG.nodesInDim(k));
     const double width = domain[k].second - domain[k].first;
 
     bracket[2 * k] = tools::mapToDomain(neighbors.first, domain[k].first, width);

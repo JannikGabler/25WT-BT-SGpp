@@ -1,0 +1,13 @@
+OK   cached_func_full_sg_quadrature_interpolation.py
+OK   extended_const_func_full_sg_interpolation.py
+OK   extended_const_func_full_sg_quadrature.py
+OK   simple_const_func_full_sg_interpolation.py
+OK   simple_const_func_full_sg_quadrature.py
+OK   sin_func_deltas_sg_quadrature_interpolation.py
+OK   sin_func_full_sg_interpolation.py
+OK   sin_func_full_sg_quadrature.py
+OK   sin_func_multiindex_vector_sg_interpolation.py
+OK   sin_func_multiindex_vector_sg_quadrature.py
+OK   sin_func_textbook_operators.py
+OK   vector_func_full_sg_quadrature_interpolation.py
+examples: 12 / 12 OK

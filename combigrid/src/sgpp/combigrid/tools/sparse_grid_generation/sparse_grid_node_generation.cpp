@@ -7,15 +7,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key_hash.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <span>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -68,44 +66,41 @@ std::vector<NodeLineKey> collectKeys(const SGCoreAttributes& coreAttributes,
   return keys;
 }
 
-/// Returns the slot of @p lines[@p lineIdx] with the boundary choice @p includeBoundary.
-misc::NodeSlot makeSlot(const std::vector<NodeLine>& lines, const uint32_t lineIdx,
-                        const bool includeBoundary) {
-  const std::span<const double> nodes = lines[lineIdx].nodes(includeBoundary);
-  return {nodes.data(), static_cast<GPCntType>(nodes.size()), lineIdx};
+/// Per slot (dimension-major): whether it includes the boundary nodes of its lines.
+std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
+                                         const std::vector<LvlType>& maxLvls,
+                                         const bool deltaNodes) {
+  std::vector<bool> includeBoundary;
+  for (size_t dim = 0; dim < maxLvls.size(); dim++) {
+    for (LvlType lvl = 0; lvl <= maxLvls[dim]; lvl++) {
+      includeBoundary.push_back(includesBoundary(coreAttributes, lvl, deltaNodes));
+    }
+  }
+  return includeBoundary;
 }
 
 }  // namespace
 
 /**
  * The lines of the grid are its distinct keys, in the order of their first slot; the storage
- * generates the missing ones in one batch (in parallel, largest first). Only the slots point into
- * the lines, so the vector of handles may be moved afterwards.
+ * generates the missing ones in one batch (in parallel, largest first). The key index of a slot is
+ * the index of its line.
  */
-misc::SGNodes genSGNodes(const SGCoreAttributes& coreAttributes, const LvlMIVec& levelMIs,
-                         const bool deltaNodes, NodeStorage& storage) {
+misc::SGNodesHandler genSGNodesHandler(const SGCoreAttributes& coreAttributes,
+                                       const LvlMIVec& levelMIs, const bool deltaNodes,
+                                       NodeStorage& storage) {
   assert(levelMIs.nDim() == coreAttributes.nDim());
 
   std::vector<LvlType> maxLvls = compMaxLvls(levelMIs);
   std::vector<uint32_t> unitKeyOfSlot, domainKeyOfSlot;
   const std::vector<NodeLineKey> keys =
       collectKeys(coreAttributes, maxLvls, deltaNodes, unitKeyOfSlot, domainKeyOfSlot);
-  std::vector<NodeLine> lines = storage.getLines(keys);
+  const std::vector<bool> includeBoundary =
+      collectBoundaryChoices(coreAttributes, maxLvls, deltaNodes);
 
-  std::vector<misc::NodeSlot> unitSlots, domainSlots;
-  unitSlots.reserve(unitKeyOfSlot.size());
-  domainSlots.reserve(domainKeyOfSlot.size());
-  size_t slot = 0;
-  for (size_t dim = 0; dim < maxLvls.size(); dim++) {
-    for (LvlType lvl = 0; lvl <= maxLvls[dim]; lvl++, slot++) {
-      const bool boundary = includesBoundary(coreAttributes, lvl, deltaNodes);
-      unitSlots.push_back(makeSlot(lines, unitKeyOfSlot[slot], boundary));
-      domainSlots.push_back(makeSlot(lines, domainKeyOfSlot[slot], boundary));
-    }
-  }
-
-  return misc::SGNodes(storage, std::move(lines), std::move(maxLvls), std::move(unitSlots),
-                       std::move(domainSlots));
+  return misc::SGNodesHandler(storage, storage.getLines(keys), std::move(maxLvls),
+                              std::move(unitKeyOfSlot), std::move(domainKeyOfSlot),
+                              includeBoundary);
 }
 
 NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,

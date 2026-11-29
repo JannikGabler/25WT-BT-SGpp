@@ -28,9 +28,8 @@ namespace combigrid {
 namespace misc {
 
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
-    : coeffTrie_(deltasSparseGrid.getLevels().getView(), deltasSparseGrid.getCoefficients()) {
-  setRowOffsets(deltasSparseGrid);
-
+    : nodes_(deltasSparseGrid.getSGNodesHandler()),
+      coeffTrie_(deltasSparseGrid.getLevels().getView(), deltasSparseGrid.getCoefficients()) {
   const std::vector<NodeLine> lines = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());
   for (size_t dim = 0; dim < nDim(); dim++) {
@@ -57,20 +56,12 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
 
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
-  size_t bytes = sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowOffset_) +
-                 vectorBytes(rowDim_) + vectorBytes(rowsBySize_) + vectorBytes(tgsBySize_) +
-                 vectorBytes(rowNodes) + vectorBytes(rowMethods) + vectorBytes(deltaOrder_) +
-                 vectorBytes(weightStart_) + weightLayout_.heapBytes();
+  size_t bytes = sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) +
+                 vectorBytes(rowsBySize_) + vectorBytes(tgsBySize_) + vectorBytes(rowNodes) +
+                 vectorBytes(rowMethods) + vectorBytes(deltaOrder_) + vectorBytes(weightStart_) +
+                 weightLayout_.heapBytes();
   for (const std::vector<double>& nodes : rowNodes) bytes += vectorBytes(nodes);
   return bytes;
-}
-
-void DSGGlobalInterpIndex::setRowOffsets(const DeltasSparseGrid& deltasSparseGrid) {
-  // The maximum level per dimension is the one of the grid's nodes
-  rowOffset_.assign(1, 0);
-  for (size_t dim = 0; dim < deltasSparseGrid.nDim(); dim++) {
-    rowOffset_.push_back(rowOffset_.back() + deltasSparseGrid.maxLvl(dim) + 1);
-  }
 }
 
 /**

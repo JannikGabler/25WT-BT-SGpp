@@ -95,11 +95,11 @@ void prepareDeltaTensorGrid(const GenericDSGOperatorContext& context,
   size_t projDepth = 0;
 
   for (size_t dim = 0; dim < nDim; dim++) {
-    const double* const nodes = deltaTG.nodesInDim(dim);
+    const std::span<const double> nodes = deltaTG.nodesInDim(dim);
     scratch.gp[dim] = nodes[0];
 
     if (projDepth < scratch.projDims.size() && scratch.projDims[projDepth] == dim) {
-      scratch.nodesOfProjDepth[projDepth] = nodes;
+      scratch.nodesOfProjDepth[projDepth] = nodes.data();
       scratch.gpCntOfProjDepth[projDepth] = deltaTG.nGPInDim(dim);
       scratch.gpMI[projDepth] = 0;
       projDepth++;
@@ -108,7 +108,8 @@ void prepareDeltaTensorGrid(const GenericDSGOperatorContext& context,
 
   // The row loop reads the nodes of the row dimension from a copy in the scratch: read from the
   // node lists of the grid was slower at the same instructions (lower IPC, also in the source
-  // function called from the loop). Copying the nodes of all projected dimensions gained nothing more.
+  // function called from the loop). Copying the nodes of all projected dimensions gained nothing
+  // more.
   const GPCntType nRowNodes = scratch.gpCntOfProjDepth[0];
   if (scratch.rowNodes.size() < nRowNodes) {
     scratch.rowNodes.resize(nRowNodes);

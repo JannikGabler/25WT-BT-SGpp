@@ -233,7 +233,7 @@ namespace std {
 // (domainTensorGrids / unitTensorGrids; as in C++, a grid has no default iteration and no
 // indexing: every accessor names the coordinates of the nodes it returns; len(grid) = nTG), the
 // getters internal to the operators (getCrossCallOperatorDataCache, getTGProcessingOrder,
-// getSGNodes) and the protected constructor used by both grids.
+// getSGNodesHandler) and the protected constructor used by both grids.
 //  - getDomainTensorGrid(idx) / getUnitTensorGrid(idx): the C++ methods return a
 //    TensorGridCTDataView into the grid's storage (not wrapped); these return an owned copy
 //    (TensorGridCTData) with the nodes in domain coordinates / on the unit interval.

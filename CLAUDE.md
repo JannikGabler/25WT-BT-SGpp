@@ -36,7 +36,7 @@ modules are irrelevant.
 
 Pipeline: a generation instruction (`CompleteSGGenInstr(maxLvl, nDim)` or `MIVecSGGenInstr(miVec)`
 for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGridBase`: levels
-`LvlMIVec`, coefficients, `misc::SGNodes` = per (dim, level) a slot into a shared 1D node line of
+`LvlMIVec`, coefficients, `misc::SGNodesHandler` = per (dim, level) a slot (span) into a shared 1D node line of
 a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
 `SGCoreAttributes` (its base class: domain, node families,
 count functions, boundary offset; `getCoreAttributes()`); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit

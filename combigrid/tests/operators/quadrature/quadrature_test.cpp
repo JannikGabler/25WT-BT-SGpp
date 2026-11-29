@@ -28,7 +28,6 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
@@ -297,9 +296,9 @@ void checkRandomPolynomialUnitCubeND(NodeFamily* const nodes, const double relTo
 /// slots of dimension d start at FIRST_SLOT_OF_DIM[d]): the tensor grids of the levels (0, 0, 0),
 /// (1, 1, 0), (0, 1, 1) have the counts (3, 0, 5), (0, 3, 5), (3, 3, 0).
 const size_t FIRST_SLOT_OF_DIM[] = {0, 2, 4};
-std::vector<misc::NodeSlot> slotsWithEmptyLists() {
+std::vector<std::span<const double>> slotsWithEmptyLists() {
   static const double nodes[] = {0.1, 0.3, 0.5, 0.7, 0.9};
-  return {{nodes, 3, 0}, {nodes, 0, 0}, {nodes, 0, 0}, {nodes, 3, 0}, {nodes, 5, 0}, {nodes, 0, 0}};
+  return {{nodes, 3}, {nodes, 0}, {nodes, 0}, {nodes, 3}, {nodes, 5}, {nodes, 0}};
 }
 
 }  // namespace
@@ -1139,7 +1138,7 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
   const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
   misc::QuadratureScratch scratch(3);
 
-  const std::vector<misc::NodeSlot> slots = slotsWithEmptyLists();
+  const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
     const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data());
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);

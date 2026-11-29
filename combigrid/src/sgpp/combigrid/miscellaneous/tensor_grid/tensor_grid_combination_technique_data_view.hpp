@@ -23,14 +23,14 @@ namespace combigrid {
  *
  * The grid stores the levels of all tensor grids contiguously, the coefficients in one array and
  * the nodes once per (dimension, level) (slots into the node lines the grid holds, see
- * @c misc::SGNodes); the view refers to them and is valid as long as the grid exists. It has the
- * members of the owning @c TensorGridCTData (to which
+ * @c misc::SGNodesHandler); the view refers to them and is valid as long as the grid exists. It has
+ * the members of the owning @c TensorGridCTData (to which
  * @ref toTensorGridCTData copies it).
  */
 struct TensorGridCTDataView {
   LvlMIView mi;               ///< Level multi-index of the tensor grid.
   CTCoeffType coefficient;    ///< Combination-technique coefficient.
-  TensorGridView tensorGrid;  ///< The tensor grid (nodes in domain coordinates).
+  TensorGridView tensorGrid;  ///< The tensor grid (domain or unit nodes).
 
   /// @brief Returns a pointer to this view: lets the iterator of the grid, whose @c operator->
   /// returns the view by value, support <tt>it->member</tt>.

@@ -76,7 +76,7 @@ base::DataVector interpolateTensorGrid(const VectorSourceFunc& sourceFunc,
   std::vector<base::DataVector> basis1D;
 
   for (size_t dim = 0; dim < unitTG.nDim(); dim++) {
-    basis1D.push_back(lagrangeBasis(unitPoint[dim], unitTG.nodeSpanInDim(dim)));
+    basis1D.push_back(lagrangeBasis(unitPoint[dim], unitTG.nodesInDim(dim)));
   }
 
   base::DataVector tgResult(sourceFunc.nOutputs());

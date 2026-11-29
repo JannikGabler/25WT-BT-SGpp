@@ -47,7 +47,7 @@ base::DataVector TensorGridView::getNodesPerDim() const {
   base::DataVector result(sumOfGPCntsPerDim());
   double* out = result.data();
   for (size_t dim = 0; dim < nDim_; dim++) {
-    out = std::copy_n(nodesInDim(dim), nGPInDim(dim), out);
+    out = std::ranges::copy(nodesInDim(dim), out).out;
   }
   return result;
 }

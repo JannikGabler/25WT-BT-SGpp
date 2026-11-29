@@ -10,12 +10,12 @@
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -76,9 +76,9 @@ SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes,
       coreAttributes_(coreAttributes),
       levels_(std::move(mis.first)),
       coefficients_(std::move(mis.second)),
-      nodes_(tools::sparse_grid_node_generation::genSGNodes(coreAttributes_, levels_, deltaNodes,
-                                                            nodeStorage)) {
-  assert(levels_.nDim() == nDim_ && nodes_.nDim() == nDim_);
+      nodeHandler_(tools::sparse_grid_node_generation::genSGNodesHandler(coreAttributes_, levels_,
+                                                                         deltaNodes, nodeStorage)) {
+  assert(levels_.nDim() == nDim_ && nodeHandler_.nDim() == nDim_);
   assert(levels_.size() == coefficients_.size());
 
   computeMetaValues();
@@ -93,8 +93,8 @@ void SparseGridBase::computeMetaValues() {
   const size_t nDim = nDim_;
   const size_t nTG = this->nTG();
   const LvlType* const lvls = levels_.data();
-  const size_t* const firstSlotOfDim = nodes_.firstSlotOfDim();
-  const misc::NodeSlot* const slots = nodes_.unitSlots();
+  const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
+  const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
   std::vector<tools::sparse_grid::SizeClassType> sizeClasses(nTG);
   size_t maxGPCnt = 0, maxSum = 0, totalGPCnt = 0;
   const bool parallel = nTG >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
@@ -105,7 +105,7 @@ void SparseGridBase::computeMetaValues() {
     size_t product = (nDim == 0) ? 0 : 1;
     size_t sum = 0;
     for (size_t dim = 0; dim < nDim; dim++) {
-      const GPCntType nNodes = slots[firstSlotOfDim[dim] + lvls[tg * nDim + dim]].nNodes;
+      const size_t nNodes = slots[firstSlotOfDim[dim] + lvls[tg * nDim + dim]].size();
       product *= nNodes;
       sum += nNodes;
     }

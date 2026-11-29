@@ -14,9 +14,9 @@
 #include <cstddef>
 #include <iterator>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
@@ -26,7 +26,7 @@ namespace misc {
 /**
  * @brief Random-access proxy iterator over the tensor grids of a @c SparseGrid or
  * @c DeltasSparseGrid, with its domain or unit nodes (one of its two slot arrays, see
- * @c misc::SGNodes, @c SparseGridBase::domainTensorGrids and
+ * @c misc::SGNodesHandler, @c SparseGridBase::domainTensorGrids and
  * @c SparseGridBase::unitTensorGrids).
  *
  * Dereferencing returns a @c TensorGridCTDataView by value, which refers to the storage of the
@@ -51,12 +51,12 @@ class TensorGridCTDataIterator {
    * @param lvls           Levels of all tensor grids (row-major, @p nDim per tensor grid).
    * @param coeffs         Coefficients of all tensor grids.
    * @param nDim           Dimensionality of the grid.
-   * @param firstSlotOfDim Per dimension: the slot of level 0 (see @c misc::SGNodes).
+   * @param firstSlotOfDim Per dimension: the slot of level 0 (see @c misc::SGNodesHandler).
    * @param slots          Node slots of the grid (domain or unit nodes).
    * @param idx            Index of the tensor grid.
    */
   TensorGridCTDataIterator(const LvlType* lvls, const CTCoeffType* coeffs, const size_t nDim,
-                           const size_t* firstSlotOfDim, const NodeSlot* slots,
+                           const size_t* firstSlotOfDim, const std::span<const double>* slots,
                            const difference_type idx) noexcept
       : lvls_(lvls),
         coeffs_(coeffs),
@@ -141,12 +141,12 @@ class TensorGridCTDataIterator {
   size_t index() const noexcept { return static_cast<size_t>(idx_); }
 
  private:
-  const LvlType* lvls_ = nullptr;           ///< Levels of all tensor grids.
-  const CTCoeffType* coeffs_ = nullptr;     ///< Coefficients of all tensor grids.
-  size_t nDim_ = 0;                         ///< Dimensionality of the grid.
-  const size_t* firstSlotOfDim_ = nullptr;  ///< Per dimension: the slot of level 0.
-  const NodeSlot* slots_ = nullptr;         ///< Node slots of the grid.
-  difference_type idx_ = 0;                 ///< Index of the current tensor grid.
+  const LvlType* lvls_ = nullptr;                   ///< Levels of all tensor grids.
+  const CTCoeffType* coeffs_ = nullptr;             ///< Coefficients of all tensor grids.
+  size_t nDim_ = 0;                                 ///< Dimensionality of the grid.
+  const size_t* firstSlotOfDim_ = nullptr;          ///< Per dimension: the slot of level 0.
+  const std::span<const double>* slots_ = nullptr;  ///< Node slots of the grid.
+  difference_type idx_ = 0;                         ///< Index of the current tensor grid.
 };
 
 static_assert(std::random_access_iterator<TensorGridCTDataIterator>);

@@ -18,6 +18,7 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <vector>
 
 namespace sgpp {
@@ -31,8 +32,8 @@ namespace misc {
  * The weights of a tensor grid in dimension @f$k@f$ depend only on the quadrature rule of
  * dimension @f$k@f$ and the number of nodes of level @f$\ell_k@f$, i.e. on the unit node line of
  * @f$(k, \ell_k)@f$ and on whether its boundary nodes belong to the level (the line determines
- * the node family and the counts; @c misc::SGNodes): (dimension, level) pairs with the same unit
- * line and boundary choice, also of different dimensions, have the same weights. The table
+ * the node family and the counts; @c misc::SGNodesHandler): (dimension, level) pairs with the same
+ * unit line and boundary choice, also of different dimensions, have the same weights. The table
  * therefore holds one weight list ("row") per distinct (unit line, boundary choice),
  * @c getQuadRule(n, includeBoundary)->genWeightsInplace for the @c n nodes of the row (bitwise the
  * weights of the rule; @c includeBoundary iff the level is at least the boundary level offset), on
@@ -97,7 +98,7 @@ class QuadWeightTable {
   const double* computeRow(size_t row) const;
 
   /// @brief Per dimension: the slot of level 0 in the node slots of the sparse grid.
-  const size_t* firstSlotOfDim_;
+  std::span<const size_t> firstSlotOfDim_;
 
   /// @brief Per unit node slot of the sparse grid ((dimension, level) pair): its row.
   std::vector<uint32_t> rowOfSlot_;

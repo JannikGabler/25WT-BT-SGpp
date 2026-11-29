@@ -5,13 +5,13 @@
 
 /**
  * @file sparse_grid_node_generation.hpp
- * @brief Generation of the nodes (@c misc::SGNodes) of a @c SparseGrid or
+ * @brief Generation of the nodes (@c misc::SGNodesHandler) of a @c SparseGrid or
  * @c DeltasSparseGrid from a @c NodeStorage.
  */
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -33,13 +33,14 @@ namespace sparse_grid_node_generation {
  *
  * @param coreAttributes Core attributes of the sparse grid (nodes, counts, domain, boundary level
  *                       offset).
- * @param levelMIs         Level multi-indices of the tensor grids.
+ * @param levelMIs       Level multi-indices of the tensor grids.
  * @param deltaNodes     Whether the lists are the delta nodes of the levels (@c DeltasSparseGrid)
  *                       or the regular nodes (@c SparseGrid).
  * @param storage        Storage of the lines.
  */
-misc::SGNodes genSGNodes(const SGCoreAttributes& coreAttributes, const LvlMIVec& levelMIs,
-                         bool deltaNodes, NodeStorage& storage);
+misc::SGNodesHandler genSGNodesHandler(const SGCoreAttributes& coreAttributes,
+                                       const LvlMIVec& levelMIs, bool deltaNodes,
+                                       NodeStorage& storage);
 
 /**
  * @brief Returns the key of the unit line of (dimension @p dim, level @p lvl): regular nodes

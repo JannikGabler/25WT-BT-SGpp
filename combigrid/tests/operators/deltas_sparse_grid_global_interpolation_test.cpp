@@ -38,6 +38,7 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -441,6 +442,37 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Match_Quadrature_Layout) {
             const std::span<const double> row = basisValues[dim][lvl];
             BOOST_CHECK_CLOSE(std::accumulate(row.begin(), row.end(), 0.0), 1.0, 1e-10);
           }
+        }
+      }
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
+  // The rows of the index are the slots of the grid's nodes (dimension-major), for anisotropic
+  // maximum levels
+  const LvlMIVec mis{{3, 0, 1}, {0, 5, 0}, {1, 1, 2}};
+  for (const LvlType boundary : {0u, 1u, 2u}) {
+    MIVecSGGenInstr genInstr(mis);
+    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setBoundaryLevelOffset(boundary);
+    const DeltasSparseGrid dsg(genInstr);
+    const misc::DSGGlobalInterpIndex& index = *tools::dsg_global_interpolation::getIndex(dsg, true);
+    const misc::SGNodesHandler& nodes = dsg.getSGNodesHandler();
+
+    BOOST_TEST_CONTEXT("b" << boundary) {
+      BOOST_CHECK_EQUAL(index.nDim(), 3u);
+      BOOST_CHECK_EQUAL(index.nRows(), nodes.nSlots());
+      for (size_t dim = 0; dim < 3; dim++) {
+        BOOST_CHECK_EQUAL(index.maxLvl(dim), dsg.maxLvl(dim));
+        for (LvlType lvl = 0; lvl <= dsg.maxLvl(dim); lvl++) {
+          const size_t r = index.row(dim, lvl);
+          BOOST_CHECK_EQUAL(r, nodes.slotIdx(dim, lvl));
+          BOOST_CHECK_EQUAL(index.rowDim(r), dim);
+          // The regular nodes of the level: as many as the sparse grid of the level has
+          BOOST_CHECK_EQUAL(index.nodes(r).size(),
+                            doublingLvl2GPCntFunction(lvl) + (lvl >= boundary ? 2u : 0u));
         }
       }
     }

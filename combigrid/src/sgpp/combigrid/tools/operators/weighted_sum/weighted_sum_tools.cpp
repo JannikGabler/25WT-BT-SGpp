@@ -10,6 +10,7 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 using sgpp::combigrid::misc::WeightedSumScratch;
 
@@ -37,7 +38,7 @@ void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
 
   for (size_t dim = 0; dim < nDim; dim++) {
     const GPCntType nNodes = tg.nGPInDim(dim);
-    const double* const nodes = tg.nodesInDim(dim);
+    const std::span<const double> nodes = tg.nodesInDim(dim);
     const double* const weights = scratch.weightsOfDim[dim];
     scratch.gp[dim] = nodes[0];
 
@@ -49,7 +50,7 @@ void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
     const size_t j = (dim == rowDim) ? 0 : nIterDims++;
     scratch.iterDims[j] = dim;
     scratch.nGPOfIterDim[j] = nNodes;
-    scratch.nodesOfIterDim[j] = nodes;
+    scratch.nodesOfIterDim[j] = nodes.data();
     scratch.weightsOfIterDim[j] = weights;
     scratch.gpMI[j] = 0;
   }

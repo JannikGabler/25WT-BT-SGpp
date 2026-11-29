@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <sgpp/combigrid/miscellaneous/closure_trie/closure_trie.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -31,8 +32,9 @@ namespace misc {
  *
  * <b>Corner coordinates.</b> The tensor grid of level @f$\vec{\ell}@f$ has the nodes
  * @f$N_j(\ell_j) = \bigcup_{\lambda \leq \ell_j} D_j(\lambda)@f$ in dimension j, where
- * @f$D_j(\lambda)@f$ are the delta nodes of level @f$\lambda@f$ (nested nodes; the index copies
- * them from the unit nodes of the grid, @c SparseGridBase::getUnitNodes). For a query coordinate
+ * @f$D_j(\lambda)@f$ are the delta nodes of level @f$\lambda@f$ (nested nodes; the index reads
+ * them from the unit nodes of the grid, @c SparseGridBase::getUnitNodes, ascending). For a query
+ * coordinate
  * @f$x_j@f$, the bracketing coordinates of the levels @f$0, 1, \ldots@f$ form a chain: each one
  * appears first at some level @f$\lambda@f$, at most @ref maxNewCoords of them per level (2 at
  * level 0; at level @f$\lambda > 0@f$ the number of delta nodes in a gap of
@@ -58,8 +60,8 @@ namespace misc {
  * dimensions below k with two new coordinates at their levels are the same for all leaves of a
  * fiber, so their number (@ref fiberShift) is the bit position of dimension k in the sub-index.
  *
- * <b>Rows.</b> The per-(dimension, level) data are stored in rows: row(j, l) = rowOffset(j) + l
- * for l = 0, ..., maxLvl(j).
+ * <b>Rows.</b> The per-(dimension, level) data are stored in rows: row(j, l) is the slot index of
+ * (j, l) in the nodes of the grid (@c misc::SGNodesHandler::slotIdx) for l = 0, ..., maxLvl(j).
  */
 class DSGLinInterpIndex {
  public:
@@ -77,21 +79,20 @@ class DSGLinInterpIndex {
   const ClosureTrie& trie() const noexcept { return trie_; }
 
   /// @brief Returns the maximum level of dimension @p dim over the multi-indices.
-  LvlType maxLvl(const size_t dim) const noexcept {
-    return static_cast<LvlType>(rowOffset_[dim + 1] - rowOffset_[dim] - 1);
-  }
+  LvlType maxLvl(const size_t dim) const noexcept { return nodes_.maxLvl(dim); }
 
   /// @brief Returns the row of (dimension @p dim, level @p lvl).
-  size_t row(const size_t dim, const LvlType lvl) const noexcept { return rowOffset_[dim] + lvl; }
+  size_t row(const size_t dim, const LvlType lvl) const noexcept {
+    return nodes_.slotIdx(dim, lvl);
+  }
 
   /// @brief Returns the number of rows (sum of maxLvl(j) + 1 over the dimensions).
-  size_t nRows() const noexcept { return rowOffset_.back(); }
+  size_t nRows() const noexcept { return nodes_.nSlots(); }
 
   /// @brief Returns the delta nodes of the (dimension, level) of row @p row on the unit interval,
-  /// sorted ascending.
+  /// sorted ascending (a view into the node lines of the grid).
   std::span<const double> deltaNodes(const size_t row) const noexcept {
-    return std::span<const double>(nodes).subspan(nodeOffset[row],
-                                                  nodeOffset[row + 1] - nodeOffset[row]);
+    return nodes_.unitSlots()[row];
   }
 
   /// @brief Returns the maximum number (0, 1 or 2) of corner coordinates that appear first at the
@@ -148,10 +149,6 @@ class DSGLinInterpIndex {
   size_t memoryBytes() const noexcept;
 
  private:
-  /// @brief Sets the rows and copies the sorted unit delta nodes of every (dimension, level) of
-  /// @p deltasSparseGrid.
-  void collectDeltaNodes(const DeltasSparseGrid& deltasSparseGrid);
-
   /// @brief Sets @ref maxNewCoords_ of the rows of dimension @p dim.
   void countNewCoords(size_t dim);
 
@@ -165,12 +162,10 @@ class DSGLinInterpIndex {
   /// of @p mi.
   uint8_t nMultiDimsBelow(LvlMIView mi, size_t dim) const;
 
+  const SGNodesHandler& nodes_;          ///< Nodes of the deltas sparse grid (rows = its slots).
   LvlMIVecView levels_;                  ///< Level multi-indices of the deltas sparse grid.
   std::span<const CTCoeffType> coeffs_;  ///< Their combination coefficients.
   ClosureTrie trie_;                     ///< Trie over the multi-indices.
-  std::vector<size_t> rowOffset_;        ///< Per dimension (+ end): first row.
-  std::vector<size_t> nodeOffset;        ///< Per row (+ end): offset into nodes.
-  std::vector<double> nodes;             ///< Sorted delta nodes, row after row.
   std::vector<uint8_t> maxNewCoords_;    ///< Per row: see @ref maxNewCoords.
   std::vector<size_t> slotOffset_;       ///< Per leaf (+ end): first slot.
   std::vector<size_t> ctTGs;             ///< See @ref combinationTGs.

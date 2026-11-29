@@ -91,8 +91,8 @@ struct DeltaWeightedSumScratch {
    */
   std::vector<DoubleDouble> projLeafSlots;
   /// @brief @c nodesOfProjDepth[t]: start of the nodes of dimension @c projDims[t] (in the node
-  /// table of the grid, in domain coordinates; for t = 0 in @ref rowNodes).
-  std::vector<const double*> nodesOfProjDepth;
+  /// lines of the grid, in domain coordinates; for t = 0 in @ref rowNodes).
+  std::vector<const double*> nodesOfProjDepth;  // Raw pointer because spans are slower
   /// @brief Copy of the nodes of the row dimension (@c projDims[0]) of the current delta tensor
   /// grid (@c nodesOfProjDepth[0] points to it); grows on demand.
   std::vector<double> rowNodes;

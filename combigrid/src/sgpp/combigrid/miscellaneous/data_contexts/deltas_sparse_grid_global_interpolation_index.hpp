@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -33,7 +34,8 @@ namespace misc {
  * (the row loop of the deltas sparse grid quadrature) need besides the point.
  *
  * <b>Rows.</b> One row per (dimension j, level l), l = 0, ..., maxLvl(j) (the maximum level of
- * dimension j over the multi-indices of the grid), row(j, l) = rowOffset(j) + l. A row holds the
+ * dimension j over the multi-indices of the grid), row(j, l) = the slot index of (j, l) in the
+ * nodes of the grid (@c misc::SGNodesHandler::slotIdx). A row holds the
  * nodes of the tensor grids of level l in dimension j (the regular nodes, as the
  * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
  * boundary level offset; copied from the regular unit lines of the grid's @c NodeStorage, as
@@ -57,21 +59,21 @@ class DSGGlobalInterpIndex {
   explicit DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid);
 
   /// @brief Returns the number of dimensions d.
-  size_t nDim() const noexcept { return rowOffset_.size() - 1; }
+  size_t nDim() const noexcept { return nodes_.nDim(); }
 
   /// @brief Returns the trie over the levels of the tensor grids with a non-zero coefficient.
   const CTCoeffTrie& coeffTrie() const noexcept { return coeffTrie_; }
 
   /// @brief Returns the maximum level of dimension @p dim over the multi-indices.
-  LvlType maxLvl(const size_t dim) const noexcept {
-    return static_cast<LvlType>(rowOffset_[dim + 1] - rowOffset_[dim] - 1);
-  }
+  LvlType maxLvl(const size_t dim) const noexcept { return nodes_.maxLvl(dim); }
 
   /// @brief Returns the row of (dimension @p dim, level @p lvl).
-  size_t row(const size_t dim, const LvlType lvl) const noexcept { return rowOffset_[dim] + lvl; }
+  size_t row(const size_t dim, const LvlType lvl) const noexcept {
+    return nodes_.slotIdx(dim, lvl);
+  }
 
   /// @brief Returns the number of rows.
-  size_t nRows() const noexcept { return rowOffset_.back(); }
+  size_t nRows() const noexcept { return nodes_.nSlots(); }
 
   /// @brief Returns the dimension of row @p row.
   size_t rowDim(const size_t row) const noexcept { return rowDim_[row]; }
@@ -111,9 +113,6 @@ class DSGGlobalInterpIndex {
   size_t memoryBytes() const noexcept;
 
  private:
-  /// @brief Sets the row offsets (the maximum levels of the dimensions).
-  void setRowOffsets(const DeltasSparseGrid& deltasSparseGrid);
-
   /// @brief Returns per row the regular unit line of its (dimension, level), obtained from the node
   /// storage of @p deltasSparseGrid in one batch.
   std::vector<NodeLine> getRegularLines(const DeltasSparseGrid& deltasSparseGrid) const;
@@ -123,8 +122,8 @@ class DSGGlobalInterpIndex {
   void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim,
                     const std::vector<NodeLine>& lines);
 
+  const SGNodesHandler& nodes_;                        ///< Nodes of the grid (rows = its slots).
   CTCoeffTrie coeffTrie_;                              ///< See @ref coeffTrie.
-  std::vector<size_t> rowOffset_;                      ///< Per dimension (+ end): first row.
   std::vector<size_t> rowDim_;                         ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                     ///< See @ref rowsBySize.
   std::vector<size_t> tgsBySize_;                      ///< See @ref tgsBySize.

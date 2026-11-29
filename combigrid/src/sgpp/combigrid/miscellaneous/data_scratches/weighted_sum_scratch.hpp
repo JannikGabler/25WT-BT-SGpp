@@ -80,10 +80,10 @@ struct WeightedSumScratch {
   GPMI nGPOfIterDim;
   /// @brief @c nodesOfIterDim[j]: start of the nodes of the @c j-th iterated dimension (in the
   /// node lines of the sparse grid).
-  std::vector<const double*> nodesOfIterDim;
+  std::vector<const double*> nodesOfIterDim;  // Raw pointer because spans are slower
   /// @brief @c weightsOfIterDim[j]: start of the weights of the @c j-th iterated dimension (see
   /// @ref weightsOfDim).
-  std::vector<const double*> weightsOfIterDim;
+  std::vector<const double*> weightsOfIterDim;  // Raw pointer because spans are slower
 
   /// @brief Current grid point (in domain coordinates, indexed by dimension).
   base::DataVector gp;

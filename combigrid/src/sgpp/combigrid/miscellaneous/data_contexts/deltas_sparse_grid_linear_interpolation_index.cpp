@@ -47,24 +47,13 @@ uint8_t maxNewInOneGap(const std::vector<double>& known, const std::span<const d
   return static_cast<uint8_t>(std::min<size_t>(maxCnt, 2));
 }
 
-/// Appends @p nodes to @p out, sorted ascending.
-void appendSorted(const std::span<const double> nodes, std::vector<double>& out) {
-  const size_t oldSize = out.size();
-  out.insert(out.end(), nodes.begin(), nodes.end());
-
-  const std::span<double> appended = std::span<double>(out).subspan(oldSize);
-  if (!std::ranges::is_sorted(appended)) {  // The built-in node families generate them sorted
-    std::ranges::sort(appended);
-  }
-}
-
 }  // namespace
 
 DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
-    : levels_(deltasSparseGrid.getLevels().getView()),
+    : nodes_(deltasSparseGrid.getSGNodesHandler()),
+      levels_(deltasSparseGrid.getLevels().getView()),
       coeffs_(deltasSparseGrid.getCoefficients()),
       trie_(levels_) {
-  collectDeltaNodes(deltasSparseGrid);
   maxNewCoords_.assign(nRows(), 0);
   for (size_t dim = 0; dim < nDim(); dim++) {
     countNewCoords(dim);
@@ -97,22 +86,9 @@ DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
  */
 size_t DSGLinInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
-  return sizeof(*this) + trie_.heapBytes() + vectorBytes(rowOffset_) + vectorBytes(nodeOffset) +
-         vectorBytes(nodes) + vectorBytes(maxNewCoords_) + vectorBytes(slotOffset_) +
+  return sizeof(*this) + trie_.heapBytes() + vectorBytes(maxNewCoords_) + vectorBytes(slotOffset_) +
          vectorBytes(ctTGs) + vectorBytes(leafCoeffs_) + vectorBytes(dimFiberBegin_) +
          vectorBytes(fiberBegin_) + vectorBytes(fiberBlocks_) + vectorBytes(fiberShift_);
-}
-
-void DSGLinInterpIndex::collectDeltaNodes(const DeltasSparseGrid& deltasSparseGrid) {
-  rowOffset_.assign(1, 0);
-  nodeOffset.assign(1, 0);
-  for (size_t dim = 0; dim < nDim(); dim++) {
-    rowOffset_.push_back(rowOffset_.back() + deltasSparseGrid.maxLvl(dim) + 1);
-    for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
-      appendSorted(deltasSparseGrid.getUnitNodes(dim, lvl), nodes);
-      nodeOffset.push_back(nodes.size());
-    }
-  }
 }
 
 void DSGLinInterpIndex::countNewCoords(const size_t dim) {
@@ -120,7 +96,10 @@ void DSGLinInterpIndex::countNewCoords(const size_t dim) {
   // bound the brackets of query coordinates outside the nodes
   std::vector<double> known{0.0, 1.0};
   std::vector<double> merged;
-  const size_t nNodesOfDim = nodeOffset[row(dim, maxLvl(dim)) + 1] - nodeOffset[row(dim, 0)];
+  size_t nNodesOfDim = 0;
+  for (LvlType lvl = 0; lvl <= maxLvl(dim); lvl++) {
+    nNodesOfDim += deltaNodes(row(dim, lvl)).size();
+  }
   known.reserve(nNodesOfDim + 2);
   merged.reserve(nNodesOfDim + 2);
 

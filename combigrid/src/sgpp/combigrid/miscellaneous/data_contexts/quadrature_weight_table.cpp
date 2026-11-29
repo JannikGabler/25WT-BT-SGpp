@@ -13,8 +13,7 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -31,8 +30,8 @@ namespace misc {
  * the operator must not see); the weights are computed later, on first use.
  */
 QuadWeightTable::QuadWeightTable(const SparseGrid& sparseGrid)
-    : firstSlotOfDim_(sparseGrid.getSGNodes().firstSlotOfDim()),
-      rowOfSlot_(sparseGrid.getSGNodes().nSlots()) {
+    : firstSlotOfDim_(sparseGrid.getSGNodesHandler().firstSlotOfDim()),
+      rowOfSlot_(sparseGrid.getSGNodesHandler().nSlots()) {
   addRows(sparseGrid);
 
   const size_t nRows = rowSizes_.size();
@@ -51,21 +50,21 @@ QuadWeightTable::QuadWeightTable(const SparseGrid& sparseGrid)
  * of a line tells whether the level includes the boundary nodes of the line.
  */
 void QuadWeightTable::addRows(const SparseGrid& sparseGrid) {
-  const misc::SGNodes& nodes = sparseGrid.getSGNodes();
+  const misc::SGNodesHandler& nodes = sparseGrid.getSGNodesHandler();
   const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
   const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
   std::unordered_map<uint64_t, uint32_t> rowOfKey;
 
   for (size_t dim = 0; dim < nodes.nDim(); dim++) {
     for (LvlType lvl = 0; lvl <= nodes.maxLvl(dim); lvl++) {
-      const NodeSlot& slot = nodes.unitSlot(dim, lvl);
-      const uint64_t key = (uint64_t{slot.line} << 32) | uint64_t{slot.nNodes};
+      const GPCntType nNodes = nodes.nNodes(dim, lvl);
+      const uint64_t key = (uint64_t{nodes.unitLineIdx(dim, lvl)} << 32) | uint64_t{nNodes};
       const auto [it, inserted] =
           rowOfKey.try_emplace(key, static_cast<uint32_t>(rowSizes_.size()));
       if (inserted) {
-        rowSizes_.push_back(slot.nNodes);
-        rules_.push_back(coreAttributes.getNodeFamilyForDim(dim)->getQuadRule(
-            slot.nNodes, lvl >= boundaryLvlOffset));
+        rowSizes_.push_back(nNodes);
+        rules_.push_back(
+            coreAttributes.getNodeFamilyForDim(dim)->getQuadRule(nNodes, lvl >= boundaryLvlOffset));
       }
       rowOfSlot_[nodes.slotIdx(dim, lvl)] = it->second;
     }

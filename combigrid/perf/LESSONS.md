@@ -54,6 +54,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - **Integrand-specific placement** (WP-92): `quad/sg/cc-uq/b0/d2/L20` operator 0.933 with an unchanged
   operator path (same points, weights, order, integrand code), not reproducible with `exp` → investigated
   in WP-96; until resolved, treat ±4 % on this case's operator as possibly layout-driven.
+- **LTO partition placement** (WP-99): `forEachGPWithGlobalWeight` in another LTO partition than its caller →
+  `….lto_priv.0` + `endbr64` (4 B) → loop padding differs → hot loops 16 B away: all `quad/dsg/` 0.964–0.977
+  with identical instructions (3.414e11), cycles +4 %, op-cache misses 99.6 → 167 M. Partitioning follows the
+  whole library's code size → flips with unrelated changes. Check `nm` / `objdump` (`.lto_priv`, `endbr64`,
+  loop address) before attributing a `quad/dsg/` shift; fix options → WP-100.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -198,3 +203,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   but the equi loops lost vectorization (AVX2: no packed 64-bit int → double) → 32-bit node numbers, 64-bit
   output index. Remaining `gen/dsg/equi/b0/d3/L16` 0.980 (−36 µs, strided stores of the offset-major loop): a
   stride-1 version would recover it but is a separate fast path (owner prefers one generic path) → not done.
+- WP-99 scratch node arrays as `std::vector<std::span<const double>>` instead of raw pointers (owner's request;
+  per-thread weighted-sum / interp scratch, `results/WP-99/scratch-spans/`): bitwise identical, e2e 0.997x
+  (high-d b0 quadratures 0.987–0.993, DSG b1 1.011–1.015), micro `dsg/row_loop` b1 d20 0.867 (placement-
+  dominated); the row-loop function retired +12 % instructions (16 B stride + 64-bit count in the per-row
+  odometer) → reverted at the owner's decision, raw pointers kept with one-line notes.

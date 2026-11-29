@@ -37,6 +37,7 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -439,6 +440,37 @@ BOOST_AUTO_TEST_CASE(Index_Slots_Of_Doubling_Growth) {
         BOOST_CHECK_EQUAL(index.maxNewCoords(index.row(dim, lvl)), lvl == 0 ? 2 : 1);
         const std::span<const double> nodes = index.deltaNodes(index.row(dim, lvl));
         BOOST_CHECK(std::is_sorted(nodes.begin(), nodes.end()));
+      }
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
+  // The rows of the index are the slots of the grid's nodes: the delta nodes of a row are the
+  // unit nodes of the grid (the same memory, no copy), also for anisotropic levels and shifted
+  // domains
+  const LvlMIVec mis{{3, 0, 1}, {0, 5, 0}, {1, 1, 2}};
+  for (const LvlType boundary : {0u, 1u, 2u}) {
+    MIVecSGGenInstr genInstr(mis);
+    genInstr.setNodeFamily(getEquidistantNodes());
+    genInstr.setNodeFamilyForDim(getClenshawCurtisNodes(), 1);
+    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setDomain({{-1.0, 2.0}, {0.0, 1.0}, {0.25, 0.5}});
+    genInstr.setBoundaryLevelOffset(boundary);
+    const DeltasSparseGrid dsg(genInstr);
+    const misc::DSGLinInterpIndex& index = *tools::dsg_lin_interpolation::getIndex(dsg, true);
+    const misc::SGNodesHandler& nodes = dsg.getSGNodesHandler();
+
+    BOOST_TEST_CONTEXT("b" << boundary) {
+      BOOST_CHECK_EQUAL(index.nRows(), nodes.nSlots());
+      for (size_t dim = 0; dim < 3; dim++) {
+        BOOST_CHECK_EQUAL(index.maxLvl(dim), dsg.maxLvl(dim));
+        for (LvlType lvl = 0; lvl <= dsg.maxLvl(dim); lvl++) {
+          const size_t r = index.row(dim, lvl);
+          BOOST_CHECK_EQUAL(r, nodes.slotIdx(dim, lvl));
+          BOOST_CHECK_EQUAL(index.deltaNodes(r).data(), dsg.getUnitNodes(dim, lvl).data());
+          BOOST_CHECK_EQUAL(index.deltaNodes(r).size(), dsg.getUnitNodes(dim, lvl).size());
+        }
       }
     }
   }

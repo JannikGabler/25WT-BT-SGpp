@@ -14,7 +14,6 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/node_slot.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
@@ -26,8 +25,8 @@ namespace combigrid {
  *
  * A sparse grid stores no tensor grid objects: a tensor grid is given by its level multi-index
  * @f$\vec{\ell}@f$, and its nodes in dimension @f$k@f$ are the nodes of @f$(k, \ell_k)@f$ of the
- * sparse grid (a @c misc::NodeSlot into one of the node lines the grid holds, shared by all its
- * tensor grids). The view refers to the levels and the slots; it points into the lines of the
+ * sparse grid (a slot: a span into one of the node lines the grid holds, shared by all its tensor
+ * grids). The view refers to the levels and the slots; it points into the lines of the
  * sparse grid, so it is valid as long as the sparse grid exists, and it is cheap to copy (pass it
  * by value).
  *
@@ -44,12 +43,12 @@ class TensorGridView {
    * @brief Constructs the view of the tensor grid of level @p lvls.
    * @param lvls           Level multi-index (the storage must outlive the view).
    * @param firstSlotOfDim Per dimension: the slot of level 0 in @p slots (see
-   *                       @c misc::SGNodes; must outlive the view).
+   *                       @c misc::SGNodesHandler; must outlive the view).
    * @param slots          Node slots per (dimension, level) (must outlive the view, as the
    *                       nodes they point to).
    */
   TensorGridView(const LvlMIView lvls, const size_t* firstSlotOfDim,
-                 const misc::NodeSlot* slots) noexcept
+                 const std::span<const double>* slots) noexcept
       : lvls_(lvls.data()), nDim_(lvls.size()), firstSlotOfDim_(firstSlotOfDim), slots_(slots) {}
 
   /// @name Getters
@@ -62,15 +61,12 @@ class TensorGridView {
   LvlMIView getLevels() const noexcept { return LvlMIView(lvls_, nDim_); }
 
   /// @brief Returns the number of grid points in dimension @p dim.
-  GPCntType nGPInDim(const size_t dim) const noexcept { return slot(dim).nNodes; }
-
-  /// @brief Returns the first node of dimension @p dim (@ref nGPInDim "nGPInDim(dim)" nodes).
-  const double* nodesInDim(const size_t dim) const noexcept { return slot(dim).nodes; }
-
-  /// @brief Returns the nodes of dimension @p dim.
-  std::span<const double> nodeSpanInDim(const size_t dim) const noexcept {
-    return {nodesInDim(dim), nGPInDim(dim)};
+  GPCntType nGPInDim(const size_t dim) const noexcept {
+    return static_cast<GPCntType>(slot(dim).size());
   }
+
+  /// @brief Returns the nodes of dimension @p dim (@ref nGPInDim "nGPInDim(dim)" nodes, ascending).
+  std::span<const double> nodesInDim(const size_t dim) const noexcept { return slot(dim); }
 
   /// @brief Returns the total number of grid points (the product of the per-dimension counts; 0
   /// for d = 0, as @c TensorGrid).
@@ -126,17 +122,18 @@ class TensorGridView {
 
  private:
   /// @brief Returns the node slot of dimension @p dim.
-  const misc::NodeSlot& slot(const size_t dim) const noexcept {
+  const std::span<const double>& slot(const size_t dim) const noexcept {
     assert(dim < nDim_);
     return slots_[firstSlotOfDim_[dim] + lvls_[dim]];
   }
 
   // The slots of the grid are read through raw pointers: a node list is two dependent loads away
   // (the slot of level 0 of the dimension, then the slot itself).
-  const LvlType* lvls_;           ///< Level multi-index (nDim_ entries).
-  size_t nDim_;                   ///< Dimensionality.
-  const size_t* firstSlotOfDim_;  ///< Per dimension: the slot of level 0.
-  const misc::NodeSlot* slots_;   ///< Per (dimension, level): its nodes.
+  // Pointers, not spans or references: the view stays 32 bytes (passed by value) and assignable.
+  const LvlType* lvls_;                   ///< Level multi-index (nDim_ entries).
+  size_t nDim_;                           ///< Dimensionality.
+  const size_t* firstSlotOfDim_;          ///< Per dimension: the slot of level 0.
+  const std::span<const double>* slots_;  ///< Per (dimension, level): its nodes.
 };
 
 }  // namespace combigrid

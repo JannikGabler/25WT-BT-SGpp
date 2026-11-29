@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-92 (2026-11-29; accepted, commit pending) · Next free WP number: 99 ·
+Last processed: WP-99 (2026-11-29; accepted, commit pending) · Next free WP number: 101 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -58,8 +58,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-93 | `TensorGrid` on line handles (view 32 → 40 B, fallback planned); then WP-74 | ready · **owner-placed** (prompt held: owner 11-29 "wait") |
-| next+1 | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq only) + interplin/dsg b1 d2 +0.9 MiB | ready (low; master: before WP-74, owner may reorder) |
+| next | WP-93 | `TensorGrid` on line handles (view 32 → 40 B, fallback planned); then WP-74 | in progress · **owner-placed** |
+| next+1 | WP-100 | Stable code placement under LTO: DSG row loop `endbr64` / 16 B → ±3 % on all `quad/dsg/`; measure flag (`-flto-partition`, `-falign-loops`) + source options, owner chooses (from WP-99) | ready (measurement; adoption = owner decision) · reason: stabilizes judging of every later DSG WP |
+| next+2 | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq only) + interplin/dsg b1 d2 +0.9 MiB | ready (low; after WP-100: same mechanism likely) |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-63 … 72 | Dimension-adaptive CT implementation (A1 nestedness + std CC growth, A2 core, A3 quad driver, A4 non-nested / vector, A5 interp, A6 Python, B1 lazy, B2 buffering, C1 stored values, C2 resume) | needs decision (D1–D9) · **unranked** (owner places them) |
 | – | WP-84 | Quadrature rules for inner-only nodes: equi / CC below an offset ≥ 2 override `getQuadRule(n, includeBoundary)` (CC → Fejér-2; equi: session proposes; results at b ≥ 2 change, agreed 11-22) | ready · **unranked** (owner places it) |
@@ -95,8 +96,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-93** (`TensorGrid` on line handles; owner 11-28: WP-91 → 92 → 93 before WP-74) — ready; **prompt held**
-(owner 2026-11-29: wait before issuing it). Then WP-96 (investigation, low), WP-74, WP-21 / WP-51
+**WP-93** (`TensorGrid` on line handles; owner 11-28: before WP-74) — **prompt issued 2026-11-29**. Then
+WP-100 (LTO placement options, measurement → owner decision), WP-96 (investigation, low), WP-74, WP-21 / WP-51
 (re-measure). Design / plan: `results/WP-90/{design,plan}.md`; WP-91 / 92 facts in their summaries and PLAN
 entries. PLAN entries before WP-88 use `NodeGenFunc` (map in the PLAN header). WPs 63–72, 84, 80,
 81 wait for the owner. Hygiene → **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**
@@ -126,17 +127,20 @@ entries. PLAN entries before WP-88 use `NodeGenFunc` (map in the PLAN header). W
   their overhead is WP-86 (low). Owner: add a case / move WP-86 up, or leave it.
 - WP-87 (cache: wait on in-flight keys): optional, owner decides later (11-25: not important).
 - WP-98: one large node line in parallel chunks (cc d2 L20 generation ≈ −35 … −40 ms) — (A) `NodeFamily`
-  sub-range virtual with serial default (master) or (B) OpenMP per family. WP-96 placement (master: after WP-93).
+  sub-range virtual with serial default (master) or (B) OpenMP per family. WP-96 placement (master: after WP-100).
+- WP-100 (after its summary): adopt a placement fix (LTO partition / loop-alignment flags or a source-level fix) or not.
 
 ## Re-profiling
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-(features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x) do not count.
+/ 99 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+LTO placement) do not count.
 Rule: such WPs (also WP-93) count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-11-29 WP-92 **accepted** (owner; commit pending; results in HISTORY.md). New WP-96 (cc-uq d2 L20 operator
-  0.933 + interplin/dsg +0.9 MiB: investigate), WP-97 (small-grid generation; low), WP-98 (one line in parallel
-  chunks; needs decision). RP counter stays 1. Next WP-93; prompt held (owner: wait).
+- 2026-11-29 WP-99 **accepted** (owner; commit pending; results in HISTORY.md; bitwise, `quad/dsg/` 0.964–0.977 =
+  LTO placement, `MEM−` interplin/dsg b1 d2 L16 −4.4 MiB). Scratch spans → LESSONS. New **WP-100** (placement
+  options; owner: measure all, decide after) ranked next+1 — reason: ±3 % placement noise on `quad/dsg/` muddles
+  every later DSG WP; WP-96 moved behind it (same mechanism likely). RP counter stays 1. WP-93 prompt issued.

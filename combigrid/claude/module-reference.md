@@ -33,7 +33,7 @@ grids/
   tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + the grid's node
                          slots; 32 B)
   sparse_grid_base       common base, struct of arrays: levels (LvlMIVec), coefficients,
-                         misc::SGNodes (node lines + unit / domain slots, WP-92), cached maxima,
+                         misc::SGNodesHandler (node lines + unit / domain slots, WP-92 / 99), cached maxima,
                          cross-call operator data cache (public clear / entries / bytes); proxy
                          iterator (not SWIG-wrapped)
   cross_call_operator_data_info  CrossCallOperatorDataInfo {operatorName, description, key, bytes}:
@@ -45,9 +45,10 @@ grids/
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
 miscellaneous/         (namespace misc)
-  sparse_grid_nodes/     SGNodes (the nodes of a sparse grid: its NodeLines, per (dim, level) a
-                         unit and a domain NodeSlot {nodes, nNodes, line}, firstSlotOfDim, maxLvl,
-                         NodeStorage& (as a pointer); WP-92), NodeSlot
+  sparse_grid_nodes/     SGNodesHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
+                         a unit and a domain slot = std::span<const double> into a line + the line
+                         index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
+                         (as a pointer); WP-92, WP-99)
   tensor_grid/           TensorGridCTData {mi, coefficient, tensorGrid} (owning copy) and
                          TensorGridCTDataView (what the domain / unit accessors and ranges of a grid yield)
   iterators/             tensor_grid_ct_data_iterator: random-access proxy iterator of the grids
@@ -175,21 +176,21 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `getCoefficients()`, `getDomainNodes(dim, lvl)` / `getUnitNodes(dim, lvl)` (spans; per (dim,
   level) the nodes on the domain / on [0,1], levels 0 … `maxLvl(dim)` (0 for an empty MI set),
   `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes), `getNodeStorage()` (WP-92). The nodes
-  are slots (`misc::SGNodes`, `getSGNodes()`, internal) into shared `NodeLine`s of a
+  are slots (`misc::SGNodesHandler`, `getSGNodesHandler()`, internal) into shared `NodeLine`s of a
   `NodeStorage` (constructor argument, default `getGlobalNodeStorage()`; a custom one must outlive
-  the grid): grid generation (`tools::sparse_grid_node_generation::genSGNodes`) collects per (dim,
+  the grid): grid generation (`tools::sparse_grid_node_generation::genSGNodesHandler`) collects per (dim,
   level) the unit key — regular `(f, func(l), 0, [0,1])`, boundary view iff `l ≥ offset`; delta
   `(f, func(l), l > 0 ? func(l − 1) : 0, [0,1])`, boundary view iff `l == offset` — and the same key
   on the domain interval, de-duplicates them and queries them in one `getLines` batch; on [0, 1]
   the domain key is the unit key (the same line, no copy). Lines are shared by all dims, grids and
   grid types with the same key (SG + DSG of one family: level 0 only; grids with different offsets:
-  all, with different views); every dim has its own 16-byte slots, the grid holds its lines. Every tensor-grid accessor
+  all, with different views); every dim has its own 16-byte slots (spans), the grid holds its lines. Every tensor-grid accessor
   names its coordinates, there is no default iteration: `getDomainTensorGrid(i | mi)` /
   `getUnitTensorGrid(i | mi)` (by mi: iterator into the matching range), ranges
   `domainTensorGrids()` / `unitTensorGrids()` (`TensorGridRange` = `std::ranges::subrange` of the
   proxy iterator: range-for, `size`, `[]`); they yield `TensorGridCTDataView`s
   (`toTensorGridCTData()` copies); kernels take `TensorGridView` (`nGPInDim(dim)`,
-  `nodesInDim(dim)` pointers into the grid's lines). Grids are not copyable. Computed with the grid
+  `nodesInDim(dim)`: a span into the grid's lines). Grids are not copyable. Computed with the grid
   (`computeMetaValues`, one pass over the levels): `getMaxTGGPCnt()`,
   `getMaxTGSumOverGPCntsPerDim()` and (WP-77) `getTGProcessingOrder()` (internal to the operators,
   not in Python): the TG indices largest first, by a size class of nGP (bit width + 3 mantissa
