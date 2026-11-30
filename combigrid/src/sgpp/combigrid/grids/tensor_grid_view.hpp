@@ -20,6 +20,10 @@
 namespace sgpp {
 namespace combigrid {
 
+namespace misc {
+class SGNodesHandler;
+}  // namespace misc
+
 /**
  * @brief Read-only, non-owning view of a tensor grid of a @c SparseGrid or @c DeltasSparseGrid.
  *
@@ -33,9 +37,9 @@ namespace combigrid {
  * The nodes are in domain coordinates (@c SparseGridBase::getDomainNodes,
  * @c SparseGridBase::getDomainTensorGrid) or on the unit interval
  * (@c SparseGridBase::getUnitNodes, @c SparseGridBase::getUnitTensorGrid). Grid points are indexed
- * as in @c TensorGrid (linear index, first dimension fastest). @ref toTensorGrid copies the tensor
- * grid into a stand-alone @c TensorGrid (e.g. for its grid-point iterators), which holds its own
- * nodes.
+ * as in @c TensorGrid (linear index, first dimension fastest). @ref toTensorGrid creates a
+ * stand-alone @c TensorGrid (e.g. for its grid-point iterators) that shares the node lines of the
+ * sparse grid and stays valid after the sparse grid is gone.
  */
 class TensorGridView {
  public:
@@ -45,11 +49,18 @@ class TensorGridView {
    * @param firstSlotOfDim Per dimension: the slot of level 0 in @p slots (see
    *                       @c misc::SGNodesHandler; must outlive the view).
    * @param slots          Node slots per (dimension, level) (must outlive the view, as the
-   *                       nodes they point to).
+   *                       nodes they point to): the unit or the domain slots of @p nodes.
+   * @param nodes          The nodes of the sparse grid that @p firstSlotOfDim and @p slots
+   *                       belong to (must outlive the view); used by @ref toTensorGrid only,
+   *                       which throws if it is null.
    */
   TensorGridView(const LvlMIView lvls, const size_t* firstSlotOfDim,
-                 const std::span<const double>* slots) noexcept
-      : lvls_(lvls.data()), nDim_(lvls.size()), firstSlotOfDim_(firstSlotOfDim), slots_(slots) {}
+                 const std::span<const double>* slots, const misc::SGNodesHandler* nodes) noexcept
+      : lvls_(lvls.data()),
+        nDim_(lvls.size()),
+        firstSlotOfDim_(firstSlotOfDim),
+        slots_(slots),
+        nodes_(nodes) {}
 
   /// @name Getters
   /// @{
@@ -102,8 +113,10 @@ class TensorGridView {
   base::DataVector getGridPoint(size_t idx) const;
 
   /**
-   * @brief Returns a stand-alone copy of the tensor grid (counts and nodes).
-   * @note Copies the nodes.
+   * @brief Returns a stand-alone copy of the tensor grid: it holds the node lines of the slots
+   * (no node copy; its nodes are bitwise and at the same addresses as the view's) and stays valid
+   * after the sparse grid is gone.
+   * @throws std::logic_error if the view was constructed without the nodes of its grid.
    */
   TensorGrid toTensorGrid() const;
 
@@ -129,11 +142,13 @@ class TensorGridView {
 
   // The slots of the grid are read through raw pointers: a node list is two dependent loads away
   // (the slot of level 0 of the dimension, then the slot itself).
-  // Pointers, not spans or references: the view stays 32 bytes (passed by value) and assignable.
+  // Pointers, not spans or references: the view stays small (40 bytes, passed by value) and
+  // assignable.
   const LvlType* lvls_;                   ///< Level multi-index (nDim_ entries).
   size_t nDim_;                           ///< Dimensionality.
   const size_t* firstSlotOfDim_;          ///< Per dimension: the slot of level 0.
   const std::span<const double>* slots_;  ///< Per (dimension, level): its nodes.
+  const misc::SGNodesHandler* nodes_;     ///< Lines of the slots (cold: @ref toTensorGrid only).
 };
 
 }  // namespace combigrid

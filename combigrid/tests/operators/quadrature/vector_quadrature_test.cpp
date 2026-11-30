@@ -260,7 +260,7 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
 
   const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
-    const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data());
+    const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data(), nullptr);
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);
     std::vector<double> out(3, std::numeric_limits<double>::quiet_NaN());
     tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch, out);
@@ -513,8 +513,8 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
 
   const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
-    const TensorGridCTDataView tgData{lvls, 1,
-                                      TensorGridView(lvls, FIRST_SLOT_OF_DIM, slots.data())};
+    const TensorGridCTDataView tgData{
+        lvls, 1, TensorGridView(lvls, FIRST_SLOT_OF_DIM, slots.data(), nullptr)};
     BOOST_REQUIRE_EQUAL(tgData.tensorGrid.nGP(), 0u);
     std::vector<double> out(3, std::numeric_limits<double>::quiet_NaN());
     tools::dsg_weighted_sum::processDeltaTensorGrid(data.context, sourceFunc, tgData, scratch, out);

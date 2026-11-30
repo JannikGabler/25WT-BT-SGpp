@@ -23,7 +23,7 @@ namespace combigrid {
  * @f$c_{\vec{\ell}}\,f_{\vec{\ell}}@f$ of the combination technique, this
  * struct holds the level multi-index @f$\vec{\ell}@f$ ( @ref mi ), the
  * integer combination coefficient @f$c_{\vec{\ell}}@f$ ( @ref coefficient ),
- * and the @c TensorGrid that carries the actual nodes ( @ref tensorGrid ).
+ * and the @c TensorGrid that holds the node lines ( @ref tensorGrid ).
  */
 struct TensorGridCTData {
   LvlMI mi;                 ///< Level multi-index of the tensor grid.

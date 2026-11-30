@@ -8,9 +8,14 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
+#include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -69,7 +74,33 @@ base::DataVector TensorGridView::getGridPoint(const size_t idx) const {
 }
 
 TensorGrid TensorGridView::toTensorGrid() const {
-  return TensorGrid(getGPCntPerDim(), getNodesPerDim());
+  if (nodes_ == nullptr) {
+    throw std::logic_error("TensorGridView::toTensorGrid: the view has no nodes of its grid.");
+  }
+
+  // The slots are either the unit or the domain slots of the grid (on [0, 1], the domain slots
+  // point into the unit lines: either line index gives the same line)
+  const bool unitSlots = slots_ == nodes_->unitSlots().data();
+  assert(unitSlots || slots_ == nodes_->domainSlots().data());
+  const std::span<const NodeLine> lines = nodes_->lines();
+  std::vector<NodeLine> linesOfDim(nDim_);
+  std::vector<bool> includeBoundary(nDim_);
+
+  for (size_t dim = 0; dim < nDim_; dim++) {
+    const LvlType lvl = lvls_[dim];
+    const NodeLine& line =
+        lines[unitSlots ? nodes_->unitLineIdx(dim, lvl) : nodes_->domainLineIdx(dim, lvl)];
+    // A slot is the whole line or its inner nodes (two fewer)
+    includeBoundary[dim] = slot(dim).size() == line.nStoredNodes();
+    linesOfDim[dim] = line;
+  }
+
+  TensorGrid result(std::move(linesOfDim), includeBoundary);
+  for ([[maybe_unused]] size_t dim = 0; dim < nDim_; dim++) {
+    assert(result.nodesInDim(dim).data() == slot(dim).data() &&
+           result.nGPInDim(dim) == nGPInDim(dim));
+  }
+  return result;
 }
 
 bool TensorGridView::operator==(const TensorGridView& other) const {

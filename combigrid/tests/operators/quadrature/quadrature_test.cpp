@@ -1140,7 +1140,7 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
 
   const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
-    const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data());
+    const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data(), nullptr);
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);
     BOOST_CHECK_EQUAL(tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch), 0.0);
   }

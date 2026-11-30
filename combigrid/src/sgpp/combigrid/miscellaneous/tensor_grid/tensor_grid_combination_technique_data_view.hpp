@@ -36,7 +36,8 @@ struct TensorGridCTDataView {
   /// returns the view by value, support <tt>it->member</tt>.
   const TensorGridCTDataView* operator->() const noexcept { return this; }
 
-  /// @brief Returns an owning copy (level multi-index, coefficient and tensor grid).
+  /// @brief Returns an owning copy (level multi-index, coefficient and tensor grid; the tensor
+  /// grid shares the node lines of the grid, see @c TensorGridView::toTensorGrid).
   TensorGridCTData toTensorGridCTData() const;
 
   /**

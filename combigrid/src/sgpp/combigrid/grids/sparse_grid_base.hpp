@@ -286,7 +286,8 @@ class SparseGridBase {
   /// @brief Returns the tensor grids with the nodes of @p slots (one of the two slot arrays).
   TensorGridRange tensorGrids(const std::span<const std::span<const double>> slots) const noexcept {
     const const_iterator first(levels_.data(), coefficients_.data(), nDim_,
-                               nodeHandler_.firstSlotOfDim().data(), slots.data(), 0);
+                               nodeHandler_.firstSlotOfDim().data(), slots.data(), &nodeHandler_,
+                               0);
     return {first, first + static_cast<std::ptrdiff_t>(nTG())};
   }
 

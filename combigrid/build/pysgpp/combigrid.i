@@ -167,15 +167,30 @@ namespace constants = sgpp::combigrid::constants;
 // Grids
 // ---------------------------------------------------------------------------
 
-// Rvalue overload, shadowed by the const& overload anyway (SWIG warning 509).
-%ignore sgpp::combigrid::TensorGrid::TensorGrid(GPMI&&, base::DataVector&&);
+// TensorGrid: per dimension a NodeLine (shared handle) and its boundary choice. Constructors:
+// TensorGrid() and TensorGrid(lines, includeBoundary) (a NodeLineVector / sequence of NodeLine and
+// a BoolVector / sequence of bool, one entry per dimension). getNodesPerDim returns an owned copy
+// of the concatenated nodes; the spans of nodesInDim / getLines are replaced by copies
+// (nodesInDim(dim) -> DataVector, getLines() -> tuple of NodeLine handles).
 // Internal helper of the linear interpolation operator.
 %ignore sgpp::combigrid::TensorGrid::getNeighborsForLinInterpolation;
-// Both return a const reference into the tensor grid.
+%ignore sgpp::combigrid::TensorGrid::nodesInDim;
+%ignore sgpp::combigrid::TensorGrid::getLines;
+%rename(nodesInDim) sgpp::combigrid::TensorGrid::nodesInDimCopy;
+%rename(getLines) sgpp::combigrid::TensorGrid::getLinesCopy;
+%extend sgpp::combigrid::TensorGrid {
+  sgpp::base::DataVector nodesInDimCopy(size_t dim) const {
+    if (dim >= $self->nDim()) throw std::out_of_range("TensorGrid.nodesInDim: dim out of range");
+    const std::span<const double> nodes = $self->nodesInDim(dim);
+    return sgpp::base::DataVector(std::vector<double>(nodes.begin(), nodes.end()));
+  }
+  std::vector<sgpp::combigrid::NodeLine> getLinesCopy() const {
+    const std::span<const sgpp::combigrid::NodeLine> lines = $self->getLines();
+    return std::vector<sgpp::combigrid::NodeLine>(lines.begin(), lines.end());
+  }
+}
+// Returns a const reference into the tensor grid.
 %pythonappend sgpp::combigrid::TensorGrid::getGPCntPerDim %{
-  val._owner = self
-%}
-%pythonappend sgpp::combigrid::TensorGrid::getNodesPerDim %{
   val._owner = self
 %}
 // getGridPointAndMI(idx) returns std::pair<DataVector, GPMI>; returned as the Python tuple

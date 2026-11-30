@@ -8,7 +8,8 @@
  * @brief Input iterators that enumerate the grid points of a @c TensorGrid
  * together with their multi-indices, without materializing the grid.
  *
- * A tensor grid stores only its per-dimension node lists, so there is no
+ * A tensor grid stores only its per-dimension node lists (one pointer per
+ * dimension into its node lines), so there is no
  * stored element an iterator could refer to. Both iterators therefore own one
  * @c TensorGridPoint, dereferencing returns a reference to it, and
  * incrementing overwrites it with the next grid point ("stashing" iterators).
@@ -94,13 +95,12 @@ class TensorGridConstIterator {
    * @brief Constructs an iterator to the first grid point (equal to
    * @c std::default_sentinel if the tensor grid has no grid points).
    *
-   * @param nGPPerDim   Per-dimension grid-point counts of the tensor grid.
-   * @param nodesPerDim Concatenated per-dimension node lists of the tensor grid.
-   * @param nGP         Total number of grid points of the tensor grid.
+   * @param nGPPerDim  Per-dimension grid-point counts of the tensor grid.
+   * @param nodesOfDim Per dimension: the first of its nodes (@c nGPPerDim.size() pointers).
+   * @param nGP        Total number of grid points of the tensor grid.
    */
-  TensorGridConstIterator(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
-                          const size_t nGP)
-      : TensorGridConstIterator(nGPPerDim, nodesPerDim, nGP, base::DataVector(nGPPerDim.size())) {}
+  TensorGridConstIterator(const GPMI& nGPPerDim, const double* const* nodesOfDim, const size_t nGP)
+      : TensorGridConstIterator(nGPPerDim, nodesOfDim, nGP, base::DataVector(nGPPerDim.size())) {}
 
   /// @brief Returns the current grid point; valid until the iterator is incremented.
   reference operator*() const noexcept {
@@ -123,7 +123,7 @@ class TensorGridConstIterator {
       // By far the most frequent case: only the node index of dimension 0 changes.
       idx0_ = idx;
       current_.mi[0] = idx;
-      current_.gp[0] = nodesPerDim_[idx];
+      current_.gp[0] = nodes0_[idx];
     } else {
       carry();
     }
@@ -138,10 +138,13 @@ class TensorGridConstIterator {
   }
 
  private:
-  const GPCntType* nGPPerDim_;  ///< Per-dimension grid-point counts of the tensor grid.
-  const double* nodesPerDim_;   ///< Concatenated per-dimension node lists of the tensor grid.
-  size_t nDim_;                 ///< Dimensionality of the tensor grid.
-  size_t remaining_;            ///< Number of grid points not yet passed, including the current.
+  const GPCntType* nGPPerDim_;       ///< Per-dimension grid-point counts of the tensor grid.
+  const double* const* nodesOfDim_;  ///< Per dimension: the first of its nodes.
+  /// @brief Nodes of dimension 0 (@c nodesOfDim_[0], or null for a zero-dimensional grid): the
+  /// hot path of the increment reads them without the indirection.
+  const double* nodes0_;
+  size_t nDim_;       ///< Dimensionality of the tensor grid.
+  size_t remaining_;  ///< Number of grid points not yet passed, including the current.
 
   /// @brief Copy of @c current_.mi[0]. Kept outside of the container so that the hot path of
   /// the increment does not have to read the index back from the heap.
@@ -152,24 +155,22 @@ class TensorGridConstIterator {
 
   /// @brief Does the work of the public constructor. @p gp provides the storage of the
   /// coordinates (@c nDim entries); see the implementation note in the file description.
-  TensorGridConstIterator(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
-                          const size_t nGP, base::DataVector gp)
+  TensorGridConstIterator(const GPMI& nGPPerDim, const double* const* nodesOfDim, const size_t nGP,
+                          base::DataVector gp)
       : nGPPerDim_(nGPPerDim.data()),
-        nodesPerDim_(nodesPerDim.data()),
+        nodesOfDim_(nodesOfDim),
+        nodes0_(nGPPerDim.empty() ? nullptr : nodesOfDim[0]),
         nDim_(nGPPerDim.size()),
         remaining_(nGP),
         idx0_(0),
         nGP0_(nGPPerDim.empty() ? 0 : nGPPerDim[0]),
         current_{GPMI(nDim_), std::move(gp)} {
-    assert(nGP == nGPPerDim.productofElems<size_t>());
-    assert(nodesPerDim.size() == nGPPerDim.sumOfElems<size_t>());
+    assert(nGP == (nGPPerDim.empty() ? 0 : nGPPerDim.productofElems<size_t>()));
 
     if (remaining_ > 0) {
       // First grid point: all node indices are 0 (set above).
-      const double* nodes = nodesPerDim_;
       for (size_t dim = 0; dim < nDim_; dim++) {
-        current_.gp[dim] = nodes[0];
-        nodes += nGPPerDim_[dim];
+        current_.gp[dim] = nodesOfDim_[dim][0];
       }
     }
   }
@@ -183,25 +184,22 @@ class TensorGridConstIterator {
   void carry() noexcept {
     const GPCntType* const nGPPerDim = nGPPerDim_;
     const size_t nDim = nDim_;
+    const double* const* const nodesOfDim = nodesOfDim_;
     GPCntType* const mi = current_.mi.data();
     double* const gp = current_.gp.data();
-    const double* nodes = nodesPerDim_;
 
     idx0_ = 0;
     mi[0] = 0;
-    gp[0] = nodes[0];
-    nodes += nGPPerDim[0];
+    gp[0] = nodes0_[0];
     for (size_t dim = 1; dim < nDim; dim++) {
-      const GPCntType nGP = nGPPerDim[dim];
       const GPCntType idx = mi[dim] + 1;
-      if (idx < nGP) {
+      if (idx < nGPPerDim[dim]) {
         mi[dim] = idx;
-        gp[dim] = nodes[idx];
+        gp[dim] = nodesOfDim[dim][idx];
         return;
       }
       mi[dim] = 0;
-      gp[dim] = nodes[0];
-      nodes += nGP;
+      gp[dim] = nodesOfDim[dim][0];
     }
   }
 };
@@ -239,14 +237,13 @@ class TensorGridMutableIterator {
    * @brief Constructs an iterator to the first grid point (equal to
    * @c std::default_sentinel if the tensor grid has no grid points).
    *
-   * @param nGPPerDim   Per-dimension grid-point counts of the tensor grid.
-   * @param nodesPerDim Concatenated per-dimension node lists of the tensor grid.
-   * @param nGP         Total number of grid points of the tensor grid.
+   * @param nGPPerDim  Per-dimension grid-point counts of the tensor grid.
+   * @param nodesOfDim Per dimension: the first of its nodes (@c nGPPerDim.size() pointers).
+   * @param nGP        Total number of grid points of the tensor grid.
    */
-  TensorGridMutableIterator(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
+  TensorGridMutableIterator(const GPMI& nGPPerDim, const double* const* nodesOfDim,
                             const size_t nGP)
-      : TensorGridMutableIterator(nGPPerDim, nodesPerDim, nGP, base::DataVector(nGPPerDim.size())) {
-  }
+      : TensorGridMutableIterator(nGPPerDim, nodesOfDim, nGP, base::DataVector(nGPPerDim.size())) {}
 
   /// @brief Returns the working copy of the current grid point; valid until the iterator
   /// is incremented.
@@ -276,20 +273,17 @@ class TensorGridMutableIterator {
     idx0_ = idx0;
 
     // Write all entries, regardless of what the element contains.
-    const GPCntType* const nGPPerDim = nGPPerDim_;
+    const double* const* const nodesOfDim = nodesOfDim_;
     const GPCntType* const position = position_.data();
     GPCntType* const mi = current_.mi.data();
     double* const gp = current_.gp.data();
-    const double* nodes = nodesPerDim_;
 
     mi[0] = idx0;
-    gp[0] = nodes[idx0];
-    nodes += nGPPerDim[0];
+    gp[0] = nodesOfDim[0][idx0];
     for (size_t dim = 1; dim < nDim; dim++) {
       const GPCntType idx = position[dim];
       mi[dim] = idx;
-      gp[dim] = nodes[idx];
-      nodes += nGPPerDim[dim];
+      gp[dim] = nodesOfDim[dim][idx];
     }
     return *this;
   }
@@ -302,10 +296,10 @@ class TensorGridMutableIterator {
   }
 
  private:
-  const GPCntType* nGPPerDim_;  ///< Per-dimension grid-point counts of the tensor grid.
-  const double* nodesPerDim_;   ///< Concatenated per-dimension node lists of the tensor grid.
-  size_t nDim_;                 ///< Dimensionality of the tensor grid.
-  size_t remaining_;            ///< Number of grid points not yet passed, including the current.
+  const GPCntType* nGPPerDim_;       ///< Per-dimension grid-point counts of the tensor grid.
+  const double* const* nodesOfDim_;  ///< Per dimension: the first of its nodes.
+  size_t nDim_;                      ///< Dimensionality of the tensor grid.
+  size_t remaining_;  ///< Number of grid points not yet passed, including the current.
 
   GPCntType idx0_;  ///< Node index of the current grid point in dimension 0.
   GPCntType nGP0_;  ///< Grid-point count of dimension 0 (@c 0 for a zero-dimensional grid).
@@ -319,25 +313,22 @@ class TensorGridMutableIterator {
 
   /// @brief Does the work of the public constructor. @p gp provides the storage of the
   /// coordinates (@c nDim entries); see the implementation note in the file description.
-  TensorGridMutableIterator(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
+  TensorGridMutableIterator(const GPMI& nGPPerDim, const double* const* nodesOfDim,
                             const size_t nGP, base::DataVector gp)
       : nGPPerDim_(nGPPerDim.data()),
-        nodesPerDim_(nodesPerDim.data()),
+        nodesOfDim_(nodesOfDim),
         nDim_(nGPPerDim.size()),
         remaining_(nGP),
         idx0_(0),
         nGP0_(nGPPerDim.empty() ? 0 : nGPPerDim[0]),
         position_(nDim_),
         current_{GPMI(nDim_), std::move(gp)} {
-    assert(nGP == nGPPerDim.productofElems<size_t>());
-    assert(nodesPerDim.size() == nGPPerDim.sumOfElems<size_t>());
+    assert(nGP == (nGPPerDim.empty() ? 0 : nGPPerDim.productofElems<size_t>()));
 
     if (remaining_ > 0) {
       // First grid point: all node indices are 0 (set above).
-      const double* nodes = nodesPerDim_;
       for (size_t dim = 0; dim < nDim_; dim++) {
-        current_.gp[dim] = nodes[0];
-        nodes += nGPPerDim_[dim];
+        current_.gp[dim] = nodesOfDim_[dim][0];
       }
     }
   }
@@ -372,28 +363,28 @@ class TensorGridImmutableRange {
   using iterator = TensorGridConstIterator;
 
   /**
-   * @param nGPPerDim   Per-dimension grid-point counts of the tensor grid.
-   * @param nodesPerDim Concatenated per-dimension node lists of the tensor grid.
-   * @param nGP         Total number of grid points of the tensor grid.
+   * @param nGPPerDim  Per-dimension grid-point counts of the tensor grid.
+   * @param nodesOfDim Per dimension: the first of its nodes (@c nGPPerDim.size() pointers).
+   * @param nGP        Total number of grid points of the tensor grid.
    */
-  TensorGridImmutableRange(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
+  TensorGridImmutableRange(const GPMI& nGPPerDim, const double* const* nodesOfDim,
                            const size_t nGP) noexcept
-      : nGPPerDim_(&nGPPerDim), nodesPerDim_(&nodesPerDim), nGP_(nGP) {}
+      : nGPPerDim_(&nGPPerDim), nodesOfDim_(nodesOfDim), nGP_(nGP) {}
 
   /// @brief Returns an iterator to the first grid point. Allocates the element once.
-  iterator begin() const { return iterator(*nGPPerDim_, *nodesPerDim_, nGP_); }
+  iterator begin() const { return iterator(*nGPPerDim_, nodesOfDim_, nGP_); }
   /// @brief Returns the sentinel that marks the end of the grid points.
   std::default_sentinel_t end() const noexcept { return std::default_sentinel; }
 
  private:
-  const GPMI* nGPPerDim_;                ///< Per-dimension grid-point counts.
-  const base::DataVector* nodesPerDim_;  ///< Concatenated per-dimension node lists.
-  size_t nGP_;                           ///< Total number of grid points.
+  const GPMI* nGPPerDim_;            ///< Per-dimension grid-point counts.
+  const double* const* nodesOfDim_;  ///< Per dimension: the first of its nodes.
+  size_t nGP_;                       ///< Total number of grid points.
 };
 
 /**
  * @brief Range over the grid points of a tensor grid that yields modifiable
- * working copies; returned by @c TensorGrid::mutableGridPoints().
+ * working copies; returned by @c TensorGrid::gridPointsMutable().
  *
  * The range and its iterators refer to the tensor grid, which must outlive
  * them. The iterators do not refer to the range object.
@@ -403,23 +394,23 @@ class TensorGridMutableRange {
   using iterator = TensorGridMutableIterator;
 
   /**
-   * @param nGPPerDim   Per-dimension grid-point counts of the tensor grid.
-   * @param nodesPerDim Concatenated per-dimension node lists of the tensor grid.
-   * @param nGP         Total number of grid points of the tensor grid.
+   * @param nGPPerDim  Per-dimension grid-point counts of the tensor grid.
+   * @param nodesOfDim Per dimension: the first of its nodes (@c nGPPerDim.size() pointers).
+   * @param nGP        Total number of grid points of the tensor grid.
    */
-  TensorGridMutableRange(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim,
+  TensorGridMutableRange(const GPMI& nGPPerDim, const double* const* nodesOfDim,
                          const size_t nGP) noexcept
-      : nGPPerDim_(&nGPPerDim), nodesPerDim_(&nodesPerDim), nGP_(nGP) {}
+      : nGPPerDim_(&nGPPerDim), nodesOfDim_(nodesOfDim), nGP_(nGP) {}
 
   /// @brief Returns an iterator to the first grid point. Allocates the element once.
-  iterator begin() const { return iterator(*nGPPerDim_, *nodesPerDim_, nGP_); }
+  iterator begin() const { return iterator(*nGPPerDim_, nodesOfDim_, nGP_); }
   /// @brief Returns the sentinel that marks the end of the grid points.
   std::default_sentinel_t end() const noexcept { return std::default_sentinel; }
 
  private:
-  const GPMI* nGPPerDim_;                ///< Per-dimension grid-point counts.
-  const base::DataVector* nodesPerDim_;  ///< Concatenated per-dimension node lists.
-  size_t nGP_;                           ///< Total number of grid points.
+  const GPMI* nGPPerDim_;            ///< Per-dimension grid-point counts.
+  const double* const* nodesOfDim_;  ///< Per dimension: the first of its nodes.
+  size_t nGP_;                       ///< Total number of grid points.
 };
 
 /*************************************************************

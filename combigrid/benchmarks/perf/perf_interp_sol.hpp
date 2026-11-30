@@ -55,16 +55,12 @@ inline void tgNodes(const TensorGrid& tg, const HyperCubeArea& domain, NodesPerD
   const size_t nDim = tg.nDim();
   unit.assign(nDim, {});
   mapped.assign(nDim, {});
-  size_t offset = 0;
   for (size_t k = 0; k < nDim; k++) {
-    const GPCntType n = tg.getGPCntPerDim()[k];
     const double lower = domain[k].first, width = domain[k].second - domain[k].first;
-    for (GPCntType i = 0; i < n; i++) {
-      const double node = tg.getNodesPerDim()[offset + i];
+    for (const double node : tg.nodesInDim(k)) {
       unit[k].push_back(node);
       mapped[k].push_back(tools::mapToDomain(node, lower, width));
     }
-    offset += n;
   }
 }
 

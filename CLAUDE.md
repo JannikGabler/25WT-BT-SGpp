@@ -41,7 +41,7 @@ a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of 
 `SGCoreAttributes` (its base class: domain, node families,
 count functions, boundary offset; `getCoreAttributes()`); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
-`unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies)
+`unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies, sharing the node lines)
 → operators `interpolate`, `interpolateLinear`, `quadrature`. A `DeltasSparseGrid` (nested nodes
 only) has its own overloads of all three operators that evaluate every grid point / distinct corner
 once per call (thread-count independent); the `SparseGrid` operators implement the standard CT.
@@ -200,7 +200,8 @@ covered by tests.
 - A custom `NodeStorage` passed to a grid must outlive the grid (it is queried later, e.g. by
   operator data; Python keeps it alive). Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes`
   spans) point into the grid's node lines and are valid while the grid lives; a `TensorGrid` copy
-  (`toTensorGrid()`) holds its own nodes.
+  (`toTensorGrid()`) holds handles of those lines (same node addresses) and stays valid after the
+  grid (and its storage) are gone.
 - Cross-call operator data cache: an operator touches it only with its option on (off = no read,
   no write, no lock); per-grid data of a new operator goes through
   `tools::cross_call::getOperatorData` and reports `memoryBytes()`; results must not depend on the

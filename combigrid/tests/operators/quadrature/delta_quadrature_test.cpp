@@ -40,12 +40,10 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
-#include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
@@ -265,19 +263,25 @@ DataVector expectedDeltaNodes(const SGCoreAttributes& coreAttributes, const size
   return result;
 }
 
-/// Delta tensor grid of level @p mi (coefficient 0, it is not used by the tested helpers).
-TensorGridCTData expectedDeltaTGData(const LvlMI& mi, const SGGenInstr& genInstr) {
-  GPMI gpCntPerDim(mi.size());
-  std::vector<double> nodesPerDim;
-
+/// Grid points of the delta tensor grid of level @p mi (unit coordinates), in the order of the
+/// linear grid-point index (first dimension fastest).
+std::vector<DataVector> expectedDeltaTGPoints(const LvlMI& mi, const SGGenInstr& genInstr) {
+  std::vector<DataVector> nodesPerDim;
+  size_t nGP = mi.empty() ? 0 : 1;
   for (size_t dim = 0; dim < mi.size(); dim++) {
-    const DataVector nodes = expectedDeltaNodes(genInstr, dim, mi[dim]);
-
-    gpCntPerDim[dim] = static_cast<GPCntType>(nodes.size());
-    nodesPerDim.insert(nodesPerDim.end(), nodes.begin(), nodes.end());
+    nodesPerDim.push_back(expectedDeltaNodes(genInstr, dim, mi[dim]));
+    nGP *= nodesPerDim.back().size();
   }
 
-  return TensorGridCTData{mi, 0, TensorGrid(gpCntPerDim, DataVector(nodesPerDim))};
+  std::vector<DataVector> points(nGP, DataVector(mi.size()));
+  for (size_t gpIdx = 0; gpIdx < nGP; gpIdx++) {
+    size_t idx = gpIdx;
+    for (size_t dim = 0; dim < mi.size(); dim++) {
+      points[gpIdx][dim] = nodesPerDim[dim][idx % nodesPerDim[dim].size()];
+      idx /= nodesPerDim[dim].size();
+    }
+  }
+  return points;
 }
 
 /// Calls @p func for every multi-index l with 0 <= l <= @p upper (component-wise).
@@ -1393,7 +1397,8 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points) {
               double sumOfGlobalWeights = 0.0;
 
               for (const LvlMI& deltaMI : completeSGLevels(nDim, maxLvl)) {
-                const TensorGridCTData expectedTG = expectedDeltaTGData(deltaMI, genInstr);
+                const std::vector<DataVector> expectedPoints =
+                    expectedDeltaTGPoints(deltaMI, genInstr);
                 const auto deltaTG = deltasSG.getDomainTensorGrid(deltaMI);
                 BOOST_REQUIRE(deltaTG != deltasSG.domainTensorGrids().end());
 
@@ -1404,17 +1409,17 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points) {
                       visited.emplace_back(gp, globalWeight);
                     });
 
-                BOOST_REQUIRE_EQUAL(visited.size(), expectedTG.tensorGrid.nGP());
+                BOOST_REQUIRE_EQUAL(visited.size(), expectedPoints.size());
                 size_t gpIdx = 0;
 
-                for (const auto& point : expectedTG.tensorGrid.gridPointsImmutable()) {
+                for (const DataVector& point : expectedPoints) {
                   const auto& [gp, globalWeight] = visited[gpIdx++];
 
                   BOOST_TEST_CONTEXT("Delta tensor grid " << toString(deltaMI) << ", grid point "
-                                                          << point.gp.toString()) {
+                                                          << point.toString()) {
                     for (size_t dim = 0; dim < nDim; dim++) {
                       const double width = domain[dim].second - domain[dim].first;
-                      BOOST_CHECK_SMALL(gp[dim] - (point.gp[dim] * width + domain[dim].first), EPS);
+                      BOOST_CHECK_SMALL(gp[dim] - (point[dim] * width + domain[dim].first), EPS);
                     }
 
                     BOOST_CHECK_SMALL(globalWeight - bruteForceGlobalWeight(gp), EPS);

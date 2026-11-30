@@ -438,21 +438,18 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
 
     // Per-dimension nodes on the domain and 1D weights
     std::vector<std::vector<double>> x(nDim), w(nDim);
-    size_t offset = 0;
     for (size_t k = 0; k < nDim; k++) {
       const GPCntType n = nPerDim[k];
       x[k].resize(n);
       w[k].resize(n);
       for (GPCntType i = 0; i < n; i++) {
-        x[k][i] =
-            tgData.tensorGrid.getNodesPerDim()[offset + i] * (domain[k].second - domain[k].first) +
-            domain[k].first;
+        x[k][i] = tgData.tensorGrid.nodesInDim(k)[i] * (domain[k].second - domain[k].first) +
+                  domain[k].first;
       }
       sg.getCoreAttributes()
           .getNodeFamilyForDim(k)
           ->getQuadRule(n, tgData.mi[k] >= boundary)
           ->genWeightsInplace(w[k]);
-      offset += n;
     }
 
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));

@@ -11,10 +11,14 @@
 #pragma once
 
 #include <cassert>
+#include <cstddef>
 #include <sgpp/base/datatypes/DataMatrix.hpp>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace sgpp {
@@ -23,18 +27,18 @@ namespace combigrid {
 /**
  * @brief Anisotropic Cartesian tensor-product grid in fixed dimension.
  *
- * The grid is defined by a per-dimension count of nodes
- * @f$(n_1, \dots, n_d)@f$ and a flat list of 1D node positions per
- * dimension. The total number of grid points is @f$\prod_k n_k@f$ and the
- * grid points themselves are the Cartesian product of the per-dimension
- * node sets. Tensor grids of this form are the elementary components of a
- * combination-technique sparse grid. A sparse grid does not store @c TensorGrid
- * objects (its tensor grids share the node lines of the grid, see
- * @c TensorGridView); @c TensorGridView::toTensorGrid copies one into a
- * stand-alone @c TensorGrid, which holds its own copy of the nodes.
+ * The grid points are the Cartesian product of per-dimension node lists
+ * @f$(x_{k,0} < \dots < x_{k,n_k - 1})@f$; there are @f$\prod_k n_k@f$ of them. Tensor grids of
+ * this form are the elementary components of a combination-technique sparse grid.
  *
- * The dimensionality of a @c TensorGrid is fixed at construction time:
- * copy assignment is intentionally unavailable.
+ * The nodes of dimension @f$k@f$ are those of a @c NodeLine (a shared 1D node line of a
+ * @c NodeStorage): all its stored nodes or only its inner nodes (the boundary choice of the
+ * dimension). A tensor grid holds a handle of each of its lines, so its nodes stay valid as long
+ * as the tensor grid exists, independently of the grid or storage they came from. Copying a
+ * tensor grid copies the handles, not the nodes. A sparse grid does not store @c TensorGrid
+ * objects (its tensor grids are views of its slots, see @c TensorGridView);
+ * @c TensorGridView::toTensorGrid creates a stand-alone @c TensorGrid that shares the lines of
+ * the sparse grid. Custom node positions are given by a user-defined @c NodeFamily.
  */
 class TensorGrid {
  public:
@@ -45,31 +49,17 @@ class TensorGrid {
   TensorGrid() noexcept;
 
   /**
-   * @brief Constructs a tensor grid with the requested per-dimension grid-point
-   * counts. The node positions are left default-initialized and must be
-   * filled in afterwards by accessing the underlying storage.
-   * @param nGPPerDim Per-dimension number of grid points.
-   */
-  TensorGrid(const GPMI& nGPPerDim) noexcept;
-
-  /**
-   * @brief Constructs a tensor grid by copying the per-dimension grid-point
-   * counts and node positions.
+   * @brief Constructs a tensor grid from one node line per dimension.
    *
-   * @param nGPPerDim   Per-dimension number of grid points.
-   * @param nodesPerDim Concatenation of per-dimension node lists; must
-   * contain @f$\sum_k n_k@f$ entries.
+   * @param lines           Per dimension: the node line (moved in; every handle must refer to a
+   *                        line).
+   * @param includeBoundary Per dimension: @c true for all stored nodes of the line (including
+   *                        the boundary nodes), @c false for its inner nodes only (see
+   *                        @c NodeLine::nodes).
+   * @throws std::invalid_argument if the sizes of @p lines and @p includeBoundary differ or a
+   * handle refers to no line.
    */
-  TensorGrid(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim) noexcept;
-
-  /**
-   * @brief Constructs a tensor grid by moving the per-dimension grid-point
-   * counts and node positions.
-   *
-   * @param nGPPerDim   Per-dimension number of grid points (moved-from).
-   * @param nodesPerDim Concatenation of per-dimension node lists (moved-from).
-   */
-  TensorGrid(GPMI&& nGPPerDim, base::DataVector&& nodesPerDim) noexcept;
+  TensorGrid(std::vector<NodeLine> lines, const std::vector<bool>& includeBoundary);
 
   /*****
   Getter
@@ -77,21 +67,39 @@ class TensorGrid {
   /// @brief Returns the dimensionality of the grid.
   size_t nDim() const noexcept;
 
-  /// @brief Returns the total number of grid points (the product of per-dimension counts).
+  /// @brief Returns the total number of grid points (the product of the per-dimension counts; 0
+  /// for d = 0).
   size_t nGP() const noexcept;
+
+  /// @brief Returns the number of grid points in dimension @p dim.
+  GPCntType nGPInDim(const size_t dim) const noexcept {
+    assert(dim < nGPPerDim_.size());
+    return nGPPerDim_[dim];
+  }
+
+  /// @brief Returns the nodes of dimension @p dim (@ref nGPInDim "nGPInDim(dim)" nodes,
+  /// ascending; valid as long as the tensor grid or a copy of it exists).
+  std::span<const double> nodesInDim(const size_t dim) const noexcept {
+    assert(dim < nGPPerDim_.size());
+    return {nodesOfDim_[dim], nGPPerDim_[dim]};
+  }
 
   /// @brief Returns the per-dimension grid-point counts.
   const GPMI& getGPCntPerDim() const noexcept;
 
   /**
-   * @brief Returns the flat list of node positions, concatenated across
-   * dimensions.
-   *
-   * Per-dimension node positions are stored back-to-back. The first
-   * @c nGPPerDim[0] entries belong to dimension @c 0, the next
-   * @c nGPPerDim[1] entries to dimension @c 1, and so on.
+   * @brief Returns the node positions concatenated across dimensions: the first
+   * @c nGPInDim(0) entries are the nodes of dimension @c 0, the next @c nGPInDim(1) those of
+   * dimension @c 1, and so on.
+   * @note Copies the nodes; in loops, use @ref nodesInDim.
    */
-  const base::DataVector& getNodesPerDim() const noexcept;
+  base::DataVector getNodesPerDim() const;
+
+  /// @brief Returns the node lines, one per dimension.
+  std::span<const NodeLine> getLines() const noexcept;
+
+  /// @brief Returns whether the nodes of dimension @p dim include the boundary nodes of its line.
+  bool includesBoundaryInDim(size_t dim) const noexcept;
 
   /**
    * @brief Writes the grid point at linear index @p idx into @p out.
@@ -171,30 +179,34 @@ class TensorGrid {
   /**
    * @brief Returns a range of the grid points whose elements may be modified.
    *
-   * Like iterating the tensor grid directly, but every element is a working
-   * copy whose entries the loop body may overwrite, e.g. to transform the
-   * coordinates in place:
+   * Every element is a working copy whose entries the loop body may overwrite, e.g. to
+   * transform the coordinates in place:
    * @code
    * // GPMI& mi, base::DataVector& gp
-   * for (auto& [mi, gp] : tensorGrid.mutableGridPoints()) { ... }
+   * for (auto& [mi, gp] : tensorGrid.gridPointsMutable()) { ... }
    * @endcode
    * The tensor grid itself is not modified, which is why this is available
    * for const tensor grids. Since the iterator has to assume that every entry
    * was altered, advancing rewrites all of them instead of only the changed
-   * ones; prefer iterating the tensor grid directly for read-only access.
+   * ones; prefer @ref gridPointsImmutable for read-only access.
    *
    * The loop body must not change the number of entries of @c mi or @c gp
-   * (see @c TensorGridMutableIterator).
+   * (see @c misc::TensorGridMutableIterator).
    */
   misc::TensorGridMutableRange gridPointsMutable() const noexcept {
-    return misc::TensorGridMutableRange(nGPPerDim, nodesPerDim, nGP_);
+    return misc::TensorGridMutableRange(nGPPerDim_, nodesOfDim_.data(), nGP_);
   }
 
   /**
-   * TODO: Document
+   * @brief Returns a range of the grid points (read-only elements), in the order of the linear
+   * grid-point index:
+   * @code
+   * for (const auto& [mi, gp] : tensorGrid.gridPointsImmutable()) { ... }
+   * @endcode
+   * Advancing updates only the entries that change (see @c misc::TensorGridConstIterator).
    */
   misc::TensorGridImmutableRange gridPointsImmutable() const noexcept {
-    return misc::TensorGridImmutableRange(nGPPerDim, nodesPerDim, nGP_);
+    return misc::TensorGridImmutableRange(nGPPerDim_, nodesOfDim_.data(), nGP_);
   }
 #endif
 
@@ -205,7 +217,7 @@ class TensorGrid {
    * @brief Tests for grid equality.
    *
    * Two tensor grids are equal if they have the same per-dimension counts
-   * and (approximately) the same node positions.
+   * and (approximately) the same node positions (independently of the lines they come from).
    * @param other Tensor grid to compare against.
    * @return @c true if the grids are equal.
    */
@@ -246,7 +258,7 @@ class TensorGrid {
    * @return Newly allocated vector of @c (lower, upper) pairs.
    */
   std::vector<std::pair<double, double>> getNeighborsForLinInterpolation(
-      const base::DataVector& point);
+      const base::DataVector& point) const;
 
   /// @}
 
@@ -254,11 +266,14 @@ class TensorGrid {
   /// @name Attributes
   /// @{
 
-  size_t nGP_;                   ///< Total number of grid points (product of @c nGPPerDim).
-                                 ///< Not const so that the implicitly-declared copy
-                                 ///< assignment operator is not deleted.
-  GPMI nGPPerDim;                ///< Per-dimension grid-point counts. Same comment as @c nGP_.
-  base::DataVector nodesPerDim;  ///< Flattened concatenation of per-dimension node lists.
+  // TODO: Maybe combine nGPPerDim_ and nodesOfDim_ into one by changing its type to
+  // std::vector<std::span<const double>> (?)
+
+  // Not const, so that the implicitly-declared copy assignment operator is not deleted.
+  size_t nGP_;                             ///< Total number of grid points.
+  GPMI nGPPerDim_;                         ///< Per-dimension grid-point counts.
+  std::vector<NodeLine> lines_;            ///< Per dimension: the line of its nodes.
+  std::vector<const double*> nodesOfDim_;  ///< Per dimension: its first node (in lines_).
 
   /// @}
 };

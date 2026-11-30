@@ -59,6 +59,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   with identical instructions (3.414e11), cycles +4 %, op-cache misses 99.6 → 167 M. Partitioning follows the
   whole library's code size → flips with unrelated changes. Check `nm` / `objdump` (`.lto_priv`, `endbr64`,
   loop address) before attributing a `quad/dsg/` shift; fix options → WP-100.
+  WP-93: second instance — row-loop body byte-identical, moved +0x3c0 (both addresses 64 B aligned), op-cache
+  misses +10–30 %, micro `dsg/row_loop` b0 0.85–0.96 while e2e `quad/dsg/` stayed 1.000–1.002 → function
+  alignment alone does not pin the inner loop's placement; the micro reacts more strongly than e2e.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 

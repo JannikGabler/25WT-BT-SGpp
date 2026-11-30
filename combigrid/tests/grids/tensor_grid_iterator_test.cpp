@@ -30,6 +30,12 @@
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_storage/node_line_key.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
@@ -46,13 +52,26 @@ namespace {
 
 sgpp::base::RandomNumberGenerator& randGen = sgpp::base::RandomNumberGenerator::getInstance();
 
-/// Tensor grid with the given per-dimension counts and random node positions.
+/**
+ * Tensor grid with the given per-dimension counts and random node positions: per dimension a line
+ * of a random node family on a random interval, its inner nodes or (randomly, where the count
+ * allows it) all its nodes including the boundary.
+ */
 TensorGrid randomTensorGrid(const GPMI& nGPPerDim) {
-  DataVector nodes(nGPPerDim.sumOfElems<size_t>());
-  for (double& node : nodes) {
-    node = randGen.getUniformRN();
+  const std::vector<const NodeFamily*> families = {getEquidistantNodes(), getClenshawCurtisNodes(),
+                                                   getFirstTypeChebyshevNodes()};
+  std::vector<NodeLineKey> keys;
+  std::vector<bool> includeBoundary;
+  for (const GPCntType nGP : nGPPerDim) {
+    const bool boundary = nGP >= 2 && randGen.getUniformIndexRN(2) == 1;
+    const double lower = randGen.getUniformRN(-3.0, 1.0);
+    keys.push_back(NodeLineKey{families[randGen.getUniformIndexRN(families.size())],
+                               boundary ? nGP - 2 : nGP,
+                               0,
+                               {lower, lower + randGen.getUniformRN(0.5, 4.0)}});
+    includeBoundary.push_back(boundary);
   }
-  return TensorGrid(nGPPerDim, nodes);
+  return TensorGrid(getGlobalNodeStorage().getLines(keys), includeBoundary);
 }
 
 /// Random tensor grid with 1 to @p maxDim dimensions and 1 to @p maxCnt nodes per dimension.
@@ -153,10 +172,10 @@ std::vector<TensorGrid> edgeCaseGrids() {
 std::vector<TensorGrid> emptyGrids() {
   std::vector<TensorGrid> grids;
   grids.push_back(TensorGrid());
-  grids.push_back(TensorGrid(GPMI{0}));
-  grids.push_back(TensorGrid(GPMI{0, 3}));
-  grids.push_back(TensorGrid(GPMI{3, 0, 2}));
-  grids.push_back(TensorGrid(GPMI{2, 4, 0}));
+  grids.push_back(randomTensorGrid(GPMI{0}));
+  grids.push_back(randomTensorGrid(GPMI{0, 3}));
+  grids.push_back(randomTensorGrid(GPMI{3, 0, 2}));
+  grids.push_back(randomTensorGrid(GPMI{2, 4, 0}));
   return grids;
 }
 
@@ -165,11 +184,16 @@ std::vector<TensorGrid> emptyGrids() {
 BOOST_AUTO_TEST_SUITE(TensorGrid_const_iteration)
 
 BOOST_AUTO_TEST_CASE(Handwritten_2D_Grid) {
-  const TensorGrid tg(GPMI{2, 3}, DataVector(std::vector<double>{0.1, 0.9, 0.2, 0.5, 0.7}));
+  // Dimension 0: the boundary nodes of [0.25, 0.75] (no inner node); dimension 1: 0, 1 and 2
+  // (one equidistant inner node with the boundary of [0, 2])
+  const TensorGrid tg(
+      getGlobalNodeStorage().getLines(std::vector<NodeLineKey>{
+          {getEquidistantNodes(), 0, 0, {0.25, 0.75}}, {getEquidistantNodes(), 1, 0, {0.0, 2.0}}}),
+      {true, true});
   const std::vector<std::vector<GPCntType>> expectedMI = {{0, 0}, {1, 0}, {0, 1},
                                                           {1, 1}, {0, 2}, {1, 2}};
-  const std::vector<std::vector<double>> expectedGP = {{0.1, 0.2}, {0.9, 0.2}, {0.1, 0.5},
-                                                       {0.9, 0.5}, {0.1, 0.7}, {0.9, 0.7}};
+  const std::vector<std::vector<double>> expectedGP = {{0.25, 0.0}, {0.75, 0.0}, {0.25, 1.0},
+                                                       {0.75, 1.0}, {0.25, 2.0}, {0.75, 2.0}};
 
   size_t idx = 0;
   for (const TensorGridIteratorElement& point : tg.gridPointsImmutable()) {

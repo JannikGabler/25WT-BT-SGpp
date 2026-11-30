@@ -23,6 +23,9 @@ namespace combigrid {
 
 namespace misc {
 
+// Forward declaration
+class SGNodesHandler;
+
 /**
  * @brief Random-access proxy iterator over the tensor grids of a @c SparseGrid or
  * @c DeltasSparseGrid, with its domain or unit nodes (one of its two slot arrays, see
@@ -53,16 +56,18 @@ class TensorGridCTDataIterator {
    * @param nDim           Dimensionality of the grid.
    * @param firstSlotOfDim Per dimension: the slot of level 0 (see @c misc::SGNodesHandler).
    * @param slots          Node slots of the grid (domain or unit nodes).
+   * @param nodes          The nodes of the grid the slots belong to (see @c TensorGridView).
    * @param idx            Index of the tensor grid.
    */
   TensorGridCTDataIterator(const LvlType* lvls, const CTCoeffType* coeffs, const size_t nDim,
                            const size_t* firstSlotOfDim, const std::span<const double>* slots,
-                           const difference_type idx) noexcept
+                           const SGNodesHandler* nodes, const difference_type idx) noexcept
       : lvls_(lvls),
         coeffs_(coeffs),
         nDim_(nDim),
         firstSlotOfDim_(firstSlotOfDim),
         slots_(slots),
+        nodes_(nodes),
         idx_(idx) {}
 
   /// @brief Returns the view of the current tensor grid.
@@ -76,7 +81,8 @@ class TensorGridCTDataIterator {
   reference operator[](const difference_type n) const noexcept {
     const size_t idx = static_cast<size_t>(idx_ + n);
     const LvlMIView mi(lvls_ + idx * nDim_, nDim_);
-    return TensorGridCTDataView{mi, coeffs_[idx], TensorGridView(mi, firstSlotOfDim_, slots_)};
+    return TensorGridCTDataView{mi, coeffs_[idx],
+                                TensorGridView(mi, firstSlotOfDim_, slots_, nodes_)};
   }
 
   /// @name Increment, decrement, arithmetic
@@ -146,6 +152,7 @@ class TensorGridCTDataIterator {
   size_t nDim_ = 0;                                 ///< Dimensionality of the grid.
   const size_t* firstSlotOfDim_ = nullptr;          ///< Per dimension: the slot of level 0.
   const std::span<const double>* slots_ = nullptr;  ///< Node slots of the grid.
+  const SGNodesHandler* nodes_ = nullptr;           ///< Nodes of the grid (lines of the slots).
   difference_type idx_ = 0;                         ///< Index of the current tensor grid.
 };
 

@@ -53,6 +53,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -75,25 +76,52 @@ namespace {
 
 constexpr double EPS = 1e-12;
 
+/// Expected tensor grid assembled by hand: its node list per dimension.
+using ExpectedTG = std::vector<DataVector>;
+
+/// Expected summand of a sparse grid (owning; the counterpart of TensorGridCTData).
+struct ExpectedTGData {
+  LvlMI mi;
+  CTCoeffType coefficient;
+  ExpectedTG tensorGrid;
+};
+
+/// Whether @p tg has the node lists @p expected (approximately, as TensorGridView::operator==).
+bool sameTG(const TensorGridView tg, const ExpectedTG& expected) {
+  if (tg.nDim() != expected.size()) return false;
+  for (size_t dim = 0; dim < tg.nDim(); dim++) {
+    if (tg.nGPInDim(dim) != expected[dim].size()) return false;
+    for (size_t i = 0; i < expected[dim].size(); i++) {
+      if (!tools::nearlyEqual(tg.nodesInDim(dim)[i], expected[dim][i])) return false;
+    }
+  }
+  return true;
+}
+bool sameTG(const TensorGridView tg, const TensorGridView other) { return tg == other; }
+
+/// Per-dimension grid-point counts of an expected tensor grid or a view.
+GPMI gpCntPerDim(const ExpectedTG& tg) {
+  GPMI result(tg.size());
+  for (size_t dim = 0; dim < tg.size(); dim++) result[dim] = static_cast<GPCntType>(tg[dim].size());
+  return result;
+}
+GPMI gpCntPerDim(const TensorGridView tg) { return tg.getGPCntPerDim(); }
+
 /// Expected sparse grid assembled by hand: owning copies of its tensor grids.
 class ExpectedSG {
  public:
   explicit ExpectedSG(const size_t nDim) : nDim_(nDim) {}
 
-  void addTensorGrid(TensorGridCTData&& tg) { tgs.push_back(std::move(tg)); }
+  void addTensorGrid(ExpectedTGData&& tg) { tgs.push_back(std::move(tg)); }
   size_t nDim() const { return nDim_; }
   size_t nTG() const { return tgs.size(); }
-  std::vector<TensorGridCTData>::const_iterator begin() const { return tgs.begin(); }
-  std::vector<TensorGridCTData>::const_iterator end() const { return tgs.end(); }
+  std::vector<ExpectedTGData>::const_iterator begin() const { return tgs.begin(); }
+  std::vector<ExpectedTGData>::const_iterator end() const { return tgs.end(); }
 
  private:
   size_t nDim_;
-  std::vector<TensorGridCTData> tgs;
+  std::vector<ExpectedTGData> tgs;
 };
-
-/// Stand-alone copy of a tensor grid (of a sparse grid or an expected one).
-TensorGrid toTG(const TensorGridView tg) { return tg.toTensorGrid(); }
-TensorGrid toTG(const TensorGrid& tg) { return tg; }
 
 /// String representation of @p mi for test messages, e.g. "(1, 0, 2)".
 std::string toString(const LvlMI& mi) {
@@ -192,26 +220,10 @@ GPCntType expectedDeltaNodeCnt(const SGGenInstr& genInstr, const size_t dim, con
 }
 
 /// Tensor grid with the given per-dimension node lists.
-TensorGrid makeTG(const std::vector<DataVector>& nodesPerDim) {
-  GPMI gpCntPerDim(nodesPerDim.size());
-  size_t nNodes = 0;
-
-  for (size_t dim = 0; dim < nodesPerDim.size(); dim++) {
-    gpCntPerDim[dim] = static_cast<GPCntType>(nodesPerDim[dim].size());
-    nNodes += nodesPerDim[dim].size();
-  }
-
-  DataVector concatenatedNodes(nNodes);
-  auto out = concatenatedNodes.begin();
-  for (const DataVector& nodes : nodesPerDim) {
-    out = std::copy(nodes.begin(), nodes.end(), out);
-  }
-
-  return TensorGrid(gpCntPerDim, concatenatedNodes);
-}
+ExpectedTG makeTG(const std::vector<DataVector>& nodesPerDim) { return nodesPerDim; }
 
 /// Delta tensor grid of level @p mi: the tensor product of the per-dimension delta nodes.
-TensorGrid expectedDeltaTG(const LvlMI& mi, const SGGenInstr& genInstr) {
+ExpectedTG expectedDeltaTG(const LvlMI& mi, const SGGenInstr& genInstr) {
   std::vector<DataVector> nodesPerDim;
 
   for (size_t dim = 0; dim < genInstr.nDim(); dim++) {
@@ -257,7 +269,7 @@ ExpectedSG genExpectedCompleteDeltasSG(const SGGenInstr& genInstr, const LvlType
     const CTCoeffType coeff =
         (q % 2 == 0 ? 1 : -1) * tools::binomial(static_cast<CTCoeffType>(nDim) - 1, q);
 
-    expected.addTensorGrid(TensorGridCTData{mi, coeff, expectedDeltaTG(mi, genInstr)});
+    expected.addTensorGrid(ExpectedTGData{mi, coeff, expectedDeltaTG(mi, genInstr)});
   });
 
   return expected;
@@ -300,7 +312,7 @@ ExpectedSG genExpectedMIVecDeltasSG(const std::vector<LvlMI>& inputMIs,
       }
     });
 
-    expected.addTensorGrid(TensorGridCTData{mi, coeff, expectedDeltaTG(mi, genInstr)});
+    expected.addTensorGrid(ExpectedTGData{mi, coeff, expectedDeltaTG(mi, genInstr)});
   });
 
   return expected;
@@ -330,9 +342,8 @@ void checkSG(const SparseGridBase& result, const Expected& expected) {
         BOOST_ERROR("Tensor grid is missing");
       } else {
         BOOST_CHECK_EQUAL(iter->coefficient, expectedTGData.coefficient);
-        BOOST_CHECK(iter->tensorGrid.getGPCntPerDim() ==
-                    expectedTGData.tensorGrid.getGPCntPerDim());
-        BOOST_CHECK(toTG(iter->tensorGrid) == toTG(expectedTGData.tensorGrid));
+        BOOST_CHECK(iter->tensorGrid.getGPCntPerDim() == gpCntPerDim(expectedTGData.tensorGrid));
+        BOOST_CHECK(sameTG(iter->tensorGrid, expectedTGData.tensorGrid));
       }
     }
   }
@@ -621,12 +632,12 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D) {
   const DataVector lvl2{0.125, 0.375, 0.625, 0.875};
 
   ExpectedSG expected(2);
-  expected.addTensorGrid(TensorGridCTData{{0, 0}, 0, makeTG({lvl0, lvl0})});   // 3 x 3
-  expected.addTensorGrid(TensorGridCTData{{1, 0}, -1, makeTG({lvl1, lvl0})});  // 2 x 3
-  expected.addTensorGrid(TensorGridCTData{{0, 1}, -1, makeTG({lvl0, lvl1})});  // 3 x 2
-  expected.addTensorGrid(TensorGridCTData{{2, 0}, 1, makeTG({lvl2, lvl0})});   // 4 x 3
-  expected.addTensorGrid(TensorGridCTData{{1, 1}, 1, makeTG({lvl1, lvl1})});   // 2 x 2
-  expected.addTensorGrid(TensorGridCTData{{0, 2}, 1, makeTG({lvl0, lvl2})});   // 3 x 4
+  expected.addTensorGrid(ExpectedTGData{{0, 0}, 0, makeTG({lvl0, lvl0})});   // 3 x 3
+  expected.addTensorGrid(ExpectedTGData{{1, 0}, -1, makeTG({lvl1, lvl0})});  // 2 x 3
+  expected.addTensorGrid(ExpectedTGData{{0, 1}, -1, makeTG({lvl0, lvl1})});  // 3 x 2
+  expected.addTensorGrid(ExpectedTGData{{2, 0}, 1, makeTG({lvl2, lvl0})});   // 4 x 3
+  expected.addTensorGrid(ExpectedTGData{{1, 1}, 1, makeTG({lvl1, lvl1})});   // 2 x 2
+  expected.addTensorGrid(ExpectedTGData{{0, 2}, 1, makeTG({lvl0, lvl2})});   // 3 x 4
 
   const DeltasSparseGrid result(genInstr);
 
@@ -647,12 +658,12 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D_Boundary_Level_Offset_1) {
   const DataVector lvl2{0.125, 0.375, 0.625, 0.875};
 
   ExpectedSG expected(2);
-  expected.addTensorGrid(TensorGridCTData{{0, 0}, 0, makeTG({lvl0, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{1, 0}, -1, makeTG({lvl1, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{0, 1}, -1, makeTG({lvl0, lvl1})});
-  expected.addTensorGrid(TensorGridCTData{{2, 0}, 1, makeTG({lvl2, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{1, 1}, 1, makeTG({lvl1, lvl1})});
-  expected.addTensorGrid(TensorGridCTData{{0, 2}, 1, makeTG({lvl0, lvl2})});
+  expected.addTensorGrid(ExpectedTGData{{0, 0}, 0, makeTG({lvl0, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{1, 0}, -1, makeTG({lvl1, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{0, 1}, -1, makeTG({lvl0, lvl1})});
+  expected.addTensorGrid(ExpectedTGData{{2, 0}, 1, makeTG({lvl2, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{1, 1}, 1, makeTG({lvl1, lvl1})});
+  expected.addTensorGrid(ExpectedTGData{{0, 2}, 1, makeTG({lvl0, lvl2})});
 
   checkSG(DeltasSparseGrid(genInstr), expected);
 }
@@ -675,12 +686,12 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D_Without_Boundary) {
   const DataVector eq2{0.125, 0.375, 0.625, 0.875};
 
   ExpectedSG expected(2);
-  expected.addTensorGrid(TensorGridCTData{{0, 0}, 0, makeTG({cc0, eq0})});
-  expected.addTensorGrid(TensorGridCTData{{1, 0}, -1, makeTG({cc1, eq0})});
-  expected.addTensorGrid(TensorGridCTData{{0, 1}, -1, makeTG({cc0, eq1})});
-  expected.addTensorGrid(TensorGridCTData{{2, 0}, 1, makeTG({cc2, eq0})});
-  expected.addTensorGrid(TensorGridCTData{{1, 1}, 1, makeTG({cc1, eq1})});
-  expected.addTensorGrid(TensorGridCTData{{0, 2}, 1, makeTG({cc0, eq2})});
+  expected.addTensorGrid(ExpectedTGData{{0, 0}, 0, makeTG({cc0, eq0})});
+  expected.addTensorGrid(ExpectedTGData{{1, 0}, -1, makeTG({cc1, eq0})});
+  expected.addTensorGrid(ExpectedTGData{{0, 1}, -1, makeTG({cc0, eq1})});
+  expected.addTensorGrid(ExpectedTGData{{2, 0}, 1, makeTG({cc2, eq0})});
+  expected.addTensorGrid(ExpectedTGData{{1, 1}, 1, makeTG({cc1, eq1})});
+  expected.addTensorGrid(ExpectedTGData{{0, 2}, 1, makeTG({cc0, eq2})});
 
   checkSG(DeltasSparseGrid(genInstr), expected);
 }
@@ -864,11 +875,11 @@ BOOST_AUTO_TEST_CASE(MIVec_Downwards_Closed_2D) {
   const DataVector lvl2{0.125, 0.375, 0.625, 0.875};
 
   ExpectedSG expected(2);
-  expected.addTensorGrid(TensorGridCTData{{0, 0}, 0, makeTG({lvl0, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{1, 0}, -1, makeTG({lvl1, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{2, 0}, 1, makeTG({lvl2, lvl0})});
-  expected.addTensorGrid(TensorGridCTData{{0, 1}, 0, makeTG({lvl0, lvl1})});
-  expected.addTensorGrid(TensorGridCTData{{1, 1}, 1, makeTG({lvl1, lvl1})});
+  expected.addTensorGrid(ExpectedTGData{{0, 0}, 0, makeTG({lvl0, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{1, 0}, -1, makeTG({lvl1, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{2, 0}, 1, makeTG({lvl2, lvl0})});
+  expected.addTensorGrid(ExpectedTGData{{0, 1}, 0, makeTG({lvl0, lvl1})});
+  expected.addTensorGrid(ExpectedTGData{{1, 1}, 1, makeTG({lvl1, lvl1})});
 
   const DeltasSparseGrid result(genInstr);
 

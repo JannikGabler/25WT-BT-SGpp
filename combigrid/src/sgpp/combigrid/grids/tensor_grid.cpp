@@ -5,12 +5,15 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <sgpp/base/datatypes/DataMatrix.hpp>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
-#include <sgpp/combigrid/multiindices/multiindex.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -20,51 +23,62 @@ namespace combigrid {
 /**********
 Constructor
 **********/
-TensorGrid::TensorGrid() noexcept : nGP_(0), nGPPerDim(), nodesPerDim(0) {}
+TensorGrid::TensorGrid() noexcept : nGP_(0) {}
 
-TensorGrid::TensorGrid(const GPMI& nGPPerDim) noexcept
-    : nGP_(nGPPerDim.productofElems<size_t>()),
-      nGPPerDim(nGPPerDim),
-      nodesPerDim(nGPPerDim.sumOfElems<size_t>()) {}
+TensorGrid::TensorGrid(std::vector<NodeLine> lines, const std::vector<bool>& includeBoundary)
+    : nGP_(lines.empty() ? 0 : 1),
+      nGPPerDim_(lines.size()),
+      lines_(std::move(lines)),
+      nodesOfDim_(lines_.size()) {
+  if (includeBoundary.size() != lines_.size()) {
+    throw std::invalid_argument("Lines and boundary choices must have one entry per dimension.");
+  }
 
-TensorGrid::TensorGrid(const GPMI& nGPPerDim, const base::DataVector& nodesPerDim) noexcept
-    : nGP_(nGPPerDim.productofElems<size_t>()), nGPPerDim(nGPPerDim), nodesPerDim(nodesPerDim) {
-  assert(nodesPerDim.size() == nGPPerDim.sumOfElems<size_t>());
-}
-
-TensorGrid::TensorGrid(GPMI&& nGPPerDim, base::DataVector&& nodesPerDim) noexcept
-    : nGP_(nGPPerDim.productofElems<size_t>()),
-      nGPPerDim(std::move(nGPPerDim)),
-      nodesPerDim(std::move(nodesPerDim)) {
-  assert(this->nodesPerDim.size() == this->nGPPerDim.sumOfElems<size_t>());
+  for (size_t dim = 0; dim < lines_.size(); dim++) {
+    if (!lines_[dim]) {
+      throw std::invalid_argument("Every node-line handle must refer to a line.");
+    }
+    const std::span<const double> nodes = lines_[dim].nodes(includeBoundary[dim]);
+    nodesOfDim_[dim] = nodes.data();
+    nGPPerDim_[dim] = static_cast<GPCntType>(nodes.size());
+    nGP_ *= nodes.size();
+  }
 }
 
 /*****
 Getter
 *****/
 
-size_t TensorGrid::nDim() const noexcept { return this->nGPPerDim.size(); }
+size_t TensorGrid::nDim() const noexcept { return lines_.size(); }
 
 size_t TensorGrid::nGP() const noexcept { return nGP_; }
 
-const GPMI& TensorGrid::getGPCntPerDim() const noexcept { return nGPPerDim; }
+const GPMI& TensorGrid::getGPCntPerDim() const noexcept { return nGPPerDim_; }
 
-const base::DataVector& TensorGrid::getNodesPerDim() const noexcept { return nodesPerDim; }
+base::DataVector TensorGrid::getNodesPerDim() const {
+  base::DataVector result(nGPPerDim_.sumOfElems<size_t>());
+  double* out = result.data();
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    out = std::ranges::copy(nodesInDim(dim), out).out;
+  }
+  return result;
+}
+
+std::span<const NodeLine> TensorGrid::getLines() const noexcept { return lines_; }
+
+bool TensorGrid::includesBoundaryInDim(const size_t dim) const noexcept {
+  assert(dim < nDim());
+  // The inner nodes are the stored nodes without the two boundary nodes
+  return nGPPerDim_[dim] == lines_[dim].nStoredNodes();
+}
 
 void TensorGrid::getGridPoint(size_t idx, base::DataVector& out) const {
   assert(idx < nGP_ && out.size() >= nDim());
 
-  const size_t nDim = this->nDim();
-  size_t vectorOffset = 0;
-
-  for (size_t dim = 0; dim < nDim; dim++) {
-    const GPCntType nGPInDim = nGPPerDim[dim];
-
-    const size_t localIdx = idx % nGPInDim;
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    const GPCntType nGPInDim = nGPPerDim_[dim];
+    out[dim] = nodesOfDim_[dim][idx % nGPInDim];
     idx /= nGPInDim;
-
-    out[dim] = nodesPerDim[vectorOffset + localIdx];
-    vectorOffset += nGPInDim;
   }
 }
 
@@ -75,17 +89,10 @@ base::DataVector TensorGrid::getGridPoint(const size_t idx) const {
 }
 
 void TensorGrid::getGridPoint(const GPMI& mi, base::DataVector& out) const {
-  assert(mi.size() >= nDim() && out.size() >= nDim() && mi < nGPPerDim);
+  assert(mi.size() >= nDim() && out.size() >= nDim() && mi < nGPPerDim_);
 
-  const size_t nDim = this->nDim();
-  size_t vectorOffset = 0;
-
-  for (size_t dim = 0; dim < nDim; dim++) {
-    const GPCntType nGPInDim = nGPPerDim[dim];
-    const size_t localIdx = mi[dim];
-
-    out[dim] = nodesPerDim[vectorOffset + localIdx];
-    vectorOffset += nGPInDim;
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    out[dim] = nodesOfDim_[dim][mi[dim]];
   }
 }
 
@@ -98,60 +105,39 @@ base::DataVector TensorGrid::getGridPoint(const GPMI& mi) const {
 void TensorGrid::getGridPointAndMI(size_t idx, base::DataVector& outGP, GPMI& outMI) const {
   assert(idx < nGP_ && outGP.size() >= nDim() && outMI.size() >= nDim());
 
-  const size_t nDim = this->nDim();
-  size_t vectorOffset = 0;
-
-  for (size_t dim = 0; dim < nDim; dim++) {
-    const GPCntType nGPInDim = nGPPerDim[dim];
-
-    const size_t localIdx = idx % nGPInDim;
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    const GPCntType nGPInDim = nGPPerDim_[dim];
+    const GPCntType localIdx = static_cast<GPCntType>(idx % nGPInDim);
     idx /= nGPInDim;
 
-    outGP[dim] = nodesPerDim[vectorOffset + localIdx];
-    outMI[dim] = static_cast<GPCntType>(localIdx);
-
-    vectorOffset += nGPInDim;
+    outGP[dim] = nodesOfDim_[dim][localIdx];
+    outMI[dim] = localIdx;
   }
 }
 
 std::pair<base::DataVector, GPMI> TensorGrid::getGridPointAndMI(const size_t idx) const {
-  const size_t nDim = this->nDim();
-  base::DataVector gp(nDim);
-  GPMI mi(nDim);
-
+  base::DataVector gp(nDim());
+  GPMI mi(nDim());
   getGridPointAndMI(idx, gp, mi);
-
   return {gp, mi};
 }
 
-// TODO: Optimize
 void TensorGrid::getGridPoints(base::DataMatrix& out) const {
   assert(out.getNrows() >= nGP_ && out.getNcols() >= nDim());
 
-  const size_t nGP = nGP_;
-  const size_t nDim = this->nDim();
-
-  for (size_t i = 0; i < nGP; i++) {
+  for (size_t i = 0; i < nGP_; i++) {
     size_t idx = i;
-    size_t vectorOffset = 0;
-
-    for (size_t dim = 0; dim < nDim; dim++) {
-      const GPCntType nGPInDim = nGPPerDim[dim];
-
-      const size_t localIdx = idx % nGPInDim;
+    for (size_t dim = 0; dim < nDim(); dim++) {
+      const GPCntType nGPInDim = nGPPerDim_[dim];
+      out(i, dim) = nodesOfDim_[dim][idx % nGPInDim];
       idx /= nGPInDim;
-
-      out(i, dim) = nodesPerDim[vectorOffset + localIdx];
-      vectorOffset += nGPInDim;
     }
   }
 }
 
 base::DataMatrix TensorGrid::getGridPoints() const {
   base::DataMatrix result(nGP_, nDim());
-
   getGridPoints(result);
-
   return result;
 }
 
@@ -160,8 +146,19 @@ Operators
 ********/
 
 bool TensorGrid::operator==(const TensorGrid& other) const {
-  return nGP() == other.nGP() && nGPPerDim == other.nGPPerDim &&
-         tools::nearlyEqual(nodesPerDim, other.nodesPerDim);
+  if (nGPPerDim_ != other.nGPPerDim_) {
+    return false;
+  }
+
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    const std::span<const double> nodes = nodesInDim(dim), otherNodes = other.nodesInDim(dim);
+    for (size_t i = 0; i < nodes.size(); i++) {
+      if (!tools::nearlyEqual(nodes[i], otherNodes[i])) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /*****************
@@ -171,39 +168,29 @@ void TensorGrid::getNeighborsForLinInterpolation(
     const base::DataVector& point, std::vector<std::pair<double, double>>& out) const {
   assert(point.size() >= nDim() && out.size() >= nDim());
 
-  const size_t nDim = this->nDim();
+  if (nGP_ == 0) {
+    return;
+  }
 
-  if (nDim > 0 && nGP_ > 0) {
-    auto firstIter = nodesPerDim.begin();
-    auto lastIter = firstIter;
+  for (size_t dim = 0; dim < nDim(); dim++) {
+    const std::span<const double> nodes = nodesInDim(dim);
+    const double value = point[dim];
+    const auto it = std::ranges::lower_bound(nodes, value);
 
-    for (size_t dim = 0; dim < nDim; dim++) {
-      lastIter += nGPPerDim[dim];
-
-      const double value = point[dim];
-      auto it = std::lower_bound(firstIter, lastIter, value);
-
-      if (it == lastIter) {  // No node >= value
-        out[dim].first = *(lastIter - 1);
-        out[dim].second = 1.0;
-      } else if (std::abs(*it - value) <= 1E-12) {  // There is a node equal to value
-        out[dim].first = *it;
-        out[dim].second = *it;
-      } else if (it == firstIter) {  // No node <= value
-        out[dim].first = 0.0;
-        out[dim].second = *firstIter;
-      } else {
-        out[dim].first = *(it - 1);
-        out[dim].second = *it;
-      }
-
-      firstIter = lastIter;
+    if (it == nodes.end()) {  // No node >= value
+      out[dim] = {nodes.back(), 1.0};
+    } else if (std::abs(*it - value) <= 1E-12) {  // There is a node equal to value
+      out[dim] = {*it, *it};
+    } else if (it == nodes.begin()) {  // No node <= value
+      out[dim] = {0.0, nodes.front()};
+    } else {
+      out[dim] = {*(it - 1), *it};
     }
   }
 }
 
 std::vector<std::pair<double, double>> TensorGrid::getNeighborsForLinInterpolation(
-    const base::DataVector& point) {
+    const base::DataVector& point) const {
   assert(point.size() >= nDim());
 
   std::vector<std::pair<double, double>> result(nDim());

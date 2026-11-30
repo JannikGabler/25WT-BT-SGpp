@@ -189,7 +189,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `getUnitTensorGrid(i | mi)` (by mi: iterator into the matching range), ranges
   `domainTensorGrids()` / `unitTensorGrids()` (`TensorGridRange` = `std::ranges::subrange` of the
   proxy iterator: range-for, `size`, `[]`); they yield `TensorGridCTDataView`s
-  (`toTensorGridCTData()` copies); kernels take `TensorGridView` (`nGPInDim(dim)`,
+  (`toTensorGridCTData()` copies the MI, shares the node lines); kernels take `TensorGridView` (`nGPInDim(dim)`,
   `nodesInDim(dim)`: a span into the grid's lines). Grids are not copyable. Computed with the grid
   (`computeMetaValues`, one pass over the levels): `getMaxTGGPCnt()`,
   `getMaxTGSumOverGPCntsPerDim()` and (WP-77) `getTGProcessingOrder()` (internal to the operators,
@@ -266,8 +266,21 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   lin-interp index 0.2–2 MiB (off: d2 L16 400x, d5 5x, d10 1.26x slower). Adaptive refinement
   (future) builds a new grid per step, so its caches start empty; nothing to invalidate.
 - `TensorGrid` ([grids/tensor_grid.hpp](../src/sgpp/combigrid/grids/tensor_grid.hpp)): stand-alone
-  tensor grid, per-dim counts + flat per-dim node lists, first-dimension-fastest linear indexing,
-  grid-point iterators; not stored in sparse grids (`TensorGridView::toTensorGrid()` copies).
+  tensor grid on node lines (WP-93): per dim a `NodeLine` handle + boundary choice (whole line or
+  inner part) + cached node pointer / count (`nGPPerDim_`, `nodesOfDim_`); constructors
+  `TensorGrid()` and `TensorGrid(std::vector<NodeLine>, std::vector<bool> includeBoundary)` (throws
+  `std::invalid_argument` on a size mismatch / empty handle; no raw-node constructors: custom
+  nodes = a user `NodeFamily`). Node API as the view's: `nGPInDim`, `nodesInDim` (span),
+  `getGPCntPerDim` (`const&`), `getNodesPerDim()` (by value: concatenated copy), `getGridPoint*`,
+  plus `getLines()` / `includesBoundaryInDim(dim)`. First-dimension-fastest linear indexing; the
+  grid-point iterators (`misc::TensorGrid{Const,Mutable}Iterator`, ranges `gridPointsImmutable()` /
+  `gridPointsMutable()`) read a per-dim pointer array (`const double* const*`; the const iterator
+  caches dim 0's pointer). Copies share the lines (no node copy). Not stored in sparse grids:
+  `TensorGridView::toTensorGrid()` takes the lines of the view's slots from the grid's
+  `misc::SGNodesHandler` (the view holds a cold `const SGNodesHandler*`, 40 B; unit vs. domain
+  slots by comparing `slots_` with `unitSlots().data()`; boundary choice = slot size == stored
+  nodes), so the copy has the view's node addresses and outlives the grid and its storage; a view
+  without a handler (`nullptr`, synthetic test views) throws `std::logic_error` there.
 - `TensorGridCTData`
   ([miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp](../src/sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp)):
   `{LvlMI mi, CTCoeffType coefficient, TensorGrid tensorGrid}`.

@@ -1,0 +1,8 @@
+== OMP_NUM_THREADS=1 WP-93
+python checks: OK (0 failures)
+== OMP_NUM_THREADS=1 WP-92
+python checks: OK (0 failures)
+== OMP_NUM_THREADS=16 WP-93
+python checks: OK (0 failures)
+== OMP_NUM_THREADS=16 WP-92
+python checks: OK (0 failures)
