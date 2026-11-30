@@ -1,5 +1,10 @@
 # WP-62 — Dimension-adaptive combination technique: plan
 
+> **Superseded as the current plan (WP-102, 2026-11-30)**: the owner settled D1–D9 and the open sub-decisions in
+> WP-102. The current implementation plan is [`results/WP-102/plan.md`](../WP-102/plan.md) (decision record:
+> [`results/WP-102/decisions.md`](../WP-102/decisions.md)). This file stays the evidence base (measurements,
+> prototypes, literature); its text and the WP-101 notes are unchanged.
+
 Date: 2026-11-17 · Base commit 14c1e3d16 · Evidence: prototypes in `proto/`, traces in `raw/`,
 sources in [literature.md](literature.md), log in [progress.md](progress.md).
 Timings: judged build, 16 threads unless stated, laptop on AC, `calibrate` 1.004 / 1.000 / 0.999 /
