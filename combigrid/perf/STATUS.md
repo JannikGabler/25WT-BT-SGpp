@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-93 (2026-11-30; accepted, commit pending) · Next free WP number: 101 ·
+Last processed: WP-101 (2026-11-30; accepted, commit pending) · Next free WP number: 102 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -95,15 +95,22 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-100** (stable LTO code placement; measurement → owner decision) — prompt written 2026-11-30, **on hold** (owner: wait before issuing). Then WP-96
-(investigation, low), WP-74, WP-21 / WP-51 (re-measure). WP-93 accepted (owner commits). PLAN entries before WP-88
-use `NodeGenFunc` (map in the PLAN header). WPs 63–72, 84, 80, 81 wait for the owner. Hygiene → **Code-hygiene
-backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the end of PLAN.md).
+**Wait** (owner 2026-11-30: no prompt until the owner says so). Next candidate: **WP-100** (stable LTO code placement;
+prompt written 11-30, on hold). Master's proposed pre-refinement order (owner to confirm): WP-100 → D1–D9 (+ WP-101's
+sub-decisions, see below) → WP-85 (+ WP-84 if offsets ≥ 2, hygiene O) → WP-63 → 64 → 65 → 68; WP-94 before WP-67.
+Plan basis: `results/WP-62/plan.md` with WP-101's dated notes. Then WP-96, WP-74, WP-21 / WP-51 (re-measure). WPs
+63–72, 84, 80, 81 wait for the owner. Hygiene → **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics
+backlog** (both at the end of PLAN.md).
 
 ## Open decisions for the owner
 
 - **WP-62 D1–D9** (plan `results/WP-62/plan.md` §5; recommendations in PLAN.md WP-62) and the
-  placement of WP-63 … 72 — owner decides later (11-17).
+  placement of WP-63 … 72 — owner decides later (11-17). WP-101 (refresh): no recommendation flips; new sub-decisions:
+  D4 setup type (`SGCoreAttributes` vs. `SGGenInstr`), `NodeStorage&` parameter, Python return type of `genInstr()`;
+  D7 standard CC growth counts inner nodes → only meaningful with offset 1 (document, or define by total counts);
+  D8 bitwise thread-count-independent η / stopping required?; **naming** of the refinement types / dirs ("adaptive"
+  is taken by the adaptive cache) — before WP-64. Pre-refinement order (master's proposal, Next action): confirm.
+  Owner housekeeping: delete untracked stale `.os` / `.lint` + empty dir under `src/…/{miscellaneous,tools}/refinement/`.
 - WP-09 (after its summary): adopt the proposed interface or not.
 - Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-84 (equi / CC rules below an
   offset ≥ 2), WP-54 / WP-55 (hygiene; may move up), WP-94 (`basisValues` on spans; public interface).
@@ -118,7 +125,7 @@ backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the en
 - Adaptive as the default `CachePolicy` (not planned): cheap functions 0.57–0.91x of plain instead
   of 0.07–0.30x; expensive pay ≈ 3–7 ns per hit.
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
-- Owner files outdated (backlog E): CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
+- Owner files outdated (backlog E): CLAUDE.md §6 `getQuadRule(n, includeBoundary)` default claim (stale since WP-88; WP-101); CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
   SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (low). Owner: add a case / move WP-86 up, or leave it.
@@ -131,13 +138,12 @@ backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the en
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-11-30 WP-93 **accepted** (owner; commit pending; bitwise, e2e 1.001x, memory 1.005, 0 flags; `TensorGrid`
-  copies share the lines). Row-loop micro 0.85–0.96 with byte-identical body → WP-100 "From WP-93" + LESSONS note;
-  hygiene → backlog Q. No attempts dropped. RP counter stays 1. Ranks unchanged (WP-100 next, WP-96, WP-74 1).
-  WP-100 prompt written, on hold (owner: wait).
+- 2026-11-30 WP-101 **accepted** (owner; commit pending; plan +417 / −0 notes; no recommendation flips). Proposals →
+  PLAN.md WP-63 … 72 "From WP-101" (dependency cells: 65 + WP-85, 67 + WP-94, 71 + WP-74; WP-63 files), hygiene R,
+  owner docs E, new sub-decisions D4 / D7 / D8 + naming (open decisions). WP-93 committed (875f5cb81). Owner: wait.

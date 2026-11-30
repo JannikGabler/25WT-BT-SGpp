@@ -259,6 +259,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-97 | Grid generation of small grids: `MIN_NODES_FOR_CONCURRENCY` counts only own lines (cc d2 L12 serial) + per-construction cost of never-retained domain lines (from WP-92) | planned (low; judged ≈ 0) | small shifted grids generation +10 … 95 µs back (≤ 0.12 % of their totals); e.g. `interp/sg/cc/b0/d2/L12` 310 → ≈ 215 µs |
 | – | WP-98 | `NodeStorage`: generate one large line in parallel chunks (sub-range generator; `NodeFamily` virtual = interface change) (from WP-91 / WP-92) | needs decision (interface: new `NodeFamily` virtual vs. per-family OpenMP) | cold sg cc d2 L20 generation ≈ −35 … −40 ms per construction (43 ms single-line critical path; lines > R = 2^20 never retained → every e2e sample) |
 | – | WP-100 | Stable code placement of hot loops under LTO (DSG row loop `forEachGPWithGlobalWeight`: `.lto_priv` promotion → `endbr64` on / off → ±16 B → ±3 % on all `quad/dsg/`): measure flag options (`-flto-partition=one` / `balanced` + fixed count, `-falign-loops=32`) and source options (asm `.p2align` before the loop, callee in its callers' TU); owner chooses after the data (from WP-99) | ready (prompt written 2026-11-30, on hold: owner asked to wait; adopting a flag / build change = owner decision afterwards) · before WP-96 / WP-74 | judged ≈ 0 on average, but removes ±3 % placement noise on `quad/dsg/` (≈ 0.4 s of the suite) for every later DSG WP; makes `micro/dsg/row_loop` less bimodal |
+| – | WP-101 | Refresh of the WP-62 plan: dated notes where WP-73 … 93 changed its basis (NodeStorage, renames, `SGCoreAttributes`, `TensorGrid` lines, …); add only, no deletions (owner 2026-11-30) | accepted (11-30) | documentation: 20 dated notes in `results/WP-62/plan.md` (+417 / −0); no recommendation flips; D4 / D7 rationale changed, D3 / D8 sub-points; WP-63 … 72 table updated |
 | last | WP-43 | Final clean-up: phase references out of code documentation + phase leftovers | ready (always the last WP of the phase; owner 2026-11-03) | e2e nil (comments / dead code only); code docs readable without the phase's files |
 | – | D-1 | Multi-point interpolation API (evaluate once, interpolate many) | decided 2026-10-24 → WP-09 | – |
 | – | D-2 | Compiler flag `-fno-semantic-interposition` (or hidden visibility) | done: WP-13 accepted 2026-10-26 | measured: e2e 1.023x |
@@ -432,6 +433,12 @@ ranks unchanged. Next: WP-93 (owner-placed).
 After WP-93 (accepted 2026-11-30; architecture, e2e 1.001x, memory 1.005; does not count for rule 7): the DSG
 row-loop micro lost 0.85–0.96 with a byte-identical body (+0x3c0 move, both 64 B aligned) → second WP-100 data
 point ("From WP-93" in WP-100). Hygiene → backlog Q. Numbered ranks unchanged. Next: WP-100 (prompt on hold, owner 11-30).
+Owner 2026-11-30: new **WP-101** (refresh of the WP-62 plan by added notes only; owner-placed next). Master's
+proposed pre-refinement order (not yet decided by the owner): WP-101 + WP-100 → D1–D9 → WP-85 (+ WP-84 if offsets
+≥ 2, hygiene O) → WP-63 → 64 → 65 → 68; WP-94 / WP-09 before WP-67.
+After WP-101 (accepted 2026-11-30; documentation, no rule-7 count): WP-63 … 72 notes / dependency cells updated
+("From WP-101"), hygiene R, owner docs E (CLAUDE.md §6 `getQuadRule`); new owner sub-decisions D4 / D7 / D8 + naming.
+Numbered ranks unchanged. Next: WP-100 (prompt on hold; owner: wait).
 
 ---
 
@@ -3296,15 +3303,15 @@ the per-sample `NodeStorage` reset of the e2e harness follow in **WP-95** (owner
 
 | WP | Plan | Scope | Files | Tests | Benchmarks | Depends on | Decisions | Risk |
 |---|---|---|---|---|---|---|---|---|
-| WP-63 | A1 | Generic nestedness + standard CC growth 1, 3, 5, 9, …: `isNested` / level-to-level index maps from node lists instead of a known-function list (today throws "Unknown level-to-grid-point-count function"); new growth function (name open) incl. Python constant | `functions/level_to_grid_point_count_functions/*`, `functions/node_generation_functions/**`, `Functions.i` | DSG == SG for the new growth; unchanged structure hashes for doubling / linear | refcheck + `ab e2e '^(quad\|interp\|interplin)/dsg/'` neutral; micro `gen` | – | D7 (public API addition) | low; touches DSG generation |
+| WP-63 | A1 | Generic nestedness + standard CC growth 1, 3, 5, 9, …: `isNested` / level-to-level index maps from node lists instead of a known-function list (today throws "Unknown level-to-grid-point-count function"); new growth function (name open) incl. Python constant | `functions/level_to_grid_point_count_functions/*`, `node_families/**`, `grids/sparse_grid_core_attributes.cpp`, `tools/sparse_grid_generation/deltas_sparse_grid_generation.cpp`, `miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.cpp`, `Functions.i`, `tests/node_families/*` (WP-101) | DSG == SG for the new growth; unchanged structure hashes for doubling / linear | refcheck + `ab e2e '^(quad\|interp\|interplin)/dsg/'` neutral; micro `gen` | – | D7 (public API addition) | low; touches DSG generation |
 | WP-64 | A2 | Core structures: sparse index set + hash, incremental CT coefficients, hierarchical 1D rule table (lazily extended), value / result store | `miscellaneous/adaptive/*`, `tools/adaptive/*` | coefficients == `computeCTCoeffs` on random admissible sequences (d 1 … 50); new nodes == `genDeltaNodes`; store layout == DSG delta grids; offsets 0 / 1; non-unit domains (`mapToDomain` bitwise) | `micro/adaptive/{insert,neighbours,coeffs,delta}` vs. rebuild numbers (plan §2.3) | 63 | D3, D4 | medium (kernel of everything) |
-| WP-65 | A3 | Quadrature driver, scalar: GG selection, profit, bulk marking, budgets / tolerance, statistics, `step` / `refine`, owning generation instruction, work-gated OpenMP | `operators/adaptive/*` (public), new class in `sparse_grid_generation_instructions/`, umbrella header | estimate == `quadrature` on the handed-over SG / DSG; evaluations == DSG points; budget never overshot; d = 1; isotropic == complete CT sets; thread-count-independent set | `perf_adaptive`: Genz d 10 / 50 / 100, N(ε) and wall time at 1 / 16 t, cheap / 1 µs | 64 | D1, D2, D4, D5, D8 | medium |
+| WP-65 | A3 | Quadrature driver, scalar: GG selection, profit, bulk marking, budgets / tolerance, statistics, `step` / `refine`, owning generation instruction, work-gated OpenMP | `operators/adaptive/*` (public), new class in `sparse_grid_generation_instructions/`, umbrella header | estimate == `quadrature` on the handed-over SG / DSG; evaluations == DSG points; budget never overshot; d = 1; isotropic == complete CT sets; thread-count-independent set | `perf_adaptive`: Genz d 10 / 50 / 100, N(ε) and wall time at 1 / 16 t, cheap / 1 µs | 64, WP-85 (WP-101) | D1, D2, D4, D5, D8 | medium |
 | WP-66 | A4 | Non-nested nodes (result store) + vector values (kernels templated over scalar / vector values; output norms) | WP-64 / 65 files | equidistant linear growth; vector output k == scalar run k; norms | `perf_adaptive` vector + non-nested | 65 | D3 | low–medium |
-| WP-67 | A5 | Interpolation target: surplus indicator on new points (`InterpolationMethod::basisValues`), indicator points for non-nested nodes (cheb1) | `tools/adaptive/*`, driver | surplus == difference of library interpolants; validation-point errors vs. the NumPy model | error vs. points at fixed-seed validation points | 65 (66 for cheb1) | D9 | medium (surplus cost) |
+| WP-67 | A5 | Interpolation target: surplus indicator on new points (`InterpolationMethod::basisValues`), indicator points for non-nested nodes (cheb1) | `tools/adaptive/*`, driver | surplus == difference of library interpolants; validation-point errors vs. the NumPy model | error vs. points at fixed-seed validation points | 65 (66 for cheb1), WP-94 recommended (WP-101) | D9 | medium (surplus cost) |
 | WP-68 | A6 | Python bindings + docs: `AdaptiveConfig`, `AdaptiveCombination` (`step`, `refine`, statistics, `genInstr`), example, `python-bindings.md`, `module-reference.md`, CLAUDE.md | `combigrid.i` (+ new `.i`), examples | as WP-50 (results == C++, exceptions, cached functions 0 extra calls) | evaluation counts with Python callables | 65 (66, 67 as available) | as WP-65 | low |
 | WP-69 | B1 | Predicted (lazy) selection: prediction, exploration share, surprise diagnostics, allocation-free bookkeeping | driver | product functions exact; `inter` found with the share; share = 1 ⇒ verified behaviour | N(ε) ratios (plan §2.1) as regression numbers | 65 | D1 (only if lazy is an option) | medium |
 | WP-70 | B2 | Dimension buffering (explored / activated dimensions) | driver | SGMK order on a reference case; d = 1000 smoke test | small-budget errors (plan §2.2) | 65 | D6 (only if option) | low |
-| WP-71 | C1 | Operators on stored values (optional): DSG operators reading the driver's value blocks instead of calling f | DSG operator overloads | results == operators with a cached function | interpolation at many points without function calls | 65, WP-49 | D3, D4 (API) | medium |
+| WP-71 | C1 | Operators on stored values (optional): DSG operators reading the driver's value blocks instead of calling f | DSG operator overloads | results == operators with a cached function | interpolation at many points without function calls | 65, WP-49, WP-74 (WP-101) | D3, D4 (API) | medium |
 | WP-72 | C2 | Resume / persistence (optional): serialize the adaptive state, continue a run | `miscellaneous/adaptive/*` | round trip | – | 65 | D4 | low |
 
 **From WP-49** (accepted 2026-11-17): the DSG lin-interp index now has fibers for any downwards-closed
@@ -3346,6 +3353,26 @@ regenerate everything per step (WP-63 … 72 scope).
 dimension adds lines, but the slot array is re-laid out (views of the old layout dangle) → rebuild `SGNodes`
 per step from one `getLines` batch (cheap; found lines are re-used) rather than patching it in place. No
 blocking choice found.
+
+**From WP-101** (accepted 2026-11-30; `results/WP-62/plan.md` now carries dated notes `> **Update (WP-101,
+2026-11-30)**` — prompts point sessions to them; prototypes in `proto/` no longer build: WP-88 names + removed
+`getQuadRule(n)`, fix = renames + `getQuadRule(n, boundary)`): no plan recommendation flips. Table changes beyond the
+edited cells: **WP-63** + count-based `isNested(n, m)` / index maps on WP-91's rules, offset semantics of the new growth
+(D7), the growth-function doc fix, `isNested` / `getNodeIdxMap*` docs, test of the boundary-only delta level (n, n) in a
+DSG; **WP-64** nodes from `NodeStorage` lines, tests via `genDeltaNodes*(n, m, …)`; dependency on 63 weak (doubling
+works today) → may run in parallel; directory / type names must not clash with adaptive caching (owner decision);
+**WP-65** + owning instruction with `operator==` and all four `gen*`, own work-gate constant (WP-48's gate was refuted,
+nothing to share), WP-77 largest-first batch order, compensated index-addressed combination (WP-61 / 48), capture-and-
+rethrow (WP-85), `NodeStorage&` / `SGCoreAttributes` setup; tests + bitwise estimate at 1 / 2 / 3 / 16 t, `textbookQuadrature`
+oracle; benchmarks + `expensive/adapt/...` (WP-76); **WP-66** + cheb1 quadrature cases (WP-83); **WP-67** `textbookInterpolate`
+as oracle, WP-09 optional; **WP-68** + SWIG forwarder for the `unique_ptr` `genInstr()`, a fresh Python check script,
+refinement remarks in `module-reference.md`; **WP-72** + stable names for node families and growth functions. Obsolete:
+plan §3.4 cheb1-quadrature row (WP-83), sharing WP-48's gate, WP-18's growable `NodeTable`. Prerequisites: WP-85 before
+65, WP-94 before 67, WP-84 only for offsets ≥ 2, hygiene O before 65 (driver copies `SGCoreAttributes`), WP-100 before
+WP-63's DSG neutrality A/B (else read ±3 % on `quad/dsg/` as placement), WP-95 after 65 / 68. New owner sub-decisions:
+D4 (setup type `SGCoreAttributes` vs. `SGGenInstr`, `NodeStorage` parameter, Python return type of `genInstr()`), D7
+(standard CC growth counts inner nodes → meaningful only with offset 1: document, or define growth by total counts),
+D8 (bitwise thread-count-independent η / stopping required?), naming ("adaptive" taken by the cache) before WP-64.
 
 **Status** (all): needs decision · unranked.
 
@@ -4601,6 +4628,32 @@ blocking choice found.
   inner loop rather than the function). Pair WP-93-before / WP-93-after = another robustness test case.
 - **Dependencies**: WP-99 accepted. **Status**: ready (prompt written 2026-11-30, on hold: owner asked to wait).
 
+## WP-101 — Refresh of the WP-62 plan: notes where later WPs changed its basis (owner 2026-11-30; documentation)
+- **Source**: owner 2026-11-30 (master's answer to "work before a first refinement implementation?"). The WP-62 plan
+  (`results/WP-62/plan.md`, 2026-11-17) predates WP-73 / 82 / 83 / 79 / 61 / 48 / 77 / 35 / 88 / 89 / 90 / 91 / 92 / 99 / 93.
+- **Scope**: **add notes only** — never delete or rewrite the original text (owner). Next to every statement
+  whose basis changed (names, files, API, data structures, measured costs, required changes to existing code,
+  decision rationales D1–D9, WP split §6, impact §7), add a dated, marked note (e.g. a blockquote
+  `> **Update (WP-101, 2026-11-30)**: …`) saying what changed, through which WP, and what it means for the plan
+  (now simpler / obsolete / still needed / new requirement). Recommendations may be commented, not replaced.
+  Plus a short note block at the top of the plan (what was checked, against which commit, where the notes are).
+- **Known changes to check** (from PLAN.md's WP-63 … 72 notes): renames WP-88; `SGCoreAttributes` WP-89; `NodeStorage`
+  / count-based delta API / never-moving level-free lines WP-90 / 91; `SGNodesHandler` + `NodeTable` removed
+  (no `setStorage`) WP-92 / 99; `TensorGrid` on line handles WP-93; cross-call operator data cache WP-73 / 82;
+  cheb1 quadrature (Fejér-1) WP-83; `getQuadRule(n, includeBoundary)` + WP-84 (offset ≥ 2); compensated ordered
+  combination / bitwise thread-count independence WP-61 / 48; largest-first TG order WP-77; textbook operators
+  WP-79; DSG lin-interp index WP-49; expensive cases WP-76.
+- **Method**: read the plan, PLAN.md's WP-62 / WP-63 … 72 entries, the listed summaries and the current code / tests
+  where a note needs a fact; no source change, no benchmarks; prototypes in `results/WP-62/proto/` are not
+  updated (a note may say which ones no longer build against the current API, if checked cheaply).
+- **Deliverables**: annotated `results/WP-62/plan.md`; summary `summaries/WP-101-wp62-plan-refresh.md` (list of
+  notes by plan section, decisions D1–D9 whose basis changed, proposed changes to the WP-63 … 72 table / new
+  prerequisite WPs for the master). **Expected gain**: none (decision basis for D1–D9).
+- **Ignore** the branch `optimizations-dim-adap-ref-snapshot` (owner 2026-11-30): not a source for the refresh.
+- **Effort**: < 1 session. **Functional change**: none. **Dependencies**: WP-93 accepted.
+- **Status**: accepted (owner 2026-11-30; plan +417 lines of notes, 0 removed; summary
+  `summaries/WP-101-wp62-plan-refresh.md`; proposals → WP-63 … 72 "From WP-101").
+
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
 from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs). Source in brackets.
@@ -4696,9 +4749,16 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
 - **Q. From WP-93**: `miscellaneous/iterators/tensor_grid_iterator.hpp` file comment still names a
   `TensorGridPoint` type (the element is `TensorGridIteratorElement`); Python `TensorGrid.getGridPoint(idx)` is
   unchecked (as before; out-of-range index → UB from Python).
+- **R. From WP-101**: `level_to_grid_point_count_functions.hpp` docs say doubling = 2^{ℓ−1} + 1 ("standard nested CC
+  growth") and linear = ℓ, the code returns 2^{ℓ+1} − 1 and ℓ + 1 **inner** nodes ("standard" also clashes with the
+  plan's standard CC growth 1, 3, 5, 9; → WP-63 or clean-up); commented-out one-argument `getQuadRule(n)` in
+  `node_family.hpp`; `NodeFamily::isNested` / `getNodeIdxMap*` "TODO: Document" (→ WP-63); untracked stale `.os` /
+  `.lint` artifacts + an empty dir under `src/…/{miscellaneous,tools}/refinement/` (owner deletes them before an
+  implementation session uses these names).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
-  `liblmdb-dev`).
+  `liblmdb-dev`); CLAUDE.md §6 "default of `getQuadRule(n, includeBoundary)` returns `getQuadRule(n)`" is stale since
+  WP-88 (two-argument overload pure virtual; equi / CC ignore `includeBoundary` = WP-84) [WP-101].
 - **F. Overlap with WP-43** (stays last): phase references in code docs; its "phase leftovers"
   (commented-out code, stale TODOs, dead prototype code) may move into the clean-up WPs (WP-55
   proposes).

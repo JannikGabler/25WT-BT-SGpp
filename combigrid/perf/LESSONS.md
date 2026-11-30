@@ -211,3 +211,6 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   (high-d b0 quadratures 0.987–0.993, DSG b1 1.011–1.015), micro `dsg/row_loop` b1 d20 0.867 (placement-
   dominated); the row-loop function retired +12 % instructions (16 B stride + 64-bit count in the per-row
   odometer) → reverted at the owner's decision, raw pointers kept with one-line notes.
+- WP-101 updating the WP-62 prototypes (`results/WP-62/proto/`, scratch copy): renames + `getQuadRule(n, boundary)`
+  suffice to compile (not linked / run); not kept — the prompt kept the prototypes unchanged; re-running their timings
+  would include later library changes.

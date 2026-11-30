@@ -5,12 +5,35 @@ sources in [literature.md](literature.md), log in [progress.md](progress.md).
 Timings: judged build, 16 threads unless stated, laptop on AC, `calibrate` 1.004 / 1.000 / 0.999 /
 1.001. Evaluation counts and errors do not depend on the machine.
 
+> **Refresh notes (WP-101, 2026-11-30)**: this plan (2026-11-17, base 14c1e3d16) was checked
+> against **HEAD 875f5cb81** (after WP-93) for the WPs accepted since then: WP-49, 76, 73, 82, 79,
+> 83, 61, 48, 35, 77, 88, 89, 90, 91, 92, 99, 93. It was also checked for the planned WPs that touch
+> it: WP-84, 85, 94, 95, 97, 100. Facts were checked in the current code, `CLAUDE.md`,
+> `claude/module-reference.md` and the WP summaries. Nothing was re-measured, and tests and
+> prototypes were not run (only a compile check of the prototypes, §2). **The original text is
+> unchanged.** Every addition is a blockquote that starts with **Update (WP-101, 2026-11-30)**. It
+> sits after the statement it refers to; for tables and code blocks it sits after the table or
+> block and names the row. The original text keeps the old names (`NodeGenFunc`,
+> `functions/node_generation_functions/`, `NodeTable`, `SGNodes`, `setStorage`); for the new names
+> see `results/WP-88/rename-map.md` and the notes. Overview of the notes, decisions and proposals:
+> `summaries/WP-101-wp62-plan-refresh.md`.
+
 ## 1. Recommendation in short
 
 1. Implement the **Gerstner–Griebel scheme with a profit indicator and bulk marking** as a new
    driver class with **its own incremental structures** (sparse multi-index set, lazily extended
    1D rule table, value store). The existing grids and operators stay as they are; the driver
    hands its result over as a generation instruction that owns the index set and coefficients.
+
+   > **Update (WP-101, 2026-11-30)**: the "lazily extended 1D rule table" now has a library
+   > counterpart for its nodes. Since WP-90 / 91 the shared `NodeStorage` hands out lazily
+   > generated 1D lines (`NodeLine`) keyed by counts (`NodeLineKey`: family, inner count, inner count
+   > of the coarser set, interval). The keys know no levels, the lines never move, and the delta
+   > lines are exactly the "nodes new at a level". Since WP-92 / 99 / 93 the grids take their nodes
+   > from these lines too. → **Simpler**: the driver can hold storage lines for its nodes, which are
+   > bitwise the nodes of the handed-over grids. It only has to keep weights, difference weights and
+   > positions itself (§3.2). "Existing grids and operators stay as they are" **still holds**: grids
+   > are still immutable and built in full per construction (WP-89 / 92). The recommendation holds.
 2. Reuse function values **by index** (one value block per multi-index = the points that are
    new in every dimension) for nested nodes; keep per-tensor-grid results for non-nested nodes.
 3. Offer the new **predicted-profit ("lazy") selection** as an option, not as the default: it
@@ -19,6 +42,21 @@ Timings: judged build, 16 threads unless stated, laptop on AC, `calibrate` 1.004
 4. Offer SGMK-style dimension buffering only as an explicit option for d ≫ 100.
 5. Close three library gaps first: nestedness test for custom growth functions, the standard
    Clenshaw–Curtis growth 1, 3, 5, 9, …, and parallel regions gated by work.
+
+   > **Update (WP-101, 2026-11-30)**: status of the three gaps:
+   > 1. **Nestedness: still open, but now simpler.** `NodeFamily::isNested(Lvl2GPCntFunc)` and
+   >    `getNodeIdxMap*` are still level-based and doubling-only. For other growths they throw
+   >    `not_implemented_exception`. Since WP-91, however, the count-based delta generators
+   >    `genDeltaNodes*(n, m, …)` decide nestedness by counts: equi / CC iff (m + 1) | (n + 1), any
+   >    ratio; cheb1 only (n, 0) and (n, n).
+   > 2. **Standard CC growth: still missing.** Only `linear` / `doubling` exist.
+   > 3. **Work gate: still needed by the driver itself.** WP-48's small-call gate was refuted and
+   >    is not in the tree, so there is no operator gate to share.
+   >
+   > New gaps since the plan: user exceptions inside OpenMP regions call `std::terminate` (WP-85,
+   > planned); `InterpolationMethod::basisValues` takes `std::vector` only, so nodes from storage
+   > lines need a copy (WP-94, A5); equi / CC rules below a boundary offset ≥ 2 are wrong (WP-84,
+   > only if the driver allows offsets ≥ 2).
 
 Decisions for the owner: §5 (D1–D9). Work packages: §6.
 
@@ -29,6 +67,27 @@ rules and `SourceFunc`). Validation: on the final index set the adaptive estimat
 `quadrature(f, SparseGrid)` and `quadrature(f, DeltasSparseGrid)` (relative difference ≤ 2e-14,
 10 configurations), the incremental coefficients equal `computeCTCoeffs` (0 mismatches), and the
 value store evaluates exactly the DSG's number of points.
+
+> **Update (WP-101, 2026-11-30)**: **the prototypes no longer build against HEAD.** Checked with
+> `g++ -fsyntax-only`; not linked or run:
+> - `adaptive_proto.hpp` (so `run_quad.cpp`) includes the removed
+>   `functions/node_generation_functions/node_generation_function.hpp` and uses `NodeGenFunc` /
+>   `get*NodeGenFunc()` / `setNodeGenFunc` (WP-88). It also calls the one-argument
+>   `getQuadRule(n)`, which is commented out since WP-88; the remaining overload is
+>   `getQuadRule(n, includeBoundary)` (WP-83).
+> - `bench_structures.cpp` uses the WP-88 names.
+>
+> In a scratch copy, the WP-88 renames plus `getQuadRule(n, boundary)` were enough: both files then
+> compile (copy not kept). Repeating a timing therefore needs these edits. The timings would also
+> run on changed library code (§2.3).
+>
+> Validation: since WP-61 / 48 every library operator combines its per-TG values in TG order with
+> compensated summation, so the results are bitwise independent of the thread count. A repeated
+> check would compare against an almost exactly rounded sum, not against the old reductions. Since
+> WP-79 the `textbook*` operators are a second, serial oracle (equal up to round-off, the same
+> evaluation points). The setup (CC, doubling, offsets 0 / 1) is not affected by WP-84 (which needs
+> offsets ≥ 2). Equi / CC rules are bitwise unchanged since the plan (WP-83), so the evaluation
+> counts and errors of §2.1 / §2.2 still describe the current library rules.
 
 Test set: Genz families (oscillatory, product peak, Gaussian, corner peak with exponent 2,
 continuous), the thesis UQ integrand, coefficients a_k = 4 k⁻² (`alg2`), 4·2^{−(k−1)} (`geo`),
@@ -70,6 +129,14 @@ Further results (details and numbers in [progress.md](progress.md) §2):
 | Bulk marking (accept everything ≥ θ·best, at most B) | θ = 0.5, B = 64: 16–31x fewer rounds at −1 … +12 % evaluations; θ = 0.1 up to +50 %; fixed batches (θ = 0) up to 7.6x at small budgets |
 | Error estimate η = sum of the active indicators | stopping at η ≤ tol gives error ≤ tol in 71–100 % of the GG runs, worst 23·tol; lazy worst 30–110·tol |
 | Interpolation indicators (NumPy model, d = 2, 4, 8) | surplus on the new points, indicator points and the quadrature indicator stay within ≈ 5x; surplus / work is best or near-best (d = 8: 3.8e-5 vs. 1.9e-4 for the quadrature indicator) |
+
+> **Update (WP-101, 2026-11-30)**: these rows are results of the prototype or the NumPy model;
+> later WPs do not change them.
+> - Row "Non-nested nodes": since WP-83 cheb1 has a quadrature rule (Fejér 1 without boundary
+>   nodes, the interpolatory rule with them). Adaptive cheb1 **quadrature** is therefore possible
+>   on the non-nested path too. That was not measured (the prototype ran equidistant / linear).
+> - Row "Standard CC growth": see the §3.4 note on what a growth function means in the library
+>   (inner counts + boundary offset).
 
 ### 2.2 High dimension: buffering and robustness
 
@@ -116,6 +183,34 @@ robustness explicit.
 | Per-candidate loop with today's public API (single-index instruction + grid + `quadrature`) | 147–171 µs per index at d = 10; 303–369 µs at d = 100 (≈ 10 µs per point) |
 | Values through `CachedSourceFunc` instead of the index store, 1 thread | + ≈ 170 ns (d = 10) / ≈ 480 ns (d = 100) per looked-up point; index store 9 / 73 ns per covered point |
 
+> **Update (WP-101, 2026-11-30)**: which rows refer to code that has changed since (not
+> re-measured):
+> - **Incremental rows (1–3)**: prototype code. The CC weights it takes from the library are
+>   bitwise unchanged, so the rows still hold (but the prototype needs the §2 edits to build).
+> - **Rebuild rows (4–7)**: `SparseGrid(MIVecSGGenInstr)` construction has changed:
+>   - WP-77 adds the largest-first TG order in `computeMetaValues`: O(nTG) counting sort,
+>     +0.1–3.5 ms per construction on the judged grids, +8 B per TG.
+>   - WP-89: grids copy only `SGCoreAttributes`.
+>   - WP-90–92 / 99: the `NodeTable` is gone, and nodes come from `NodeStorage` lines. Repeated
+>     rebuilds in one process find the lines that are still held or retained (by default unit lines
+>     of ≤ K = 4096 stored nodes). Domain lines are never retained and are re-created on every
+>     construction (≈ 0.4 µs per line, WP-92 / WP-97).
+>
+>   Unchanged: `downwardsClosure` and `tools::computeCTCoeffs` (last changed 2026-11-07).
+>   `DeltasSparseGrid` construction also calls `computeCTCoeffs` (`genFullMIVecWithCoeffs`). So the
+>   dominant part at d = 100 (36.9 / 470 ms of 73.7 / 513 ms) is still current code. The other
+>   ≈ 37 ms (16 t) were measured on the old node path. The conclusion holds: rebuilding per
+>   accepted index is unaffordable at high d, and incremental coefficients are needed.
+> - **Per-candidate loop row**: measured with the old API. Today each candidate pays a grid
+>   construction through the storage, plus domain lines on non-unit domains, plus the TG order, and
+>   one SG quadrature. That quadrature does not use the cross-call cache by default
+>   (`QuadratureOptions`, WP-73) and ends with a TG-indexed buffer and a compensated pass (WP-61). The
+>   order of magnitude is presumably the same; not re-measured.
+> - **`CachedSourceFunc` row**: the caching code has changed only in interfaces since
+>   (WP-73 / 79 / 89), so the row still holds. WP-77 found that concurrent misses on the same key
+>   evaluate it twice. That matters only if a driver evaluates duplicate points in parallel through
+>   a cache; the index store has no duplicates.
+
 Where the bookkeeping matters: with incremental structures never (≤ 20 % even for a 34 ns
 integrand). A user loop on today's classes that rebuilds per accepted index is dominated by the
 rebuild unless one evaluation costs ≳ 1 µs (d = 10) to ≳ 1 ms (d = 100).
@@ -124,6 +219,14 @@ Threads (1 µs integrand, 3e5 evaluations, d = 10 / 50): GG with one index per s
 1.01x at 16 threads; with bulk marking θ = 0.5, B = 64: 6.8x / 7.7x (0.316 → 0.046 s, 0.341 →
 0.044 s); lazy with bulk 5.0–6.5x / 3.2–4.7x. With the cheap integrand 16 threads are slower
 than one (d = 10: 0.062 → 0.144 s): parallel regions must depend on the estimated work.
+
+> **Update (WP-101, 2026-11-30)**: still needed. The operators did not get a general small-call
+> gate: WP-48's gate was refuted (SG interplin: the static schedule's L2 locality, not region
+> overhead). The existing gates are operator-specific constants
+> (`DSG_PARALLEL_MIN_GRID_POINTS` = 128, `DSG_PARALLEL_MIN_CORNER_VISITS` = 640,
+> `node_storage::MIN_NODES_FOR_CONCURRENCY`). → The driver defines its own threshold in
+> `constants.hpp`, measured as those were. It must also avoid orphaned `omp for` on its serial
+> path (WP-73 bug; CLAUDE.md §6).
 
 ## 3. Recommended design
 
@@ -142,12 +245,33 @@ loop until a stopping criterion holds:
         lazy selection: predict Δ for each n ∈ N → P (no prediction available → evaluate)
 ```
 
+> **Update (WP-101, 2026-11-30)**: three library conventions now apply to "evaluate … in
+> parallel" (**new requirements**; the algorithm itself is unchanged):
+> 1. **Order (WP-77)**: the operators process tensor grids largest first, by size class, with
+>    `schedule(dynamic)` (`tools::sparse_grid::sizeClassOf` / `largestFirstOrder`). A batch of
+>    candidates with blocks of different sizes balances the same way; the helpers can be reused
+>    on the blocks' point counts.
+> 2. **Reproducibility (WP-61 / 48)**: since then, every operator is bitwise independent of the
+>    thread count. They write per-TG values to TG-indexed slots, then make one serial compensated
+>    pass (`tools/numerics/compensated_sum.hpp`, `compensated_sum_tools.hpp`). If the driver stores
+>    per-index results by index and adds them up in this way, then the estimate, η, and with them
+>    the selection and the stopping step are bitwise reproducible. The CLAUDE.md §5 guideline asks
+>    for this where it is easy.
+> 3. **Exceptions (WP-85, planned)**: a user `evaluate` that throws inside the batch region calls
+>    `std::terminate`. The driver needs the capture-and-rethrow helper that WP-85 plans for all
+>    operators.
+
 - **Indicator** of an evaluated index: quadrature |Δ_ℓ Q|; interpolation max |Δ_ℓ f| over the new
   points (non-nested: over the points of the tensor grid ℓ); user-defined functional as a third
   kind. Vector-valued: norm over the outputs, default max_o |Δ_ℓ,o| / s_o with s_o = |first
   increment of output o| (alternatives: Euclidean, user weights).
 - **Work** w_ℓ: new points Π (n(ℓ_k) − n(ℓ_k − 1)) when the values are reused, else the points of
   the tensor grid. Both come from the node table, not from a list of node families.
+
+  > **Update (WP-101, 2026-11-30)**: the node table is gone (WP-92). The counts come from the
+  > growth function and the boundary offset, i.e. from the counts of the `NodeLineKey`s. The new
+  > points per dimension are the stored nodes of the delta line (family, n, m), with or without its
+  > boundary nodes. That is still generic, with no list of families. **Simpler.**
 - **Priority**: profit |Δ_ℓ| / w_ℓ (or |Δ_ℓ|), optionally the GG safeguard
   max{w·profit, (1 − w)·n_root / n_ℓ}.
 - **Prediction** (lazy): for a candidate j with ≥ 2 non-zero dimensions the geometric mean over
@@ -174,13 +298,68 @@ loop until a stopping criterion holds:
 | Result store (non-nested) | per index the tensor-grid result(s) Q_ℓ | Δ_ℓ by inclusion–exclusion over 2^{nnz} stored results; no extra evaluations, since every index is evaluated once as a candidate |
 | Candidate heap | (priority, index); a second heap by work for the exploration share | – |
 
+> **Update (WP-101, 2026-11-30)**, by row:
+> - **Sparse multi-index set**: unchanged. The library's tries (`misc::ClosureTrie`,
+>   `misc::CTCoeffTrie`; `memoryBytes()` since WP-73) are still immutable and cannot be reused for
+>   growth.
+> - **Incremental coefficients**: `computeCTCoeffs` is unchanged since the plan, so the rationale
+>   (92 % of the rebuild at d = 100, 1 t) and the test oracle still hold.
+> - **Hierarchical 1D rule table** (**simpler**, part of it now in the library):
+>   - *Nodes / nodes new at the level*: the `NodeStorage` (WP-90 / 91) provides them as regular and
+>     delta lines per (family, inner count, coarser inner count, interval). They are generated
+>     lazily, never move, are bitwise the generators' values, and are shared with every grid of
+>     the same storage. The driver holds the `NodeLine` handles, so retention does not matter.
+>     Domain lines are `tools::mapToDomain` copies in the storage, which gives the bitwise
+>     user-domain keys that design W needs for free.
+>   - *What stays in the driver*: weights (`getQuadRule(n, includeBoundary)`, per (n, boundary)
+>     and stateless, WP-83), difference weights per origin level, and the positions of the new
+>     nodes in the regular line. The library's index maps are still level-based and doubling-only.
+>     So the positions come from comparing lines (as planned) or from count-based maps once A1
+>     provides them.
+>   - *"non-nested → flagged"*: the count rules are in the delta generators now (WP-91; they throw
+>     `invalid_argument` for a non-nested pair). A count-based `isNested(n, m)` (A1) would give the
+>     flag without comparing lists.
+>   - *Weights*: sharing weight rows through the storage mechanism is a WP-90 follow-up ("later";
+>     cf. WP-60), so the weights stay in the driver.
+>   - *Cost*: the cheb1 rule (WP-83, Bluestein FFT) costs ≈ 4.8x CC at equal n, and rows of level
+>     ≥ 15 are expensive. A table that computes each row once is worth more than a rebuild loop.
+>   - *Below an offset ≥ 2*: equi / CC rules are inconsistent with the interpolant on inner-only
+>     nodes until WP-84.
+> - **Value store (nested)**: "the blocks are exactly the DSG's delta tensor grids" **still holds**.
+>   Since WP-92 the DSG's delta nodes are the storage's delta lines too, so the layout test can
+>   compare with `DeltasSparseGrid` views or with the lines directly.
+> - **Result store (non-nested)**: since WP-93, `TensorGrid(lines, includeBoundary)` builds a
+>   stand-alone tensor grid of index ℓ from storage lines without a `SparseGrid`. It holds its
+>   lines, and copies outlive grids, which suits the non-nested path and the indicator points. There
+>   is still no public operator on a single `TensorGrid`.
+> - **Candidate heap**: unchanged.
+
 `SparseGrid` / `NodeTable` (WP-18) are **not** made growable: the driver never needs a
 `SparseGrid` while it runs. This avoids the stable-row / incremental `setStorage` work noted in
 `results/WP-18/design-and-obsolete-code.md` and leaves the judged code untouched.
 
+> **Update (WP-101, 2026-11-30)**: `NodeTable` and `setStorage` were removed (WP-92 / 99).
+> - Grid nodes are now `misc::SGNodesHandler` slots per (dimension, level): spans into storage
+>   lines that never move. For the nodes, growth is mostly solved: new levels add lines. The slot
+>   array is re-laid out (views of the old layout dangle), so the handler is rebuilt from one
+>   `getLines` batch per step, which is cheap.
+> - What still makes an in-place growing grid invasive:
+>   - the CT coefficients (`computeCTCoeffs`);
+>   - the TG processing order (WP-77: an incremental merge into the counting-sort buckets);
+>   - per-grid cross-call operator data (WP-73: invalidation by key or version);
+>   - the immutable DSG indices (WP-49 lin-interp fibers, `DSGQuadIndex` / `CTCoeffTrie`).
+>
+> → "Not growable" **still holds**. The reason is no longer node storage but these structures.
+> "Leaves the judged code untouched" still holds.
+
 Zero-coefficient tensor grids: every index of O ∪ A has its increment (and block or result)
 stored, so nothing has to be recomputed for the indicators; the hand-over drops zero
 coefficients as today.
+
+> **Update (WP-101, 2026-11-30)**: unchanged, but to make it precise: `SparseGrid` asks the
+> instruction for `genReducedMIVecWithCoeffs()` (zeros dropped). `DeltasSparseGrid` asks for
+> `genFullMIVecWithCoeffs()` (every MI of the closure, zeros included). The owning instruction
+> serves both from O ∪ A without a closure or `computeCTCoeffs`.
 
 ### 3.3 API sketch
 
@@ -227,6 +406,30 @@ class AdaptiveCombination {
 };
 ```
 
+> **Update (WP-101, 2026-11-30)**, on the sketch (names are still proposals):
+> - **Setup (WP-89)**: the grid-defining part of an instruction is now the base class
+>   `SGCoreAttributes`: domain, families, growth, offset. It is bound in Python, and grids return
+>   it through `getCoreAttributes()`. A constructor `AdaptiveCombination(const SGCoreAttributes&,
+>   config[, start set])` separates the setup from the start set and also accepts
+>   `grid.getCoreAttributes()`. The `SGGenInstr` overload can stay for "its index set is the start
+>   set". **Open question for D4 / WP-65.** Related: hygiene O (`SGCoreAttributes::resize()` is
+>   unused and can leave null families / growth functions) matters once a driver keeps a copy of
+>   the attributes.
+> - **Storage (WP-92)**: grids take `NodeStorage& = getGlobalNodeStorage()`. The driver should take
+>   the same optional argument. Then handed-over grids from the same storage share the driver's
+>   lines, and the "storage outlives the user" rule (CLAUDE.md §6) applies unchanged. **New
+>   requirement.**
+> - **`genInstr()` returning `std::unique_ptr<SGGenInstr>`**: SWIG has no typemap for it (CLAUDE.md
+>   §7: `%extend` forwarders), so the Python line `pysgpp.SparseGrid(adaptive.genInstr())` needs a
+>   forwarder. The alternative is to return the concrete owning class by value. **Open question
+>   (WP-65 / 68).**
+> - **Memory transparency (WP-73 / 82)**: the owner's rule for per-grid data is transparency and
+>   one place to read the memory (`getCrossCallOperatorDataCacheBytes()`). By analogy,
+>   `AdaptiveStatistics` should report the bytes of the value / result store, the rule table and
+>   the set. **Proposal.**
+> - **Options style (WP-73 / 82)**: every operator takes an options struct as its last, defaulted
+>   argument, and the struct holds the defaults. `AdaptiveConfig` already follows that style.
+
 - **No virtual call on a hot path**: the policies act once per multi-index (≈ 3 µs of
   bookkeeping), where an enum switch or one `std::function` call (custom indicator, callback) is
   free. The per-point loops are the two evaluation kernels (block evaluation, tensor-product
@@ -238,9 +441,23 @@ class AdaptiveCombination {
   unchanged and shares its values with later operator calls (keys are the same domain points;
   the driver must map with `tools::mapToDomain`). The driver calls `finishOperatorCall()` once
   per round (persistent caches then lose at most one round).
+
+  > **Update (WP-101, 2026-11-30)**: if the driver takes its domain nodes from the storage's domain
+  > lines, they are the `tools::mapToDomain` images of the unit lines, bitwise the points of every
+  > operator (WP-90 / 91 / 92). The mapping requirement is then met by construction. `finishOperatorCall()`
+  > once per operator call is unchanged (CLAUDE.md §6). **Simpler.**
 - **Hand-over**: an instruction class that owns the `LvlMIVec` and the coefficients
   (`genReducedMIVecWithCoeffs` returns them without closure / `computeCTCoeffs`; no reference to
   a caller-owned vector, unlike `MIVecSGGenInstr`).
+
+  > **Update (WP-101, 2026-11-30)**: the reasons have shifted, but the class is **still needed**.
+  > - **Lifetime (WP-89)**: grids no longer depend on the instruction or its `LvlMIVec` after
+  >   construction. The reference gotcha now concerns only the instruction object.
+  > - **Cost (still relevant)**: `MIVecSGGenInstr::gen*WithCoeffs` recomputes the closure and
+  >   `computeCTCoeffs` (d = 100: 36.9 / 470 ms).
+  > - **New requirement (WP-89)**: `SGGenInstr::operator==` is pure virtual, so the class must
+  >   define equality (equal setup + equal index set; `MIVecSGGenInstr` compares closures). It must
+  >   also implement all four `gen*MIVec*` methods (full for the DSG, reduced for the SG).
 
 Python (pysgpp; same names):
 
@@ -268,6 +485,48 @@ gain there is the evaluation count.
 | Chebyshev 1st kind has no quadrature rule (`getQuadRule` throws) | unchanged; documented | cheb1 is interpolation-only: adaptive interpolation needs the non-nested path |
 | Operators, `SparseGrid`, `DeltasSparseGrid`, `SourceFunc`, caches | **none** | the driver is separate |
 
+> **Update (WP-101, 2026-11-30)**, by row:
+> - **Nestedness / index maps**: the files moved. `NodeGenFunc::isNested` is now
+>   `NodeFamily::isNested` in `node_families/` (WP-88). It is still level-based and doubling-only
+>   and throws `not_implemented_exception` ("Unknown level-to-grid-point-count function"). Callers:
+>   - `SGCoreAttributes::areNodesOfAllDimsNested()` (DSG);
+>   - `getNodeIdxMapFromDeltaTGLvlToRegularLvl`, used by `tools/sparse_grid_generation/deltas_sparse_grid_generation.cpp`
+>     and `DSGGlobalInterpIndex`.
+>
+>   New since WP-91: count-based delta generators with the nestedness rule built in (equi / CC:
+>   (m + 1) | (n + 1); cheb1: (n, 0), (n, n)). → A1 becomes a count-based `isNested(n, m)` and
+>   count-based index maps, applied to the counts of consecutive levels. That is generic for any
+>   growth, without comparing node lists. **Still needed, simpler.**
+> - **Standard CC growth**: still missing. The library has `linear` / `doubling` only; Python gets
+>   them through `%callback` in `Functions.i`. **To clarify:**
+>   - Library growth functions return the number of **inner** nodes; the two boundary nodes are
+>     added at levels ≥ the boundary offset. The standard sequence 1, 3, 5, 9, … (total nodes) is
+>     therefore inner 1, 1, 3, 7, 15, … **with offset 1**. Level 1 adds only the boundary nodes:
+>     delta pair (n, n), supported since WP-91.
+>   - With offset 0 the same function gives 3, 3, 5, 9, …, a duplicate level. The function is only
+>     meaningful together with offset 1. Document that, or define the growth by total counts:
+>     **open question for D7 / WP-63.**
+>   - The header documents `doublingLvl2GPCntFunction` as 2^{ℓ−1} + 1 and `linearLvl2GPCntFunction`
+>     as ℓ. The code returns 2^{ℓ+1} − 1 and ℓ + 1 inner nodes. A1 should fix these docs.
+> - **Owning instruction**: still needed. New requirement: pure-virtual `operator==` (WP-89); see
+>   §3.3.
+> - **Work-dependent parallel regions**: "WP-48's small-call gate" was refuted and is not in the
+>   tree (WP-48 accepted 2026-11-24 without it), so there is nothing to share. The driver brings its
+>   own gate (§2.3 note). **Still needed.**
+> - **cheb1 quadrature rule**: **obsolete.** WP-83 added the rules: Fejér 1 without boundary nodes,
+>   the interpolatory rule with them (`getQuadRule(n, includeBoundary)`). cheb1 quadrature works in
+>   `quadrature`, `textbookQuadrature` and Python. cheb1 stays non-nested, so adaptive cheb1
+>   quadrature (now possible) and interpolation use the A4 result-store path; there is no DSG for
+>   cheb1.
+> - **"none" for operators / grids / caches**: still holds. WP-79 suggested a textbook variant that
+>   returns per-TG values (indicators). It is not exposed and not needed with the driver's own
+>   stores.
+> - **Changes not in the table** (prerequisites, see §6 notes):
+>   - WP-85: capture-and-rethrow for exceptions in OpenMP regions; the driver's batch region needs
+>     the same helper.
+>   - WP-94: `basisValues` on spans, for A5's surplus on nodes from storage lines.
+>   - WP-84: equi / CC rules below an offset ≥ 2; only if the driver supports offsets ≥ 2.
+
 ## 4. Limits of this exploration
 
 - The prototype covers quadrature with one shared 1D rule on [0, 1]^d; domains, per-dimension
@@ -278,6 +537,15 @@ gain there is the evaluation count.
 - The lazy bookkeeping is unoptimized (allocations per prediction); its 3.2–4.7x thread scaling
   at d = 50 is limited by that serial part.
 - Time-based stopping and work-gated parallelism are designed, not prototyped.
+
+> **Update (WP-101, 2026-11-30)**:
+> - The prototype takes every 1D rule from `getQuadRule(n)`, the rule with boundary nodes, also
+>   for inner-only levels. At offsets 0 / 1 that only affects level 0 with offset 1 (a single
+>   node, weight 1, exact), so the results stand. A driver must call `getQuadRule(n,
+>   includeBoundary)` (WP-83); the one-argument overload no longer exists.
+> - The library still has no work-gate prototype to reuse (WP-48's gate was refuted).
+> - The interpolation indicators are still a NumPy model only. WP-79's `textbookInterpolate` is now
+>   a readable library oracle for A5's surplus tests.
 - `qo` probes each axis up to 12 levels, which is wasteful at offset 0 (its bad low-d rows).
 
 ## 5. Open decisions for the owner
@@ -294,11 +562,64 @@ gain there is the evaluation count.
 | D8 | Tolerance semantics | (a) raw estimate η ≤ tol · (b) safety factor (η ≤ tol / 10) · (c) no tolerance, budgets only | error ≤ tol in 71–100 % of the GG runs, worst 23·tol | (a) with the factor documented; η relative to the first increment per output |
 | D9 | Interpolation indicator default | (a) surplus on new points / work · (b) quadrature indicator · (c) indicator points | within ≈ 5x; (a) best or near-best, no extra evaluations; (c) needed for non-nested nodes | (a) nested, (c) non-nested, (b) selectable |
 
+> **Update (WP-101, 2026-11-30)**: the basis of each decision, checked against the WPs since
+> 2026-11-17:
+> - **D1 (selection)**: basis unchanged (algorithmic, prototype data). The recommendation holds.
+> - **D2 (weighting)**: unchanged. The work is now counted from line sizes, not from the
+>   `NodeTable`; that has no effect on the choice.
+> - **D3 (value reuse)**: numbers unchanged (caching code unchanged, §2.3 note). Changed basis:
+>   the blocks' nodes can be the storage's delta lines, bitwise the nodes of grids and operators.
+>   So (a) with a `CachedSourceFunc` on top stays consistent (same keys). New: report the store's
+>   bytes (§3.3 note). The recommendation holds.
+> - **D4 (grid classes)**: **basis changed.**
+>   - Option (b): its `NodeTable` part is gone (WP-92), and node growth is solved by the storage.
+>     A growable `SparseGrid` would still touch the coefficients, the WP-77 order, the WP-73 cache,
+>     the immutable DSG indices (WP-49) and the slot re-layout, all of it judged code.
+>   - Option (c): its 73.7 ms rebuild was measured on old code, but its dominant part
+>     (`computeCTCoeffs`) is unchanged. WP-89 makes (c) safer: grids are independent of the
+>     caller's `LvlMIVec`. WP-93 lets tensor grids persist across steps.
+>
+>   (a) **still holds**; the rationale moved from node storage to coefficients, order and indices.
+>   New sub-decision: the setup type (`SGCoreAttributes` vs. `SGGenInstr`) and the `NodeStorage`
+>   parameter (§3.3).
+> - **D5 (bulk)**: unchanged. The 6.8–7.7x were measured without a largest-first batch order
+>   (WP-77 style), which can only help the load balance; not re-measured. The recommendation holds.
+> - **D6 (buffering)**: unchanged.
+> - **D7 (prerequisite WP)**: **basis changed.**
+>   - A1 is simpler: WP-91's count-based generators already contain the nestedness rules; only the
+>     level-based `isNested` / index maps remain.
+>   - New open point: the growth function counts inner nodes, so standard CC growth works with
+>     offset 1 only (§3.4 note).
+>   - "Today no DSG for custom growth" still holds.
+>
+>   The recommendation holds (first WP, small).
+> - **D8 (tolerance)**: semantics unchanged. If the driver adds up as WP-61 / 48 do (§3.1 note),
+>   η and with it the stopping step are bitwise reproducible across thread counts. Decide with D8
+>   whether that is a requirement.
+> - **D9 (interpolation indicator)**: (a) still uses `InterpolationMethod::basisValues(pos, const
+>   std::vector<double>&, …)`, so nodes from storage spans need a copy per call; WP-94 (spans) would
+>   avoid it. Since WP-83, (b) is also available for cheb1 through the result store. The
+>   recommendation holds; WP-94 is a performance prerequisite of A5, not a correctness one.
+
 ## 6. Implementation work packages
 
 Feature WPs: each with tests first, an example, and feature benchmarks; the judged suite must
 stay neutral (refcheck + `ab e2e` only where judged code is touched: A1). Order = dependency
 order.
+
+> **Update (WP-101, 2026-11-30)**: process changes since the plan:
+> - **Tests (WP-35)**: tests pin golden values with a tolerance, not bit patterns. "Bitwise" is
+>   shown by the `perf_reference` diff of snapshots.
+> - **Benchmarks**:
+>   - Judged refinement cases and a per-sample `NodeStorage` reset in the e2e harness are planned
+>     as **WP-95**, owner-placed after the first usable release (63 → 64 → 65 → 68). Until then the
+>     feature benchmarks live in the unprotected `perf_adaptive.cpp`.
+>   - WP-76 asks for `expensive/adapt/...` cases (`perf::expensive<F, N, SHAPE>`, c1us / c100us,
+>     `-ramp`) with evaluation counts per thread.
+>   - Repeated constructions in one process find retained unit lines (WP-92 / 95), so 1-t
+>     generation micro numbers are warm.
+> - **Placement noise (WP-100)**: until WP-100 is decided, a ±3 % shift on `quad/dsg/` is
+>   presumably LTO code placement. That matters for A1's neutrality check.
 
 | WP | Scope | Files (new unless noted) | Tests | Benchmarks | Depends on | Risk |
 |---|---|---|---|---|---|---|
@@ -315,6 +636,73 @@ order.
 
 Suggested order: A1 → A2 → A3 → A6 (first usable release in C++ and Python) → A4 → A5 → B1 → B2
 → C1 / C2.
+
+> **Update (WP-101, 2026-11-30)**, by row (A1–C2 = WP-63 … WP-72):
+> - **A1 / WP-63**:
+>   - *Files*: `functions/node_generation_functions/**` is now `node_families/**` (WP-88). Callers
+>     of the level-based API: `grids/sparse_grid_core_attributes.cpp`
+>     (`areNodesOfAllDimsNested`), `tools/sparse_grid_generation/deltas_sparse_grid_generation.cpp`,
+>     `miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.cpp`. Python:
+>     `Functions.i` (`%callback`). Tests: `tests/node_families/*`.
+>   - *Scope*: count-based `isNested(n, m)` and index maps on WP-91's rules (simpler than "from node
+>     lists"); the growth-function docs fix; the offset semantics of the standard growth (§3.4
+>     note).
+>   - *Tests*: also cover the boundary-only delta level (n, n) in the DSG.
+>   - *"Unchanged structure hashes"*: = `grid_storage_pinning` (`pointHash`) + `perf_reference`
+>     bitwise.
+> - **A2 / WP-64**:
+>   - *Rule table*: nodes and new nodes as `NodeStorage` lines (simpler). The test "new nodes ==
+>     `genDeltaNodes`" becomes count-based (`genDeltaNodes*(n, m, …)` / delta lines, bitwise). "Non-unit
+>     domains (`mapToDomain` bitwise)" comes with the storage's domain lines.
+>   - *Dependency on A1*: weak now. With doubling growth, A2 works on today's API; A1 is needed for
+>     other growths and for the non-nested flag.
+>   - *Names*: `miscellaneous/adaptive/` and `tools/adaptive/` would sit next to the existing
+>     adaptive *caching* (`miscellaneous/caching/adaptive/`, `misc::adaptive_caching`,
+>     `CachePolicy::Adaptive`, `AdaptiveCacheMode`). A distinct word (e.g. `refinement`,
+>     `dimension_adaptive`) avoids the ambiguity: **owner's naming decision.**
+>   - *Stale artifacts*: the current tree has stale `.os` / `.lint` artifacts without sources in
+>     `miscellaneous/refinement/` and `tools/refinement/`, and an empty `refinement/` directory.
+>     They must not be resurrected (CLAUDE.md §6) and should be deleted before a session uses
+>     these directory names.
+> - **A3 / WP-65**: new requirements, listed in the §3.1 / §3.3 notes:
+>   - the owning instruction with `operator==` and all four `gen*` methods;
+>   - setup from `SGCoreAttributes` plus a `NodeStorage&` parameter;
+>   - the driver's own work gate in `constants.hpp`;
+>   - a largest-first batch order (WP-77 helpers);
+>   - index-addressed slots + compensated combination: test the **estimate** bitwise at 1 / 2 / 3 /
+>     16 t, not only the set;
+>   - capture-and-rethrow (WP-85);
+>   - `textbookQuadrature` as an extra oracle (WP-79);
+>   - the `expensive/adapt/...` feature cases (WP-76).
+>
+>   Dependencies: 64 + WP-85 (or the helper is written here and WP-85 reuses it).
+> - **A4 / WP-66**: cheb1 **quadrature** is now possible on the non-nested path (WP-83). Add it
+>   to the tests (rule with / without boundary). `TensorGrid(lines, includeBoundary)` (WP-93) gives
+>   per-index tensor grids without a `SparseGrid`.
+> - **A5 / WP-67**: `basisValues` still takes `const std::vector<double>&`, so WP-94 (spans) should
+>   come first (master's proposal: WP-94 / WP-09 before WP-67). WP-09 (multi-point API) is still a
+>   proposal (rank 6) and stays optional for A5. Test oracle: `textbookInterpolate` (WP-79).
+> - **A6 / WP-68**: SWIG forwarder for the `genInstr()` return type (no `unique_ptr` typemap);
+>   optional `NodeStorage` (Python keeps it alive, as for grids). "Python checks as WP-50": the
+>   WP-50 / 73 / 79 / 82 / 83 check scripts are stale (hygiene I / J / P), so write a fresh
+>   script. Docs: besides CLAUDE.md §6 and "Known limitations", the refinement remarks in
+>   `module-reference.md` (TG order "a refined grid is a new grid", DSG interpolations "per-MI
+>   contributions are not formed", cross-call cache "nothing to invalidate").
+> - **B1 / WP-69, B2 / WP-70**: no change in basis.
+> - **C1 / WP-71**:
+>   - WP-49 is accepted: lin-interp fibers exist for any closed set but are immutable. The
+>     transposed transform would give I_ℓ f(x) per closure MI.
+>   - The DSG interpolation indices live in the cross-call cache (WP-73, default on).
+>   - WP-74 (rank 1, DSG lin-interp) changes the same code, so C1 should come after WP-74.
+> - **C2 / WP-72**:
+>   - Family identity is now the singleton pointer (ids removed, WP-88). Serializing a setup needs a
+>     stable family name (`name()` / enum), decided with D4.
+>   - New: `Lvl2GPCntFunc` is a plain function pointer, so growth functions need stable names too.
+>
+> Order: the master's pre-refinement proposal (PLAN.md, not yet decided) is WP-101 + WP-100 →
+> D1–D9 → WP-85 (+ WP-84 if offsets ≥ 2, hygiene O) → 63 → 64 → 65 → 68, with WP-94 / WP-09
+> before WP-67. It fits these notes. WP-84 is needed only if the driver accepts offsets ≥ 2: the
+> plan's own setups use 0 / 1, and standard CC growth needs offset 1.
 
 ## 7. Impact on the judged suite and on PLAN.md
 
@@ -336,3 +724,32 @@ Suggested order: A1 → A2 → A3 → A6 (first usable release in C++ and Python
 - WP-18 follow-up "growable `NodeTable`": not needed with design D4 (a).
 - CLAUDE.md §6 "Not implemented: dimension-adaptive refinement" and module-reference "Known
   limitations": updated by A3 / A6.
+
+> **Update (WP-101, 2026-11-30)**, by bullet:
+> - **Judged suite**: still unchanged by A2–C2. Judged refinement cases + the per-sample
+>   `NodeStorage` reset are planned as WP-95 (owner, after the first release).
+> - **WP-49 / 21 / 51 / 57 / 60**: WP-49 is accepted (2026-11-17, §6 note C1). WP-21 / 51 / 57 /
+>   60 are still independent. WP-60 (DSG weight rows by unit line) is related to the rule table's
+>   weights, a later shared weight mechanism. New: WP-74 changes the code that C1 reads.
+> - **WP-48**: accepted 2026-11-24 **without** the small-call gate (refuted). There is no threshold
+>   logic to share (**obsolete**). The driver's gate is its own.
+> - **WP-09**: still a proposal (rank 6). The more direct prerequisite of A5 is now WP-94.
+> - **WP-31, WP-34, WP-42**: unchanged (ready rank 9, planned rank 15, planned rank 18).
+> - **WP-18 "growable `NodeTable`"**: **obsolete**. The `NodeTable` was removed by WP-92; lines
+>   never move.
+> - **CLAUDE.md / module-reference**: still "not implemented". A6 also updates the refinement
+>   remarks in `module-reference.md` (§6 note A6).
+> - **New interactions since the plan**:
+>   - WP-73 / 82: handed-over grids start with an empty cross-call cache (nothing to invalidate).
+>     The DSG quadrature cache is on by default, so every live handed-over DSG keeps its index (cc
+>     d2 L20: 64 MiB). A user loop over steps should drop old grids or pass
+>     `{.useCrossCallOperatorDataCache = false}`.
+>   - WP-77: every handed-over grid computes its TG order in O(nTG).
+>   - WP-61 / 48: bitwise reproducibility as the library standard (§3.1 note).
+>   - WP-79: textbook oracles.
+>   - WP-83 / 84: cheb1 quadrature; offsets ≥ 2.
+>   - WP-85: exceptions.
+>   - WP-94: spans.
+>   - WP-97: per-construction cost of small grids on shifted domains (relevant to user loops of
+>     the (c) kind, not to the driver).
+>   - WP-100: ±3 % placement noise on `quad/dsg/`.
