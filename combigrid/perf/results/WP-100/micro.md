@@ -1,0 +1,135 @@
+A/B `micro`: A=`WP-100-before` B=`WP-100-after`, 1 thread(s), 10 rounds (interleaved processes) x 2 sample(s), speedup = median(A)/median(B) (> 1: B faster) as geometric mean of the per-round ratios, 95% t-CI with the spread bounded below by the noise model (baseline/noise_micro.json)
+
+| case | metric | A | B | speedup | 95% CI | verdict |
+|---|---|---|---|---|---|---|
+| micro/quad/process_all_tgs/equi/b1/d20/L4 | call | 106.82ms | 106.88ms | 1.001 | [0.995, 1.007] | ~ (noise) |
+| micro/quad/process_all_tgs/cc/b1/d10/L5 | call | 44.04ms | 43.99ms | 1.003 | [0.994, 1.012] | ~ (noise) |
+| micro/dsg/row_loop/equi/b0/d10/L7/s256 | call | 128.22ms | 199.45ms | 0.729 | [0.651, 0.817] | SLOWER |
+| micro/dsg/row_loop/equi/b0/d7/L10/s64 | call | 89.24ms | 93.21ms | 0.931 | [0.856, 1.013] | ~ (noise) |
+| micro/dsg/row_loop/cc/b0/d7/L10/s64 | call | 89.26ms | 93.66ms | 0.952 | [0.907, 0.999] | SLOWER |
+| micro/dsg/row_loop/equi/b1/d20/L6/s256 | call | 30.98ms | 30.77ms | 1.007 | [1.000, 1.013] | ~ (noise) |
+| micro/interp/global_tg/cc/b0/d5/L6 | call | 909.12us | 909.98us | 0.996 | [0.989, 1.004] | ~ (noise) |
+| micro/interp/global_tg/cheb1/b0/d5/L4 | call | 243.54us | 243.45us | 1.000 | [0.988, 1.013] | ~ (noise) |
+| micro/interp/global_tg/cc/b0/d10/L2 | call | 39.28ms | 39.28ms | 0.998 | [0.992, 1.005] | ~ (noise) |
+| micro/interp/global_tg/cc/b0/d2/L12 | call | 922.62us | 922.84us | 0.999 | [0.997, 1.002] | ~ (noise) |
+| micro/interp/global_tg/equi/b0/d3/L5 | call | 69.60us | 69.62us | 1.001 | [0.998, 1.003] | ~ (noise) |
+| micro/interp/sg/cc/b0/d8/L2 | call | 126.73ms | 126.96ms | 1.072 | [0.907, 1.267] | ~ (noise) |
+| micro/interp/sg/cc/b0/d5/L5 | call | 62.09ms | 62.09ms | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/sg/cc/b0/d3/L8 | call | 12.31ms | 12.33ms | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/sg/cc/b0/d2/L12 | call | 12.89ms | 12.90ms | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/sg/equi/b0/d3/L5 | call | 1.11ms | 1.11ms | 1.001 | [0.998, 1.004] | ~ (noise) |
+| micro/interp/sg/cheb1/b0/d5/L4 | call | 18.57ms | 18.44ms | 1.006 | [1.000, 1.013] | ~ (noise) |
+| micro/interp/sg/cc/b0/d1/L6 | call | 4.37us | 4.39us | 0.998 | [0.996, 1.000] | ~ (noise) |
+| micro/interp/sg/cc/b0/d2/L4 | call | 26.54us | 26.56us | 1.000 | [0.997, 1.002] | ~ (noise) |
+| micro/interp/sg/cc/b0/d3/L3 | call | 113.54us | 113.43us | 1.001 | [0.999, 1.004] | ~ (noise) |
+| micro/interp/dsg/cc/b0/d8/L2 | call | 35.17ms | 35.14ms | 0.998 | [0.993, 1.003] | ~ (noise) |
+| micro/interp/dsg/cc/b0/d5/L5 | call | 10.91ms | 10.90ms | 1.000 | [0.996, 1.003] | ~ (noise) |
+| micro/interp/dsg/cc/b0/d3/L8 | call | 3.15ms | 3.14ms | 1.000 | [0.996, 1.005] | ~ (noise) |
+| micro/interp/dsg/cc/b0/d2/L12 | call | 5.30ms | 5.29ms | 1.003 | [1.000, 1.005] | faster |
+| micro/interp/dsg/equi/b0/d3/L5 | call | 418.39us | 418.43us | 1.002 | [0.999, 1.004] | ~ (noise) |
+| micro/interp/sg_vec/cc/b0/d5/L5/m4 | call | 244.92ms | 244.85ms | 0.998 | [0.992, 1.004] | ~ (noise) |
+| micro/interp/dsg_vec/cc/b0/d5/L5/m4 | call | 38.48ms | 38.49ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/sg_vec/cc/b0/d2/L12/m4 | call | 52.48ms | 52.54ms | 0.993 | [0.984, 1.002] | ~ (noise) |
+| micro/interp/dsg_vec/cc/b0/d2/L12/m4 | call | 19.65ms | 19.65ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/barycentric_1d/generic/n9 | call | 839.0ns | 838.0ns | 0.990 | [0.971, 1.010] | ~ (noise) |
+| micro/interp/barycentric_1d/generic/n65 | call | 37.47us | 37.43us | 1.011 | [0.987, 1.036] | ~ (noise) |
+| micro/interp/barycentric_1d/opt_cc/n9 | call | 31.8ns | 31.8ns | 1.000 | [0.996, 1.005] | ~ (noise) |
+| micro/interp/barycentric_1d/opt_cc/n65 | call | 196.6ns | 196.6ns | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg/equi/b1/d8/L5 | call | 36.40us | 36.38us | 0.989 | [0.964, 1.015] | ~ (noise) |
+| micro/interplin/tg/equi/b1/d10/L5 | call | 177.79us | 178.07us | 1.005 | [0.996, 1.013] | ~ (noise) |
+| micro/interplin/tg/equi/b1/d2/L16 | call | 200.9ns | 200.8ns | 1.000 | [0.997, 1.003] | ~ (noise) |
+| micro/interplin/tg/equi/b1/d5/L8 | call | 2.98us | 2.98us | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg/equi/b1/d16/L2 | call | 23.45ms | 23.44ms | 1.000 | [0.994, 1.005] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d10/L5 | call | 605.35ms | 605.07ms | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d8/L5 | call | 47.96ms | 47.93ms | 1.001 | [0.998, 1.004] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d5/L8 | call | 3.77ms | 3.77ms | 1.003 | [0.999, 1.006] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d2/L16 | call | 8.84us | 8.83us | 0.999 | [0.993, 1.006] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d1/L10 | call | 1.32us | 1.32us | 1.001 | [0.996, 1.006] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d2/L8 | call | 4.90us | 4.91us | 1.000 | [0.995, 1.006] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d3/L6 | call | 35.34us | 35.33us | 0.999 | [0.996, 1.002] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d3/L10 | call | 92.83us | 92.70us | 1.001 | [0.997, 1.005] | ~ (noise) |
+| micro/interplin/sg/equi/b1/d4/L6 | call | 250.70us | 250.38us | 0.999 | [0.991, 1.008] | ~ (noise) |
+| micro/interplin/dsg/equi/b1/d10/L5 | call | 88.52ms | 88.44ms | 1.001 | [0.996, 1.005] | ~ (noise) |
+| micro/interplin/dsg/equi/b1/d8/L5 | call | 9.00ms | 8.99ms | 1.004 | [1.000, 1.008] | ~ (noise) |
+| micro/interplin/dsg/equi/b1/d5/L8 | call | 705.26us | 704.24us | 1.005 | [0.997, 1.014] | ~ (noise) |
+| micro/interplin/dsg/equi/b1/d2/L16 | call | 7.62us | 7.62us | 1.015 | [0.984, 1.048] | ~ (noise) |
+| micro/interplin/sg_vec/equi/b1/d8/L5/m4 | call | 193.64ms | 193.54ms | 0.999 | [0.995, 1.004] | ~ (noise) |
+| micro/interplin/dsg_vec/equi/b1/d8/L5/m4 | call | 32.20ms | 32.24ms | 0.999 | [0.994, 1.005] | ~ (noise) |
+| micro/interplin/sg_vec/equi/b1/d2/L16/m4 | call | 25.07us | 25.07us | 1.001 | [0.997, 1.004] | ~ (noise) |
+| micro/interplin/dsg_vec/equi/b1/d2/L16/m4 | call | 15.47us | 15.56us | 0.986 | [0.972, 1.001] | ~ (noise) |
+| micro/gen/complete_mis_with_coeffs/d20/L6 | call | 45.11ms | 45.10ms | 0.998 | [0.992, 1.004] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d2/L12/m1 | call | 930.60us | 931.75us | 0.999 | [0.996, 1.001] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d2/L12/m1 | call | 1.03ms | 1.04ms | 0.983 | [0.957, 1.009] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d5/L6/m1 | call | 907.84us | 908.20us | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d5/L6/m1 | call | 962.64us | 962.81us | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cheb1/b0/d5/L4/m1 | call | 242.88us | 242.90us | 1.001 | [0.987, 1.015] | ~ (noise) |
+| micro/interp/global_tg_vec/cheb1/b0/d5/L4/m1 | call | 257.00us | 256.94us | 0.995 | [0.985, 1.006] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d10/L2/m1 | call | 41.05ms | 40.89ms | 1.003 | [0.999, 1.006] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d10/L2/m1 | call | 42.34ms | 42.36ms | 0.998 | [0.989, 1.008] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d2/L16/m1 | call | 204.2ns | 204.0ns | 0.998 | [0.985, 1.011] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d2/L16/m1 | call | 233.7ns | 233.9ns | 0.997 | [0.990, 1.004] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d8/L5/m1 | call | 36.37us | 36.38us | 0.999 | [0.995, 1.003] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d8/L5/m1 | call | 37.28us | 37.28us | 1.003 | [0.995, 1.012] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d10/L5/m1 | call | 181.18us | 180.82us | 1.003 | [0.996, 1.010] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d10/L5/m1 | call | 185.55us | 185.52us | 0.995 | [0.979, 1.011] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d2/L12/m2 | call | 1.86ms | 1.86ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d2/L12/m2 | call | 2.07ms | 2.07ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d5/L6/m2 | call | 1.82ms | 1.82ms | 0.997 | [0.990, 1.003] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d5/L6/m2 | call | 1.92ms | 1.92ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cheb1/b0/d5/L4/m2 | call | 485.87us | 485.51us | 1.002 | [0.999, 1.005] | ~ (noise) |
+| micro/interp/global_tg_vec/cheb1/b0/d5/L4/m2 | call | 501.36us | 501.68us | 1.000 | [0.997, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d10/L2/m2 | call | 81.68ms | 81.66ms | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d10/L2/m2 | call | 81.42ms | 81.35ms | 1.000 | [0.996, 1.005] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d2/L16/m2 | call | 409.7ns | 409.6ns | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d2/L16/m2 | call | 359.5ns | 359.9ns | 0.999 | [0.996, 1.001] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d8/L5/m2 | call | 72.83us | 72.76us | 1.002 | [1.000, 1.004] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d8/L5/m2 | call | 72.43us | 72.41us | 1.000 | [0.998, 1.003] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d10/L5/m2 | call | 361.97us | 361.86us | 0.998 | [0.994, 1.002] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d10/L5/m2 | call | 389.29us | 389.08us | 1.001 | [0.999, 1.004] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d2/L12/m4 | call | 3.73ms | 3.72ms | 1.032 | [0.963, 1.105] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d2/L12/m4 | call | 3.64ms | 3.64ms | 1.001 | [0.998, 1.004] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d5/L6/m4 | call | 3.63ms | 3.63ms | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d5/L6/m4 | call | 3.64ms | 3.63ms | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cheb1/b0/d5/L4/m4 | call | 972.14us | 971.55us | 1.000 | [0.997, 1.002] | ~ (noise) |
+| micro/interp/global_tg_vec/cheb1/b0/d5/L4/m4 | call | 940.50us | 941.37us | 0.990 | [0.977, 1.004] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d10/L2/m4 | call | 162.96ms | 162.75ms | 0.995 | [0.985, 1.005] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d10/L2/m4 | call | 145.54ms | 145.71ms | 0.992 | [0.982, 1.003] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d2/L16/m4 | call | 839.1ns | 838.4ns | 1.001 | [0.997, 1.004] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d2/L16/m4 | call | 651.6ns | 651.8ns | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d8/L5/m4 | call | 145.54us | 145.54us | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d8/L5/m4 | call | 144.80us | 144.73us | 1.001 | [0.998, 1.003] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d10/L5/m4 | call | 725.66us | 724.06us | 1.002 | [0.999, 1.006] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d10/L5/m4 | call | 777.71us | 777.98us | 1.000 | [0.998, 1.003] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d2/L12/m8 | call | 7.46ms | 7.46ms | 1.003 | [0.996, 1.010] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d2/L12/m8 | call | 6.79ms | 6.80ms | 1.001 | [0.997, 1.004] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d5/L6/m8 | call | 7.28ms | 7.29ms | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d5/L6/m8 | call | 7.12ms | 7.13ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cheb1/b0/d5/L4/m8 | call | 1.95ms | 1.95ms | 1.001 | [0.998, 1.003] | ~ (noise) |
+| micro/interp/global_tg_vec/cheb1/b0/d5/L4/m8 | call | 1.83ms | 1.84ms | 0.999 | [0.996, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d10/L2/m8 | call | 322.35ms | 322.00ms | 1.002 | [0.999, 1.004] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d10/L2/m8 | call | 279.14ms | 279.30ms | 0.998 | [0.992, 1.004] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d2/L16/m8 | call | 1.68us | 1.68us | 1.004 | [0.993, 1.014] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d2/L16/m8 | call | 1.19us | 1.19us | 1.001 | [0.999, 1.003] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d8/L5/m8 | call | 293.07us | 292.49us | 1.003 | [0.996, 1.010] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d8/L5/m8 | call | 286.33us | 286.38us | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d10/L5/m8 | call | 1.52ms | 1.52ms | 0.998 | [0.996, 1.001] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d10/L5/m8 | call | 1.56ms | 1.56ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d2/L12/m32 | call | 29.98ms | 29.98ms | 0.998 | [0.991, 1.004] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d2/L12/m32 | call | 26.30ms | 26.28ms | 1.005 | [0.996, 1.013] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d5/L6/m32 | call | 29.43ms | 29.43ms | 0.999 | [0.997, 1.001] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d5/L6/m32 | call | 28.26ms | 28.21ms | 1.004 | [0.996, 1.012] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cheb1/b0/d5/L4/m32 | call | 7.86ms | 7.87ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interp/global_tg_vec/cheb1/b0/d5/L4/m32 | call | 7.24ms | 7.26ms | 0.993 | [0.986, 1.001] | ~ (noise) |
+| micro/interp/global_tg_scalar_x_m/cc/b0/d10/L2/m32 | call | 1.308s | 1.308s | 1.000 | [0.998, 1.003] | ~ (noise) |
+| micro/interp/global_tg_vec/cc/b0/d10/L2/m32 | call | 1.036s | 1.036s | 1.001 | [0.998, 1.003] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d2/L16/m32 | call | 6.79us | 6.79us | 1.006 | [0.993, 1.019] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d2/L16/m32 | call | 4.50us | 4.50us | 1.002 | [0.989, 1.014] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d8/L5/m32 | call | 1.17ms | 1.17ms | 1.001 | [0.998, 1.005] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d8/L5/m32 | call | 1.14ms | 1.14ms | 1.000 | [0.998, 1.002] | ~ (noise) |
+| micro/interplin/tg_scalar_x_m/equi/b1/d10/L5/m32 | call | 6.23ms | 6.23ms | 1.000 | [0.996, 1.003] | ~ (noise) |
+| micro/interplin/tg_vec/equi/b1/d10/L5/m32 | call | 5.95ms | 5.95ms | 1.001 | [0.998, 1.003] | ~ (noise) |
+
+Sum of medians (call, common cases): A = 5.937s, B = 6.015s, saved = -78663624.6ns (0.987x)
+Foreign CPU load per round (other processes, share of all CPUs): 0.2%, 0.1%, 0.2%, 0.2%, 0.2%, 0.2%, 0.2%, 0.1%, 0.1%, 0.2%
+Round durations (s): 99, 99, 99, 99, 99, 99, 99, 99, 99, 99 (rounds getting slower = the laptop throttles under sustained load; A and B are affected alike)
+Duration: 989s. Environment: {"governor": "performance", "boost": "0", "ac_online": "1"}

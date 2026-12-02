@@ -39,6 +39,9 @@ make finding them part of a work package.
      measured) lets later sessions judge whether the reason still applies.
      Make sure the code was reverted (`git status --short` clean except summaries/results; the
      owner uses `perf.py reject --apply`). Remind the owner to commit the summary.
+     **Caution**: `perf.py reject --apply` restores every tracked file except `summaries/` and
+     `results/` to HEAD — including uncommitted changes to STATUS.md, PLAN.md, LESSONS.md and HISTORY.md (also staged ones).
+     If it already wiped them: the overwritten versions usually survive as unreachable blobs.
    - Every "Attempts not kept" entry of any summary also becomes a "Dropped earlier" line (LESSONS.md).
    - `BLOCKED`: add the decision to "Open decisions for the owner" with the options from the
      summary; status `blocked`.

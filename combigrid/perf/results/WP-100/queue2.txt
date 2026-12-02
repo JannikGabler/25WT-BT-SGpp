@@ -1,0 +1,12 @@
+v-one|worktree|-flto-partition=one|
+v-one-old|old|-flto-partition=one|
+v-1to1|worktree|-flto-partition=1to1|
+v-1to1-old|old|-flto-partition=1to1|
+v-bal8|worktree|--param=lto-partitions=8|
+v-bal8-old|old|--param=lto-partitions=8|
+v-al32|worktree|-falign-loops=32|
+v-al32-old|old|-falign-loops=32|
+v-cfnone|worktree|-fcf-protection=none|
+v-cfnone-old|old|-fcf-protection=none|
+v-p2align|worktree||p2align
+v-p2align-old|old||p2align

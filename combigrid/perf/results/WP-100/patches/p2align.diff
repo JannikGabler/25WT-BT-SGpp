@@ -1,0 +1,12 @@
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
+index 7566997a8..11e4b28ff 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
+@@ -185,6 +185,7 @@ template <typename Func>
+   while (true) {
+     compRowWeights(scratch, nGPPerRow);
+ 
++    asm volatile(".p2align 5");
+     for (GPCntType idx = 0; idx < nGPPerRow; idx++) {
+       gp[rowDim] = rowNodes[idx];
+       func(gpVec, rowWeights[idx]);

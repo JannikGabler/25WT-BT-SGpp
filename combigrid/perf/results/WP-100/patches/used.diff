@@ -1,0 +1,13 @@
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
+index 7566997a8..578d71f05 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp
+@@ -157,7 +157,7 @@ void compRowWeights(misc::DeltaWeightedSumScratch& scratch, GPCntType nGP0);
+  * Not inlined, since inlined into its caller, the loop loses the alignment.
+  */
+ template <typename Func>
+-[[gnu::noinline, gnu::aligned(64)]] void forEachGPWithGlobalWeight(
++[[gnu::noinline, gnu::aligned(64), gnu::used]] void forEachGPWithGlobalWeight(
+     const misc::GenericDSGOperatorContext& context, const TensorGridCTDataView& deltaTGData,
+     misc::DeltaWeightedSumScratch& scratch, Func&& func) {
+   if (deltaTGData.tensorGrid.nGP() == 0) {

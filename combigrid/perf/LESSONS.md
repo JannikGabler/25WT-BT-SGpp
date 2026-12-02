@@ -51,9 +51,15 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - **Bimodal row-loop micro** (WP-92): `micro/dsg/row_loop/equi/b0/d10/L7/s256` switches within a process
   between ≈ 124 and ≈ 200 ms per sample (IPC 3.3 vs. 1.8, op-cache misses 1–2 vs. ≈ 5 / kI; code placement);
   a build may land in the slow mode more often → judge it over many processes / rounds, not one run.
+  WP-100: the bimodality belongs to the offset-30 placement (with `endbr64`) → judge `micro/dsg/row_loop` b0 over
+  ≥ 10 processes, or by e2e.
 - **Integrand-specific placement** (WP-92): `quad/sg/cc-uq/b0/d2/L20` operator 0.933 with an unchanged
   operator path (same points, weights, order, integrand code), not reproducible with `exp` → investigated
-  in WP-96; until resolved, treat ±4 % on this case's operator as possibly layout-driven.
+  in WP-96 → WP-100: not the LTO mechanism (`sumOverRows` identical, same offset, not `.lto_priv`); at 1 t the
+  operator is identical (2720 ms), at 16 t the after build has −5 % cycles but more wall time → idle time / critical
+  path, not slower code; no generic fix (follow-up if wanted: per-thread TG timelines). Treat ±4 % on this case's
+  operator as layout / scheduling noise. WP-92's interplin/dsg b1 d2 +0.9 MiB = malloc arenas (`MALLOC_ARENA_MAX=1`
+  equal); HEAD is lower anyway (WP-99).
 - **LTO partition placement** (WP-99): `forEachGPWithGlobalWeight` in another LTO partition than its caller →
   `….lto_priv.0` + `endbr64` (4 B) → loop padding differs → hot loops 16 B away: all `quad/dsg/` 0.964–0.977
   with identical instructions (3.414e11), cycles +4 %, op-cache misses 99.6 → 167 M. Partitioning follows the
@@ -62,6 +68,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   WP-93: second instance — row-loop body byte-identical, moved +0x3c0 (both addresses 64 B aligned), op-cache
   misses +10–30 %, micro `dsg/row_loop` b0 0.85–0.96 while e2e `quad/dsg/` stayed 1.000–1.002 → function
   alignment alone does not pin the inner loop's placement; the micro reacts more strongly than e2e.
+  WP-100 (findings kept, no pin adopted): row loop byte-identical apart from the entry `endbr64`; with it the hot inner
+  loop sits at offset 30 mod 64 (+0x91e), without at 14 (+0x90e); `endbr64` iff LTO promotes the function (`.lto_priv`).
+  Offset 30 is 1.01–1.04x faster on all `quad/dsg/` (16 t) but makes the 1-t micro bimodal; offset 14 runs the micro
+  at ≈ 129 ms in every process → no placement is fast for both; e2e ranks. Flips are rarer than 4 KiB drifts (neutral
+  on e2e): three dead-code perturbations (0.4 / 3.4 / 9.8 KB) never flipped it, only the WP-99 commit pair did.
+  Check tool: `results/WP-100/placement.py` (also for a new hot `noinline` local function); variant builds of a
+  commit / patch / flag set: `results/WP-100/variant.py`. `sumOverRows` is exported → always `endbr64`, stable.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -214,3 +227,13 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-101 updating the WP-62 prototypes (`results/WP-62/proto/`, scratch copy): renames + `getQuadRule(n, boundary)`
   suffice to compile (not linked / run); not kept — the prompt kept the prototypes unchanged; re-running their timings
   would include later library changes.
+- WP-100 stable placement of the DSG row loop `forEachGPWithGlobalWeight` (LTO `.lto_priv` / `endbr64` flip, `quad/dsg/`
+  ±3 %; e2e cross-section + `^quad/dsg/` 5 rounds, `results/WP-100/`): source pin `[[gnu::used]]` (always `endbr64`,
+  offset 30) 1.012–1.037x on `quad/dsg/` (−447 ms), bitwise, robust vs. the WP-99 pair, micro row_loop b0 d10 0.729
+  (bimodal) — not adopted: owner 12-02 kept the code unchanged (findings only); revivable if placement noise hampers a
+  DSG WP. `[[gnu::nocf_check]]` (never `endbr64`) pins today's code, 1.000x — not adopted (same decision).
+- WP-100 alternatives (same context, vs. default): asm `.p2align 5` before the loop 1.024x (nops per row, asm in source,
+  micro 0.916); `-flto-partition=one` 0.992x, full build +70 %, incremental 15 → 40 s; `--param=lto-partitions=8` does
+  not pin (old commit still flips); `-flto-partition=1to1` 1.023x but 3 SG quad 0.981–0.986; `-falign-loops=32` 1.023x,
+  pins mod 32 only, pads every loop (GCC does not align this loop head); `-fcf-protection=none` 1.004x, drops CET;
+  `[[gnu::cf_check]]` has no effect on local functions. Flags = owner decision, none adopted.

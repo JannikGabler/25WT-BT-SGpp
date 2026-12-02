@@ -42,6 +42,7 @@ master's log. Maintained by the master session; current state: [STATUS.md](STATU
 | – | WP-102 | Dimension-adaptive refinement: decisions with the owner + consolidated plan (owner-placed; interactive): D1–D9, WP-101 sub-decisions, naming, scope, prerequisites, order | accepted (12-01, commit pending) | design: decision record `results/WP-102/decisions.md` + plan `results/WP-102/plan.md` (engine + indicator, no value store, start from any grid, `DimAdaptRef`); R0–R8 → WP-103 … 111; WP-84 / 85 prerequisites | [WP-102](summaries/WP-102-refinement-decisions.md) |
 | – | WP-64 … 68, 71 | Dimension-adaptive CT A2–A6 (core, quad driver, non-nested / vector, interp, Python) and C1 (operators on stored values) from WP-62's split | dropped (12-01, WP-102): A2–A6 superseded by WP-105 … 110; C1 obsolete (no value store); non-nested part of A4 obsolete. WP-69 / 70 / 72 (lazy, buffering, resume): future, unplanned (PLAN.md) | – | [WP-102](summaries/WP-102-refinement-decisions.md) |
 | – | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 + interplin/dsg b1 d2 +0.9 MiB | dropped (12-01): merged into WP-100 (owner; same placement mechanism likely) | – | – |
+| – | WP-100 | Stable code placement of hot loops under LTO (DSG row loop `endbr64` / 16 B; options: `[[gnu::used]]`, `nocf_check`, asm `.p2align`, `-flto-partition=one` / `1to1`, `lto-partitions=8`, `-falign-loops=32`, `-fcf-protection=none`) + merged WP-96 | rejected (12-02, owner: findings kept, code unchanged) | measured, not adopted: `[[gnu::used]]` pin `quad/dsg/` 1.012–1.037x (cross-section 1.013x, −447 ms), bitwise, robust vs. the WP-99 flip, micro `row_loop` b0 d10 0.729 (bimodal); memory geomean 1.006 (0 flags); WP-96: cc-uq d2 L20 = 16-t idle time, +0.9 MiB = malloc arenas | [WP-100](summaries/WP-100-lto-code-placement.md) |
 
 Re-profiling snapshots: `rp-1` f48d2bbc1, `rp-2` 5215417ea (1.604x), `rp-3` 0c6ecfc4b (1.818x),
 `rp-4` 6ac45a05d (1.933x), `rp-5` 3261399ec (1.973x; 38 cases 69.93 → 35.45 s; memory geomean 0.724;
@@ -51,6 +52,15 @@ RP-6 11-18.
 
 ## Log (older entries, newest first)
 
+- 2026-12-01 Owner: **all small optimization WPs on hold** (WP-74, 21, then 51, 57, 60, 44, 07, 31, 32, 86, 97: only if
+  simpler code or significant gain) → no interleaving with the refinement sequence. Remaining ranks renumbered: WP-09 1,
+  WP-33 2, WP-54 3, WP-55 4, … WP-78 11.
+- 2026-12-01 Owner: **WP-96 merged into WP-100** (WP-96 dropped; WP-100 entry + prompt to be rewritten).
+- 2026-12-01 WP-102 **accepted** (owner; commit pending; design: D1–D9 + sub-decisions decided, plan
+  `results/WP-102/plan.md`). R0–R8 → new WP-103 … 111 (PLAN.md); WP-64 … 68 superseded, WP-71 dropped, WP-69 / 70 / 72
+  future, WP-63 optional; WP-84 / 85 owner-placed before WP-103 (WP-85 leaves rank 10 → ranks 11–22 −1); WP-87 after
+  WP-106; WP-94 before WP-110; WP-95 after WP-108. No attempts dropped. RP counter stays 1. WP-101 committed (0470d14ce).
+  Owner: wait; next WP-100.
 - 2026-11-30 Owner: WP-100 delayed until after D1–D9; new **WP-102** (refinement decision session with the owner +
   updated implementation plan), owner-placed next; prompt issued.
 - 2026-11-30 WP-101 **accepted** (owner; committed 0470d14ce; plan +417 / −0 notes; no recommendation flips). Proposals →

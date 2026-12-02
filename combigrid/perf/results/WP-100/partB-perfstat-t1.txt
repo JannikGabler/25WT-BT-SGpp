@@ -1,0 +1,6 @@
+WP-92-before     run1  op=2721.2 cycles=22509147430 instructions=77103714537 op_cache_hit_miss.op_cache_miss=199891962 page-faults=136266 
+WP-92-before     run2  op=2719.3 cycles=22503022346 instructions=77171396910 op_cache_hit_miss.op_cache_miss=201346809 page-faults=136268 
+WP-92-before     run3  op=2720.9 cycles=22503523996 instructions=77112994571 op_cache_hit_miss.op_cache_miss=202963724 page-faults=136265 
+WP-92-after      run1  op=2721.2 cycles=22105711325 instructions=77088701730 op_cache_hit_miss.op_cache_miss=146440401 page-faults=95498 
+WP-92-after      run2  op=2721.3 cycles=22103687085 instructions=76964583137 op_cache_hit_miss.op_cache_miss=152386655 page-faults=95498 
+WP-92-after      run3  op=2718.6 cycles=22085500251 instructions=77107594865 op_cache_hit_miss.op_cache_miss=145337163 page-faults=95496 

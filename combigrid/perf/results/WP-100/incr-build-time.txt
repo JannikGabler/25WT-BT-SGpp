@@ -1,0 +1,6 @@
+flags='' incremental rebuild 1: 15 s
+flags='' incremental rebuild 2: 15 s
+flags='-flto-partition=one' incremental rebuild 1: 40 s
+flags='-flto-partition=one' incremental rebuild 2: 40 s
+flags='-flto-partition=1to1' incremental rebuild 1: 19 s
+flags='-flto-partition=1to1' incremental rebuild 2: 19 s
