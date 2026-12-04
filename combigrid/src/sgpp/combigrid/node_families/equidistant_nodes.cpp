@@ -50,7 +50,7 @@ void EquidistantNodes::genNodesWithoutBoundary(const GPCntType nNodes,
  * ones whose j is a multiple of r = (n + 1) / (m + 1), so the delta nodes form m + 1 blocks of
  * r - 1 consecutive indices. The outer loop runs over the position within a block, the inner one
  * over the blocks (no division per node; contiguous and vectorizable for r = 2, e.g. the doubling
- * growth: block-major order cost 15 % on the generation of a d = 3, level 16 deltas sparse grid).
+ * growth).
  * The nodes are computed exactly as in genNodesWithoutBoundary (bitwise the same values).
  */
 void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
@@ -58,8 +58,7 @@ void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
                                                     const std::span<double> out) const {
   if (nInnerNodesOfCoarserSet > nInnerNodes ||
       (nInnerNodes + 1) % (nInnerNodesOfCoarserSet + 1) != 0) {
-    throw std::invalid_argument(
-        "EquidistantNodes::genDeltaNodesWithoutBoundary: the node sets are not nested.");
+    throw std::invalid_argument("The node sets are not nested.");
   }
   assert(out.size() == nInnerNodes - nInnerNodesOfCoarserSet);
 
@@ -79,12 +78,11 @@ void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
 Getters
 ******/
 
-// TODO: includeBoundary is currently ignored
-QuadRule* EquidistantNodes::getQuadRule(const GPCntType nNodes, bool includeBoundary) const {
+QuadRule* EquidistantNodes::getQuadRule(const GPCntType nNodes, const bool includeBoundary) const {
   if (nNodes & 1) {  // nNodes is odd
-    return getSimpsonQuadRule();
+    return getSimpsonQuadRule(includeBoundary);
   } else {  // nNodes is even
-    return getTrapezoidalQuadRule();
+    return getTrapezoidalQuadRule(includeBoundary);
   }
 }
 
@@ -97,9 +95,8 @@ bool EquidistantNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {
     return false;
   } else if (lvl2GPCntFunc == doublingLvl2GPCntFunction) {
     return true;
-  } else [[unlikely]] {
-    throw base::not_implemented_exception(
-        "EquidistantNodes::isNested: Unknown Lvl2GPCntFunc function.");
+  } else {
+    throw base::not_implemented_exception("Unknown Lvl2GPCntFunc function.");
   }
 }
 
@@ -113,13 +110,11 @@ NodeIdxLvlMapFunc EquidistantNodes::getNodeIdxMapBetweenLvls(
     return mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
   } else {
     if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception(
-          "EquidistantNodes::getNodeIdxMapBetweenLvls: Unknown level-to-grid-point-count "
-          "function.");
+      throw base::not_implemented_exception("Unknown level-to-grid-point-count function.");
     } else {
       throw std::invalid_argument(
-          "EquidistantNodes::getNodeIdxMapBetweenLvls: Equidistant nodes are not nested "
-          "w.r.t. the provided level-to-grid-point-count function.");
+          "Equidistant nodes are not nested w.r.t. the provided level-to-grid-point-count "
+          "function.");
     }
   }
 }
@@ -130,13 +125,11 @@ NodeIdxLvlMapFunc EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl(
     return mapNodeIdxFromDeltaTGLvlToRegularLvlForDoublingLvl2GPCntFunction;
   } else {
     if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception(
-          "EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl: Unknown "
-          "level-to-grid-point-count function.");
+      throw base::not_implemented_exception("Unknown level-to-grid-point-count function.");
     } else {
       throw std::invalid_argument(
-          "EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl: Equidistant nodes are "
-          "not nested w.r.t. the provided level-to-grid-point-count function.");
+          "Equidistant nodes are not nested w.r.t. the provided level-to-grid-point-count "
+          "function.");
     }
   }
 }

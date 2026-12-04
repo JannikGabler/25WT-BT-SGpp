@@ -31,7 +31,11 @@ namespace node_families {
  *
  * The @f$n@f$ inner nodes are placed at @f$x_i = (i+1)/(n+1)@f$. The
  * default 1D quadrature rule is composite Simpson when @c nNodes is odd
- * (and @c >=3) and trapezoidal otherwise. The default 1D interpolation
+ * and composite trapezoidal otherwise, with and without the boundary nodes
+ * (@c quadrature_rules::SimpsonQuadRule, @c quadrature_rules::TrapezoidalQuadRule:
+ * the integral of the piecewise quadratic resp. linear interpolant; not of the
+ * global polynomial interpolant, whose open / closed Newton-Cotes rules are
+ * unstable for many nodes). The default 1D interpolation
  * method is the generic barycentric Lagrange formula.
  */
 class EquidistantNodes : public NodeFamily {

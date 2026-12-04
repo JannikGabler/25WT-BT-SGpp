@@ -44,6 +44,9 @@
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
+#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
@@ -551,6 +554,26 @@ void addCheb1Weights(Suite& suite, const GPCntType nNodes, const bool includeBou
       doNotOptimize(weights.data());
     });
   });
+}
+
+/// 1D weights of the levels below a boundary level offset (inner nodes only; WP-84) as the
+/// quadrature operators obtain them (NodeFamily::getQuadRule(n, false)), at the inner node counts
+/// 2^(l+1) - 1 of the doubling growth: Fejér's second rule for "cc", the composite Simpson rule
+/// without boundary nodes for "equi" (before WP-84: the rules of the nodes with boundary).
+void addInnerWeights(Suite& suite, const std::string& nodes, const GPCntType nNodes) {
+  suite.addMicro("micro/quadrule/inner_weights/" + nodes + "/n" + std::to_string(nNodes),
+                 [=](MicroRun& run) {
+                   const cg::NodeFamily* const family =
+                       (nodes == "cc") ? cg::getClenshawCurtisNodes() : cg::getEquidistantNodes();
+                   cg::QuadRule* const rule = family->getQuadRule(nNodes, false);
+                   std::vector<double> weights(nNodes);
+
+                   run.setItems(static_cast<double>(nNodes));
+                   run.measure([&]() {
+                     rule->genWeightsInplace(weights);
+                     doNotOptimize(weights.data());
+                   });
+                 });
 }
 
 /*******************************************************************************
@@ -1616,6 +1639,15 @@ int main(int argc, char** argv) {
     addCheb1Weights(suite, nNodes, false);
   }
   addCheb1Weights(suite, 131071, false);  // 2^17 - 1, prime (level 16 without boundary)
+  // WP-84: rules of the levels below a boundary level offset >= 2 (inner nodes only)
+  for (const GPCntType nNodes : {31u, 1023u, 32767u, 131071u, 1048575u}) {
+    addInnerWeights(suite, "cc", nNodes);
+  }
+  addInnerWeights(suite, "equi", 1023);
+  addInnerWeights(suite, "equi", 131071);
+  addQuadOperator(suite, "cc", 2, 2, 16);
+  addQuadOperator(suite, "cc", 3, 5, 6);
+  addQuadOperator(suite, "equi", 3, 5, 6);
   // WP-83: SG quadrature with first-kind Chebyshev nodes and the Clenshaw-Curtis counterparts
   addQuadOperator(suite, "cheb1", 0, 2, 16);
   addQuadOperator(suite, "cheb1", 0, 3, 8);

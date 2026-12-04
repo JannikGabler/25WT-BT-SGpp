@@ -23,12 +23,13 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/clenshaw_curtis_quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
@@ -39,6 +40,13 @@ static sgpp::base::RandomNumberGenerator& randGen =
 static QuadRule* clenshawCurtisQuadRule = getClenshawCurtisQuadRule();
 
 namespace {
+
+/// The weights of @p nNodes nodes by @p generate (a weight generator of tools::quadrature)
+DataVector weightsBy(void (*generate)(std::span<double>), const size_t nNodes) {
+  DataVector weights(nNodes);
+  generate(weights);
+  return weights;
+}
 
 /// Clenshaw-Curtis nodes on [0,1] in ascending order: x_i = (1 - cos(pi * i / (N-1))) / 2
 std::vector<double> ccNodes(const size_t nNodes) {
@@ -186,25 +194,24 @@ BOOST_AUTO_TEST_CASE(gen_weights_integrates_polynomials_exactly) {
 }
 
 BOOST_AUTO_TEST_CASE(naive_weights_integrate_polynomials_exactly) {
-  const quadrature_rules::ClenshawCurtisQuadRule rule;
   for (size_t nNodes = 2; nNodes <= 40; ++nNodes) {
-    checkWeightsExactForPolynomials(rule.genWeightsNaive(nNodes), nNodes);
+    checkWeightsExactForPolynomials(
+        weightsBy(tools::quadrature::genClenshawCurtisWeightsNaive, nNodes), nNodes);
   }
 }
 
 #ifdef SGPP_COMBIGRID_HAVE_FFT
 BOOST_AUTO_TEST_CASE(fft_weights_integrate_polynomials_exactly) {
-  const quadrature_rules::ClenshawCurtisQuadRule rule;
   for (size_t nNodes = 2; nNodes <= 40; ++nNodes) {
-    checkWeightsExactForPolynomials(rule.genWeightsFFT(nNodes), nNodes);
+    checkWeightsExactForPolynomials(
+        weightsBy(tools::quadrature::genClenshawCurtisWeightsFFT, nNodes), nNodes);
   }
 }
 
 BOOST_AUTO_TEST_CASE(fft_weights_match_naive_weights) {
-  const quadrature_rules::ClenshawCurtisQuadRule rule;
   for (size_t nNodes = 2; nNodes <= 300; ++nNodes) {
-    const DataVector naive = rule.genWeightsNaive(nNodes);
-    const DataVector fft = rule.genWeightsFFT(nNodes);
+    const DataVector naive = weightsBy(tools::quadrature::genClenshawCurtisWeightsNaive, nNodes);
+    const DataVector fft = weightsBy(tools::quadrature::genClenshawCurtisWeightsFFT, nNodes);
     BOOST_REQUIRE_EQUAL(fft.size(), nNodes);
     for (size_t i = 0; i < nNodes; ++i) {
       BOOST_CHECK_MESSAGE(
@@ -215,10 +222,9 @@ BOOST_AUTO_TEST_CASE(fft_weights_match_naive_weights) {
 }
 
 BOOST_AUTO_TEST_CASE(gen_weights_uses_fft) {
-  const quadrature_rules::ClenshawCurtisQuadRule rule;
   for (size_t nNodes : {2u, 3u, 16u, 17u}) {
-    const DataVector weights = rule.genWeights(nNodes);
-    const DataVector fft = rule.genWeightsFFT(nNodes);
+    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector fft = weightsBy(tools::quadrature::genClenshawCurtisWeightsFFT, nNodes);
     BOOST_REQUIRE_EQUAL(weights.size(), fft.size());
     for (size_t i = 0; i < nNodes; ++i) {
       BOOST_CHECK_EQUAL(weights[i], fft[i]);

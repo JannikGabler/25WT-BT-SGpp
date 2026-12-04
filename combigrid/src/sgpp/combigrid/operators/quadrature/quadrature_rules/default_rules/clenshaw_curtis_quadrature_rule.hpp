@@ -5,12 +5,11 @@
 
 /**
  * @file clenshaw_curtis_quadrature_rule.hpp
- * @brief 1D Clenshaw-Curtis quadrature rule on Chebyshev-Lobatto nodes.
+ * @brief 1D Clenshaw-Curtis quadrature rule on the Chebyshev nodes of the second kind with the
+ * boundary nodes.
  */
 #pragma once
 
-#include <cassert>
-#include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -25,55 +24,24 @@ namespace combigrid {
 namespace quadrature_rules {
 
 /**
- * @brief Clenshaw-Curtis quadrature on Chebyshev-Lobatto nodes.
+ * @brief Clenshaw-Curtis quadrature on the Chebyshev nodes of the second kind with the boundary
+ * nodes (@c SecondTypeChebyshevNodes, the Clenshaw-Curtis nodes), on @f$[0,1]@f$.
  *
- * Clenshaw-Curtis is the canonical quadrature for nested Chebyshev-type
- * node families and is the default quadrature rule used together with the
- * Clenshaw-Curtis node generator.
+ * The @f$n = m + 1@f$ nodes are @f$x_k = \tfrac12(1 - \cos(k\pi/m))@f$, @f$k = 0, \ldots, m@f$;
+ * the rule is the integral of the polynomial interpolant through them (consistent with the global
+ * interpolation of the family), with positive weights, exact for polynomials of degree
+ * @f$n - 1@f$ (@f$n@f$ for odd @f$n@f$). The weights come from Waldvogel's method
+ * (@c tools::quadrature::genClenshawCurtisWeights: by an FFT if Eigen or Armadillo is enabled),
+ * in the order of the nodes (increasing), symmetric bitwise. One node (the midpoint) has the
+ * weight 1. The rule of the inner nodes alone is @c FejerSecondQuadRule.
  */
 class ClenshawCurtisQuadRule : public QuadRule {
  public:
   /// @copydoc QuadRule::genWeights
-  base::DataVector genWeights(const GPCntType nNodes) const override;
+  base::DataVector genWeights(GPCntType nNodes) const override;
 
   /// @copydoc QuadRule::genWeightsInplace
   void genWeightsInplace(std::span<double> out) const override;
-
-  /**
-   * @brief Naive @f$O(n^2)@f$ weight computation.
-   *
-   * Used by @ref genWeights when neither Eigen nor Armadillo is enabled
-   * (SCons flags @c USE_EIGEN / @c USE_ARMADILLO). Public to allow cross-checking against
-   * @ref genWeightsFFT.
-   *
-   * @param nNodes Number of 1D nodes (@c >= 2).
-   * @return Newly allocated weight vector.
-   */
-  base::DataVector genWeightsNaive(const size_t nNodes) const;
-
-  /**
-   * @brief @ref genWeightsNaive "genWeightsNaive(out.size())" writing into @p out.
-   * @param out Output: the weights (at least 2).
-   */
-  void genWeightsNaiveInplace(const std::span<double> out) const;
-
-  /**
-   * @brief Waldvogel's FFT-based weight formula (requires Eigen or Armadillo).
-   *
-   * Faster (@f$O(n \log n)@f$) than @ref genWeightsNaive for large @p nNodes: one real FFT of
-   * length @p nNodes - 1.
-   * If both are set, Eigen's FFT is used (measured 1.2-3.7x faster than Armadillo's).
-   *
-   * @param nNodes Number of 1D nodes (@c >= 2).
-   * @return Newly allocated weight vector.
-   */
-  base::DataVector genWeightsFFT(const size_t nNodes) const;
-
-  /**
-   * @brief @ref genWeightsFFT "genWeightsFFT(out.size())" writing into @p out.
-   * @param out Output: the weights (at least 2).
-   */
-  void genWeightsFFTInplace(std::span<double> out) const;
 };
 
 }  // namespace quadrature_rules

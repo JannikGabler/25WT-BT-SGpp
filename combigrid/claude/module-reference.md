@@ -126,7 +126,8 @@ operators/
                          DeltasSparseGrid (deltas_sparse_grid_linear_interpolation.cpp)
   quadrature/            quadrature() for SparseGrid (quadrature.cpp) and DeltasSparseGrid
                          (deltas_sparse_grid_quadrature.cpp); quadrature_rules/ (Clenshaw-Curtis,
-                         Fejér's first rule (cheb1), Simpson, trapezoidal, getters)
+                         Fejér's second rule, Fejér's first rule (cheb1), Simpson, trapezoidal,
+                         getters; the last three with / without boundary nodes)
   textbook/              textbookQuadrature(), textbookInterpolate(), textbookInterpolateLinear()
                          for SparseGrid: naive per-tensor-grid reference implementations, one
                          .cpp per operator with all helpers in an anonymous namespace (WP-79)
@@ -145,7 +146,10 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          compSubTrie); ProjectedSubTrieBuilder), quadrature/ (quadrature_tools,
                          namespace tools::quadrature: 1D quadrature weights + SG kernel;
                          deltas_sparse_grid_quadrature_tools, namespace tools::dsg_quadrature:
-                         comp1DWeights, estimateDeltaTensorGrids), global_interpolation/
+                         comp1DWeights, estimateDeltaTensorGrids; quadrature_rules/
+                         clenshaw_curtis_weights: Waldvogel FFT / naive CC weights shared by the
+                         CC rule and Fejér's second rule; chebyshev_integrals: ∫T_k and
+                         1/(4j²−1) for the CC and Fejér-1 weights), global_interpolation/
                          (global_interpolation_tools, namespace tools::global_interpolation;
                          deltas_sparse_grid_global_interpolation_tools, namespace
                          tools::dsg_global_interpolation; interpolation_methods/: generic
@@ -155,6 +159,10 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          tools::dsg_lin_interpolation)
   downwards_closedness, paretoMaxima, multiindex_bounding_box_generation, multiindex_domination
   multiindex/, multiindex_view/, multiindex_vector/ (component-wise max)   MI helpers
+  fourier/ (namespace tools::fourier: the only user of the FFT backends (Eigen / Armadillo):
+  forwardRealDFT (CC weights), convolveCyclicallyConjugated (Bluestein of Fejér-1), exactly
+  reduced reducedAngle / unitRoot, requireFFTBackend (throws base::dependency_exception without
+  a backend; every transform calls it))
   math/ (binomial, pow, ceil), numerics/ (namespace tools::numerics: compensated summation,
   CompensatedSum + compensatedSum(s) / compensatedDotProduct(s)), comparison/ (nearly_equal), data_vector/ (normalization
   [0,1]^d ↔ domain; mapToDomain = std::fma, the one unit → domain mapping of all operators),
@@ -396,11 +404,11 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - `NodeFamily`
   ([node_families/node_family.hpp](../src/sgpp/combigrid/node_families/node_family.hpp)):
   abstract 1D node family; also returns the matching 1D `QuadRule*` and `InterpolationMethod*`.
-  `getQuadRule(n)` is the rule of the n nodes with the boundary nodes; the virtual overload
-  `getQuadRule(n, includeBoundary)` (WP-83; default: `getQuadRule(n)`) is what the operators call
-  (`lvl >= boundaryLevelOffset`). Only cheb1 overrides it; the equi / CC rules assume the boundary
-  nodes, so for levels below an offset ≥ 2 their weights are not the interpolatory weights of the
-  inner nodes (pre-existing; e.g. Simpson on {¼, ½, ¾}: x² off by 0.0625; convergence order kept).
+  The pure virtual `getQuadRule(n, includeBoundary)` (WP-83; the one-argument overload was removed
+  in WP-88) returns the rule of the n nodes with or without the boundary nodes; the operators call
+  it with `lvl >= boundaryLevelOffset`. All three families distinguish the two node sets (equi / CC
+  since WP-84; before, they applied their closed rules to inner-only nodes at levels below an
+  offset ≥ 2, e.g. Simpson on {¼, ½, ¾}: x² off by 0.0625), see "Quadrature rules".
   Getters (raw pointers to process-lifetime singletons — never delete or wrap):
   `getEquidistantNodes()` (Simpson / trapezoidal by parity),
   `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same singleton; CC
@@ -540,8 +548,22 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   combines the basis values across tensor grids (global weights, WP-45). Barycentric weights in log
   space; the generic formula (equidistant, Chebyshev 1st kind) recomputes them in O(n²) per
   `basisValues` / 1D call (not cached); Chebyshev 2nd kind uses closed-form weights.
-- **Quadrature rules** per dimension by node type and parity: equidistant odd → composite Simpson,
-  even → trapezoidal; Chebyshev 2nd kind → Clenshaw-Curtis (Waldvogel's method as one real FFT
+- **Quadrature rules** per dimension by node type and parity, each for the node set with and
+  without the boundary nodes (`getXxxQuadRule(includeBoundary)`, two singletons per rule; cheb2:
+  two rule classes, `getClenshawCurtisQuadRule()` / `getFejerSecondQuadRule()`):
+  equidistant odd → composite Simpson, even → trapezoidal. Without boundary nodes (levels below an
+  offset ≥ 2; WP-84, owner 2026-12-02: composite, i.e. ∫ of the piecewise interpolant like the
+  closed rules, not open Newton–Cotes, whose Σ|w| is 1.1e3 at n = 15 and 3e7 at n = 31) Simpson
+  keeps the panels [2ih, 2(i+1)h] and extends the quadratic through the 3 nearest nodes to the end
+  panels: h/3·(7, −1, 5, 2, 4, …, 5, −1, 7), exact for cubics, Σ|w| = 1 + 4h/3 (n = 3: Milne);
+  the panel boundaries nest across levels and across the offset, so the CT stays exact on the
+  rules' spaces. Trapezoidal without boundary: linear end extension, h·(2, ½, 1, …, 1, ½, 2).
+  Neither equi rule is ∫ of `interpolate` (global polynomial) for n ≥ 5, with or without boundary.
+  Chebyshev 2nd kind → `quadrature_rules::ClenshawCurtisQuadRule` with boundary nodes,
+  `quadrature_rules::FejerSecondQuadRule` without (interpolatory, positive; = the CC weights of
+  n + 2 nodes minus a closed-form alternating correction, WP-84). Both get the CC weights from
+  `tools::quadrature::genClenshawCurtisWeights` (`tools/operators/quadrature/quadrature_rules/`;
+  `…FFT` / `…Naive` for the tests). Clenshaw-Curtis: Waldvogel's method as one real FFT
   of length n − 1 with `USE_EIGEN` / `USE_ARMADILLO`, else O(n²) direct sums over a table of
   exactly reduced cosines, compensated, as accurate as the FFT (≤ 3 eps / m; the former Chebyshev
   cosine recurrence reached 1.4e4 eps / m at m = 2048); the tests check the weights against a

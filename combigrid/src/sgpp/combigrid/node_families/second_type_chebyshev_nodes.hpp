@@ -14,6 +14,7 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_second_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
@@ -26,7 +27,10 @@ namespace node_families {
  * @brief Chebyshev nodes of the second kind on @f$[0,1]@f$ (also known as
  * Chebyshev-Lobatto / extrema nodes).
  *
- * The matching 1D quadrature is Clenshaw-Curtis and the matching
+ * The matching 1D quadrature is Clenshaw-Curtis with the boundary nodes and
+ * Fejér's second rule without them (@c quadrature_rules::ClenshawCurtisQuadRule /
+ * @c quadrature_rules::FejerSecondQuadRule; both the integral of the polynomial
+ * interpolant), and the matching
  * interpolation method is the optimized barycentric Lagrange formula.
  */
 class SecondTypeChebyshevNodes : public NodeFamily {

@@ -224,7 +224,8 @@ lower ranks are low / unsized (see their entries).
 | – | WP-83 | SG quadrature with cheb1 nodes: `std::terminate` fix (1D rules validated / created before the OpenMP region) + new quadrature rule for cheb1 nodes (owner 2026-11-21; bug fix + feature) | accepted (2026-11-22; commit pending; incl. the owner's rework) | measured: judged 0.996x (noise), `expensive/` 0.999x, memory 1.003 (0 flags); existing results bitwise; cheb1 rule ≈ 4.8x CC at equal n |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point of a `SparseGrid` / `DeltasSparseGrid` (cache warm-up, testing; any source function; name, result form, dedup mechanism decided in-session; C++ + Python) (owner 2026-11-17; feature / API) | ready · unranked (owner places it) | none judged; warm-up avoids the SG operators' duplicate first-call evaluations |
 | – | WP-81 | Explanation / visualization foundations: exploration — information helpers, string representations (console / Jupyter), plots (TGs, SGs, TG tableaus with CT coefficients, source functions and operator results on TGs / SGs); requirements worked out with the owner in-session → plan + implementation WPs (owner 2026-11-17) | ready · unranked (owner places it) | none (exploration; no library change) |
-| – | WP-84 | Quadrature rules for grids without boundary nodes (levels below an offset ≥ 2): equi / CC override `getQuadRule(n, includeBoundary)` with rules consistent with ∫ of the interpolant on inner-only nodes (from WP-83; owner 2026-11-22; functional change agreed) | ready · **owner-placed** (WP-102: refinement prerequisite; after WP-100, before WP-85) | none (correctness at b ≥ 2; results at b ≥ 2 change) |
+| – | WP-84 | Quadrature rules for grids without boundary nodes (levels below an offset ≥ 2): equi / CC override `getQuadRule(n, includeBoundary)` with rules consistent with ∫ of the interpolant on inner-only nodes (from WP-83; owner 2026-11-22; functional change agreed) | accepted (2026-12-04; commit pending; functional) | measured: judged 1.000x, `expensive/` 1.000x, memory 1.000 (0 flags); b0 / b1 bitwise; cold CC inner rows 7–14x (O(p²) FFT lengths avoided); closed `cc_weights/n33` 0.978 (+20 ns, placement) |
+| – | WP-112 | FFT machinery: Bluestein for the closed CC rule at FFT lengths with a large prime factor + review of all FFT / Chebyshev-weight code for simplifications (from WP-84; owner 2026-12-04) | ready · unranked (owner places it) | none judged (doubling: n − 1 = 2^{ℓ+1}); linear growth / custom counts: O(p²) → O(m log m) (WP-84: inner CC n = 262143 150 s before Fejér-2) |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -473,6 +474,10 @@ hold** (depends on WP-32, on hold) → WP-54 3, WP-55 4, WP-37 5, WP-30 6, WP-34
 WP-100 prompt issued 2026-12-01.
 After WP-100 (rejected 2026-12-02 by the owner: findings kept, code unchanged; no rule-7 count): no pin / flag → `quad/dsg/`
 ±3 % shifts stay possible (check with `results/WP-100/placement.py`); WP-104 no longer depends on it. Next: WP-84.
+WP-100 committed a5c84aeb4 (2026-12-02); WP-84 prompt issued 2026-12-02.
+After WP-84 (accepted 2026-12-04; functional, judged 1.000x, no rule-7 count): owner → new **WP-112** (CC Bluestein + FFT
+simplification review; unranked, owner places it); WP-106 note (equi quadrature ≠ ∫ `interpolate`); hygiene P / E.
+Numbered ranks unchanged. Next: WP-85 (prompt on hold; owner 12-04: wait).
 
 ---
 
@@ -4115,7 +4120,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   boundary nodes) are applied to inner-only nodes (e.g. Simpson weights on {¼, ½, ¾}: x² off by
   0.0625). The convergence order is kept, but `quadrature` ≠ ∫ of the interpolant there (cheb1 does
   this correctly since WP-83 via `getQuadRule(n, includeBoundary)`).
-- **Change**: equi / CC override the additive virtual `NodeGenFunc::getQuadRule(n, includeBoundary)`
+- **Change**: equi / CC override the virtual `NodeFamily::getQuadRule(n, includeBoundary)` (renamed from `NodeGenFunc` in
+  WP-88; the two-argument overload is pure virtual since WP-88, equi / CC currently ignore `includeBoundary`)
   with rules for inner-only nodes consistent with the interpolant: CC inner nodes → Fejér's second
   rule (interpolatory, positive; FFT like the CC rule); equi inner nodes → the session determines what
   the closed equi rule is and proposes the inner-only counterpart (an interpolatory open Newton–Cotes
@@ -4129,7 +4135,13 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   has b ≥ 2 → report); rule stability at high n (equi).
 - **Functional change**: agreed (owner 2026-11-22): results at offsets ≥ 2 change. Changes at b0 / b1 →
   BLOCKED. Relevant for dimension-adaptive refinement with offsets (WP-63 … 72).
-- **Status**: ready · **owner-placed** (WP-102: refinement prerequisite — after WP-100, before WP-85 / WP-103).
+- **Status**: **accepted** (2026-12-04; commit pending) · owner-placed (WP-102: refinement prerequisite).
+- **Result** (summary `summaries/WP-84-inner-only-quad-rules.md`): owner 12-02 chose the composite counterpart for equi
+  (closed equi = composite Simpson / trapezoidal, not ∫ of `interpolate`; open Newton–Cotes Σ|w| 6e16 at n = 63): inner
+  Simpson h/3·(7, −1, 5, 2, 4, …), inner trapezoidal h·(2, ½, 1, …); CC → `FejerSecondQuadRule`. Owner review 12-04:
+  `ClenshawCurtisQuadRule` closed only, weights in `tools::quadrature::genClenshawCurtisWeights{,FFT,Naive}`, FFT in
+  `tools::fourier` (`forwardRealDFT`, `convolveCyclicallyConjugated`, `requireFFTBackend`), `chebyshev_integrals`.
+  Judged 1.000x, memory 1.000; b0 / b1 bitwise; cold CC inner rows 7–14x. Follow-ups → WP-112, WP-106 note, hygiene P / E.
 
 ## WP-85 — Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow (from WP-83; owner 2026-11-22)
 - **Source**: WP-83 summary, follow-up 3 (audit); owner 2026-11-22: plan as a new WP.
@@ -4831,6 +4843,10 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Expected** (WP-62 prototype): `ggp` 8.5–42x fewer evaluations than the complete CT at d = 10; without a cache 2.0–2.8x
   the evaluations of value reuse (docs recommend `CachedSourceFunc`). **Dependencies**: WP-105. **Decisions**: D2, D3,
   D8. **Risk**: medium. **Status**: planned · owner-placed.
+- **From WP-84**: `QuadratureGain` can use `getQuadRule(n, includeBoundary)` at every offset (inner-only rules are
+  stateless singletons like the others). Equi quadrature (all offsets) is ∫ of the piecewise-quadratic / -linear
+  interpolant, **not** of `interpolate`'s global polynomial → docs; an indicator comparing quadrature with
+  interpolation-based surpluses must not assume they agree for equi.
 
 ### WP-107 — R4: Python + docs (old WP-68) → first usable release
 - **Scope**: bindings for the built-in indicators, criteria, statistics, `refine`; Python keeps f / indicators alive;
@@ -4862,6 +4878,35 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   16 / 256 t.
 - **Dependencies**: WP-106 (+ WP-108, WP-110 as available). **Decisions**: D5, load balance. **Risk**: low–medium.
   **Status**: planned · owner-placed (last of the refinement).
+
+## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
+- **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
+  simplifications. **Placement**: unranked (owner places it).
+- **Problem**: the closed CC rule of n nodes needs a real DFT of length m = n − 1; kissfft runs an O(p²) DFT for a large
+  prime factor p (WP-84: inner CC rows of length 2(2^ℓ − 1) with Mersenne primes 8191 / 131071 / 524287: n = 16383
+  433 ms, n = 262143 150.6 s, n = 1048575 > 59 min — fixed there by Fejér-2, whose FFT length is a power of two).
+  Doubling growth is safe (m = 2^{ℓ+1}); **linear growth** and custom count functions are not. Fejér-1 (cheb1) already
+  uses Bluestein (`tools::fourier::convolveCyclicallyConjugated`, one plan for its 3 forward transforms).
+- **Change**: (1) bound the closed CC cost for any m (e.g. Bluestein / chirp-z through the existing convolution helper
+  when m has a large prime factor, or always if not slower on powers of two — measure); (2) review all FFT / Chebyshev-
+  weight code for simplifications: `tools/fourier/discrete_fourier_transform.{hpp,cpp}` (only TU with backend code:
+  `forwardRealDFT`, `convolveCyclicallyConjugated`, `reducedAngle` / `unitRoot`, `requireFFTBackend`),
+  `tools/operators/quadrature/quadrature_rules/{clenshaw_curtis_weights,chebyshev_integrals}.{hpp,cpp}`, the CC /
+  Fejér-1 / Fejér-2 rules (FFT-vs-naive dispatch, temporaries, in-place variants), backend selection (Eigen /
+  Armadillo / none; build-and-ci.md "FFT backend"); propose / apply simplifications that keep the code generic.
+- **Constraints**: weights at doubling sizes (n = 2^k ± 1) and the closed CC / cheb1 rules for n ≤ 300 should stay
+  bitwise (`perf_reference` diff, weight dumps as in WP-84); changes elsewhere within round-off (functional change
+  only if results move beyond a refcheck WARN → BLOCKED). Mind FMA contraction across TUs (LESSONS, WP-84).
+- **Tests**: existing `clenshaw_curtis_quadrature_rule`, `fejer_first_quadrature_rule`, `inner_node_quadrature_rules`,
+  `tools_fourier_discrete_fourier_transform`, `tools_quadrature_chebyshev_integrals`; new: closed CC at m with a large
+  prime factor (e.g. n = 8192, 131072) vs. the naive / long-double reference; all fallback builds (no backend,
+  Armadillo only, Eigen).
+- **Benchmarks**: micro `quadrule/` (`cc_weights/n33 · n1025 · n1048577`, `inner_weights/cc/*`, cheb1 rows), new
+  closed-CC case at a prime-heavy m (e.g. linear growth); e2e `^(expensive/)?(quad|mivec)/` (judged cases use doubling
+  → expected neutral).
+- **Expected gain**: none judged; O(p²) → O(m log m) for linear growth / custom counts (minutes → ms at m ≈ 10⁵);
+  lasting complexity should drop (simplification review). **Risk**: low–medium (bitwise weights, backend branches).
+- **Dependencies**: WP-84 accepted. **Status**: ready · unranked (owner places it).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -4952,7 +4997,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   headers lack the banner, use `#ifndef` guards and keep `TODO: Document` on the `gen*` methods (= A1 / G);
   commented-out `fast_quadrature.cpp` has no trailing newline (→ D2).
 - **P. From WP-91**: Python check scripts `results/WP-50`, `WP-79`, `WP-82`, `WP-83` `/python_checks.py` use
-  pre-WP-88 names (stale, results only; WP-88 / 89 / 91 scripts pass); pre-existing cpplint warnings in
+  pre-WP-88 names (stale, results only; WP-88 / 89 / 91 scripts pass; WP-84 confirmed WP-83's passes after renaming); pre-existing cpplint warnings in
   `node_families/equidistant_nodes.cpp` (`TODO`, `else [[unlikely]]`) reappear whenever the file is re-linted.
   The `node_families/` + `getter/` banners of N were added by WP-91.
 - **Q. From WP-93**: `miscellaneous/iterators/tensor_grid_iterator.hpp` file comment still names a
@@ -4968,7 +5013,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
   `liblmdb-dev`); CLAUDE.md §6 "default of `getQuadRule(n, includeBoundary)` returns `getQuadRule(n)`" is stale since
-  WP-88 (two-argument overload pure virtual; equi / CC ignore `includeBoundary` = WP-84) [WP-101].
+  WP-88 (two-argument overload pure virtual; equi / CC ignore `includeBoundary` = WP-84) [WP-101]; since WP-84 every
+  built-in family has both rules — proposed wording in the WP-84 summary ("Profile shift / follow-ups").
 - **F. Overlap with WP-43** (stays last): phase references in code docs; its "phase leftovers"
   (commented-out code, stale TODOs, dead prototype code) may move into the clean-up WPs (WP-55
   proposes).

@@ -1,15 +1,19 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file simpson_quadrature_rule.hpp
- * @brief 1D composite Simpson quadrature on @f$[0,1]@f$.
+ * @brief 1D composite Simpson quadrature on equidistant nodes in @f$[0,1]@f$, with or without the
+ * boundary nodes 0 and 1.
  */
 #pragma once
 
-#include <cassert>
-#include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <stdexcept>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
@@ -17,50 +21,58 @@ namespace combigrid {
 namespace quadrature_rules {
 
 /**
- * @brief Composite Simpson quadrature on equidistant nodes in @f$[0,1]@f$.
+ * @brief Composite Simpson quadrature on an odd number @f$n@f$ of equidistant nodes in
+ * @f$[0,1]@f$ (@c EquidistantNodes): the integral of the piecewise quadratic interpolant on the
+ * panels @f$[2ih, 2(i+1)h]@f$.
  *
- * Requires an odd number of nodes (at least 3). The weight pattern is
- * @f$h/3, 4h/3, 2h/3, 4h/3, \ldots, 2h/3, 4h/3, h/3@f$ with
- * @f$h = 1/(\mathrm{nNodes}-1)@f$.
+ * With boundary nodes (@f$x_j = jh@f$, @f$j = 0, \ldots, n - 1@f$, @f$h = 1/(n-1)@f$) this is the
+ * closed composite Simpson rule, weights @f$h/3 \cdot (1, 4, 2, 4, \ldots, 2, 4, 1)@f$.
+ *
+ * Without boundary nodes (@f$x_j = jh@f$, @f$j = 1, \ldots, n@f$, @f$h = 1/(n+1)@f$) the panels
+ * are the same; the nodes 0 and 1 are missing, so the two end panels @f$[0, 2h]@f$ and
+ * @f$[1 - 2h, 1]@f$ take the quadratic through their three nearest nodes (@f$h, 2h, 3h@f$ and
+ * mirrored), extended to the boundary. The weights are
+ * @f$h/3 \cdot (7, -1, 5, 2, 4, 2, \ldots, 4, 2, 5, -1, 7)@f$ for @f$n \ge 7@f$ (@f$n = 5@f$:
+ * @f$(7, -1, 6, -1, 7)@f$, @f$n = 3@f$: Milne's rule @f$(8, -4, 8)@f$), exact for cubic
+ * polynomials, with @f$\sum |w_j| = 1 + 4h/3 \le 5/3@f$. The panel boundaries (multiples of
+ * @f$2h@f$) of a level are panel boundaries of every finer level, with and without boundary nodes,
+ * so the interpolation spaces of the doubling growth are nested, as required for the exactness
+ * of the combination technique on them. (The interpolatory rule on the inner nodes, open
+ * Newton-Cotes, is not used: its weights grow exponentially, e.g. @f$\sum |w_j| \approx 10^3@f$
+ * for 15 nodes.)
+ *
+ * One node (with or without boundary: the midpoint) has the weight 1. The weights are symmetric
+ * bitwise.
  */
 class SimpsonQuadRule : public QuadRule {
  public:
+  /**
+   * @brief Constructs the rule for the node set with or without the boundary nodes 0 and 1.
+   * @param includeBoundary Whether the nodes include 0 and 1 (as
+   * @c NodeFamily::genNodesWithBoundary).
+   */
+  explicit SimpsonQuadRule(bool includeBoundary);
+
   /// @copydoc QuadRule::genWeights
-  base::DataVector genWeights(const GPCntType nNodes) const override {
-    base::DataVector weights(nNodes);
-
-    genWeightsInplace(weights);
-
-    return weights;
-  }
+  base::DataVector genWeights(GPCntType nNodes) const override;
 
   /**
    * @copydoc QuadRule::genWeightsInplace
-   * @throws std::invalid_argument if @p nNodes is even.
+   * @throws std::invalid_argument if @c out.size() is even.
    */
-  void genWeightsInplace(const std::span<double> out) const override {
-    const size_t nNodes = out.size();
+  void genWeightsInplace(std::span<double> out) const override;
 
-    if ((nNodes & 1) == 0) {  // Is nNodes even?
-      throw std::invalid_argument("The argument 'nNodes' has to be odd.");
-    } else if (nNodes == 1) {
-      out[0] = 1.0;
-      return;
-    }
+  /// @brief Returns whether the rule is the one for the node set with the boundary nodes.
+  bool includesBoundary() const noexcept { return includeBoundary_; }
 
-    const double w1 = 1 / (3 * static_cast<double>(nNodes - 1));
-    const double w2 = 4 * w1;
-    const double w3 = 2 * w1;
+ private:
+  /// @brief Weights with the boundary nodes (odd count >= 3).
+  static void genClosedWeightsInplace(std::span<double> out);
 
-    size_t i = 0;
-    out[i++] = w1;
-    for (size_t k = 0; k < (nNodes - 3) / 2; k++) {
-      out[i++] = w2;
-      out[i++] = w3;
-    }
-    out[i++] = w2;
-    out[i] = w1;
-  }
+  /// @brief Weights without the boundary nodes (odd count >= 3).
+  static void genInnerWeightsInplace(std::span<double> out);
+
+  const bool includeBoundary_;  ///< Whether the node set includes 0 and 1.
 };
 
 }  // namespace quadrature_rules

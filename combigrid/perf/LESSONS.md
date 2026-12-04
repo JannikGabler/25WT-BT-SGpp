@@ -75,6 +75,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   on e2e): three dead-code perturbations (0.4 / 3.4 / 9.8 KB) never flipped it, only the WP-99 commit pair did.
   Check tool: `results/WP-100/placement.py` (also for a new hot `noinline` local function); variant builds of a
   commit / patch / flag set: `results/WP-100/variant.py`. `sumOverRows` is exported → always `endbr64`, stable.
+- **CC weights and TU moves** (WP-84): moving the FFT call into another TU changed GCC's FMA contraction
+  (`-ffp-contract=fast`) → CC / Fejér-2 weights 1 ulp apart at 18 of n ≤ 300 (n − 1 with factors 3 / 5, radix-3 / 5
+  butterflies; doubling sizes unaffected); the final `tools::fourier` split restored the bits. Check weights bitwise
+  over n ≤ 300 + 2^k ± 1 after moving FFT / weight code. Small closed-CC micro cases (`cc_weights/n33`,
+  `inner_weights/cc/n31`) shift ±2–6 % (20–60 ns) with such moves (one non-inlined call, placement).
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -237,3 +242,6 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   not pin (old commit still flips); `-flto-partition=1to1` 1.023x but 3 SG quad 0.981–0.986; `-falign-loops=32` 1.023x,
   pins mod 32 only, pads every loop (GCC does not align this loop head); `-fcf-protection=none` 1.004x, drops CET;
   `[[gnu::cf_check]]` has no effect on local functions. Flags = owner decision, none adopted.
+- WP-84 equi inner-only weights as fill + per-panel `+=` accumulation + scaling pass (3 passes; micro
+  `quadrule/inner_weights/equi`, 1 t): n1023 158 → 617 ns, n131071 30.9 → 100.6 µs (0.26x / 0.31x vs. the old one-pass
+  rule) — replaced by one vectorizable pass of the composite integer pattern + ≤ 6 integer fix-ups (1.10x / 1.25x, same bits).

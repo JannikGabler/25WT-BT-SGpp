@@ -12,19 +12,13 @@
 #include <cstdint>
 #include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/base/exception/dependency_exception.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/fejer_first_quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
+#include <sgpp/combigrid/tools/fourier/discrete_fourier_transform.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/chebyshev_integrals.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
-
-// The FFT backend as in the Clenshaw-Curtis rule: Eigen if enabled, else Armadillo
-#if defined(USE_EIGEN)
-#include <eigen3/unsupported/Eigen/FFT>
-#elif defined(USE_ARMADILLO)
-#include <armadillo>
-#endif
 
 namespace sgpp {
 namespace combigrid {
@@ -33,25 +27,10 @@ namespace quadrature_rules {
 
 namespace {
 
-/// Returns @f$\pi p / n@f$ for @p p reduced modulo @f$2n@f$ into @f$(-n, n]@f$ in integer
-/// arithmetic: the angle of @f$e^{i \pi p / n}@f$, accurate also for large @p p.
-double reducedAngle(const uint64_t p, const uint64_t n) {
-  const uint64_t r = p % (2 * n);
-  const double signedR = (r > n) ? -static_cast<double>(2 * n - r) : static_cast<double>(r);
-  return std::numbers::pi * signedR / static_cast<double>(n);
-}
-
-/// Returns @f$e^{i \pi p / n}@f$ (see @ref reducedAngle).
-std::complex<double> unitRoot(const uint64_t p, const uint64_t n) {
-  const double angle = reducedAngle(p, n);
-  return {std::cos(angle), std::sin(angle)};
-}
-
-/// The coefficient @f$1 / (4j^2 - 1)@f$ of the cosine sums of Fejér's first rule.
-double fejerCoefficient(const uint64_t j) {
-  const double jDouble = static_cast<double>(j);
-  return 1.0 / (4.0 * jDouble * jDouble - 1.0);
-}
+using tools::fourier::reducedAngle;
+using tools::fourier::unitRoot;
+using tools::quadrature::chebyshevIntegral;
+using tools::quadrature::cosineSumCoefficient;
 
 /// Writes the weights @f$(1 - 2 s_k) / n@f$ of Fejér's first rule from the cosine sums
 /// @f$s_k@f$, @f$k \le (n - 1) / 2@f$, to @p out and their mirror images (symmetric bitwise).
@@ -66,13 +45,6 @@ void writeSymmetricWeights(const std::span<const double> sums, const std::span<d
   }
 }
 
-/// The integral of the Chebyshev polynomial @f$T_k@f$ over @f$[-1, 1]@f$.
-double chebyshevIntegral(const uint64_t k) {
-  if (k % 2 == 1) return 0.0;
-  const double kDouble = static_cast<double>(k);
-  return 2.0 / (1.0 - kDouble * kDouble);
-}
-
 /// The weight of both boundary nodes on [0, 1] for @p m inner nodes:
 /// @f$\tfrac14 \int_{-1}^1 (1 + t) T_m(t)\,dt@f$, with @f$t T_m = (T_{m+1} + T_{m-1}) / 2@f$.
 double boundaryWeight(const uint64_t m) {
@@ -80,36 +52,6 @@ double boundaryWeight(const uint64_t m) {
   const double integralOfTTimesT = 0.5 * (chebyshevIntegral(m + 1) + chebyshevIntegral(m - 1));
   return 0.25 * (integralOfT + integralOfTTimesT);
 }
-
-#ifdef SGPP_COMBIGRID_HAVE_FFT
-
-/**
- * Unnormalized forward discrete Fourier transforms of power-of-two length @p M. One object serves
- * all transforms of a weight computation: Eigen computes the twiddle factors of a length (one
- * sincos per entry) once per object, and only forward transforms are used (the inverse is formed
- * by conjugation), so the plan is built once instead of three times.
- */
-class ForwardDFT {
- public:
-  /// @brief Writes the transform of @p in to @p out (both of the same power-of-two length).
-  void operator()(const std::vector<std::complex<double>>& in,
-                  std::vector<std::complex<double>>& out) {
-    assert(in.size() == out.size() && std::has_single_bit(in.size()));
-#if defined(USE_EIGEN)
-    fft_.fwd(out.data(), in.data(), static_cast<Eigen::Index>(in.size()));
-#elif defined(USE_ARMADILLO)
-    arma::cx_vec input(in.size());
-    std::ranges::copy(in, input.begin());
-    const arma::cx_vec result = arma::fft(input);
-    std::ranges::copy(result, out.begin());
-#endif
-  }
-
- private:
-#if defined(USE_EIGEN)
-  Eigen::FFT<double> fft_;
-#endif
-};
 
 /**
  * Fills the inputs of Bluestein's convolution for Fejér's sums of length @p n (see
@@ -132,27 +74,9 @@ void fillBluesteinInputs(const uint64_t n, std::vector<std::complex<double>>& ch
     if (d >= 1) chirp[M - d] = value;
   }
   for (uint64_t j = 1; j <= J; j++) {
-    input[j] = fejerCoefficient(j) * unitRoot(j * (j + 1), n);
+    input[j] = cosineSumCoefficient(j) * unitRoot(j * (j + 1), n);
   }
 }
-
-/**
- * Overwrites @p input with the complex conjugate of its cyclic convolution with @p chirp, times
- * the length @f$M@f$: @f$\mathrm{conj}(F(\mathrm{conj}(F b \cdot F h)))@f$ is @f$M@f$ times the
- * inverse transform of @f$F b \cdot F h@f$, so all three transforms are forward ones (one plan).
- * @p chirp is used as scratch.
- */
-void convolveCyclicallyConjugated(std::vector<std::complex<double>>& input,
-                                  std::vector<std::complex<double>>& chirp) {
-  ForwardDFT forward;
-  std::vector<std::complex<double>> chirpSpectrum(chirp.size());
-  forward(chirp, chirpSpectrum);
-  forward(input, chirp);  // chirp: the spectrum of the input
-  for (size_t i = 0; i < chirp.size(); i++) chirp[i] = std::conj(chirp[i] * chirpSpectrum[i]);
-  forward(chirp, input);
-}
-
-#endif  // SGPP_COMBIGRID_HAVE_FFT
 
 }  // namespace
 
@@ -227,14 +151,12 @@ void FejerFirstQuadRule::genFejerWeightsNaiveInplace(const std::span<double> out
   std::vector<double> sums((n - 1) / 2 + 1, 0.0);
   for (uint64_t k = 0; k < sums.size(); k++) {
     for (uint64_t j = 1; j <= n / 2; j++) {
-      sums[k] += fejerCoefficient(j) * std::cos(reducedAngle(j * (2 * k + 1), n));
+      sums[k] += cosineSumCoefficient(j) * std::cos(reducedAngle(j * (2 * k + 1), n));
     }
   }
 
   writeSymmetricWeights(sums, out);
 }
-
-#ifdef SGPP_COMBIGRID_HAVE_FFT
 
 /**
  * With @f$\omega = e^{i\pi/n}@f$, @f$s_k = \mathrm{Re}\, S_k@f$ for
@@ -248,6 +170,7 @@ void FejerFirstQuadRule::genFejerWeightsNaiveInplace(const std::span<double> out
  * two. All powers of @f$\omega@f$ are formed from exponents reduced exactly modulo @f$2n@f$.
  */
 void FejerFirstQuadRule::genFejerWeightsFFTInplace(const std::span<double> out) {
+  tools::fourier::requireFFTBackend();
   const uint64_t n = out.size();
   if (n <= 2) {  // Weights 1 and {1/2, 1/2}; avoids transforms of length 1
     std::ranges::fill(out, 1.0 / static_cast<double>(std::max<uint64_t>(n, 1)));
@@ -257,7 +180,7 @@ void FejerFirstQuadRule::genFejerWeightsFFTInplace(const std::span<double> out) 
   const size_t M = std::bit_ceil(static_cast<size_t>(n));
   std::vector<std::complex<double>> chirp(M), input(M);
   fillBluesteinInputs(n, chirp, input);
-  convolveCyclicallyConjugated(input, chirp);
+  tools::fourier::convolveCyclicallyConjugated(input, chirp);
 
   const double scale = 1.0 / static_cast<double>(M);
   std::vector<double> sums((n - 1) / 2 + 1);
@@ -267,16 +190,6 @@ void FejerFirstQuadRule::genFejerWeightsFFTInplace(const std::span<double> out) 
 
   writeSymmetricWeights(sums, out);
 }
-
-#else
-
-void FejerFirstQuadRule::genFejerWeightsFFTInplace(const std::span<double> out) {
-  throw base::dependency_exception(
-      "FFT backend (EIGEN or ARMADILLO) is required but not available. Please make sure SG++ is "
-      "built including EIGEN or ARMADILLO.");
-}
-
-#endif  // SGPP_COMBIGRID_HAVE_FFT
 
 }  // namespace quadrature_rules
 

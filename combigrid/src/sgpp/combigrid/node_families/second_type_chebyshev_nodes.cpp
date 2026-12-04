@@ -77,10 +77,9 @@ void SecondTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInn
 Getters
 ******/
 
-// TODO: includeBoundary is ignored
 QuadRule* SecondTypeChebyshevNodes::getQuadRule(const GPCntType nNodes,
-                                                bool includeBoundary) const {
-  return getClenshawCurtisQuadRule();
+                                                const bool includeBoundary) const {
+  return includeBoundary ? getClenshawCurtisQuadRule() : getFejerSecondQuadRule();
 }
 
 InterpolationMethod* SecondTypeChebyshevNodes::getInterpolationMethod(

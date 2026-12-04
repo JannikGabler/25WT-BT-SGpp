@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-100 (2026-12-02; rejected: findings kept, code unchanged) · Next free WP number: 112 ·
+Last processed: WP-84 (2026-12-04; accepted, commit pending) · Next free WP number: 113 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -63,11 +63,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-84 | Quadrature rules for inner-only nodes: equi / CC below an offset ≥ 2 override `getQuadRule(n, includeBoundary)` (CC → Fejér-2; equi: session proposes; results at b ≥ 2 change, agreed 11-22) | ready · **owner-placed** (WP-102: refinement prerequisite) |
-| next+1 | WP-85 | Operators' OpenMP regions: generic capture-and-rethrow (user `evaluate` throws, `bad_alloc`, user node families → catchable instead of `std::terminate`; agreed 11-22) | ready · **owner-placed** (WP-102: refinement prerequisite) |
-| next+2 | WP-103 | Refinement R0: architecture study — in-place growth vs. new grid per call (SG / DSG), first grid type, API form, engine-state placement, engine / indicator interface (autonomous; may ask the owner) | ready · **owner-placed** |
+| next | WP-85 | Operators' OpenMP regions: generic capture-and-rethrow (user `evaluate` throws, `bad_alloc`, user node families → catchable instead of `std::terminate`; agreed 11-22) | ready · **owner-placed** (WP-102: refinement prerequisite) · prompt on hold (owner 12-04: wait) |
+| next+1 | WP-103 | Refinement R0: architecture study — in-place growth vs. new grid per call (SG / DSG), first grid type, API form, engine-state placement, engine / indicator interface (autonomous; may ask the owner) | ready · **owner-placed** |
 | then | WP-104 … 107 | Refinement R1 preparatory grid changes (judged code; `quad/dsg/` ±3 % may be placement, WP-100) → R2 engine core → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 second grid type → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
+| – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-63 | Count-based `isNested(n, m)` + index maps (DSG / `NewPointCount` for custom C++ growth; no standard CC growth, D7) | ready · optional, independent · **unranked** |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point (cache warm-up, testing; name / result / dedup in-session; owner's request) | ready · **unranked** (owner places it) |
@@ -99,9 +99,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-84** — prompt **on hold** (owner 2026-12-02: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → WP-84 → WP-85 → WP-103 (R0) → 104 (R1) → 105 (R2) → 106 (R3) →
+**WP-85** — prompt **on hold** (owner 2026-12-04: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ (accepted 12-04) → WP-85 → WP-103 (R0) → 104 (R1) → 105 (R2) → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
-WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63 wait for the owner. Hygiene →
+WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112 wait for the owner. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the end of PLAN.md).
 
 ## Open decisions for the owner
@@ -112,9 +112,10 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
   Owner housekeeping before WP-105: delete untracked `src/sgpp/combigrid/{,tools/,miscellaneous/}refinement/` + stale
   `tests/refinement/*.os|.lint`.
 - WP-09 (after its summary): adopt the proposed interface or not.
-- Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-54 / WP-55
-  (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
-  Optional: protected `quad/sg/cheb1-*` reference case (none yet).
+- Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
+  CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
+  Optional: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
+  case has b ≥ 2, WP-84 was judged by micro cases only).
 - CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15).
 - WP-33 (on hold with WP-32 since 12-01; when revived): drop / restrict / align large allocations only / keep base's `operator new`
   (WP-23: memory −5 %, generation 1.1–1.4x; datadriven relies on it).
@@ -124,7 +125,8 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
 - Adaptive as the default `CachePolicy` (not planned): cheap functions 0.57–0.91x of plain instead
   of 0.07–0.30x; expensive pay ≈ 3–7 ns per hit.
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
-- Owner files outdated (backlog E): CLAUDE.md §6 `getQuadRule(n, includeBoundary)` default claim (stale since WP-88; WP-101); CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
+- Owner files outdated (backlog E): CLAUDE.md §6 `getQuadRule(n, includeBoundary)` default claim (stale since WP-88; WP-101;
+  WP-84 summary "Profile shift / follow-ups" proposes the new wording: pure virtual, every built-in family has both rules); CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
   SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
@@ -136,17 +138,15 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
-LTO placement; WP-93 1.001x) do not count.
+/ 99 / 93 / 101 / 102 / 100 / 84 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+LTO placement; WP-93 1.001x; WP-84 1.000x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-02 WP-100 **rejected** (owner: save the findings, keep the code unchanged; incl. merged WP-96). Measured: pin
-  `[[gnu::used]]` `quad/dsg/` 1.012–1.037x (−447 ms), bitwise, robust vs. the WP-99 flip; `nocf_check` freezes today's
-  code; LTO / align flags worse or costly; WP-96 part = 16-t idle time + malloc arenas (nothing to fix). → LESSONS (dropped +
-  placement notes), PLAN header / entry; WP-104 no longer waits for it. No rule-7 count. Revert: `perf.py reject --apply`.
-  Next: WP-84 (prompt on hold; owner: wait).
-- 2026-12-01 Owner: **WP-33 on hold** (depends on WP-32); ranks from WP-54 on −1. **WP-100** prompt issued (incl. merged WP-96).
-- 2026-12-01 Owner: **WP-31 off hold** (simpler code: d predecessors instead of 2^d offsets) → rank 2 behind WP-09;
-  ranks from WP-33 on +1.
+- 2026-12-04 WP-84 **accepted** (owner; commit pending; functional, agreed 11-22 / 12-02): equi inner-only → composite
+  Simpson / trapezoidal counterpart, CC → Fejér-2 (`FejerSecondQuadRule`), CC / Fejér weights → `tools::quadrature`,
+  FFT → `tools::fourier`. Judged 1.000x, `expensive/` 1.000x, memory 1.000 (0 flags); b0 / b1 bitwise; cold CC inner
+  rows 7–14x (n = 262143 150 s → 18 ms); closed `cc_weights/n33` 0.978 (+20 ns, placement). v1 accumulation → LESSONS.
+  No rule-7 count (RP counter 1). Owner: new **WP-112** (CC Bluestein + FFT simplification review; unranked). WP-106
+  note (equi quadrature ≠ ∫ `interpolate`), hygiene P / E. Next: WP-85 (prompt on hold; owner: wait).

@@ -27,9 +27,10 @@ On-demand reference for [CLAUDE.md](../../CLAUDE.md). The everyday commands are 
 
 ## Optional dependencies
 
-- `USE_EIGEN=1` / `USE_ARMADILLO=1` (default off): O(n log n) Waldvogel FFT for Clenshaw-Curtis
-  weights ([clenshaw_curtis_quadrature_rule.cpp](../src/sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/clenshaw_curtis_quadrature_rule.cpp)),
-  otherwise O(n²). Eigen wins if both are set (FFT 1.2–3.7× faster). Checked in
+- `USE_EIGEN=1` / `USE_ARMADILLO=1` (default off): O(n log n) weights of Clenshaw-Curtis (and
+  Fejér's second rule) and of Fejér's first rule, otherwise O(n²). All backend code is in
+  [discrete_fourier_transform.cpp](../src/sgpp/combigrid/tools/fourier/discrete_fourier_transform.cpp)
+  (`tools::fourier`; without a backend its transforms throw `base::dependency_exception`). Eigen wins if both are set (FFT 1.2–3.7× faster). Checked in
   [base/SConscript](../../base/SConscript) (adds `-DUSE_EIGEN` / `-DUSE_ARMADILLO`); the code checks
   these macros, never `__has_include`.
 - Source-function cache (`SourceFuncCache`, `CachedSourceFunc`, `CachedVectorSourceFunc`; always
