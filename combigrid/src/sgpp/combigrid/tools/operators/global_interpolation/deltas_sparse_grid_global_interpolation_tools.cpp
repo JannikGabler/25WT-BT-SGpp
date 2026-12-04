@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
@@ -22,6 +23,7 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/deltas_sparse_grid_global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <span>
 #include <vector>
 
@@ -38,6 +40,57 @@ namespace dsg_global_interpolation {
 
 namespace {
 
+/// The passes of @ref runPasses on the calling thread only.
+template <typename Process>
+void runPassesSerially(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltasSparseGrid,
+                       const base::DataVector& normPoint, FlatNestedVec<double, 3>& weights,
+                       const size_t nOutputs, Process&& process) {
+  std::vector<double> regular(index.maxRowSize());
+  for (const size_t row : index.rowsBySize()) {
+    fillBasisValuesOfRow(index, normPoint, row, regular, weights);
+  }
+  DeltaWeightedSumScratch scratch(deltasSparseGrid.nDim(),
+                                  deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
+  for (size_t tgIdx = 0; tgIdx < deltasSparseGrid.nTG(); tgIdx++) {
+    process(tgIdx, scratch);
+  }
+}
+
+/// The passes of @ref runPasses in one parallel region; the first exception inside it
+/// (interpolation methods, source function, allocations) is rethrown after it, the remaining rows
+/// and delta tensor grids are skipped.
+template <typename Process>
+void runPassesInParallel(const DSGGlobalInterpIndex& index,
+                         const DeltasSparseGrid& deltasSparseGrid,
+                         const base::DataVector& normPoint, FlatNestedVec<double, 3>& weights,
+                         const size_t nOutputs, Process&& process) {
+  const std::span<const size_t> rowsBySize = index.rowsBySize();
+  const std::span<const size_t> tgsBySize = index.tgsBySize();
+  const size_t nTG = deltasSparseGrid.nTG();
+  tools::parallel::ParallelExceptionCapture exceptions;
+
+#pragma omp parallel
+  {
+    std::optional<std::vector<double>> regular =
+        exceptions.construct<std::vector<double>>(index.maxRowSize());
+
+#pragma omp for schedule(dynamic)
+    for (size_t k = 0; k < rowsBySize.size(); k++) {
+      exceptions.run(
+          [&]() { fillBasisValuesOfRow(index, normPoint, rowsBySize[k], *regular, weights); });
+    }
+
+    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
+        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
+
+#pragma omp for schedule(dynamic)
+    for (size_t k = 0; k < nTG; k++) {
+      exceptions.run([&]() { process(tgsBySize[k], *scratch); });
+    }
+  }
+  exceptions.rethrowIfFailed();
+}
+
 /**
  * The passes of a call: fills the basis values of the query point into @p weights (all rows),
  * then calls process(tgIdx, scratch) for every delta tensor grid of @p deltasSparseGrid, with a
@@ -50,39 +103,10 @@ template <typename Process>
 void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltasSparseGrid,
                const base::DataVector& normPoint, FlatNestedVec<double, 3>& weights,
                const size_t nOutputs, const bool parallel, Process&& process) {
-  const size_t nDim = deltasSparseGrid.nDim();
-  const size_t maxSumOfGPCnts = deltasSparseGrid.getMaxTGSumOverGPCntsPerDim();
-  const size_t nTG = deltasSparseGrid.nTG();
-  const std::span<const size_t> rowsBySize = index.rowsBySize();
-  const std::span<const size_t> tgsBySize = index.tgsBySize();
-
-  if (!parallel) {
-    std::vector<double> regular(index.maxRowSize());
-    for (const size_t row : rowsBySize) {
-      fillBasisValuesOfRow(index, normPoint, row, regular, weights);
-    }
-    DeltaWeightedSumScratch scratch(nDim, maxSumOfGPCnts, nOutputs);
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      process(tgIdx, scratch);
-    }
-    return;
-  }
-
-#pragma omp parallel
-  {
-    std::vector<double> regular(index.maxRowSize());
-
-#pragma omp for schedule(dynamic)
-    for (size_t k = 0; k < rowsBySize.size(); k++) {
-      fillBasisValuesOfRow(index, normPoint, rowsBySize[k], regular, weights);
-    }
-
-    DeltaWeightedSumScratch scratch(nDim, maxSumOfGPCnts, nOutputs);
-
-#pragma omp for schedule(dynamic)
-    for (size_t k = 0; k < nTG; k++) {
-      process(tgsBySize[k], scratch);
-    }
+  if (parallel) {
+    runPassesInParallel(index, deltasSparseGrid, normPoint, weights, nOutputs, process);
+  } else {
+    runPassesSerially(index, deltasSparseGrid, normPoint, weights, nOutputs, process);
   }
 }
 

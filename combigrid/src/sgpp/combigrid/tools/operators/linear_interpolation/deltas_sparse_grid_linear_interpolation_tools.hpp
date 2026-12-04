@@ -53,6 +53,7 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/deltas_sparse_grid_linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/deltas_sparse_grid_linear_interpolation_slot_scratch.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -148,14 +149,17 @@ void transformDimension(const misc::DSGLinInterpIndex& index,
  * @brief Evaluates the source function at the reached slots and sums the values times the slot
  * weights per chunk of @c constants::lin_interpolation::DSG_SUM_CHUNK_LEAVES leaves into
  * @c slots.chunkSums: with @p parallel (see @ref transformDimension), a work-shared loop over the
- * chunks without barrier, else a plain loop of the calling thread.
+ * chunks without barrier, else a plain loop of the calling thread. Each calling thread creates
+ * its own @c misc::DSGLinInterpScratch.
  *
- * @tparam ValueType @c misc::ScalarValues or @c misc::VectorValues (buffer of @p scratch).
+ * @tparam SourceFuncType @c SourceFunc or @c VectorSourceFunc.
+ * @param exceptions Captures the first exception of a chunk or of the scratch allocation and
+ *                   skips the remaining chunks; the caller rethrows it after the parallel region.
  */
-template <typename ValueType>
-void evaluateChunks(ValueType values, const misc::DSGLinInterpIndex& index,
+template <typename SourceFuncType>
+void evaluateChunks(const SourceFuncType& sourceFunc, const misc::DSGLinInterpIndex& index,
                     const misc::DSGLinInterpContext& context, misc::DSGLinInterpSlotScratch& slots,
-                    misc::DSGLinInterpScratch& scratch, bool parallel);
+                    bool parallel, tools::parallel::ParallelExceptionCapture& exceptions);
 
 /**
  * @brief Adds the m sums of the chunks in chunk order to @p result (m values).

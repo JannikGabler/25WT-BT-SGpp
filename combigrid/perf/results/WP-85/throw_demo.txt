@@ -1,0 +1,25 @@
+# throw_demo (public API; source function throws at x0 >= 0.7; d4 L4 equi b0), per snapshot / threads; before: the last line of std::terminate output (process aborted), after: the caught exception
+WP-85-before quad_sg t1:   what():  user function failed
+WP-85-before quad_sg t16:   what():  user function failed
+WP-85-before quad_dsg t1:   what():  user function failed
+WP-85-before quad_dsg t16:   what():  user function failed
+WP-85-before interp_sg t1:   what():  user function failed
+WP-85-before interp_sg t16: terminate called after throwing an instance of 'std::runtime_error'
+WP-85-before interp_dsg t1:   what():  user function failed
+WP-85-before interp_dsg t16:   what():  user function failed
+WP-85-before lin_sg t1:   what():  user function failed
+WP-85-before lin_sg t16:   what():  user function failed
+WP-85-before lin_dsg t1:   what():  user function failed
+WP-85-before lin_dsg t16: terminate called recursively
+WP-85-after quad_sg t1: quad_sg: caught runtime_error: user function failed
+WP-85-after quad_sg t16: quad_sg: caught runtime_error: user function failed
+WP-85-after quad_dsg t1: quad_dsg: caught runtime_error: user function failed
+WP-85-after quad_dsg t16: quad_dsg: caught runtime_error: user function failed
+WP-85-after interp_sg t1: interp_sg: caught runtime_error: user function failed
+WP-85-after interp_sg t16: interp_sg: caught runtime_error: user function failed
+WP-85-after interp_dsg t1: interp_dsg: caught runtime_error: user function failed
+WP-85-after interp_dsg t16: interp_dsg: caught runtime_error: user function failed
+WP-85-after lin_sg t1: lin_sg: caught runtime_error: user function failed
+WP-85-after lin_sg t16: lin_sg: caught runtime_error: user function failed
+WP-85-after lin_dsg t1: lin_dsg: caught runtime_error: user function failed
+WP-85-after lin_dsg t16: lin_dsg: caught runtime_error: user function failed

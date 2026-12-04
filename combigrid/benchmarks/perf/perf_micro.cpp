@@ -74,6 +74,7 @@
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <string>
@@ -1504,7 +1505,9 @@ void addCrossCallQuadSG(Suite& suite, const std::string& nodes, const LvlType bo
       suite, "quad_sg", nodes, boundary, nDim, maxLvl,
       [](const SparseGrid& sg) {
         auto table = std::make_unique<cg::misc::QuadWeightTable>(sg);
-        table->computeAllRows();
+        cg::tools::parallel::ParallelExceptionCapture exceptions;
+        table->computeAllRows(exceptions);
+        exceptions.rethrowIfFailed();
         return table;
       },
       [](const SparseGrid& sg, const DataVector&, const bool flipped) {
@@ -1558,6 +1561,37 @@ void addCrossCallInterpLinDSG(Suite& suite, const size_t nDim, const LvlType max
             cg::LinearInterpolationOptions{.useCrossCallOperatorDataCache = !flipped});
       },
       true);
+}
+
+/**
+ * WP-85: cost of tools::parallel::ParallelExceptionCapture::run per work item, serially (1 thread):
+ * micro/parallel/exception_capture/{captured,plain}/n<N>: N work items, each one call of a cheap
+ * source function (an opaque call, as in a tensor grid of one grid point), with and without
+ * run(). The difference per item is the overhead the operators pay per tensor grid / chunk.
+ */
+void addExceptionCapture(Suite& suite, const size_t nItems) {
+  for (const bool captured : {true, false}) {
+    const std::string name = std::string("micro/parallel/exception_capture/") +
+                             (captured ? "captured" : "plain") + "/n" + std::to_string(nItems);
+    suite.addMicro(name, [=](MicroRun& run) {
+      const SourceFunc f(perf::expSum);
+      const std::vector<DataVector> points = perf::randomPoints(perf::unitDomain(2), nItems, 5);
+      std::vector<double> out(nItems);
+      run.setItems(static_cast<double>(nItems));
+      run.measure([&]() {
+        cg::tools::parallel::ParallelExceptionCapture exceptions;
+        for (size_t i = 0; i < nItems; i++) {
+          if (captured) {
+            exceptions.run([&]() { out[i] = f.evaluate(points[i]); });
+          } else {
+            out[i] = f.evaluate(points[i]);
+          }
+        }
+        exceptions.rethrowIfFailed();
+        doNotOptimize(out.data());
+      });
+    });
+  }
 }
 
 /**
@@ -1839,6 +1873,9 @@ int main(int argc, char** argv) {
   addTextbookOperator(suite, "interp", "cc", 0, 5, 4);
   addTextbookOperator(suite, "interplin", "equi", 1, 5, 5);
   addTextbookOperator(suite, "interplin", "equi", 1, 8, 4);
+
+  // Overhead of the exception capture of the operators' parallel regions per work item
+  addExceptionCapture(suite, 1024);
 
   return suite.main(argc, argv);
 }

@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -18,6 +19,7 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -29,6 +31,7 @@ using sgpp::combigrid::misc::GenericDSGOperatorContext;
 using sgpp::combigrid::tools::deltas_sparse_grid_generation::compNodeIdxLvlMapFuncs;
 using sgpp::combigrid::tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular;
 using sgpp::combigrid::tools::dsg_weighted_sum::processDeltaTensorGrid;
+using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -43,21 +46,24 @@ std::vector<double> estimateDeltaTensorGrids(const GenericDSGOperatorContext& co
   const std::span<const size_t> order = deltasSparseGrid.getTGProcessingOrder();
 
   std::vector<double> values(nTG);
+  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
 
 #pragma omp parallel
   {
-    DeltaWeightedSumScratch scratch(deltasSparseGrid.nDim(),
-                                    deltasSparseGrid.getMaxTGSumOverGPCntsPerDim());
+    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
+        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim());
 
-    // The delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling,
-    // largest first
+    // Delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
 #pragma omp for schedule(dynamic) nowait
     for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
       const size_t tgIdx = order[orderIdx];
-      values[tgIdx] = processDeltaTensorGrid(context, sourceFunc,
-                                             deltasSparseGrid.getDomainTensorGrid(tgIdx), scratch);
+      exceptions.run([&]() {
+        values[tgIdx] = processDeltaTensorGrid(
+            context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx), *scratch);
+      });
     }
   }
+  exceptions.rethrowIfFailed();
 
   return values;
 }
@@ -70,21 +76,24 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
   const std::span<const size_t> order = deltasSparseGrid.getTGProcessingOrder();
 
   FlatNestedVec<double, 2> values(nTG, nOutputs);
+  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
 
 #pragma omp parallel
   {
-    DeltaWeightedSumScratch scratch(deltasSparseGrid.nDim(),
-                                    deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
+    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
+        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
 
-    // The delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling,
-    // largest first
+    // Delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
 #pragma omp for schedule(dynamic) nowait
     for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
       const size_t tgIdx = order[orderIdx];
-      processDeltaTensorGrid(context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx),
-                             scratch, values[tgIdx]);
+      exceptions.run([&]() {
+        processDeltaTensorGrid(context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx),
+                               *scratch, values[tgIdx]);
+      });
     }
   }
+  exceptions.rethrowIfFailed();
 
   return values;
 }

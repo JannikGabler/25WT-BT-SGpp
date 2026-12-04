@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -20,6 +21,7 @@
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -41,23 +43,27 @@ namespace {
  *
  * The cost of a tensor grid is about proportional to its number of grid points, which differ by
  * orders of magnitude: the tensor grids are handed out one at a time, largest first
- * (@c SparseGridBase::getTGProcessingOrder).
+ * (@c SparseGridBase::getTGProcessingOrder). The first exception inside the region (source
+ * function, interpolation methods, allocations) is rethrown after it; the remaining tensor grids
+ * are skipped.
  */
 template <typename Process>
 void forEachTensorGrid(const SparseGrid& sparseGrid, const size_t nOutputs, Process&& process) {
   const size_t nTG = sparseGrid.nTG();
   const std::span<const size_t> order = sparseGrid.getTGProcessingOrder();
+  tools::parallel::ParallelExceptionCapture exceptions;
 
 #pragma omp parallel
   {
-    GlobalInterpScratch scratch(sparseGrid.nDim(), sparseGrid.getMaxTGSumOverGPCntsPerDim(),
-                                nOutputs);
+    std::optional<GlobalInterpScratch> scratch = exceptions.construct<GlobalInterpScratch>(
+        sparseGrid.nDim(), sparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
 
 #pragma omp for schedule(dynamic) nowait
     for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
-      process(order[orderIdx], scratch);
+      exceptions.run([&]() { process(order[orderIdx], *scratch); });
     }
   }
+  exceptions.rethrowIfFailed();
 }
 
 }  // namespace

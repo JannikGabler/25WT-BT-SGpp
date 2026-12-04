@@ -12,8 +12,11 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
+#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
@@ -25,6 +28,7 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <tuple>
@@ -34,6 +38,7 @@ using sgpp::combigrid::misc::DSGLinInterpContext;
 using sgpp::combigrid::misc::DSGLinInterpIndex;
 using sgpp::combigrid::misc::DSGLinInterpScratch;
 using sgpp::combigrid::misc::DSGLinInterpSlotScratch;
+using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -334,27 +339,64 @@ void evaluateBlock(const ValueType values, const DSGLinInterpIndex& index,
   }
 }
 
+namespace {
+
+/// The values of a scalar source function (@ref evaluateChunks).
+misc::ScalarValues makeValues(const SourceFunc& sourceFunc, DSGLinInterpScratch& /*scratch*/) {
+  return misc::ScalarValues(sourceFunc);
+}
+
+/// The values of a vector-valued source function, in the buffer of @p scratch.
+misc::VectorValues makeValues(const VectorSourceFunc& sourceFunc, DSGLinInterpScratch& scratch) {
+  return misc::VectorValues(sourceFunc, scratch.valueBuffer);
+}
+
+/**
+ * Sums the weighted values of the reached slots of chunk @p chunk into @c slots.chunkSums.
+ *
+ * A function of its own, not a lambda inside the try block of ParallelExceptionCapture::run: with
+ * the leaf loop in that lambda, GCC 15 no longer inlined evaluateBlock into it.
+ * Forcing inlining there changed the FMA contraction of the weighted sums.
+ * Here both are as without the capture.
+ */
 template <typename ValueType>
-void evaluateChunks(const ValueType values, const DSGLinInterpIndex& index,
-                    const DSGLinInterpContext& context, DSGLinInterpSlotScratch& slots,
-                    DSGLinInterpScratch& scratch, const bool parallel) {
+void evaluateChunk(const ValueType values, const DSGLinInterpIndex& index,
+                   const DSGLinInterpContext& context, DSGLinInterpSlotScratch& slots,
+                   const size_t chunk, DSGLinInterpScratch& scratch) {
   const size_t chunkLeaves = constants::lin_interpolation::DSG_SUM_CHUNK_LEAVES;
+  typename ValueType::Acc acc = values.zeroAcc(DSGLinInterpScratch::CHUNK_ACC);
+  const size_t end = std::min(index.nLeaves(), (chunk + 1) * chunkLeaves);
+  for (size_t leaf = chunk * chunkLeaves; leaf < end; leaf++) {
+    evaluateBlock(values, index, context, slots, leaf, scratch, acc);
+  }
+  values.store(acc, slots.chunkSums.data() + chunk * values.nOutputs());
+}
+
+/// The number of outputs of the scratch space of a thread (0: scalar).
+size_t nScratchOutputs(const SourceFunc& /*sourceFunc*/) { return 0; }
+size_t nScratchOutputs(const VectorSourceFunc& sourceFunc) { return sourceFunc.nOutputs(); }
+
+}  // namespace
+
+template <typename SourceFuncType>
+void evaluateChunks(const SourceFuncType& sourceFunc, const DSGLinInterpIndex& index,
+                    const DSGLinInterpContext& context, DSGLinInterpSlotScratch& slots,
+                    const bool parallel, ParallelExceptionCapture& exceptions) {
   const size_t nChunks = DSGLinInterpSlotScratch::nChunks(index);
-  const auto evaluateChunk = [&](const size_t chunk) {
-    typename ValueType::Acc acc = values.zeroAcc(DSGLinInterpScratch::CHUNK_ACC);
-    const size_t end = std::min(index.nLeaves(), (chunk + 1) * chunkLeaves);
-    for (size_t leaf = chunk * chunkLeaves; leaf < end; leaf++) {
-      evaluateBlock(values, index, context, slots, leaf, scratch, acc);
-    }
-    values.store(acc, slots.chunkSums.data() + chunk * values.nOutputs());
+  std::optional<DSGLinInterpScratch> scratch =
+      exceptions.construct<DSGLinInterpScratch>(index.nDim(), nScratchOutputs(sourceFunc));
+  const auto runChunk = [&](const size_t chunk) {
+    exceptions.run([&]() {
+      evaluateChunk(makeValues(sourceFunc, *scratch), index, context, slots, chunk, *scratch);
+    });
   };
 
   if (parallel) {
 #pragma omp for schedule(dynamic, 1) nowait
-    for (size_t chunk = 0; chunk < nChunks; chunk++) evaluateChunk(chunk);
+    for (size_t chunk = 0; chunk < nChunks; chunk++) runChunk(chunk);
   } else {
     // A work-shared loop here would bind to a parallel region of the operator's caller
-    for (size_t chunk = 0; chunk < nChunks; chunk++) evaluateChunk(chunk);
+    for (size_t chunk = 0; chunk < nChunks; chunk++) runChunk(chunk);
   }
 }
 
@@ -369,12 +411,12 @@ void sumChunks(const DSGLinInterpIndex& index, const DSGLinInterpSlotScratch& sl
   }
 }
 
-template void evaluateChunks(misc::ScalarValues, const DSGLinInterpIndex&,
-                             const DSGLinInterpContext&, DSGLinInterpSlotScratch&,
-                             DSGLinInterpScratch&, bool);
-template void evaluateChunks(misc::VectorValues, const DSGLinInterpIndex&,
-                             const DSGLinInterpContext&, DSGLinInterpSlotScratch&,
-                             DSGLinInterpScratch&, bool);
+template void evaluateChunks(const SourceFunc&, const DSGLinInterpIndex&,
+                             const DSGLinInterpContext&, DSGLinInterpSlotScratch&, bool,
+                             ParallelExceptionCapture&);
+template void evaluateChunks(const VectorSourceFunc&, const DSGLinInterpIndex&,
+                             const DSGLinInterpContext&, DSGLinInterpSlotScratch&, bool,
+                             ParallelExceptionCapture&);
 
 }  // namespace dsg_lin_interpolation
 }  // namespace tools

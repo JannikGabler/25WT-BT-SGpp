@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
@@ -16,6 +17,7 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -23,6 +25,7 @@
 using sgpp::combigrid::misc::QuadratureContext;
 using sgpp::combigrid::misc::QuadratureScratch;
 using sgpp::combigrid::misc::WeightedSumScratch;
+using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -37,20 +40,25 @@ std::vector<double> estimateTensorGrids(const QuadratureContext& context,
   const std::span<const size_t> order = sparseGrid.getTGProcessingOrder();
 
   std::vector<double> estimates(nTG);
+  ParallelExceptionCapture exceptions;  // Exceptions must not leave the parallel region
 
 #pragma omp parallel
   {
-    QuadratureScratch scratch(sparseGrid.nDim());
-    context.weightTable.computeAllRows();  // Nowait operation: Threads can immediately continue
+    std::optional<QuadratureScratch> scratch =
+        exceptions.construct<QuadratureScratch>(sparseGrid.nDim());
+    context.weightTable.computeAllRows(exceptions);  // Nowait operation
 
     // The tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
 #pragma omp for schedule(dynamic) nowait
     for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
       const size_t tgIdx = order[orderIdx];
-      estimates[tgIdx] = processTensorGrid(
-          context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid, scratch);
+      exceptions.run([&]() {
+        estimates[tgIdx] = processTensorGrid(
+            context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid, *scratch);
+      });
     }
   }
+  exceptions.rethrowIfFailed();
 
   return estimates;
 }
@@ -63,20 +71,25 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const QuadratureContext& cont
   const std::span<const size_t> order = sparseGrid.getTGProcessingOrder();
 
   misc::FlatNestedVec<double, 2> estimates(nTG, nOutputs);
+  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
 
 #pragma omp parallel
   {
-    QuadratureScratch scratch(sparseGrid.nDim(), nOutputs);
-    context.weightTable.computeAllRows();  // Nowait operation: Threads can immediately continue
+    std::optional<QuadratureScratch> scratch =
+        exceptions.construct<QuadratureScratch>(sparseGrid.nDim(), nOutputs);
+    context.weightTable.computeAllRows(exceptions);  // Nowait operation
 
     // The tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
 #pragma omp for schedule(dynamic) nowait
     for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
       const size_t tgIdx = order[orderIdx];
-      processTensorGrid(context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                        scratch, estimates[tgIdx]);
+      exceptions.run([&]() {
+        processTensorGrid(context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
+                          *scratch, estimates[tgIdx]);
+      });
     }
   }
+  exceptions.rethrowIfFailed();
 
   return estimates;
 }

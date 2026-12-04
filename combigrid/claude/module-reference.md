@@ -168,6 +168,8 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
   [0,1]^d ↔ domain; mapToDomain = std::fma, the one unit → domain mapping of all operators),
   collections/ (k-way unique merge), node_families/ (equidistant node index maps,
   namespace tools::equidistant_nodes), os/, concurrency.hpp (range partitioning), iterators.hpp, benchmarking/
+  parallel/ (namespace tools::parallel: ParallelExceptionCapture, carries the first exception of
+  a parallel region out of it; WP-85)
 ```
 
 Benchmarks live outside `src/` in [combigrid/benchmarks/](../benchmarks/) (`perf/` = the
@@ -577,6 +579,30 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Result × |Ω|. The SG weight table obtains every row's rule serially in its constructor, so a
   family without a rule throws a catchable exception before any parallel region (WP-83; before,
   cheb1 called `std::terminate` from inside the OpenMP region).
+- **Exceptions in parallel regions** (WP-85): an exception that leaves an OpenMP region calls
+  `std::terminate`. Every operator region runs its work items through
+  `tools::parallel::ParallelExceptionCapture` ([tools/parallel/](../src/sgpp/combigrid/tools/parallel/)):
+  `run(body)` per tensor grid (SG / DSG quadrature, SG global and linear interpolation, DSG global
+  interpolation), per weight-table row (`QuadWeightTable::computeAllRows(exceptions)`), per basis
+  row (DSG global interpolation) and per chunk (DSG linear interpolation; also on its serial path,
+  which shares the loop); per-thread scratch via `construct<T>(…)` (`std::optional`, empty if it
+  threw). The first exception (in time) is captured (`std::exception_ptr`), later work items skip
+  (one relaxed atomic load each), every thread still reaches every worksharing construct, and the
+  caller rethrows after the region (`rethrowIfFailed`), unchanged (type, message). Sources: user
+  `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamily::getInterpolationMethod` (SG global
+  interpolation gets the methods per tensor grid), user `InterpolationMethod::basisValues`, user
+  `QuadRule::genWeightsInplace` (SG weight table), `bad_alloc`. With one throwing work item, the
+  same exception arrives at every thread count; with several, which one arrives first may depend
+  on the threads. No `try` inside hot loops (per work item; the non-throwing path costs nothing).
+  Index builds of the DSG operators (`DSG*Index`, cross-call data) are serial and throw directly;
+  the cache stores nothing of a failed build, and the weight-table rows a failed call did not
+  finish stay unpublished (`call_once` retries them), so a failed call leaves no partial operator
+  data and the next call gives the result of a clean call. A failed call skips
+  `finishOperatorCall` of its source function (as before for exceptions outside the regions); the
+  source-function cache stores only values of evaluations that returned. Python callables never
+  throw into the operators (the bindings store the Python exception and re-raise after the call).
+  The DSG linear interpolation's transforms (no allocation, no user code) are not wrapped. Generation
+  (CT coefficients, node storage, MI-set helpers) is outside WP-85's scope.
 
 ## Vocabulary
 

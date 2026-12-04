@@ -38,6 +38,10 @@ namespace quadrature {
  * order of the tensor grids (@c tools::numerics::compensatedDotProduct), the quadrature results
  * are bitwise independent of both.
  *
+ * An exception thrown inside the parallel region (by the source function, the quadrature rules or
+ * an allocation) is rethrown after it (@c tools::parallel::ParallelExceptionCapture; the first
+ * one; the remaining tensor grids are skipped).
+ *
  * @param context     Read-only data of the quadrature call.
  * @param sourceFunc  Source function.
  * @return The estimate of tensor grid i at index i (size nTG).

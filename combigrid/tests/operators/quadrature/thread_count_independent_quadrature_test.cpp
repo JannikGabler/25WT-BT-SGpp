@@ -45,6 +45,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <string>
@@ -198,7 +199,9 @@ void checkBitwise(const std::vector<double>& actual, const std::vector<double>& 
 std::vector<std::vector<double>> tensorGridEstimates(const SparseGrid& grid) {
   namespace quad_tools = sgpp::combigrid::tools::quadrature;
   const sgpp::combigrid::misc::QuadWeightTable table(grid);
-  table.computeAllRows();
+  sgpp::combigrid::tools::parallel::ParallelExceptionCapture exceptions;
+  table.computeAllRows(exceptions);
+  exceptions.rethrowIfFailed();
   const sgpp::combigrid::misc::QuadratureContext context{.sparseGrid = grid, .weightTable = table};
   sgpp::combigrid::misc::QuadratureScratch scratch(grid.nDim());
   sgpp::combigrid::misc::QuadratureScratch vecScratch(grid.nDim(), N_OUTPUTS);

@@ -1,0 +1,4 @@
+WP-85-before                 dsg_row_loop    0x99d40 size=0xf47 -        endbr=n loop 0x9a64e (+0x90e) %32=14 %64=14 %4K=0x64e len=279 hash=336ec53162
+WP-85-before                 sg_sumOverRows  0xa6090 size=0x71d -        endbr=Y loop 0xa6288 (+0x1f8) %32= 8 %64= 8 %4K=0x288 len=211 hash=a1ce206d69
+WP-85-after                  dsg_row_loop    0xa0980 size=0xf57 lto_priv endbr=Y loop 0xa129e (+0x91e) %32=30 %64=30 %4K=0x29e len=279 hash=7c4708679a
+WP-85-after                  sg_sumOverRows  0xaac40 size=0x71d -        endbr=Y loop 0xaae38 (+0x1f8) %32=24 %64=56 %4K=0xe38 len=211 hash=a1ce206d69

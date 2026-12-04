@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -19,6 +20,7 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <tuple>
@@ -76,21 +78,26 @@ std::pair<double, double> findNeighbors(const double x, const std::span<const do
  *
  * Dynamic scheduling to balance out source functions with position-dependent cost.
  * Every tensor grid has the same number of corners (2^d), so no largest-first order.
- * The price is cache locality in repeated calls on the same grid.
+ * The price is cache locality in repeated calls on the same grid. The first exception inside the
+ * region (source function, allocations) is rethrown after it; the remaining tensor grids are
+ * skipped.
  */
 template <typename Process>
 void forEachTensorGrid(const SparseGrid& sparseGrid, const size_t nOutputs, Process&& process) {
   const size_t nTG = sparseGrid.nTG();
+  tools::parallel::ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
 
 #pragma omp parallel
   {
-    LinInterpScratch scratch(sparseGrid.nDim(), nOutputs);
+    std::optional<LinInterpScratch> scratch =
+        exceptions.construct<LinInterpScratch>(sparseGrid.nDim(), nOutputs);
 
 #pragma omp for schedule(dynamic) nowait
     for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      process(tgIdx, scratch);
+      exceptions.run([&]() { process(tgIdx, *scratch); });
     }
   }
+  exceptions.rethrowIfFailed();
 }
 
 }  // namespace

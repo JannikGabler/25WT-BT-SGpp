@@ -16,6 +16,7 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <unordered_map>
 #include <vector>
@@ -71,10 +72,10 @@ void QuadWeightTable::addRows(const SparseGrid& sparseGrid) {
   }
 }
 
-void QuadWeightTable::computeAllRows() const {
+void QuadWeightTable::computeAllRows(tools::parallel::ParallelExceptionCapture& exceptions) const {
 #pragma omp for schedule(dynamic, 1) nowait
   for (size_t i = 0; i < rowsBySize_.size(); i++) {
-    rowWeights(rowsBySize_[i]);
+    exceptions.run([&]() { rowWeights(rowsBySize_[i]); });
   }
 }
 
@@ -102,7 +103,8 @@ const double* QuadWeightTable::rowWeights(const size_t row) const {
 
 const double* QuadWeightTable::computeRow(const size_t row) const {
   // call_once lets the threads that need the row meanwhile wait for it and makes its weights
-  // visible to them. The rule of the row was obtained by the constructor.
+  // visible to them. The rule of the row was obtained by the constructor. If the computation
+  // throws, the row stays unpublished and the next request computes it again.
   std::call_once(onceFlags_[row], [this, row]() {
     std::vector<double>& weights = rows_[row];
 

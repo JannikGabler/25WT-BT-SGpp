@@ -41,6 +41,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <string>
@@ -267,12 +268,14 @@ BOOST_AUTO_TEST_CASE(Eager_Fill_Equals_Lazy_Fill) {
     for (const int nThreads : {0, 2, 16}) {
       BOOST_TEST_CONTEXT(nodes << ", " << nThreads << " threads") {
         const misc::QuadWeightTable eagerTable(sg);
+        sgpp::combigrid::tools::parallel::ParallelExceptionCapture exceptions;
         if (nThreads == 0) {
-          eagerTable.computeAllRows();
+          eagerTable.computeAllRows(exceptions);
         } else {
 #pragma omp parallel num_threads(nThreads)
-          eagerTable.computeAllRows();
+          eagerTable.computeAllRows(exceptions);
         }
+        exceptions.rethrowIfFailed();
         BOOST_CHECK(bitwiseEqual(allWeights(sg, eagerTable), expected));
       }
     }

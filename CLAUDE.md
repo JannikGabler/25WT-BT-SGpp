@@ -209,11 +209,20 @@ covered by tests.
 - Orphaned OpenMP worksharing (`#pragma omp for` outside the function's own `parallel`) must not
   run on a serial path that skips the operator's parallel region: it would bind to a caller's
   parallel region and split the call's work across the caller's team.
-- An exception that leaves an OpenMP region calls `std::terminate`: obtain everything that may
-  throw (e.g. quadrature rules) serially before the region. Operators get 1D rules from
-  `NodeFamily::getQuadRule(n, includeBoundary)` (`lvl >= offset`); its default returns
-  `getQuadRule(n)`, which assumes the boundary nodes (equi / CC are not interpolatory for levels
-  below an offset ≥ 2; cheb1 overrides it).
+- An exception that leaves an OpenMP region (or a worksharing construct in it) calls
+  `std::terminate`: run every work item of a parallel region through
+  `tools::parallel::ParallelExceptionCapture` — `run(body)` per tensor grid / row / chunk (never
+  per point: no `try` in hot loops), per-thread scratch via `construct<T>(…)` (empty `optional`
+  if it threw), `rethrowIfFailed()` after the region. Every thread must still reach every
+  worksharing construct and barrier (no early `return` / `break` out of the region). Keep a
+  hot loop's body a named function, not a lambda inside `run`: GCC may stop inlining or change
+  FMA contraction there (compare `perf_reference` bitwise). Obtaining throwing inputs serially
+  before the region (e.g. quadrature rules) stays good practice.
+- Operators get 1D quadrature rules from `NodeFamily::getQuadRule(n, includeBoundary)`
+  (`includeBoundary` = `lvl >= offset`; pure virtual). Every built-in family has a rule for the
+  node set with and without the boundary nodes (WP-84): equi composite Simpson (odd n) /
+  trapezoidal (even n), without boundary nodes with extended end panels; CC (= cheb2)
+  Clenshaw-Curtis / Fejér's second rule; cheb1 interpolatory / Fejér's first rule.
 - `.lint` / `.os` / `.gcda` files without a matching source are stale artifacts — do not resurrect
   sources from them.
 - Combigrid is only built in CI's **linux-full** job.

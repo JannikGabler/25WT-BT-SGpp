@@ -17,6 +17,7 @@
 #include <mutex>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -76,8 +77,12 @@ class QuadWeightTable {
    * computed or being computed by another thread; @ref weights then waits for the latter.
    *
    * Used by the quadrature on a @c SparseGrid before its tensor-grid loop.
+   *
+   * @param exceptions Captures an exception of a row (a quadrature rule or the allocation of the
+   *                   row; the row stays uncomputed, a later request computes it again) and skips
+   *                   the remaining rows; the caller rethrows it after the parallel region.
    */
-  void computeAllRows() const;
+  void computeAllRows(tools::parallel::ParallelExceptionCapture& exceptions) const;
 
   /**
    * @brief Returns the memory of the table in bytes once all rows are computed (the object, its

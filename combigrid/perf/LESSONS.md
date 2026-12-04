@@ -80,6 +80,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   butterflies; doubling sizes unaffected); the final `tools::fourier` split restored the bits. Check weights bitwise
   over n ≤ 300 + 2^k ± 1 after moving FFT / weight code. Small closed-CC micro cases (`cc_weights/n33`,
   `inner_weights/cc/n31`) shift ±2–6 % (20–60 ns) with such moves (one non-inlined call, placement).
+- **Lambdas around hot loops** (WP-85): putting a hot loop's caller into a lambda (e.g. `ParallelExceptionCapture::run`)
+  can change GCC's inlining (DSG interplin `evaluateBlock` out of line, +8 % instructions) and FMA contraction (forced
+  inlining: 17 reference values 1 ulp off) → keep the body a named function, compare `perf_reference` bitwise. SG
+  `interp/sg/cc` d5–d10 moved 0.980–0.987 with identical instructions (±0.02 %): `sumOverRows` %64 offset 8 → 56
+  (placement; ≈ 90 % of cycles in the integrand) — the SG global-interpolation loop is placement-sensitive too.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -245,3 +250,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-84 equi inner-only weights as fill + per-panel `+=` accumulation + scaling pass (3 passes; micro
   `quadrule/inner_weights/equi`, 1 t): n1023 158 → 617 ns, n131071 30.9 → 100.6 µs (0.26x / 0.31x vs. the old one-pass
   rule) — replaced by one vectorizable pass of the composite integer pattern + ≤ 6 integer fix-ups (1.10x / 1.25x, same bits).
+- WP-85 DSG linear-interpolation chunk body as a lambda inside `ParallelExceptionCapture::run` (v1; micro + per-call
+  instruction counts, d2 L16): GCC 15 kept `evaluateBlock` out of line → 49.4k → 53.5k instructions (scalar), 94k → 99.5k
+  (m4), micro `interplin/dsg_vec` d2 L16 m4 0.959 — replaced by a named `evaluateChunk` called inside `run` (≤ before).
+- WP-85 value type built once per thread outside the chunk loop (v2, same context): no change (99.5k instructions).
+- WP-85 `[[gnu::always_inline]]` on `evaluateBlock` (v3, same context): −2 % instructions, but 17 `interplin/dsg`
+  reference values 1 ulp off (FMA contraction of `acc += w * v` in the new inlining context) — dropped for bitwise equality.

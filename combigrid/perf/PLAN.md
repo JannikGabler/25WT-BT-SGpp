@@ -167,7 +167,6 @@ lower ranks are low / unsized (see their entries).
 | – | WP-60 | ≤ 0.02 s | – | meas. | < 1 | S | with WP-57; reduces retained cross-call cache bytes | ↓ retained index | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | – | WP-44 | 0.2–0.3 s (quad/dsg b0 d7 / d10 ≈ 1.5–2 %) | small (integrand-bound) | meas. (instructions, not e2e) | < 1 | S (+≈ 5 lines) | same files as WP-21 / WP-51 | – | **owner places it** | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | 11 | WP-78 | – | cached c1us × 16 t efficiency 0.20 → large relative potential, unsized | guess | 1 | M | – | – | **owner places it** | master's view: size it soon; cached cases now count like the others |
-| – | WP-85 | ≈ 0 (try / catch per TG or chunk; cost to measure) | ≈ 0 | guess | < 1 | S (one generic helper for all drivers) | same TG loops as WP-48 / WP-77 (final loop form in since WP-77) | – | **owner-placed** (WP-102: refinement prerequisite, after WP-84) | robustness, no gain; owner order |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
@@ -224,8 +223,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-83 | SG quadrature with cheb1 nodes: `std::terminate` fix (1D rules validated / created before the OpenMP region) + new quadrature rule for cheb1 nodes (owner 2026-11-21; bug fix + feature) | accepted (2026-11-22; commit pending; incl. the owner's rework) | measured: judged 0.996x (noise), `expensive/` 0.999x, memory 1.003 (0 flags); existing results bitwise; cheb1 rule ≈ 4.8x CC at equal n |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point of a `SparseGrid` / `DeltasSparseGrid` (cache warm-up, testing; any source function; name, result form, dedup mechanism decided in-session; C++ + Python) (owner 2026-11-17; feature / API) | ready · unranked (owner places it) | none judged; warm-up avoids the SG operators' duplicate first-call evaluations |
 | – | WP-81 | Explanation / visualization foundations: exploration — information helpers, string representations (console / Jupyter), plots (TGs, SGs, TG tableaus with CT coefficients, source functions and operator results on TGs / SGs); requirements worked out with the owner in-session → plan + implementation WPs (owner 2026-11-17) | ready · unranked (owner places it) | none (exploration; no library change) |
-| – | WP-84 | Quadrature rules for grids without boundary nodes (levels below an offset ≥ 2): equi / CC override `getQuadRule(n, includeBoundary)` with rules consistent with ∫ of the interpolant on inner-only nodes (from WP-83; owner 2026-11-22; functional change agreed) | accepted (2026-12-04; commit pending; functional) | measured: judged 1.000x, `expensive/` 1.000x, memory 1.000 (0 flags); b0 / b1 bitwise; cold CC inner rows 7–14x (O(p²) FFT lengths avoided); closed `cc_weights/n33` 0.978 (+20 ns, placement) |
+| – | WP-84 | Quadrature rules for grids without boundary nodes (levels below an offset ≥ 2): equi / CC override `getQuadRule(n, includeBoundary)` with rules consistent with ∫ of the interpolant on inner-only nodes (from WP-83; owner 2026-11-22; functional change agreed) | accepted (2026-12-04; fda7bfde9; functional) | measured: judged 1.000x, `expensive/` 1.000x, memory 1.000 (0 flags); b0 / b1 bitwise; cold CC inner rows 7–14x (O(p²) FFT lengths avoided); closed `cc_weights/n33` 0.978 (+20 ns, placement) |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule at FFT lengths with a large prime factor + review of all FFT / Chebyshev-weight code for simplifications (from WP-84; owner 2026-12-04) | ready · unranked (owner places it) | none judged (doubling: n − 1 = 2^{ℓ+1}); linear growth / custom counts: O(p²) → O(m log m) (WP-84: inner CC n = 262143 150 s before Fejér-2) |
+| – | WP-113 | Complete-SG generation (`populateMIVec`) inside a caller's OpenMP parallel region: partitions mapped to thread IDs → silently wrong MI set; worksharing fix + audit of thread-ID partitioning (from WP-85; bug) | ready · unranked (owner places it; master: before WP-104, ideally before WP-103) | none (correctness); generation ≈ unchanged |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -241,7 +241,7 @@ lower ranks are low / unsized (see their entries).
 | 2 | WP-31 | MI-set: `isMIVecDownwardsClosed` in O(n·d) (from WP-03; dead helpers → code-hygiene backlog) | ready (owner 12-01: off hold — simpler code; keep only if the new code is simpler or at least no more complex) | e2e nil (not on pipeline paths); `isDownwardsClosed()` at d20 ≈ 2^d/d fewer lookups |
 | – | WP-32 | Cache-line-align combigrid's per-thread scratch and shared query data (from WP-23) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (rank confirmed by RP-3)) | judged build ≈ 0 (base's 64-byte `operator new` protects today); removes the false-sharing risk without it (WP-23 variant: interplin d8 +20–45 % in 3/5 rounds; MinGW builds); prerequisite of WP-33 |
 | – | WP-33 | Base's global `operator new` replacement: drop / restrict / keep (from WP-23; base module) | **on hold** (owner 12-01: depends on WP-32, which is on hold; was: needs decision (after WP-32's summary)) | WP-23 variant: memory geomean 0.952 (16 `MEM−`, dsg b1 d15/d20 −24 / −23 MiB), generation 1.1–1.4x (ms); runtime after WP-32 to be measured |
-| – | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | ready · **owner-placed** (WP-102: after WP-84, before WP-103) | runtime ≈ 0 (cost to measure); `std::terminate` → catchable exception |
+| – | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | accepted (2026-12-04; commit pending; robustness) | measured: `std::terminate` → first exception rethrown; bitwise unchanged; judged 1.010x (placement), `interp/sg/cc` 0.980–0.987 (placement), memory 1.005 (1 `MEM+` / 1 `MEM−`, noise); tiny SG calls +30–40 ns |
 | – | WP-35 | Fragile tests: time-seeded `equidistant_nodes/sin_func_random_cube_3D` / `linear_func_unit_cube_1D`, timing-dependent `source_function_cache_adaptive/concurrent_operator_calls_on_one_function`, FMA-dependent `shared_cache_and_concurrent_operator_calls`, Eigen / Armadillo-dependent `grid_storage_pinning` + audit (test-only; from WP-29a, owner's PGO build, WP-61 rework; owner 2026-11-24: moved up) | accepted (2026-11-26; commit pending; incl. the owner's follow-up rounds: no-FFT CC fallback, pinning without stored bit patterns) | measured: 0 of 10 000 seeds fail (before 1.0 %), 50/50 normal suites; no-FFT CC weights 1.4e4 → ≤ 2.61 eps / m; `grid_storage_pinning` golden values with tolerance 1e-12 (1 + |g|) in every build (Eigen / Armadillo / no FFT / portable); e2e 1.000x (LTO placement only), memory 1.005 (0 flags); refcheck = known WARN |
 | 3 | WP-54 | TODO inventory of combigrid (all `TODO` / `FIXME` comments, categorized; measurement, no code change) (owner 2026-11-15) | ready (low; before WP-55) | e2e nil; input for WP-55 and the clean-up plan |
 | 4 | WP-55 | Code-hygiene exploration: verify the code-hygiene backlog, find unrecorded problems, propose clean-up WPs (owner 2026-11-15; measurement, no code change) | ready (low; after WP-54) | e2e nil; the master then plans the clean-up WPs |
@@ -478,6 +478,12 @@ WP-100 committed a5c84aeb4 (2026-12-02); WP-84 prompt issued 2026-12-02.
 After WP-84 (accepted 2026-12-04; functional, judged 1.000x, no rule-7 count): owner → new **WP-112** (CC Bluestein + FFT
 simplification review; unranked, owner places it); WP-106 note (equi quadrature ≠ ∫ `interpolate`); hygiene P / E.
 Numbered ranks unchanged. Next: WP-85 (prompt on hold; owner 12-04: wait).
+WP-84 committed fda7bfde9 (2026-12-04); WP-85 prompt issued 2026-12-04.
+After WP-85 (accepted 2026-12-04; robustness, judged 1.010x = placement, no rule-7 count): every operator rethrows
+exceptions of its parallel regions (`tools::parallel::ParallelExceptionCapture`; CLAUDE.md §6). Owner: failed calls keep
+skipping `finishOperatorCall`. Notes → WP-86 (+30–40 ns per tiny SG call), WP-105 (helper for the indicator batches);
+hygiene S (audit: nothing to wrap), E (CLAUDE.md §6 `getQuadRule` fixed). New **WP-113** (bug: complete-SG
+generation inside a caller's parallel region gives a wrong grid; unranked, owner places it). Numbered ranks unchanged. Next: WP-103 (R0; prompt on hold, owner 12-04: wait).
 
 ---
 
@@ -4135,7 +4141,7 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   has b ≥ 2 → report); rule stability at high n (equi).
 - **Functional change**: agreed (owner 2026-11-22): results at offsets ≥ 2 change. Changes at b0 / b1 →
   BLOCKED. Relevant for dimension-adaptive refinement with offsets (WP-63 … 72).
-- **Status**: **accepted** (2026-12-04; commit pending) · owner-placed (WP-102: refinement prerequisite).
+- **Status**: **accepted** (2026-12-04; fda7bfde9) · owner-placed (WP-102: refinement prerequisite).
 - **Result** (summary `summaries/WP-84-inner-only-quad-rules.md`): owner 12-02 chose the composite counterpart for equi
   (closed equi = composite Simpson / trapezoidal, not ∫ of `interpolate`; open Newton–Cotes Σ|w| 6e16 at n = 63): inner
   Simpson h/3·(7, −1, 5, 2, 4, …), inner trapezoidal h·(2, ½, 1, …); CC → `FejerSecondQuadRule`. Owner review 12-04:
@@ -4165,8 +4171,18 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   accepted 2026-11-25: TG loops iterate `getTGProcessingOrder()` with `schedule(dynamic)`, SG interplin
   dynamic in index order).
 - **Functional change**: agreed (owner 2026-11-22): `std::terminate` → catchable exception.
-- **Status**: ready · **owner-placed** (WP-102: refinement prerequisite — after WP-84, before WP-103; the indicators
-  evaluate user f in parallel batches and use the helper).
+- **Status**: **accepted** (2026-12-04; commit pending) · owner-placed (WP-102: refinement prerequisite).
+- **Result** (summary `summaries/WP-85-omp-exception-rethrow.md`): internal `tools::parallel::ParallelExceptionCapture`
+  (`tools/parallel/`; `run(body)` skips after the first capture, `construct<T>` → `optional` scratch, `rethrowIfFailed()`;
+  no OpenMP in its interface) per TG / weight-table row / basis row / chunk in SG + DSG quad / interp / interplin (scalar +
+  vector); `QuadWeightTable::computeAllRows(exceptions)`; DSG interplin `evaluateChunks` builds its scratch itself
+  (named `evaluateChunk`, see LESSONS). Index builds and textbook operators serial (unchanged). Nothing partial cached
+  (failed weight rows unpublished, `call_once` retries). Several throwing items → which exception arrives may depend on
+  the schedule. Bitwise unchanged at 1 / 16 t; judged 1.010x (DSG row-loop placement), `interp/sg/cc` d5–d10
+  0.980–0.987 (placement), `expensive/` 1.001x, memory 1.005; helper 16.3 ns / item, tiny SG calls +115 instructions
+  (+30–40 ns). Tests `parallel_exception_capture`, `operator_exceptions` (6 operators × cache × threads × grids; user
+  node families; Python checks). Owner 12-04: a failed call keeps skipping `finishOperatorCall` (deferred cache errors
+  surface at the next call).
 
 ## WP-86 — SG interpolations: per-call overhead of tiny grids (from WP-48)
 - **Source**: WP-48 summary, follow-ups 2 and 3.
@@ -4191,6 +4207,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   static schedule for cheap calls (by grid size or a per-call cost estimate) could win both back, if it
   pays its complexity (expensive / position-dependent functions need dynamic: `-ramp` 1.18x). SG
   `interpolate` at 1 t is 0.4–0.9 % slower in micro (dynamic vs. guided hand-out), not visible at 16 t.
+- **From WP-85** (accepted 2026-12-04): each SG interpolation call pays ≈ 30–40 ns more (capture object, optional
+  scratch, rethrow check; interplin/sg d1 L10 +115 instructions; `results/WP-85/percall_instructions.md`).
 - **Functional change**: none. **Status**: planned (rank 24, low).
 - **Status** (2026-12-01): **on hold** (owner: small optimizations only if they simplify code or achieve
   significant gains; the expected gain is too low to justify more complex code).
@@ -4822,6 +4840,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   in-session**; ask the owner: `minTensorGrids` vs. hard budgets, `maxTensorGrids` per call or total; indicator
   interface (vector-aware), statistics, `refine` API, own work-gate constant in `constants.hpp` (WP-48's gate was
   refuted), WP-77 largest-first batch order, WP-85 helper; indicator naming decided at the latest here.
+  From WP-85 (accepted): helper `tools::parallel::ParallelExceptionCapture` (`run` per work item, never per point;
+  `construct` for per-thread scratch; `rethrowIfFailed` after the join; hot body as a named function, CLAUDE.md §6).
 - **Files**: `dimension_adaptive_refinement/*`, `tools/dimension_adaptive_refinement/*`,
   `miscellaneous/dimension_adaptive_refinement/*`, umbrella header. **Tests**: coefficients == `computeCTCoeffs` on
   random admissible sequences (d = 1 … 50); synthetic indicators (known rankings, budgets never overshot, maxLevel,
@@ -4907,6 +4927,28 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Expected gain**: none judged; O(p²) → O(m log m) for linear growth / custom counts (minutes → ms at m ≈ 10⁵);
   lasting complexity should drop (simplification review). **Risk**: low–medium (bitwise weights, backend branches).
 - **Dependencies**: WP-84 accepted. **Status**: ready · unranked (owner places it).
+
+## WP-113 — Complete-SG generation inside a caller's parallel region: silently wrong grid (from WP-85)
+- **Source**: WP-85 summary, "Profile shift / follow-ups" (bug found, not fixed); reproducer
+  `results/WP-85/nested_gen.cpp`.
+- **Problem**: `populateMIVec` (`complete_sparse_grid_generation.cpp`, ≈ line 208) splits the work into partitions
+  sized by `omp_get_max_threads()` and maps partition k to thread ID k (`num_threads(part.size() − 1)`). Inside a
+  user's `#pragma omp parallel` (nested parallelism off = default) the inner team has 1 thread → only partition 0 is
+  filled → **wrong MI set without an error**: `CompleteSGGenInstr(12, 6)` (17 640 MIs) built inside a parallel region ≠
+  outside (`operator==` false, different quadrature); equal with `OMP_MAX_ACTIVE_LEVELS=2`.
+- **Change**: worksharing loop over the partitions (as `paretoMaxima` does), so the result does not depend on the
+  team size; audit every other region of combigrid that maps work to `omp_get_thread_num()` / assumes the requested
+  team size (operators, generation, `NodeStorage`, caching) for the same pattern. Remove the stale
+  `multiindex_vector_component_wise_max.tpp` (same pattern, included nowhere) if the audit confirms it is unused.
+- **Tests**: generation inside a caller's parallel region (and with `omp_set_num_threads` / `num_threads` smaller than
+  the partition count) == generation outside, for several (maxLvl, d), incl. the WP-85 reproducer case; same for any
+  further site the audit finds.
+- **Expected gain**: none (correctness); generation runtime ≈ unchanged (micro generation cases + refcheck; e2e filter
+  `^quad/sg/|^mivec/` or the generation-heavy cases).
+- **Interactions**: refinement (WP-104 / 105) generates grids, possibly from callers' threads → fix before.
+  **Effort**: < 1 session. **Complexity**: S. **Functional change**: bug fix (results inside parallel regions become
+  correct; elsewhere bitwise unchanged).
+- **Status**: ready · **unranked** (bug fix; owner places it; master: before WP-104, ideally before WP-103).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -5010,11 +5052,14 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `.lint` artifacts + an empty dir under `src/…/{miscellaneous,tools}/refinement/` (owner deletes them before an
   implementation session uses these names). WP-102 (D7): no new growth function → the growth-function doc fix is a
   plain hygiene item (independent of WP-63); housekeeping before WP-105 (R2; new name `dimension_adaptive_refinement`).
+- **S. From WP-85** (audited, nothing to do): `NodeStorage`'s line generation keeps its own per-line capture (all lines
+  run, first error by line index, failed lines erased; deterministic, needs per-line errors → the helper does not fit).
+  MI-set / generation regions (CT coefficients, `paretoMaxima`, `downwards_closedness`, component-wise max,
+  `populateMIVec`, `computeMetaValues`) call no user code; only `bad_alloc` of small scratch could terminate → not
+  wrapped. Stale `multiindex_vector_component_wise_max.tpp` (included nowhere) → WP-113.
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
-  `liblmdb-dev`); CLAUDE.md §6 "default of `getQuadRule(n, includeBoundary)` returns `getQuadRule(n)`" is stale since
-  WP-88 (two-argument overload pure virtual; equi / CC ignore `includeBoundary` = WP-84) [WP-101]; since WP-84 every
-  built-in family has both rules — proposed wording in the WP-84 summary ("Profile shift / follow-ups").
+  `liblmdb-dev`). (CLAUDE.md §6 `getQuadRule` claim [WP-101 / WP-84]: fixed in WP-85, owner 12-04.)
 - **F. Overlap with WP-43** (stays last): phase references in code docs; its "phase leftovers"
   (commented-out code, stale TODOs, dead prototype code) may move into the clean-up WPs (WP-55
   proposes).
