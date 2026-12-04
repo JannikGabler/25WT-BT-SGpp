@@ -1,0 +1,6 @@
+== WP-113-before
+outside: nTG=17640 quad=1.5000000000420393
+inside (level 1, max threads 16): nTG=17640 equal=0 quad=1.4999999999992137
+== WP-113-after
+outside: nTG=17640 quad=1.5000000000420393
+inside (level 1, max threads 16): nTG=17640 equal=1 quad=1.5000000000420393

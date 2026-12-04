@@ -225,7 +225,8 @@ lower ranks are low / unsized (see their entries).
 | – | WP-81 | Explanation / visualization foundations: exploration — information helpers, string representations (console / Jupyter), plots (TGs, SGs, TG tableaus with CT coefficients, source functions and operator results on TGs / SGs); requirements worked out with the owner in-session → plan + implementation WPs (owner 2026-11-17) | ready · unranked (owner places it) | none (exploration; no library change) |
 | – | WP-84 | Quadrature rules for grids without boundary nodes (levels below an offset ≥ 2): equi / CC override `getQuadRule(n, includeBoundary)` with rules consistent with ∫ of the interpolant on inner-only nodes (from WP-83; owner 2026-11-22; functional change agreed) | accepted (2026-12-04; fda7bfde9; functional) | measured: judged 1.000x, `expensive/` 1.000x, memory 1.000 (0 flags); b0 / b1 bitwise; cold CC inner rows 7–14x (O(p²) FFT lengths avoided); closed `cc_weights/n33` 0.978 (+20 ns, placement) |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule at FFT lengths with a large prime factor + review of all FFT / Chebyshev-weight code for simplifications (from WP-84; owner 2026-12-04) | ready · unranked (owner places it) | none judged (doubling: n − 1 = 2^{ℓ+1}); linear growth / custom counts: O(p²) → O(m log m) (WP-84: inner CC n = 262143 150 s before Fejér-2) |
-| – | WP-113 | Complete-SG generation (`populateMIVec`) inside a caller's OpenMP parallel region: partitions mapped to thread IDs → silently wrong MI set; worksharing fix + audit of thread-ID partitioning (from WP-85; bug) | ready · unranked (owner places it; master: before WP-104, ideally before WP-103) | none (correctness); generation ≈ unchanged |
+| – | WP-113 | Complete-SG generation (`populateMIVec`) inside a caller's OpenMP parallel region: partitions mapped to thread IDs → silently wrong MI set; worksharing fix + audit of thread-ID partitioning (from WP-85; bug) | accepted (2026-12-04; commit pending; bug fix) | measured: grid inside a caller's region now correct (d6 L12 was wrong); elsewhere bitwise (1 / 16 t); judged 1.002x, memory 1.004 (0 flags) |
+| – | WP-114 | Complete-SG generation: parallel MI population threshold too low (`CSG_MIN_MI_FOR_CONCURRENCY = 1000`; d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t; d20 L6 45 → 42 ms) → retune or drop the parallel population (from WP-113) | planned · **on hold** (owner 12-01 rule: small optimization; qualifies only if it simplifies code, e.g. drops the parallel population) · unranked | ms per generation; dropping it also removes the unwrapped region (hygiene T) |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -241,7 +242,7 @@ lower ranks are low / unsized (see their entries).
 | 2 | WP-31 | MI-set: `isMIVecDownwardsClosed` in O(n·d) (from WP-03; dead helpers → code-hygiene backlog) | ready (owner 12-01: off hold — simpler code; keep only if the new code is simpler or at least no more complex) | e2e nil (not on pipeline paths); `isDownwardsClosed()` at d20 ≈ 2^d/d fewer lookups |
 | – | WP-32 | Cache-line-align combigrid's per-thread scratch and shared query data (from WP-23) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (rank confirmed by RP-3)) | judged build ≈ 0 (base's 64-byte `operator new` protects today); removes the false-sharing risk without it (WP-23 variant: interplin d8 +20–45 % in 3/5 rounds; MinGW builds); prerequisite of WP-33 |
 | – | WP-33 | Base's global `operator new` replacement: drop / restrict / keep (from WP-23; base module) | **on hold** (owner 12-01: depends on WP-32, which is on hold; was: needs decision (after WP-32's summary)) | WP-23 variant: memory geomean 0.952 (16 `MEM−`, dsg b1 d15/d20 −24 / −23 MiB), generation 1.1–1.4x (ms); runtime after WP-32 to be measured |
-| – | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | accepted (2026-12-04; commit pending; robustness) | measured: `std::terminate` → first exception rethrown; bitwise unchanged; judged 1.010x (placement), `interp/sg/cc` 0.980–0.987 (placement), memory 1.005 (1 `MEM+` / 1 `MEM−`, noise); tiny SG calls +30–40 ns |
+| – | WP-85 | Exceptions inside the operators' OpenMP regions: generic capture-and-rethrow around the TG / point loops of all operators (user `evaluate` throws, `bad_alloc`, user node families) (from WP-83; owner 2026-11-22: plan it) | accepted (2026-12-04; 862b364e9; robustness) | measured: `std::terminate` → first exception rethrown; bitwise unchanged; judged 1.010x (placement), `interp/sg/cc` 0.980–0.987 (placement), memory 1.005 (1 `MEM+` / 1 `MEM−`, noise); tiny SG calls +30–40 ns |
 | – | WP-35 | Fragile tests: time-seeded `equidistant_nodes/sin_func_random_cube_3D` / `linear_func_unit_cube_1D`, timing-dependent `source_function_cache_adaptive/concurrent_operator_calls_on_one_function`, FMA-dependent `shared_cache_and_concurrent_operator_calls`, Eigen / Armadillo-dependent `grid_storage_pinning` + audit (test-only; from WP-29a, owner's PGO build, WP-61 rework; owner 2026-11-24: moved up) | accepted (2026-11-26; commit pending; incl. the owner's follow-up rounds: no-FFT CC fallback, pinning without stored bit patterns) | measured: 0 of 10 000 seeds fail (before 1.0 %), 50/50 normal suites; no-FFT CC weights 1.4e4 → ≤ 2.61 eps / m; `grid_storage_pinning` golden values with tolerance 1e-12 (1 + |g|) in every build (Eigen / Armadillo / no FFT / portable); e2e 1.000x (LTO placement only), memory 1.005 (0 flags); refcheck = known WARN |
 | 3 | WP-54 | TODO inventory of combigrid (all `TODO` / `FIXME` comments, categorized; measurement, no code change) (owner 2026-11-15) | ready (low; before WP-55) | e2e nil; input for WP-55 and the clean-up plan |
 | 4 | WP-55 | Code-hygiene exploration: verify the code-hygiene backlog, find unrecorded problems, propose clean-up WPs (owner 2026-11-15; measurement, no code change) | ready (low; after WP-54) | e2e nil; the master then plans the clean-up WPs |
@@ -483,7 +484,12 @@ After WP-85 (accepted 2026-12-04; robustness, judged 1.010x = placement, no rule
 exceptions of its parallel regions (`tools::parallel::ParallelExceptionCapture`; CLAUDE.md §6). Owner: failed calls keep
 skipping `finishOperatorCall`. Notes → WP-86 (+30–40 ns per tiny SG call), WP-105 (helper for the indicator batches);
 hygiene S (audit: nothing to wrap), E (CLAUDE.md §6 `getQuadRule` fixed). New **WP-113** (bug: complete-SG
-generation inside a caller's parallel region gives a wrong grid; unranked, owner places it). Numbered ranks unchanged. Next: WP-103 (R0; prompt on hold, owner 12-04: wait).
+generation inside a caller's parallel region gives a wrong grid; owner 12-04: next, before WP-103). Numbered ranks
+unchanged. WP-85 committed 862b364e9 (2026-12-04); WP-113 prompt issued 2026-12-04. Next: WP-103 (R0; prompt on hold, owner 12-04: wait).
+After WP-113 (accepted 2026-12-04; bug fix, judged 1.002x, memory 1.004, no rule-7 count): complete-SG generation is
+correct for any team size (also inside callers' regions; the `MIVecSGGenInstr` path already was) → nothing blocks
+refinement. New **WP-114** (population threshold; on hold, small); hygiene T. Numbered ranks unchanged. Next: WP-103
+(R0; prompt on hold, owner 12-04: wait).
 
 ---
 
@@ -4171,7 +4177,7 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   accepted 2026-11-25: TG loops iterate `getTGProcessingOrder()` with `schedule(dynamic)`, SG interplin
   dynamic in index order).
 - **Functional change**: agreed (owner 2026-11-22): `std::terminate` → catchable exception.
-- **Status**: **accepted** (2026-12-04; commit pending) · owner-placed (WP-102: refinement prerequisite).
+- **Status**: **accepted** (2026-12-04; 862b364e9) · owner-placed (WP-102: refinement prerequisite).
 - **Result** (summary `summaries/WP-85-omp-exception-rethrow.md`): internal `tools::parallel::ParallelExceptionCapture`
   (`tools/parallel/`; `run(body)` skips after the first capture, `construct<T>` → `optional` scratch, `rethrowIfFailed()`;
   no OpenMP in its interface) per TG / weight-table row / basis row / chunk in SG + DSG quad / interp / interplin (scalar +
@@ -4798,7 +4804,7 @@ method / function `refine`. Feature WPs: tests first, an example, feature benchm
 only where judged code is touched: WP-104). Reproducibility: nice-to-have only (owner, WP-102): deterministic sums where
 easy, no guarantee, document where it does not hold (default maxBulk, `maxSeconds`). Design T (vector values) is
 designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP-100 → WP-84 → WP-85 → 103 → 104 → 105
-→ 106 → 107 → 108 → WP-95 → 109 → WP-94 → 110 → 111. Owner housekeeping before WP-105: delete the untracked
+→ 106 → 107 → 108 → WP-95 → 109 → WP-94 → 110 → 111 (WP-113 bug fix inserted before 103, owner 12-04). Owner housekeeping before WP-105: delete the untracked
 `src/sgpp/combigrid/{,tools/,miscellaneous/}refinement/` dirs + stale `tests/refinement/*.os|.lint`.
 
 ### WP-103 — R0: architecture study (autonomous; may ask the owner at any time)
@@ -4948,7 +4954,29 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Interactions**: refinement (WP-104 / 105) generates grids, possibly from callers' threads → fix before.
   **Effort**: < 1 session. **Complexity**: S. **Functional change**: bug fix (results inside parallel regions become
   correct; elsewhere bitwise unchanged).
-- **Status**: ready · **unranked** (bug fix; owner places it; master: before WP-104, ideally before WP-103).
+- **Status**: **accepted** (2026-12-04; commit pending) · owner-placed (owner 2026-12-04: before WP-103).
+- **Result** (summary `summaries/WP-113-nested-parallel-generation.md`): `populateMIVec` uses `#pragma omp parallel for
+  num_threads(nPartitions) schedule(static) if (nPartitions > 1)` over the partitions (each MI at its own index → order
+  and content independent of the team). WP-85 reproducer: inside a region now bitwise equal to outside. Audit of every
+  `#pragma omp` in `combigrid/src`: no other live thread-ID mapping. Removed the stale
+  `multiindex_vector_component_wise_max.tpp`, unused `<omp.h>`; banner + final newline added (cpplint). New suite
+  `complete_sparse_grid_generation_team_size` (in region nested off / nested on / max-active-levels 0 / 1–3 threads;
+  2 of 4 cases failed on the old code). New micro `micro/gen/complete_mis_with_coeffs/d6/L12`. CLAUDE.md §6 gotcha
+  (never map work to `omp_get_thread_num()` assuming the requested team size). `perf_reference` bitwise (1 / 16 t),
+  refcheck = known WARN; judged 1.002x (35.862 → 35.803 s), `expensive/` 1.000x, memory 1.004 (0 flags).
+  Follow-ups → WP-114 (threshold), hygiene T (dead thread-ID code, unwrapped region, missing banners).
+
+## WP-114 — Complete-SG generation: parallel MI population threshold (from WP-113)
+- **Source**: WP-113 summary, "Profile shift / follow-ups".
+- **Problem**: `populateMIVec` goes parallel from `CSG_MIN_MI_FOR_CONCURRENCY = 1000` MIs (`constants.hpp`), but
+  `micro/gen/complete_mis_with_coeffs/d6/L12` takes 1.0 ms at 1 thread and 2.5 ms at 16 threads; `d20/L6` gains only
+  45 → 42 ms from 16 threads (population is not the bottleneck of generation).
+- **Change**: measure the crossover; retune the threshold or drop the parallel population (serial loop; simpler code,
+  removes the region that is not wrapped in `ParallelExceptionCapture`).
+- **Expected gain**: ≈ 1–2 ms per complete-SG generation at mid sizes; e2e nil (generation sums ≈ 175 ms over 73
+  cases). **Effort**: < 0.5 session. **Complexity**: S (dropping = less code).
+- **Status**: planned · **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly;
+  the "drop" variant qualifies) · unranked (owner places it).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -5056,7 +5084,13 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   run, first error by line index, failed lines erased; deterministic, needs per-line errors → the helper does not fit).
   MI-set / generation regions (CT coefficients, `paretoMaxima`, `downwards_closedness`, component-wise max,
   `populateMIVec`, `computeMetaValues`) call no user code; only `bad_alloc` of small scratch could terminate → not
-  wrapped. Stale `multiindex_vector_component_wise_max.tpp` (included nowhere) → WP-113.
+  wrapped. Stale `multiindex_vector_component_wise_max.tpp` (included nowhere) → WP-113 (removed there).
+- **T. From WP-113**: dead code with the thread-ID partition pattern (`omp_get_thread_num() == k`):
+  `multiindex_vector_component_wise_max.cpp` (entirely commented out) and commented-out blocks in `paretoMaxima.cpp` /
+  `sparse_grid_generation_node_lookup.cpp` → delete. `populateMIVec`'s region is not wrapped in
+  `ParallelExceptionCapture` (only `bad_alloc` of small `barPos` vectors; as S) → gone if WP-114 drops the parallel
+  population. 61 of 297 tracked `combigrid/src` `.cpp` / `.hpp` lack the copyright banner (cpplint reports it only when
+  a file is re-linted → surprise warnings in later WPs) → one-off banner pass (with B1 / E's CLAUDE.md §5 claim).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
   `liblmdb-dev`). (CLAUDE.md §6 `getQuadRule` claim [WP-101 / WP-84]: fixed in WP-85, owner 12-04.)

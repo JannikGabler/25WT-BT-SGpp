@@ -209,6 +209,10 @@ covered by tests.
 - Orphaned OpenMP worksharing (`#pragma omp for` outside the function's own `parallel`) must not
   run on a serial path that skips the operator's parallel region: it would bind to a caller's
   parallel region and split the call's work across the caller's team.
+- Never map work to `omp_get_thread_num()` assuming the team has the requested size
+  (`num_threads` / `omp_get_max_threads()` are only requests; inside a caller's parallel region
+  with nested parallelism off the team has one thread): distribute partitions with a worksharing
+  loop and store per-partition results by partition index (e.g. `paretoMaxima.hpp`).
 - An exception that leaves an OpenMP region (or a worksharing construct in it) calls
   `std::terminate`: run every work item of a parallel region through
   `tools::parallel::ParallelExceptionCapture` — `run(body)` per tensor grid / row / chunk (never

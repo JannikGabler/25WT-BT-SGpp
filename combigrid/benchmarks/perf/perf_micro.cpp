@@ -1776,6 +1776,8 @@ int main(int argc, char** argv) {
 
   // Generation
   addCompleteMIs(suite, 20, 6);
+  // WP-113: moderate size (> 1000 multi-indices: partitioned population at several threads)
+  addCompleteMIs(suite, 6, 12);
   addSparseGridConstruction(suite, "cc", 1, 20, 5);
   // WP-18: grid construction time and heap memory (shared node lists, struct of arrays)
   addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 20, 5);

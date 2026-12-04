@@ -1,4 +1,8 @@
-#include <omp.h>
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -204,11 +208,11 @@ void populateMIVec(LvlMIVec& miVec, const LvlType minSum, const LvlType maxSum,
   const std::vector<size_t> part = tools::partitionRangeForConcurrency(
       totalNumberOfMIs, constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY,
       constants::sg_gen_instr::FSG_MIN_MI_PER_THREAD);
+  const size_t nPartitions = part.size() - 1;
 
-#pragma omp parallel num_threads(part.size() - 1) if (part.size() > 2)
-  {
-    const size_t threadId = (size_t)omp_get_thread_num();
-    populateMIVecSerial(miVec, part[threadId], part[threadId + 1] - 1, minSum, nMIs);
+#pragma omp parallel for num_threads(nPartitions) schedule(static) if (nPartitions > 1)
+  for (size_t partIdx = 0; partIdx < nPartitions; partIdx++) {
+    populateMIVecSerial(miVec, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
   }
 }
 

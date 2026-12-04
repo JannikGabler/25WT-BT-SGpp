@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-85 (2026-12-04; accepted, commit pending) · Next free WP number: 114 ·
+Last processed: WP-113 (2026-12-04; accepted, commit pending) · Next free WP number: 115 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -67,7 +67,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | then | WP-104 … 107 | Refinement R1 preparatory grid changes (judged code; `quad/dsg/` ±3 % may be placement, WP-100) → R2 engine core → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 second grid type → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
-| – | WP-113 | **Bug** (from WP-85): `CompleteSGGenInstr` grid built inside a caller's OpenMP parallel region is silently wrong (`populateMIVec` maps partitions to thread IDs); worksharing fix + audit | ready · **unranked** (owner places it; master: before WP-104, ideally before WP-103) |
+| – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-63 | Count-based `isNested(n, m)` + index maps (DSG / `NewPointCount` for custom C++ growth; no standard CC growth, D7) | ready · optional, independent · **unranked** |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point (cache warm-up, testing; name / result / dedup in-session; owner's request) | ready · **unranked** (owner places it) |
@@ -99,9 +99,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-103** (R0) — **prompt on hold** (owner 12-04: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ (accepted 12-04) → WP-103 (R0) → 104 (R1) → 105 (R2) → 106 (R3) →
+**WP-103** (R0) — **prompt on hold** (owner 12-04: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ (accepted 12-04) → WP-103 (R0) → 104 (R1) → 105 (R2) → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
-WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112 wait for the owner. Hygiene →
+WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the end of PLAN.md).
 
 ## Open decisions for the owner
@@ -112,7 +112,7 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
   Owner housekeeping before WP-105: delete untracked `src/sgpp/combigrid/{,tools/,miscellaneous/}refinement/` + stale
   `tests/refinement/*.os|.lint`.
 - WP-09 (after its summary): adopt the proposed interface or not.
-- Placement: **WP-113** (bug fix, < 1 session; master: before WP-103 / at least before WP-104, refinement generates grids), WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
+- Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
   Optional: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
   case has b ≥ 2, WP-84 was judged by micro cases only).
@@ -137,19 +137,16 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement) do not count.
+placement; WP-113 1.002x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-04 WP-85 **accepted** (owner; commit pending; robustness, agreed 11-22): internal `tools::parallel::
-  ParallelExceptionCapture` (`run` per TG / row / chunk, `construct`, `rethrowIfFailed`) in all six operators (scalar +
-  vector) + `QuadWeightTable::computeAllRows` → user `evaluate` / node-family / `bad_alloc` exceptions rethrown instead of
-  `std::terminate`; nothing partial cached. Bitwise unchanged (1 / 16 t); judged 1.010x (DSG row-loop placement),
-  `interp/sg/cc` 0.980–0.987 (placement of `sumOverRows`), `expensive/` 1.001x, memory 1.005 (1 MEM+ / 1 MEM−, arena
-  noise); tiny SG calls +30–40 ns. CLAUDE.md §6 updated in-session (owner). Owner: failed calls keep skipping
-  `finishOperatorCall`. v1 / v3 → LESSONS; hygiene S (audit: nothing to wrap); WP-86 / WP-105 notes. Summary re-read (12-04): new
-  **WP-113** (bug: complete-SG generation inside a caller's parallel region → wrong grid; owner places it).
-  No rule-7 count (RP counter 1). Next: WP-103 (prompt on hold; owner: wait).
+- 2026-12-04 WP-113 **accepted** (owner; commit pending; bug fix, owner-placed): `populateMIVec` = worksharing loop over
+  the partitions → complete-SG generation correct for any team size (inside a caller's region d6 L12 was wrong, now
+  bitwise = outside); audit of all `#pragma omp`: no other live thread-ID mapping; stale `.tpp` removed; new team-size
+  test suite; CLAUDE.md §6 gotcha. `perf_reference` bitwise (1 / 16 t); judged 1.002x, `expensive/` 1.000x, memory 1.004
+  (0 flags). No rule-7 count (RP counter 1). New **WP-114** (population threshold; on hold, small); hygiene T (dead
+  thread-ID code, unwrapped region, 61 files without banner). No LESSONS lines. Next: WP-103 (prompt on hold; owner: wait).
