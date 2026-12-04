@@ -256,3 +256,5 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-85 value type built once per thread outside the chunk loop (v2, same context): no change (99.5k instructions).
 - WP-85 `[[gnu::always_inline]]` on `evaluateBlock` (v3, same context): −2 % instructions, but 17 `interplin/dsg`
   reference values 1 ulp off (FMA contraction of `acc += w * v` in the new inlining context) — dropped for bitwise equality.
+- WP-103 refinement-state reconstruction by d forward lookups per MI (400-byte copy each) + re-run coefficient walk (prototype,
+  synthetic GG set d = 100 / 22k MIs, DSG): 100 ms → replaced by "mark every backward neighbour" (O(nnz) lookups) 11.3 ms.

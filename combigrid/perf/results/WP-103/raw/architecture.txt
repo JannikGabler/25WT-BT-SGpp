@@ -1,0 +1,48 @@
+=== d=10 threads=16 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=10: 4892 MIs, 44 rounds, 1018113 new points, 4980776 requested points; nnz mean 3.25 max 5
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 16.783 ms = 3431 ns per MI = 16.5 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+    543    528      9 |    0.690    0.384    0.063 |    0.041    0.037    0.013    0.017 |    0.141    0.065      325 |    6.003    0.176 | coeffs OK grid OK quad OK (7.197018735271598e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 2.5e-14) | reconSG = closure(SG levels) 0.061 ms + index 0.064 ms
+   1630   1561     17 |    0.989    0.144    0.267 |    0.077    0.060    0.011    0.046 |    0.524    0.249      906 |    0.023    0.471 | coeffs OK grid OK quad OK (7.197023341771562e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 1.8e-13) | reconSG = closure(SG levels) 0.215 ms + index 0.262 ms
+   4892   4795     44 |    3.418    0.413    1.134 |    0.207    0.159    0.013    0.136 |    2.318    0.780     2467 |    0.038    1.037 | coeffs OK grid OK quad OK (7.197024771411594e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 3.8e-13) | reconSG = closure(SG levels) 0.967 ms + index 0.753 ms
+=== d=50 threads=16 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=50: 17794 MIs, 52 rounds, 1002801 new points, 2378414 requested points; nnz mean 2.74 max 4
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 90.895 ms = 5108 ns per MI = 90.6 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+   1977   1963      9 |    3.299    1.479    0.804 |    0.268    0.243    0.022    0.206 |    1.376    0.464     1658 |    0.023    1.952 | coeffs OK grid OK quad OK (7.172339205675079e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 3.4e-13) | reconSG = closure(SG levels) 0.557 ms + index 0.479 ms
+   5931   5907     23 |    9.823    4.478    2.297 |    0.737    0.659    0.027    0.588 |    3.531    1.596     4758 |    0.023    5.999 | coeffs OK grid OK quad OK (7.172258230908430e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 2.6e-14) | reconSG = closure(SG levels) 1.670 ms + index 1.598 ms
+  17794  17698     52 |   42.682   14.322    5.886 |    0.886    0.609    0.029    0.492 |   21.423    5.170    14776 |    0.031   17.257 | coeffs OK grid OK quad OK (7.171977105315426e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 7.2e-14) | reconSG = closure(SG levels) 5.909 ms + index 5.389 ms
+=== d=100 threads=16 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=100: 22033 MIs, 58 rounds, 1010625 new points, 2286837 requested points; nnz mean 2.55 max 4
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 80.990 ms = 3676 ns per MI = 80.1 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+   2448   2446      6 |    8.837    5.395    1.729 |    0.597    0.530    0.030    0.489 |    2.276    0.982     2305 |    0.032    4.919 | coeffs OK grid OK quad OK (7.154501186699923e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 8.0e-13) | reconSG = closure(SG levels) 1.225 ms + index 1.007 ms
+   7344   7316     17 |   28.237   16.457    4.315 |    1.690    1.520    0.041    1.402 |    7.723    3.059     6511 |    0.030   14.236 | coeffs OK grid OK quad OK (7.169194381227136e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 5.8e-13) | reconSG = closure(SG levels) 4.329 ms + index 4.313 ms
+  22033  21966     58 |  109.866   50.382   13.759 |    1.711    1.171    0.047    0.762 |   47.911   11.337    18626 |    0.031  102.496 | coeffs OK grid OK quad OK (7.169151736815170e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 5.7e-12) | reconSG = closure(SG levels) 13.680 ms + index 11.677 ms
+=== d=10 threads=1 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=10: 4892 MIs, 44 rounds, 1018113 new points, 4980776 requested points; nnz mean 3.25 max 5
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 6.361 ms = 1300 ns per MI = 6.2 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+    543    528      9 |    0.520    0.299    0.043 |    0.028    0.026    0.008    0.014 |    0.108    0.046      325 |    0.015    0.130 | coeffs OK grid OK quad OK (7.197018735271598e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 2.5e-14) | reconSG = closure(SG levels) 0.042 ms + index 0.054 ms
+   1630   1561     17 |    1.686    0.988    0.217 |    0.066    0.058    0.008    0.042 |    0.553    0.196      906 |    0.019    0.322 | coeffs OK grid OK quad OK (7.197023341771562e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 1.8e-13) | reconSG = closure(SG levels) 0.211 ms + index 0.207 ms
+   4892   4795     44 |    6.202    3.742    0.947 |    0.180    0.157    0.009    0.127 |    2.017    0.757     2467 |    0.030    0.877 | coeffs OK grid OK quad OK (7.197024771411594e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 3.8e-13) | reconSG = closure(SG levels) 0.954 ms + index 0.757 ms
+=== d=50 threads=1 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=50: 17794 MIs, 52 rounds, 1002801 new points, 2378414 requested points; nnz mean 2.74 max 4
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 37.887 ms = 2129 ns per MI = 37.8 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+   1977   1963      9 |   16.403   14.902    0.561 |    0.212    0.196    0.020    0.155 |    1.049    0.465     1658 |    0.017    1.892 | coeffs OK grid OK quad OK (7.172339205675079e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 3.4e-13) | reconSG = closure(SG levels) 0.564 ms + index 0.483 ms
+   5931   5907     23 |   56.368   51.109    1.694 |    0.601    0.554    0.019    0.472 |    3.257    1.576     4758 |    0.017    5.997 | coeffs OK grid OK quad OK (7.172258230908430e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 2.6e-14) | reconSG = closure(SG levels) 1.678 ms + index 1.590 ms
+  17794  17698     52 |  194.702  188.673    5.945 |    1.680    1.559    0.022    1.295 |   21.438    5.181    14776 |    0.022   17.135 | coeffs OK grid OK quad OK (7.171977105315426e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 7.2e-14) | reconSG = closure(SG levels) 5.883 ms + index 5.310 ms
+=== d=100 threads=1 (alpha 1.0, rho 0.25, budget 1e6 new points; judged build = perf.py build normal at 6390d5ca9, boost off)
+# SparseGrid move-constructible: 0, DeltasSparseGrid: 0
+# d=100: 22033 MIs, 58 rounds, 1010625 new points, 2286837 requested points; nnz mean 2.55 max 4
+# GG bookkeeping (insert + coeffs + admissibility + synthetic priority): 80.871 ms = 3670 ns per MI = 80.0 ns per new point
+    nMI  nTGsg rounds |  rebuild   coeffs  closure |    newSG   newDSG  nodesSG   metaSG |  reconSG reconDSG     nMax |   wtabSG   idxDSG | check
+   2448   2446      6 |   68.884   66.120    1.245 |    0.492    0.461    0.023    0.396 |    2.240    0.976     2305 |    0.014    4.866 | coeffs OK grid OK quad OK (7.154501186699923e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 8.0e-13) | reconSG = closure(SG levels) 1.223 ms + index 1.002 ms
+   7344   7316     17 |  219.006  207.771    4.438 |    1.483    1.328    0.028    1.153 |    7.438    2.999     6511 |    0.019   14.401 | coeffs OK grid OK quad OK (7.169194381227136e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 5.8e-13) | reconSG = closure(SG levels) 4.247 ms + index 3.083 ms
+  22033  21966     58 |  726.761  659.636   13.842 |    4.390    4.040    0.031    3.512 |   47.804   11.311    18626 |    0.024  104.779 | coeffs OK grid OK quad OK (7.169151736815170e-01; rel. dev. new SG 0.0e+00, new DSG vs. DSG 0.0e+00, DSG vs. SG 5.7e-12) | reconSG = closure(SG levels) 13.933 ms + index 11.426 ms

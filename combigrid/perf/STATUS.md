@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-113 (2026-12-04; accepted, commit pending) · Next free WP number: 115 ·
+Last processed: WP-103 (2026-12-05; accepted, commit pending) · Next free WP number: 116 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -24,10 +24,12 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
   - Prompt notes (PLAN.md header): strict aliasing (10-28, code-changing WPs), dimension-adaptive
     refinement (10-29, API WPs), Python `.venv/` (10-30, every prompt).
   - Vector-valued (10-30): design T; component k == scalar k within round-off. Doc updates by the sessions.
-  - Dimension-adaptive refinement (11-17 → **11-30, WP-102**): current plan `results/WP-102/plan.md` (decisions
-    `results/WP-102/decisions.md`; WP-62's plan = evidence): engine + exchangeable indicator (owns f + per-MI data),
-    no value store (cached f only), start from any grid, names `dimension_adaptive_refinement` / `DimAdaptRef`,
-    reproducibility nice-to-have only; WP-103 … 111 (R0–R8) in the owner's order (Next action).
+  - Dimension-adaptive refinement (11-17 → **11-30, WP-102**; architecture **12-05, WP-103**): plans `results/WP-102/plan.md`
+    (decisions `results/WP-102/decisions.md`; WP-62's plan = evidence) + `results/WP-103/plan.md` (interface §4): engine +
+    exchangeable `DimAdaptRefIndicator` (owns f + per-MI data), no value store (cached f only), start from any grid,
+    in-place member `SparseGrid::refine` with per-call replacement (protected `assignTensorGrids`), `SparseGrid` first,
+    state reconstructed per call, names `dimension_adaptive_refinement` / `DimAdaptRef` / `dim_adapt_ref`,
+    reproducibility nice-to-have only; WP-104 … 111 (R1–R8) in the owner's order (Next action); R1 separate (12-05).
   - Expensive group (WP-76, 11-17): `expensive/` (c1us / c100us FMA-chain integrands, `-ramp`,
     `-cached` unranked) has its own sum line; **ranking unchanged** (cheap-suite savings), its effects
     are reported separately; no baseline values (history in `results/WP-76/history/`).
@@ -63,11 +65,12 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-103 | Refinement R0: architecture study — in-place growth vs. new grid per call (SG / DSG), first grid type, API form, engine-state placement, engine / indicator interface (autonomous; may ask the owner) | ready · **owner-placed** · prompt on hold (owner 12-04: wait) |
-| then | WP-104 … 107 | Refinement R1 preparatory grid changes (judged code; `quad/dsg/` ±3 % may be placement, WP-100) → R2 engine core → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
-| then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 second grid type → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
+| next | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace TG state, clear cross-call cache, strong guarantee; shared with the constructor; judged code, `quad/dsg/` ±3 % may be placement, WP-100) | ready · **owner-placed** · prompt on hold (owner 12-05: wait) |
+| then | WP-105 … 107 | Refinement R2 engine core + `SparseGrid::refine` → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
+| then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
+| – | WP-115 | Parallel `misc::DSGQuadIndex` construction (serial 105 ms at d = 100 / 22k MIs; rebuilt after every DSG refine call; from WP-103) | planned · **unranked** (owner places it; master: before / with WP-109) |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-63 | Count-based `isNested(n, m)` + index maps (DSG / `NewPointCount` for custom C++ growth; no standard CC growth, D7) | ready · optional, independent · **unranked** |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point (cache warm-up, testing; name / result / dedup in-session; owner's request) | ready · **unranked** (owner places it) |
@@ -99,18 +102,19 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-103** (R0) — **prompt on hold** (owner 12-04: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ (accepted 12-04) → WP-103 (R0) → 104 (R1) → 105 (R2) → 106 (R3) →
+**WP-104** (R1) — **prompt on hold** (owner 12-05: wait). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ (accepted 12-05) → WP-104 (R1) → 105 (R2) → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
-WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112 wait for the owner; WP-114 on hold. Hygiene →
+WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog** (both at the end of PLAN.md).
 
 ## Open decisions for the owner
 
-- Refinement open points (decided in their WPs, plan §7): R0 / WP-103 in-place vs. new grid, first grid type, API form
-  (owner at checkpoints); R2 / WP-105 tolerance (i) / (ii), `minTensorGrids` vs. hard budgets, `maxTensorGrids` per
-  call or total, indicator vs. "Target" naming; R7 / WP-110 D9; R8 / WP-111 needs a 256-core machine (owner).
+- Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103): R2 / WP-105 tolerance (i) / (ii), `minTensorGrids` vs. hard budgets, `maxTensorGrids` per
+  call or total; R7 / WP-110 D9; R8 / WP-111 needs a 256-core machine (owner).
   Owner housekeeping before WP-105: delete untracked `src/sgpp/combigrid/{,tools/,miscellaneous/}refinement/` + stale
   `tests/refinement/*.os|.lint`.
+- Refinement follow-ups (WP-103): public `grid.addTensorGrids(mis)` on the same primitive (owner's WP-102 idea; not
+  planned) — want a WP? WP-115 (parallel `DSGQuadIndex`) placement (master: before / with WP-109).
 - WP-09 (after its summary): adopt the proposed interface or not.
 - Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
@@ -125,7 +129,8 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
 - Adaptive as the default `CachePolicy` (not planned): cheap functions 0.57–0.91x of plain instead
   of 0.07–0.30x; expensive pay ≈ 3–7 ns per hit.
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
-- Owner files outdated (backlog E; CLAUDE.md §6 `getQuadRule` fixed in WP-85, owner 12-04): CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
+- Owner files outdated (backlog E; CLAUDE.md §6 `getQuadRule` fixed in WP-85, owner 12-04): CLAUDE.md §6 names
+  `tools::cross_call::getOperatorData`, code has `tools::cross_operator_call` (WP-103); CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
   SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
@@ -137,16 +142,17 @@ WPs on hold (owner 12-01) → the refinement sequence runs without interleaving.
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
 placement; WP-113 1.002x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-04 WP-113 **accepted** (owner; commit pending; bug fix, owner-placed): `populateMIVec` = worksharing loop over
-  the partitions → complete-SG generation correct for any team size (inside a caller's region d6 L12 was wrong, now
-  bitwise = outside); audit of all `#pragma omp`: no other live thread-ID mapping; stale `.tpp` removed; new team-size
-  test suite; CLAUDE.md §6 gotcha. `perf_reference` bitwise (1 / 16 t); judged 1.002x, `expensive/` 1.000x, memory 1.004
-  (0 flags). No rule-7 count (RP counter 1). New **WP-114** (population threshold; on hold, small); hygiene T (dead
-  thread-ID code, unwrapped region, 61 files without banner). No LESSONS lines. Next: WP-103 (prompt on hold; owner: wait).
+- 2026-12-05 WP-103 **accepted** (owner; commit pending; design, owner-placed): owner's checkpoint → 1b in-place
+  `SparseGrid::refine(DimAdaptRefIndicator&, criteria)` with per-call replacement (protected
+  `SparseGridBase::assignTensorGrids`, strong guarantee, cross-call cache cleared), `SparseGrid` first (DSG in R6), state
+  reconstructed per call, name `DimAdaptRefIndicator`; grid from (MIs, incremental coefficients) 0.18 / 1.7 / 4.4 ms vs.
+  rebuild 6.2 / 195 / 727 ms (d = 10 / 50 / 100, 1 t). R1 stays separate (owner). WP-104 … 111 updated (plan §7), WP-104
+  ready; new **WP-115** (parallel `DSGQuadIndex`; unranked); open decision `addTensorGrids`; hygiene E (CLAUDE.md §6
+  namespace); 1 LESSONS line. No rule-7 count (RP counter 1). Next: WP-104 (R1; prompt on hold, owner: wait).
