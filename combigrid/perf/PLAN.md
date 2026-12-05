@@ -43,6 +43,31 @@ code, check whether it can be simplified now and simplify it if the benchmarks s
 regression. Hoisting across opaque calls (`SourceFunc::evaluate`, recursion) and across stores of
 pointer-to-`T` still pays (WP-01, WP-20). Candidates outside the WP's scope go into the
 summary's follow-ups. The master copies this note into every such prompt.
+**Documentation concept** (owner 2026-12-05, noted during WP-104). The combigrid documentation consists of:
+(1) **GitHub wiki**: general information only (capabilities, …) and references; entry point and quick overview.
+(2) **External manual (PDF)**: the most extensive part and the main source of detailed information for human readers
+(and AI agents), in levels: first for new users (intro + overview like the wiki, quick start, examples, the important
+gotchas like those in CLAUDE.md), then very extensive parts for advanced users and developers (every class and
+operation, gotchas per class, optimization notes, numerics, how to extend them — basically everything).
+(3) **Code docs in headers**: the quick way to get the most important information while working with specific code.
+Each block starts with a **compact introduction** (short, rough overview of the class / operation / …), then
+**important usage notes** (e.g. restrictions), and only after that more extensive descriptions. Details (owner
+2026-12-05, answers to the master's suggestions): the intro's first sentence is the `@brief`, the intro ≈ ≤ 3 lines; no
+fixed order of the usage notes (what matters most depends on the case); `@warning` where it fits (no general rule
+mapping CLAUDE.md gotchas to headers); `@see` / references to the manual only where useful (every user knows the
+manual from the wiki; the manual itself is self-contained with few references); Python remarks only when C++
+developers must know something Python-related (C++ readers code in C++; Python differences belong in the manual);
+small `@code` examples are welcome. The manual is written once the code is finished, so keeping it current after code
+changes concerns only development after that, not this phase. Option for when the manual is created (owner 2026-12-05:
+worth considering, likely hard to include the generated LaTeX directly): use Doxygen's LaTeX / XML output of the header
+docs for the manual's API-reference part (signatures, parameters, returns, throws, intro + notes) so it stays in sync
+with the code; the extensive chapters stay hand-written.
+(4) **Code comments in `.cpp` files**: explain specific implementation details / logic; compact, mainly for developers.
+(5) **AI-agent docs** (readme-like files): structure decided later (today: CLAUDE.md + `combigrid/claude/*.md`).
+Findings that may matter for the documentation go into the **Documentation backlog** (end of this file); the master
+asks every session to report them in its summary (section "Profile shift / follow-ups"; prompt template of the skill
+`perf-master`). The master copies (3) + (4) into every prompt of a WP that writes or changes code documentation (feature WPs, WP-107,
+clean-up WPs, WP-43); manual and wiki have no WP yet (owner places them).
 **Code placement** (from WP-02): a hot loop can shift by ±3–4 % when unrelated code changes,
 with identical instructions (op-cache misses depend on where the loop starts in its 64-byte
 line). The DSG row loop `forEachGPWithGlobalWeight` is `[[gnu::aligned(64)]]` since WP-02. If
@@ -228,6 +253,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-113 | Complete-SG generation (`populateMIVec`) inside a caller's OpenMP parallel region: partitions mapped to thread IDs → silently wrong MI set; worksharing fix + audit of thread-ID partitioning (from WP-85; bug) | accepted (2026-12-04; 6390d5ca9; bug fix) | measured: grid inside a caller's region now correct (d6 L12 was wrong); elsewhere bitwise (1 / 16 t); judged 1.002x, memory 1.004 (0 flags) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (`CSG_MIN_MI_FOR_CONCURRENCY = 1000`; d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t; d20 L6 45 → 42 ms) → retune or drop the parallel population (from WP-113) | planned · **on hold** (owner 12-01 rule: small optimization; qualifies only if it simplifies code, e.g. drops the parallel population) · unranked | ms per generation; dropping it also removes the unwrapped region (hygiene T) |
 | – | WP-115 | Parallel construction of `misc::DSGQuadIndex` (serial 105 ms at d = 100 / 22k MIs; rebuilt after every DSG refine call) (from WP-103) | planned · unranked (owner places it; master: before / with WP-109) | ≤ ≈ 100 ms per DSG refine call / first DSG quadrature at d = 100; judged suite: measure first |
+| – | WP-116 | Tensor-grid ordering: exploration + planning with the owner — storage order (today: as provided) vs. the separate largest-first processing order (index vector, WP-77); e.g. store largest-first directly or overhaul the ordering system; all uses of the order, not only refinement (owner 2026-12-05) | ready · **owner-placed** (12-05: after WP-104, before WP-105) | design: decisions + implementation WPs (or changes to WP-105 / 109); no code change |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -272,7 +298,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-101 | Refresh of the WP-62 plan: dated notes where WP-73 … 93 changed its basis (NodeStorage, renames, `SGCoreAttributes`, `TensorGrid` lines, …); add only, no deletions (owner 2026-11-30) | accepted (11-30) | documentation: 20 dated notes in `results/WP-62/plan.md` (+417 / −0); no recommendation flips; D4 / D7 rationale changed, D3 / D8 sub-points; WP-63 … 72 table updated |
 | – | WP-102 | Dimension-adaptive refinement: present the current plan + decisions made, answer the owner's questions, settle D1–D9 (+ WP-101 sub-decisions, naming, scope, prerequisites, order) with the owner, update the implementation plan (owner 2026-11-30) | accepted (12-01) | design: D1–D9 + sub-decisions decided (`results/WP-102/decisions.md`), consolidated plan `results/WP-102/plan.md`; R0–R8 → WP-103 … 111; WP-64 … 68 superseded, WP-71 dropped, WP-69 / 70 / 72 future (unplanned), WP-63 optional |
 | – | WP-103 | Refinement R0: architecture study — in-place growth vs. new grid per call (SG / DSG), first grid type, API form, engine-state placement, engine / indicator interface (autonomous; may ask the owner) (from WP-102) | accepted (2026-12-05; commit pending; design) | design: 1b in-place `SparseGrid::refine` with per-call replacement (protected `SparseGridBase::assignTensorGrids`), `SparseGrid` first, state reconstructed per call, `DimAdaptRefIndicator`; grid from (MIs, incremental coefficients) 0.18 / 1.7 / 4.4 ms vs. rebuild 6.2 / 195 / 727 ms at d = 10 / 50 / 100 (1 t) |
-| – | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace levels / coefficients / slots / meta values, clear cross-call cache; strong guarantee), shared with the constructor (judged code; scope `results/WP-103/plan.md` §6) (from WP-102 / WP-103) | ready · **owner-placed** (next; separate from R2, owner 12-05; WP-100 done, no pin → `quad/dsg/` ±3 % may be placement) | neutral (refcheck + `ab e2e` on `mivec/` + `quad/sg/` + `quad/dsg/`) |
+| – | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace levels / coefficients / slots / meta values, clear cross-call cache; strong guarantee), shared with the constructor (judged code; scope `results/WP-103/plan.md` §6) (from WP-102 / WP-103) | **in progress** (12-05) · **owner-placed** (next; separate from R2, owner 12-05; WP-100 done, no pin → `quad/dsg/` ±3 % may be placement) | neutral (refcheck + `ab e2e` on `mivec/` + `quad/sg/` + `quad/dsg/`) |
 | – | WP-105 | Refinement R2: engine core (old WP-64): state, admissibility, incremental coefficients, bulk marking, criteria (tolerance (i) / (ii): owner in-session), indicator interface, `refine` (from WP-102) | planned · **owner-placed** | new code path; micro vs. WP-62 §2.3 (10.5 / 28 / 47.5 ns per evaluation at d = 10 / 50 / 100) |
 | – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | planned · **owner-placed** | feature: WP-62 prototype 8.5–42x fewer evaluations than the complete CT at d = 10 |
 | – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | planned · **owner-placed** | – |
@@ -2190,7 +2216,8 @@ open decision; hygiene E (CLAUDE.md §6 namespace). Numbered ranks unchanged. Ne
      `combigrid/perf/` documents, summaries, `results/`, other SG++ modules.
 - **Rules**: comments / docs / dead code only; no behavior change; `.i` files edited by hand (never
   clang-format); clang-format + cpplint on changed C++ files; Doxygen stays complete for the public
-  API (`@brief`, `@param`, …).
+  API (`@brief`, `@param`, …). Rewritten blocks follow the documentation concept (owner 2026-12-05,
+  PLAN.md header): headers compact intro → usage notes → details, `.cpp` comments compact.
 - **Tests**: full suite (debug, normal), `SG_PYTHON=1` rebuild + Python examples, public-header
   check (`combigrid/perf/results/WP-40/check_public_headers.sh`).
 - **Benchmarks**: `.text` of the operators expected unchanged → compare it; filtered A/A (WP-29d
@@ -4810,8 +4837,8 @@ method / function `refine`. Feature WPs: tests first, an example, feature benchm
 `combigrid/benchmarks/perf/perf_dimension_adaptive_refinement.cpp`; the judged suite stays neutral (refcheck + `ab e2e`
 only where judged code is touched: WP-104). Reproducibility: nice-to-have only (owner, WP-102): deterministic sums where
 easy, no guarantee, document where it does not hold (default maxBulk, `maxSeconds`). Design T (vector values) is
-designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP-100 → WP-84 → WP-85 → 103 → 104 → 105
-→ 106 → 107 → 108 → WP-95 → 109 → WP-94 → 110 → 111 (WP-113 bug fix inserted before 103, owner 12-04). Owner housekeeping before WP-105: delete the untracked
+designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP-100 → WP-84 → WP-85 → 103 → 104 → WP-116 → 105
+→ 106 → 107 → 108 → WP-95 → 109 → WP-94 → 110 → 111 (WP-113 bug fix inserted before 103, owner 12-04; WP-116 TG-ordering exploration inserted before 105, owner 12-05). Owner housekeeping before WP-105: delete the untracked
 `src/sgpp/combigrid/{,tools/,miscellaneous/}refinement/` dirs + stale `tests/refinement/*.os|.lint`.
 
 ### WP-103 — R0: architecture study (autonomous; may ask the owner at any time)
@@ -4834,7 +4861,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   operators; no production source change.
 - **Dependencies**: WP-84, WP-85 (owner order). **Decisions**: D4 rest (owner at checkpoints). **Effort**: 1–2 sessions.
   **Risk**: medium (design quality). **Functional change**: none (study).
-- **Status**: **accepted** (2026-12-05; commit pending; design) · owner-placed (after WP-85 / WP-113).
+- **Status**: **accepted** (2026-12-05; f71df85b4; design) · owner-placed (after WP-85 / WP-113).
 - **Result** (summary `summaries/WP-103-refinement-architecture.md`, plan `results/WP-103/plan.md`, prototypes `proto/`):
   owner's checkpoint (12-05) took all recommendations: **1b** member `SparseGrid::refine(DimAdaptRefIndicator&, const
   DimAdaptRefCriteria& = {})` → `DimAdaptRefStatistics`; engine on its own set, then one protected
@@ -4868,7 +4895,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   (the primitive is benchmarked in WP-105's feature suite).
 - **Dependencies**: WP-103 (accepted). **Decisions**: interface owner-agreed in WP-103; separate WP, not folded into R2
   (owner 12-05: clean judged-code A/B). **Effort**: < 1 session. **Complexity**: S. **Risk**: medium (judged code).
-  **Status**: ready · owner-placed (next).
+  **Status**: **in progress** (prompt 2026-12-05) · owner-placed (next).
 
 ### WP-105 — R2: engine core (old WP-64)
 - **Scope** (plan §3.2–3.4): state reconstruction, admissibility, incremental coefficients, selection + bulk marking
@@ -4885,7 +4912,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   random admissible sequences (d = 1 … 50); synthetic indicators (known rankings, budgets never overshot, maxLevel,
   minTensorGrids, start from complete / root-only grid, set downwards closed); exceptions at 1 / 16 t.
   **Benchmarks**: micro insert / neighbours / coefficients vs. WP-62 §2.3.
-- **Dependencies**: WP-104, WP-84, WP-85, owner housekeeping. **Decisions**: D1, D4, D5, D8 (done) + in-session points.
+- **Dependencies**: WP-104, WP-84, WP-85, **WP-116** (TG ordering; its decisions may change the refined grid's TG order
+  and the processing-order maintenance below; owner 2026-12-05), owner housekeeping. **Decisions**: D1, D4, D5, D8 (done) + in-session points.
   **Risk**: medium (kernel). **Status**: planned · owner-placed.
 - **From WP-103** (`results/WP-103/plan.md` §4.2 / §4.3 / §5, prototype `proto/engine_proto.hpp`): `SparseGrid::refine`
   member (1b) = `tools::dim_adapt_ref::refine(*this, /*storesZeroCoeffs=*/false, indicator, criteria)` +
@@ -4929,6 +4957,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Dependencies**: WP-106. **Risk**: low. **Status**: planned · owner-placed.
 - **From WP-103**: bind `SparseGrid.refine` directly (member of a wrapped class); indicators keep f / children alive
   (`%pythonappend`); document that `getLevels()` proxies show the refined content and C++ views are invalidated.
+- **Owner 2026-12-05**: code docs follow the documentation concept (PLAN.md header): header blocks = compact intro →
+  usage notes / restrictions → details; `.cpp` comments compact. Detailed refinement docs are manual material later.
 
 ### WP-108 — R5: vector values (old WP-66, vector part)
 - **Scope**: design T inside the indicators; output norms (default max of the relative increments); per-output
@@ -5047,6 +5077,41 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Status**: planned · unranked (owner places it; master: before / with WP-109; small-optimization bar of 12-01 applies
   unless the refinement makes it significant).
 
+## WP-116 — Tensor-grid ordering: exploration + planning with the owner (owner 2026-12-05)
+- **Source**: owner 2026-12-05 (during WP-104). Exploration / planning, decided **together with the owner** in-session
+  (as WP-102); no change of library code (prototypes / measurements in `results/WP-116/` allowed).
+- **Today** (from PLAN / summaries; the session verifies in the code): a grid stores its tensor grids in the order they
+  are provided (`CompleteSGGenInstr`: its population order; `MIVecSGGenInstr`: downwards closure in colexicographic
+  order (WP-03), zero coefficients dropped; `DeltasSparseGrid` keeps the whole closure) and additionally a
+  largest-first processing order as an index vector (WP-77, `getTGProcessingOrder`, recomputed in
+  `assignTensorGrids` since WP-104). Refinement plan (WP-103, for WP-105): refined grid = old TGs in order, then MIs
+  turned c ≠ 0, then new MIs in insertion order; processing order incremental (bucket merge) vs. O(nTG) recompute open.
+- **Question**: change the default storage order (e.g. store largest-first directly and drop the index vector; a
+  canonical order independent of the input) or overhaul the ordering system — considering **every use where the order
+  matters**, not only the refinement.
+- **Inventory first** (every use of the TG order, incl. implicit ones): operator TG loops / load balance (WP-77;
+  cost models per operator); result combination in TG order (SG quadrature compensated in storage order, WP-61; DSG
+  delta sums in grid order; interpolations) → bitwise results depend on the order (e.g. refined vs. freshly built grid
+  with the same MI set; thread-count independence must stay); public access by index (`getDomainTensorGrid(i)`,
+  ranges, `getLevels()`, Python), users' expectations and docs; `operator==`; node slots (`misc::SGNodesHandler`) and
+  memory locality; generation (sort cost, parallel population), DSG structures (`DSGQuadIndex`, tries, any reliance on
+  predecessors-first / colex order); refinement (indices stable across calls?, per-MI data keyed by content,
+  incremental order maintenance, WP-105 / 109); caching (duplicate evaluations when overlapping large TGs run
+  concurrently, WP-87); tests / golden values / `perf_reference` that pin an order.
+- **Options to compare** (at least): (a) today (provided order + processing index); (b) storage = largest-first with a
+  canonical tie-break, no index; (c) canonical storage order (e.g. colex or by |ℓ|₁) + processing index; (d) overhaul,
+  e.g. order as a grid attribute / policy, per-operator processing orders, stable MI handles across refinements.
+  Criteria: lasting complexity (weighs most), performance (load balance, locality, generation and refine cost;
+  cheap measurements, e.g. permuted-order A/B of the operators), reproducibility, API / observable behavior (a change
+  of the visible order is an interface change → owner), memory.
+- **Deliverables**: inventory + options with evidence, decisions with the owner (`results/WP-116/decisions.md`),
+  plan of the implementation WPs (or changes to WP-105 / WP-109 / WP-77's code); documentation findings → Documentation
+  backlog.
+- **Interactions**: WP-104 (order recomputed in `assignTensorGrids`), WP-105 (refined order + incremental processing
+  order) — best decided **before WP-105** to avoid rework; WP-109 (DSG refine), WP-77, WP-61, WP-87, WP-115.
+- **Effort**: ≈ 1 session (+ owner time). **Complexity**: none (planning); outcome S–M. **Risk**: low.
+- **Status**: ready · **owner-placed** (owner 2026-12-05: after WP-104, before WP-105).
+
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
 from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs). Source in brackets.
@@ -5057,7 +5122,9 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
      `grids/tensor_grid.cpp:34` under NDEBUG [WP-29b, WP-08]).
   2. Many `TODO`s, not all about hygiene → overview first (WP-54).
   3. Inconsistent documentation style (e.g. section banners `/******** Helpers ********/`) →
-     one Doxygen style (CLAUDE.md §5).
+     one Doxygen style (CLAUDE.md §5). Target structure (owner 2026-12-05): documentation concept (PLAN.md
+     header) — header blocks compact intro → usage notes → details; `.cpp` comments compact. Whether existing
+     docs are restructured retroactively: open decision (STATUS).
   4. TU-local internal helpers placed inconsistently: older code declares them in headers in an
      internal namespace, newer code keeps them in anonymous namespaces of the `.cpp` → one
      convention.
@@ -5160,6 +5227,9 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `ParallelExceptionCapture` (only `bad_alloc` of small `barPos` vectors; as S) → gone if WP-114 drops the parallel
   population. 61 of 297 tracked `combigrid/src` `.cpp` / `.hpp` lack the copyright banner (cpplint reports it only when
   a file is re-linted → surprise warnings in later WPs) → one-off banner pass (with B1 / E's CLAUDE.md §5 claim).
+- **U. Owner 2026-12-05**: rename the class `misc::SGNodesHandler` → `SGNodeHandler` (file names, includes, members /
+  variables named after it, tests, SWIG `.i` if it appears, `combigrid/claude/*.md`; CLAUDE.md mentions → report to the
+  owner, owner file).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): CLAUDE.md §5 banner claim (B1);
   ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI
   `liblmdb-dev`). (CLAUDE.md §6 `getQuadRule` claim [WP-101 / WP-84]: fixed in WP-85, owner 12-04.) CLAUDE.md §6 (and
@@ -5187,3 +5257,50 @@ remarks; the numerics phase verifies, measures and plans them. Source in bracket
 - Related, recorded elsewhere: CC weights with `-ffp-contract=off` (STATUS open decisions, "not now"
   11-15); the refcheck WARN case `interp/sg/equi/b0/d2/L5/cos-shifted` (Lebesgue ≈ 1e16; FMA placement
   in `BarycentricFormula::evaluateFormula`); textbook Lagrange product range (LESSONS.md, WP-79).
+
+## Documentation backlog (owner 2026-12-05; input of the documentation: manual, wiki, header docs, AI-agent docs)
+Everything that comes up and may matter when the documentation is written later (documentation concept: PLAN.md
+header): behavior worth explaining, gotchas, design rationale, optimization and numerics notes, limitations,
+examples, structure ideas, sources to draw from. Not for code-doc fixes that are hygiene (wrong / missing Doxygen →
+**Code-hygiene backlog**) or numerical-quality work (→ **Numerics backlog**); cross-references to them are fine. The
+master appends new items from summaries (section "Profile shift / follow-ups") and owner remarks; each item names its
+source in brackets and, where known, the target (manual level: new user / advanced / developer; wiki; header; AI docs).
+- **A. Concept and tooling** [owner 2026-12-05]: structure, header-doc rules and the Doxygen option (generated
+  API-reference part from Doxygen LaTeX / XML; direct inclusion likely hard) — PLAN.md header "Documentation concept".
+  Manual written once the code is finished; afterwards kept current with every code change.
+- **B. Existing sources to draw from** [master 2026-12-05]: CLAUDE.md (overview, pipeline, gotchas §6, not-implemented
+  list); `combigrid/claude/module-reference.md` (layout, key classes, design rationale, vocabulary, known limitations,
+  thesis discrepancies); `combigrid/claude/python-bindings.md` (Python differences → manual, not C++ headers);
+  `combigrid/claude/bachelor-thesis/` (math, proofs, algorithms; predates refactors: code wins); `combigrid/perf/`
+  ANALYSIS.md, HISTORY.md, summaries (optimization notes: what was compared, on what, outcome); examples
+  (`combigrid/examples/c++/`, `python/`). The AI-agent docs may later reuse or replace CLAUDE.md + `combigrid/claude/`.
+- **C. Standard CT vs. DSG operators** [owner 2026-11-17, WP-45 / WP-79]: operators on a plain `SparseGrid` implement
+  the standard CT (duplicate evaluations intended, no more than the standard CT needs); the `DeltasSparseGrid`
+  variants are the performance alternative (each grid point / distinct corner once per call) and may deviate
+  (evaluation count / order); textbook operators = serial reference versions and test oracles (manual: advanced).
+- **D. Cross-call operator data cache** [WP-73, WP-82]: on by default for the DSG operators, off for SG quadrature;
+  what is stored and reused per operator; retained memory can be large (cc d2 L20: 64 MiB, kept as documented —
+  owner option (a)); results independent of the option (manual: advanced, with a memory note).
+- **E. Source-function caching** [WP-76 … 78, owner 10-30 … 11-02, STATUS]: policies (MemoryOnly / storage / Adaptive)
+  and when they pay (functions ≳ 0.3 µs; Adaptive vs. plain on cheap functions 0.57–0.91x); default
+  `storageSpaceLimit` 32 GiB; build dependencies (Boost ≥ 1.81, xxHash ≥ 0.8, LMDB) and the throwing fallback; Python
+  callables are slow at 16 threads (GIL, WP-34) (manual: user + advanced; install docs: hygiene E).
+- **F. Interpolation behavior** [WP-79 → hygiene K; owner 2026-11-13]: `interpolateLinear` without boundary nodes
+  evaluates `f` on the domain boundary (cell next to the boundary); inf / NaN at a grid point with an on-node query
+  gives NaN (0·inf), as in the DSG operator (manual: gotchas per operator).
+- **G. Quadrature rules** [WP-83, WP-84]: rule per node family with and without boundary nodes (equi Simpson /
+  trapezoidal with extended end panels, CC / Fejér 2, cheb1 interpolatory / Fejér 1); boundary level offset semantics
+  (manual: numerics).
+- **H. Reproducibility and parallelism** [CLAUDE.md §5 / §6, WP-45 / 48 / 61 / 85]: which operators are bitwise
+  independent of the thread count and where not; compensated combination (`tools::numerics`); exceptions inside
+  OpenMP regions are rethrown (manual: advanced / developer).
+- **I. Performance configuration and pitfalls** [CLAUDE.md §3, WP-13 / 14 / 99 / 100, RP-4]: recommended build
+  (`-O3`, LTO, `-march=native`, Eigen / Armadillo, `-fno-semantic-interposition`), strict aliasing, code-placement
+  effects (±3–4 % with unchanged code) — how to benchmark the library reliably (manual: developer).
+- **J. Dimension-adaptive refinement** [WP-102 / 103, WP-107]: architecture (engine + exchangeable indicator, in-place
+  `SparseGrid::refine`, start from any grid), TG order, DSG per-MI contributions, cross-call cache, `getLevels()` proxies
+  and invalidated C++ views; detailed docs are manual material (headers stay compact) (manual: user + advanced).
+- **K. Extension guides** [CLAUDE.md §6]: new grid types (`assignTensorGrids`, protected constructor,
+  `static_cast<const SGCoreAttributes&>` pitfall), new node families (quadrature rule with / without boundary, delta
+  generators), new operators with per-grid data (`getOperatorData`, `memoryBytes()`), OpenMP rules
+  (`ParallelExceptionCapture`, orphaned worksharing, no thread-number mapping) (manual: developer).

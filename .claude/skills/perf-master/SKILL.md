@@ -52,6 +52,10 @@ make finding them part of a work package.
      rules, code, docs, tooling): pass them to the owner; take case-realism reports into the
      ranking; turn the rest into PLAN.md entries / backlog lines or open decisions. Suite, rule
      and procedure changes need the owner.
+   - Documentation-relevant findings (behavior worth explaining, gotchas, design rationale,
+     optimization / numerics notes, limitations, example ideas; owner 2026-12-05): append them to
+     PLAN.md's **Documentation backlog** (source in brackets, target where known). Also take them
+     from summaries that do not list them explicitly. Doc *fixes* in code stay hygiene items.
 3. **Re-profiling check** (rule 7 of the phase): schedule the re-profiling package `RP-k`
    before the next optimization WP if any of the following holds:
    - 2 accepted optimizations since the last re-profiling,
@@ -127,6 +131,16 @@ Work package WP-<NN>: <title>
   questionable to you (e.g. gains only for unlikely cases, realistic cases the suite misses, plan
   entries, rules, earlier decisions, code, docs, tooling), report it to the owner or the master
   session (summary section "Profile shift / follow-ups", or directly in the conversation).
+  Likewise report findings that may matter for the later documentation (manual, wiki, header
+  docs, AI-agent docs): behavior worth explaining, gotchas, design rationale, optimization or
+  numerics notes, limitations, example ideas (owner 2026-12-05; collected in PLAN.md's
+  Documentation backlog).
+<only if the WP writes or changes code documentation:>
+- Code documentation (owner 2026-12-05, PLAN.md header "Documentation concept"): header blocks
+  start with a compact introduction (first sentence = `@brief`, ≈ ≤ 3 lines), then the important
+  usage notes / restrictions (order as fits the case; `@warning` where it fits), then more
+  extensive descriptions; small `@code` examples welcome; Python remarks only where C++
+  developers must know them. `.cpp` comments: compact implementation notes for developers.
 
 Deliverables: summary combigrid/perf/summaries/WP-<NN>-<slug>.md (from TEMPLATE.md), reports in
 combigrid/perf/results/WP-<NN>/, snapshots WP-<NN>-before / WP-<NN>-after. End with a short

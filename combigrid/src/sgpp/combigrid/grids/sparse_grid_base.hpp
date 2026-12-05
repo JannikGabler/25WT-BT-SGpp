@@ -28,50 +28,100 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Storage of the tensor grids of a combination-technique sparse grid (base class of
- * @c SparseGrid and @c DeltasSparseGrid).
+ * @brief Storage of the tensor grids of a combination-technique sparse grid: the common base of
+ * @c SparseGrid and @c DeltasSparseGrid.
  *
- * Besides the tensor grids, the grid stores a copy of the core attributes of the generation
- * instruction it was built from (@ref getCoreAttributes: domain, node families,
- * level-to-grid-point-count functions, boundary level offset), not the instruction itself: after
- * its construction the grid does not depend on the instruction (nor, for an @c MIVecSGGenInstr,
- * on its @c LvlMIVec).
+ * A sparse grid of the combination technique is a list of tensor grids, each given by its level
+ * multi-index @f$\vec{\ell}@f$ and its combination coefficient @f$c_{\vec{\ell}}@f$; the operators
+ * combine their per-tensor-grid results as @f$\sum_{\vec{\ell}} c_{\vec{\ell}}\, f_{\vec{\ell}}@f$.
+ * This class stores the tensor grids and their 1D nodes, gives read-only access to them and keeps
+ * the data the operators derive from them. It knows neither the kind of the nodes nor the
+ * structure of the multi-index set: each grid type decides both when it assigns its tensor grids
+ * (@ref assignTensorGrids, see <b>Implementing a grid type</b>): @c SparseGrid stores the
+ * combined multi-indices with their regular nodes, @c DeltasSparseGrid the whole downwards closure
+ * with its delta nodes. The public interface is read-only; grids are neither copyable nor movable.
  *
- * The tensor grids are stored as a struct of arrays:
- * - the level multi-indices of all tensor grids, contiguously (@ref getLevels, an @c LvlMIVec
- *   taken over from the generation of the multi-index set);
- * - the combination coefficients in one array (@ref getCoefficients);
- * - the 1D nodes once per (dimension, level), in domain coordinates (@ref getDomainNodes) and on
- *   the unit interval (@ref getUnitNodes), for the levels @f$0, \ldots,@f$ @ref maxLvl of every
- *   dimension: the nodes of tensor grid @f$\vec{\ell}@f$ in dimension @f$k@f$ are those of
- *   @f$(k, \ell_k)@f$, the number of grid points per dimension follows from them. The source
- *   function is evaluated at the domain coordinates; the operators compute their weights
- *   (quadrature weights, basis values, the interpolation cell) on @f$[0,1]^d@f$, from the unit
- *   nodes.
+ * <b>Contents.</b> The grid stores, as a struct of arrays:
+ * - a copy of the core attributes of the generation instruction it was built from
+ *   (@ref getCoreAttributes: domain, node families, level-to-grid-point-count functions, boundary
+ *   level offset), not the instruction itself: after its construction the grid depends neither on
+ *   the instruction nor, for an @c MIVecSGGenInstr, on its @c LvlMIVec;
+ * - the level multi-indices of all tensor grids, contiguously (@ref getLevels);
+ * - their combination coefficients, in the same order (@ref getCoefficients);
+ * - the 1D nodes of every (dimension, level) pair (see <b>Nodes</b>);
+ * - values the operators derive from the tensor grids (@ref getMaxTGGPCnt,
+ *   @ref getMaxTGSumOverGPCntsPerDim, @ref getTGProcessingOrder), computed whenever the tensor
+ *   grids are assigned;
+ * - the cross-call operator data cache: data the operators build for this grid and reuse in later
+ *   calls (@ref getCrossCallOperatorDataCacheEntries, @ref clearCrossCallOperatorDataCache).
  *
- * The nodes are not copies of the grid's own: they live in shared 1D node lines (@c NodeLine) of
- * a @c NodeStorage (@ref getNodeStorage; by default the global one), which the grid obtains at
- * its construction and holds until its destruction. Grids with the same node family, counts and
- * interval share these lines (also a @c SparseGrid and a @c DeltasSparseGrid at the levels where
- * their node lists coincide, and grids with different boundary level offsets); on the unit
- * interval @f$[0, 1]@f$ the domain nodes are the unit nodes (the same memory). A custom
- * @c NodeStorage must outlive the grids that use it.
+ * <b>Nodes.</b> The nodes of tensor grid @f$\vec{\ell}@f$ in dimension @f$k@f$ depend only on
+ * @f$(k, \ell_k)@f$, so the grid keeps them once per (dimension, level) pair, for the levels
+ * @f$0, \ldots,@f$ @ref maxLvl "maxLvl(k)" of every dimension and in two coordinates: on the unit
+ * interval (@ref getUnitNodes) and mapped onto the domain (@ref getDomainNodes), with the same
+ * count (@ref nNodes). The operators evaluate the source function at the domain nodes and compute
+ * their weights (quadrature weights, basis values, the interpolation cell) on @f$[0,1]^d@f$ from
+ * the unit nodes. The nodes are held by a @c misc::SGNodesHandler (@ref getSGNodesHandler,
+ * internal to the operators): per (dimension, level) and coordinate kind a slot, i.e. a span into
+ * a shared 1D node line (@c NodeLine) with the boundary nodes of the level included or not
+ * (boundary level offset). The lines come from a @c NodeStorage (@ref getNodeStorage; by default
+ * the global one, a custom one must outlive the grid); the handler holds the lines of its slots
+ * as long as the grid uses them. A line is shared by all slots with the same node family, node
+ * count and interval: across the dimensions of the grid and across grids (also grids with other
+ * boundary level offsets, and a @c SparseGrid and a @c DeltasSparseGrid at the levels where their
+ * node lists coincide); on @f$[0, 1]@f$ the domain nodes are the unit nodes (the same memory).
  *
- * Tensor grid @c i is accessed as a @c TensorGridCTDataView (level multi-index, coefficient,
- * @c TensorGridView), with its nodes either in domain coordinates or on the unit interval: every
- * accessor names the coordinates it uses, there is no default. By index
- * (@ref getDomainTensorGrid(size_t) const "getDomainTensorGrid(i)",
- * @ref getUnitTensorGrid(size_t) const "getUnitTensorGrid(i)"), by level multi-index, or by
- * iterating one of the two ranges (<tt>for (const auto& tgData : grid.domainTensorGrids())</tt>,
- * @ref unitTensorGrids). Both variants of a tensor grid have the same level multi-index,
- * coefficient and grid-point counts. The views refer to the storage of the grid and point into its
- * node lines: they are valid as long as the grid exists.
+ * <b>Access to the tensor grids.</b> Tensor grid @c i is accessed as a @c TensorGridCTDataView:
+ * its level multi-index, its coefficient and a @c TensorGridView of its grid points (in dimension
+ * @f$k@f$ the nodes of @f$(k, \ell_k)@f$). Every accessor names the coordinates of the nodes, there
+ * is no default: by index (@ref getDomainTensorGrid(size_t) const "getDomainTensorGrid(i)",
+ * @ref getUnitTensorGrid(size_t) const "getUnitTensorGrid(i)"), by level multi-index (linear
+ * search), or by iterating one of the two random-access ranges
+ * (<tt>for (const auto& tgData : grid.domainTensorGrids())</tt>, @ref unitTensorGrids). Both
+ * variants of a tensor grid have the same level multi-index, coefficient and grid-point counts.
+ *
+ * <b>Validity of views.</b> The tensor grid views, ranges and iterators, the spans returned by the
+ * getters and views into @ref getLevels point into the grid and its node lines: they are valid as
+ * long as the grid exists and its tensor grids are not replaced. Replacing them (a non-const
+ * operation of a grid type, through @ref assignTensorGrids) invalidates all of them except the
+ * node spans (@ref getDomainNodes, @ref getUnitNodes) of the (dimension, level) pairs the new
+ * tensor grids still have: node lines never move, and the grid keeps holding them. The
+ * @c LvlMIVec that @ref getLevels refers to stays the same object and holds the new levels. A
+ * stand-alone copy (@c TensorGridCTDataView::toTensorGridCTData,
+ * @c TensorGridView::toTensorGrid) holds its own handles of the node lines and stays valid after
+ * the grid and its node storage are gone.
+ *
+ * <b>Thread safety.</b> All const member functions may be called concurrently, also while
+ * operators run on the grid (the cross-call operator data cache is synchronized). Replacing the
+ * tensor grids requires exclusive access.
+ *
+ * <b>Implementing a grid type</b> (derived classes).
+ * - @ref assignTensorGrids is the only place where a grid type defines its tensor grids: it checks
+ *   the invariants of its type, builds the nodes of its kind from the grid's node storage
+ *   (@c tools::sparse_grid_node_generation::genSGNodesHandler) and hands both to
+ *   @ref setTensorGrids, which takes them over, recomputes the derived values and clears the
+ *   cross-call operator data cache. An exception thrown before @ref setTensorGrids leaves the grid
+ *   unchanged; one thrown later (only on allocation failure) leaves a grid that may only be
+ *   destroyed or assigned again.
+ * - Every grid type has a protected constructor from <tt>(const SGCoreAttributes&,
+ *   NodeStorage&)</tt> that leaves the grid without tensor grids. Its public constructors delegate
+ *   to it and then call its own @ref assignTensorGrids (qualified).
+ * - A grid type derived from another one overrides @ref assignTensorGrids, calls the parent's and
+ *   then rebuilds its own state (if that throws, the grid may only be destroyed or assigned
+ *   again). Its constructors must call the parent's protected constructor, i.e. pass the core
+ *   attributes as <tt>static_cast<const SGCoreAttributes&>(genInstr)</tt>: passing the generation
+ *   instruction itself selects the parent's public constructor, which already assigns the tensor
+ *   grids, so they would be assigned twice (correct, but twice the work, without a warning).
+ * - A grid without tensor grids (after that constructor) may only be assigned, destroyed or asked
+ *   for @ref nDim, @ref nTG (0), @ref getCoreAttributes and @ref getNodeStorage.
  */
 class SparseGridBase {
  public:
   using const_iterator = misc::TensorGridCTDataIterator;  ///< Iterator over the tensor grids.
   /// Range of the tensor grids (random access: @c begin, @c end, @c size, @c operator[]).
   using TensorGridRange = std::ranges::subrange<const_iterator>;
+
+  virtual ~SparseGridBase() = default;
 
   /// @name Getters
   /// @{
@@ -194,7 +244,7 @@ class SparseGridBase {
    * factor of 1.125 share a class), in index order within a class; the tensor grids with fewer
    * than 1/4096 of all grid points share the last class
    * (@c constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR); see
-   * tools/sparse_grid/tensor_grid_processing_order.hpp. Computed with the grid.
+   * tools/sparse_grid/tensor_grid_processing_order.hpp. Computed with the tensor grids.
    */
   std::span<const size_t> getTGProcessingOrder() const noexcept { return tgProcessingOrder_; }
 
@@ -264,21 +314,51 @@ class SparseGridBase {
   /// @{
 
   /**
-   * @brief Constructs the grid of the tensor grids @p mis: copies the core attributes, takes over
-   * the level multi-indices and coefficients, obtains the nodes of all their (dimension, level)
-   * pairs from @p nodeStorage and computes the cached maxima.
+   * @brief Constructs a grid without tensor grids (see the class documentation): copies the core
+   * attributes; the grid type assigns its tensor grids afterwards (@ref assignTensorGrids).
    *
    * @param coreAttributes Grid-defining attributes, e.g. those of a generation instruction
    *                       (copied; their dimensionality is that of the grid).
-   * @param mis            Level multi-indices of the tensor grids and their combination
-   *                       coefficients (moved in).
-   * @param deltaNodes     Whether the nodes of a level are its delta nodes
-   *                       (@c DeltasSparseGrid) or its regular nodes (@c SparseGrid).
    * @param nodeStorage    Storage of the node lines; must outlive the grid.
    */
-  SparseGridBase(const SGCoreAttributes& coreAttributes,
-                 std::pair<LvlMIVec, std::vector<CTCoeffType>> mis, bool deltaNodes,
-                 NodeStorage& nodeStorage);
+  SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
+
+  /// @}
+
+  /// @name Tensor grid assignment
+  /// @{
+
+  /**
+   * @brief Replaces the tensor grids by @p mis (implemented by each grid type, see the class
+   * documentation): checks the invariants of the grid type, builds the nodes of all
+   * (dimension, level) pairs of @p mis from the grid's node storage and passes everything to
+   * @ref setTensorGrids; a grid type with own state rebuilds it afterwards.
+   *
+   * Invalidates views (see the class documentation). Not thread-safe: no operator may run on the
+   * grid meanwhile. If an exception is thrown (only on allocation failure), the grid may end up in
+   * an inconsistent state. Only destroy or re-assign.
+   *
+   * @param mis Level multi-indices of the tensor grids (dimensionality @ref nDim) and their
+   *            combination coefficients (moved in).
+   */
+  virtual void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) = 0;
+
+  // TODO: Rename to something like assignTensorGridsInternal (?)
+  /**
+   * @brief Takes over the tensor grids @p mis with their nodes @p nodeHandler: clears the
+   * cross-call operator data cache, replaces levels, coefficients and nodes and recomputes the
+   * cached maxima and the processing order. The common part of every @ref assignTensorGrids;
+   * independent of the kind of the nodes and the structure of the multi-index set.
+   *
+   * If an exception is thrown (only on allocation failure), the grid may end up in an inconsistent
+   * state. Only destroy or re-assign.
+   *
+   * @param mis         Level multi-indices (dimensionality @ref nDim) and coefficients (moved in).
+   * @param nodeHandler Nodes of every (dimension, level) pair of @p mis, from the grid's node
+   *                    storage (moved in).
+   */
+  void setTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis,
+                      misc::SGNodesHandler nodeHandler);
 
   /// @}
 
@@ -295,7 +375,7 @@ class SparseGridBase {
   static const_iterator findTensorGrid(TensorGridRange range, const LvlMIView& mi) noexcept;
 
   /// @brief Computes @ref getMaxTGGPCnt, @ref getMaxTGSumOverGPCntsPerDim and
-  /// @ref getTGProcessingOrder.
+  /// @ref getTGProcessingOrder from the current levels and nodes.
   void computeMetaValues();
 
   const size_t nDim_;                      ///< Spatial dimensionality (fixed at construction).

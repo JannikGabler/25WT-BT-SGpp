@@ -207,7 +207,24 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   bits, [tools/sparse_grid/tensor_grid_processing_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp),
   stable O(nTG) counting sort, `nTG` × 8 bytes); TGs below 1/4096 of all points
   (`constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR`) share the last class, i.e. keep
-  their index order (locality). A refined grid is a new grid → recomputed with it.
+  their index order (locality). Grid-type structure (WP-104): `SparseGridBase` knows nothing about
+  node kinds or MI-set structure. Each grid type overrides the protected virtual
+  `assignTensorGrids(mis)` (SG: asserts c ≠ 0, regular-node slots; DSG: delta-node slots, closure
+  not checked; nested check in the DSG constructor), which builds its `SGNodesHandler` from the
+  grid's own `NodeStorage` and calls the base's non-virtual `setTensorGrids(mis, nodeHandler)`
+  (cache clear → levels / coefficients / nodes → `computeMetaValues()` from the members; owner
+  2026-12-05: simple code over exception guarantees — checks and node generation throw before
+  anything changes, a later exception (only `bad_alloc`) leaves a grid that may only be destroyed
+  or assigned again). Every
+  type has a protected `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids;
+  public constructors delegate to it and call their own `assignTensorGrids` (qualified). Derived
+  types chain to the parent's override and rebuild their own state afterwards (if that throws, the
+  grid may only be destroyed or assigned again); pitfall: double assignment if they
+  pass the instruction instead of `static_cast<const SGCoreAttributes&>` (CLAUDE.md §6). A grid
+  without tensor grids allows only assignment, destruction, `nDim`, `nTG`, `getCoreAttributes`,
+  `getNodeStorage`. `assignTensorGrids` is the basis of the planned in-place `SparseGrid::refine`
+  (WP-105). An assignment invalidates tensor-grid views / ranges / iterators and the coefficient /
+  order spans; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
 - `DeltasSparseGrid` ([grids/deltas_sparse_grid.hpp](../src/sgpp/combigrid/grids/deltas_sparse_grid.hpp)):
   constructed from an `SGGenInstr`; `quadrature(const SourceFunc&, const DeltasSparseGrid&)`
   ([deltas_sparse_grid_quadrature.hpp](../src/sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp))

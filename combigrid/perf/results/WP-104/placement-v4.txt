@@ -1,0 +1,4 @@
+WP-104-before                dsg_row_loop    0xa0840 size=0xf57 lto_priv endbr=Y loop 0xa115e (+0x91e) %32=30 %64=30 %4K=0x15e len=279 hash=7c4708679a
+WP-104-before                sg_sumOverRows  0xaab00 size=0x71d -        endbr=Y loop 0xaacf8 (+0x1f8) %32=24 %64=56 %4K=0xcf8 len=211 hash=a1ce206d69
+WP-104-after-v4              dsg_row_loop    0xa6780 size=0xf57 lto_priv endbr=Y loop 0xa709e (+0x91e) %32=30 %64=30 %4K=0x09e len=279 hash=7c4708679a
+WP-104-after-v4              sg_sumOverRows  0xa9390 size=0x71d -        endbr=Y loop 0xa9588 (+0x1f8) %32= 8 %64= 8 %4K=0x588 len=211 hash=a1ce206d69

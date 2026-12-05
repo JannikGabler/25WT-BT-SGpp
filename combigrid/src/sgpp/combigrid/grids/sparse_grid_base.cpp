@@ -13,7 +13,6 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -69,21 +68,25 @@ bool SparseGridBase::operator==(const SparseGridBase& other) const {
   return true;
 }
 
-SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes,
-                               std::pair<LvlMIVec, std::vector<CTCoeffType>> mis,
-                               const bool deltaNodes, NodeStorage& nodeStorage)
+SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage)
     : nDim_(coreAttributes.nDim()),
       coreAttributes_(coreAttributes),
-      levels_(std::move(mis.first)),
-      coefficients_(std::move(mis.second)),
-      nodeHandler_(tools::sparse_grid_node_generation::genSGNodesHandler(coreAttributes_, levels_,
-                                                                         deltaNodes, nodeStorage)) {
-  assert(levels_.nDim() == nDim_ && nodeHandler_.nDim() == nDim_);
-  assert(levels_.size() == coefficients_.size());
+      levels_(nDim_, 0),
+      nodeHandler_(nodeStorage) {}
 
+void SparseGridBase::setTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis,
+                                    misc::SGNodesHandler nodeHandler) {
+  assert(mis.first.nDim() == nDim_ && mis.first.size() == mis.second.size());
+  assert(nodeHandler.nDim() == nDim_ && &nodeHandler.storage() == &getNodeStorage());
+
+  crossCallOperatorDataCache_.clear();
+  levels_ = std::move(mis.first);
+  coefficients_ = std::move(mis.second);
+  nodeHandler_ = std::move(nodeHandler);  // Releases old unused node lines
   computeMetaValues();
 }
 
+// TODO: Make virtual to allow sub classes to compute their own meta values?
 /**
  * One pass over the contiguous levels (in parallel: a deltas sparse grid in high dimensions has
  * hundreds of thousands of tensor grids), with the counts read from the node slots; then the
@@ -105,6 +108,7 @@ void SparseGridBase::computeMetaValues() {
     size_t product = (nDim == 0) ? 0 : 1;
     size_t sum = 0;
     for (size_t dim = 0; dim < nDim; dim++) {
+      assert(lvls[tg * nDim + dim] <= nodeHandler_.maxLvl(dim));
       const size_t nNodes = slots[firstSlotOfDim[dim] + lvls[tg * nDim + dim]].size();
       product *= nNodes;
       sum += nNodes;

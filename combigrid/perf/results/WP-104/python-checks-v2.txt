@@ -1,0 +1,7 @@
+Scratch pysgpp build (claude/python-bindings.md 'Fast check without SCons') against the debug lib/ of the final source; SWIG warnings: only the known 389 / 509.
+Examples (combigrid/examples/python/*.py): 12 ok, 0 failed.
+results/WP-89/python_checks.py OMP_NUM_THREADS=1: 36 ok, FAILURES: 0
+results/WP-89/python_checks.py OMP_NUM_THREADS=16: 36 ok, FAILURES: 0
+results/WP-85/python_checks.py OMP_NUM_THREADS=1: 0 ok, FAILURES: 0
+results/WP-85/python_checks.py OMP_NUM_THREADS=16: 0 ok, FAILURES: 0
+Protected assignTensorGrids / setTensorGrids / clearTensorGrids: not wrapped (0 occurrences in pysgpp_wrap.cc).

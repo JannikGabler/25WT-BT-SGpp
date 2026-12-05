@@ -11,9 +11,13 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/type_defs.hpp>
+#include <utility>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -57,6 +61,22 @@ class SparseGrid : public SparseGridBase {
   SparseGrid(const SGGenInstr& genInstruction, NodeStorage& nodeStorage = getGlobalNodeStorage());
 
   /// @}
+
+ protected:
+  /**
+   * @brief Constructs a sparse grid without tensor grids.
+   * @param coreAttributes Grid-defining attributes (copied).
+   * @param nodeStorage    Storage of the node lines; must outlive the grid.
+   */
+  SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
+
+  /**
+   * @brief Replaces the tensor grids by @p mis with their regular nodes (see
+   * @c SparseGridBase::assignTensorGrids).
+   * @param mis Level multi-indices and coefficients; no coefficient may be 0 (a @c SparseGrid
+   *            stores only the tensor grids that are combined).
+   */
+  void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) override;
 };
 
 }  // namespace combigrid

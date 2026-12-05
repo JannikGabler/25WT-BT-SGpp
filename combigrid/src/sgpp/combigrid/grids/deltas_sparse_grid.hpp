@@ -11,9 +11,13 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/type_defs.hpp>
+#include <utility>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -62,6 +66,24 @@ class DeltasSparseGrid : public SparseGridBase {
                    NodeStorage& nodeStorage = getGlobalNodeStorage());
 
   /// @}
+
+ protected:
+  /**
+   * @brief Constructs a deltas sparse grid without tensor grids.
+   * @param coreAttributes Grid-defining attributes (copied); the nodes must be nested in every
+   *                       dimension.
+   * @param nodeStorage    Storage of the node lines; must outlive the grid.
+   * @throws std::invalid_argument if the nodes are not nested in some dimension.
+   */
+  DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
+
+  /**
+   * @brief Replaces the tensor grids by @p mis with their delta nodes (see
+   * @c SparseGridBase::assignTensorGrids).
+   * @param mis Level multi-indices and coefficients: the whole downwards closure of the combined
+   *            multi-indices, with coefficient 0 for those that are not combined (not checked).
+   */
+  void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) override;
 };
 
 }  // namespace combigrid

@@ -1,0 +1,14 @@
+WP-104 (design v2): the only perf_reference difference vs. WP-104-before (1 and 16 threads):
+  quad/dsg/cc/b0/d2/L10/uq-unit  0.82405241802608886 -> 0.82405241802608875 (1 ulp; exact 0.8240524180260892; refcheck OK)
+  (grid structure equal: nTG, sumGP, tgHash, nodeChecksum, nEvals unchanged)
+
+Cause: LTO code generation of the FFT behind the Clenshaw-Curtis weights (untouched code).
+  tools/funcdiff.py (normalized instruction hashes, FP instruction counts) before vs. after-v2:
+    tools::fourier::forwardRealDFT       A fma=7 plain=104 | B fma=1 plain=80
+    Eigen kissfft_impl<double>::fwd      A fma=1 plain=51  | B fma=1 plain=42
+    (all other changed functions: same FP instructions; differences = member offsets +8 from the vtable pointer)
+  tools/ccw.cpp: hash of the CC weight bit patterns, n = 2 .. 4097, run against each snapshot's library:
+    WP-104-before    862f69cbeb303eae
+    WP-104-after     862f69cbeb303eae   (design v1: identical)
+    WP-104-after-v2  71724933cbdcbb76   (differs for n >= 257)
+  tools/ulps.cpp: 8 394 752 weights compared, 19 344 differ (0.2 %), max 1028 ulp, max relative 1.88e-13

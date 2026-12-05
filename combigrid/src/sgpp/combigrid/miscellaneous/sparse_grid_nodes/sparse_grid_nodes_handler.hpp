@@ -48,6 +48,13 @@ namespace misc {
 class SGNodesHandler {
  public:
   /**
+   * @brief Constructs an empty handler (no dimensions, no slots) on @p storage, e.g. for a grid
+   * whose tensor grids are assigned after the construction of its members.
+   * @param storage Storage later lines come from (kept as a pointer).
+   */
+  explicit SGNodesHandler(NodeStorage& storage) noexcept : storage_(&storage) {}
+
+  /**
    * @brief Constructs the nodes from the lines and, per slot, the lines and the boundary choice
    * (see @c tools::sparse_grid_node_generation::genSGNodesHandler).
    *

@@ -197,6 +197,14 @@ covered by tests.
 - Zero-coefficient tensor grids are never stored in a `SparseGrid` (`CompleteSGGenInstr` and
   `MIVecSGGenInstr`); a `DeltasSparseGrid` keeps every MI of the downwards closure.
 - `SparseGrid::operator==` is O(nTG²) — avoid in loops.
+- New grid types (derived from `SparseGridBase`, `SparseGrid`, …): each type overrides the
+  protected virtual `assignTensorGrids(mis)` (checks its invariants, builds its node slots, calls
+  the parent's / `setTensorGrids`; own state afterwards; after an exception the grid may only be
+  destroyed or assigned again) and has a protected `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor
+  grids; public constructors = that one + its own `assignTensorGrids` (qualified call). **Pitfall**:
+  a derived type must pass `static_cast<const SGCoreAttributes&>(genInstr)` to its parent — passing
+  the instruction itself selects the parent's public constructor, which already assigns, so the
+  tensor grids are assigned twice (correct results, double construction work, no warning).
 - A custom `NodeStorage` passed to a grid must outlive the grid (it is queried later, e.g. by
   operator data; Python keeps it alive). Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes`
   spans) point into the grid's node lines and are valid while the grid lives; a `TensorGrid` copy
