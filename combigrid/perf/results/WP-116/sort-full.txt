@@ -1,0 +1,8 @@
+quad/dsg/equi-exp/b1/d20/L6 nTG= 230230 | given input: exfs   13.22  exs   17.11  plain    6.42 ms | shuffled: exfs   90.78  exs   98.64  plain   11.30 ms | exs == comparator
+quad/dsg/equi-exp/b1/d15/L7 nTG= 170544 | given input: exfs    9.35  exs   12.37  plain    4.53 ms | shuffled: exfs   35.51  exs   40.47  plain    8.78 ms | exs == comparator
+quad/dsg/equi-exp/b0/d7/L10 nTG=  19448 | given input: exfs    0.53  exs    0.80  plain    0.63 ms | shuffled: exfs    1.68  exs    2.16  plain    1.39 ms | exs == comparator
+quad/sg/equi-exp/b1/d15/L6 nTG=  54264 | given input: exfs    1.56  exs    2.90  plain    1.37 ms | shuffled: exfs    7.69  exs    9.53  plain    3.07 ms | exs == comparator
+quad/sg/equi-exp/b1/d20/L5 nTG=  53130 | given input: exfs    1.59  exs    2.75  plain    1.21 ms | shuffled: exfs    9.70  exs   11.32  plain    2.51 ms | exs == comparator
+quad/sg/equi-exp/b1/d10/L7 nTG=  19448 | given input: exfs    0.47  exs    0.99  plain    0.70 ms | shuffled: exfs    2.13  exs    2.89  plain    1.44 ms | exs == comparator
+mivec/dsg/cc-exp/b1/d10/S12/n1000 nTG=  14384 | given input: exfs    0.98  exs    1.40  plain    0.62 ms | shuffled: exfs    1.37  exs    1.82  plain    0.74 ms | exs == comparator
+mivec/sg/cc-exp/b1/d10/S12/n1000 nTG=   2724 | given input: exfs    0.20  exs    0.27  plain    0.13 ms | shuffled: exfs    0.26  exs    0.31  plain    0.14 ms | exs == comparator

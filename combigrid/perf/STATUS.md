@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-103 (2026-12-05; accepted, f71df85b4) · Next free WP number: 117 ·
+Last processed: WP-116 (2026-12-05; accepted, commit pending) · Next free WP number: 118 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -30,6 +30,12 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     in-place member `SparseGrid::refine` with per-call replacement (protected `assignTensorGrids`), `SparseGrid` first,
     state reconstructed per call, names `dimension_adaptive_refinement` / `DimAdaptRef` / `dim_adapt_ref`,
     reproducibility nice-to-have only; WP-104 … 111 (R1–R8) in the owner's order (Next action); R1 separate (12-05).
+    **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1)**: protected **virtual** `assignTensorGrids(mis)` per grid
+    type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
+    exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
+  - **TG order (owner 12-05, WP-116 → WP-117)**: storage = processing order = canonical largest first, sorted by the grid on
+    every assignment (≥ total/4096 points by count, rest + ties sum-lex); no processing index / size classes; refinement passes
+    any order; visible order change of grids + `MIVecSGGenInstr` outputs agreed; DSG `interpolate` compensation → WP-09.
   - Expensive group (WP-76, 11-17): `expensive/` (c1us / c100us FMA-chain integrands, `-ramp`,
     `-cached` unranked) has its own sum line; **ranking unchanged** (cheap-suite savings), its effects
     are reported separately; no baseline values (history in `results/WP-76/history/`).
@@ -70,8 +76,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace TG state, clear cross-call cache, strong guarantee; shared with the constructor; judged code, `quad/dsg/` ±3 % may be placement, WP-100) | **in progress** (prompt 12-05) · **owner-placed** |
-| then | WP-116 | Tensor-grid ordering: exploration + planning with the owner (storage order vs. largest-first index vector; default order / overhaul; all uses of the order) | ready · **owner-placed** (12-05: before WP-105) |
+| next | WP-117 | Canonical largest-first TG storage order (sorted on every assignment, sum-lex tail) + drop processing index / size classes / `tgsBySize_` / `partitionForExtensiveSG` + `operator==` as sequence comparison + order-contract docs (from WP-116) | **in progress** (prompt 12-05) · **owner-placed** (before WP-105) |
 | then | WP-105 … 107 | Refinement R2 engine core + `SparseGrid::refine` → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
@@ -108,7 +113,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-104** (R1) — **in progress** (prompt issued 12-05). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ (accepted 12-05) → WP-104 (R1) → **WP-116** (TG ordering, owner 12-05) → 105 (R2) → 106 (R3) →
+**WP-117** (canonical TG storage order, from WP-116) — **in progress** (prompt issued 12-05). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ (accepted 12-05) → **WP-117** → 105 (R2) → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -118,8 +123,7 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 - Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103): R2 / WP-105 tolerance (i) / (ii), `minTensorGrids` vs. hard budgets, `maxTensorGrids` per
   call or total; R7 / WP-110 D9; R8 / WP-111 needs a 256-core machine (owner).
-  Owner housekeeping before WP-105: the untracked `src/…/refinement/` dirs are gone (12-05); still left: stale
-  `combigrid/tests/refinement/dimension_adaptive_refinement_test.{os,cpp.lint}` (delete before WP-105).
+  Owner housekeeping before WP-105: done (12-05; `src/…/refinement/` dirs and stale `tests/refinement/` artifacts gone).
 - Refinement follow-ups (WP-103): public `grid.addTensorGrids(mis)` on the same primitive (owner's WP-102 idea; not
   planned) — want a WP? WP-115 (parallel `DSGQuadIndex`) placement (master: before / with WP-109).
 - Documentation concept (12-05): structure of the AI-agent docs (later); header-doc structure retroactively for existing
@@ -129,7 +133,9 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
   Optional: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
   case has b ≥ 2, WP-84 was judged by micro cases only).
-- CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15).
+- CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15). New evidence
+  (WP-104, Numerics backlog B): unrelated code changes move the CC-FFT's LTO codegen → n ≥ 257 weights ≤ 1.9e-13 rel.,
+  1 reference case 1 ulp; options `-ffp-contract=off` for `tools/fourier/` or FFT in its own TU. Revisit? (owner)
 - WP-33 (on hold with WP-32 since 12-01; when revived): drop / restrict / align large allocations only / keep base's `operator new`
   (WP-23: memory −5 %, generation 1.1–1.4x; datadriven relies on it).
 - WP-04 `TrieNode` 24 → 16 B (optional; `results/WP-04/*.patch`): −3 MiB per b0 case for b0 0.982x.
@@ -139,7 +145,8 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   of 0.07–0.30x; expensive pay ≈ 3–7 ns per hit.
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
 - Owner files outdated (backlog E; CLAUDE.md §6 `getQuadRule` fixed in WP-85, owner 12-04): CLAUDE.md §6 names
-  `tools::cross_call::getOperatorData`, code has `tools::cross_operator_call` (WP-103); CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
+  `tools::cross_call::getOperatorData`, code has `tools::cross_operator_call` (WP-103); after WP-117: CLAUDE.md §6
+  "`operator==` is O(nTG²)" and any order remark in §2; CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
   SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
@@ -151,17 +158,15 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-05 Owner note during WP-104: documentation concept (wiki / PDF manual / header docs / `.cpp` comments /
-  AI-agent docs) recorded (STATUS decisions, PLAN.md header, WP-107, WP-43, hygiene A3). No rank change.
-  New **Documentation backlog** (PLAN.md end, items A–K seeded from known findings); sessions report doc findings.
-  New **WP-116** (TG ordering exploration with the owner) → owner placed it after WP-104, before WP-105. Hygiene U
-  (`SGNodesHandler` → `SGNodeHandler`).
-- 2026-12-05 WP-103 committed (f71df85b4). Owner released the hold → **WP-104** (R1) prompt issued (judged-code
-  refactoring; no rule-7 count expected, RP counter 1). Housekeeping: `src/…/refinement/` dirs gone, stale `tests/refinement/` artifacts remain.
+- 2026-12-05 WP-116 **accepted** (owner; commit pending; design, no library change): owner decisions O1–O5 → canonical
+  largest-first storage order (≥ total/4096 by count, sum-lex tail; prototype 0.993–1.003 on 22 cases, −8 B/TG), no
+  processing index; DSG `interpolate` compensation → WP-09. New **WP-117** (owner-placed before WP-105; owner: incl.
+  `operator==` sequence comparison). "From WP-116" in WP-09 / 77 / 105 / 109 / 111; Documentation backlog L / M; 4 LESSONS
+  lines. No rule-7 count (RP counter 1). No rank change. WP-104 committed f4f749d20. **WP-117** prompt issued.

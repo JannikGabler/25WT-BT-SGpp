@@ -1,0 +1,9 @@
+quad/dsg/equi-exp/b1/d20/L6: quad/dsg                                 nTG=  230230 d=20  fast(given input)=  11.620 ms  fast(shuffled)=  90.313 ms  == exfs
+quad/dsg/equi-exp/b1/d15/L7: quad/dsg                                 nTG=  170544 d=15  fast(given input)=   8.543 ms  fast(shuffled)=  37.398 ms  == exfs
+quad/dsg/equi-exp/b0/d7/L10: quad/dsg                                 nTG=   19448 d= 7  fast(given input)=   0.867 ms  fast(shuffled)=   1.867 ms  == exfs
+quad/sg/equi-exp/b1/d15/L6: quad/sg                                  nTG=   54264 d=15  fast(given input)=   1.540 ms  fast(shuffled)=   7.497 ms  == exfs
+quad/sg/equi-exp/b1/d20/L5: quad/sg                                  nTG=   53130 d=20  fast(given input)=   1.552 ms  fast(shuffled)=   9.558 ms  == exfs
+quad/sg/equi-exp/b1/d10/L7: quad/sg                                  nTG=   19448 d=10  fast(given input)=   0.714 ms  fast(shuffled)=   2.186 ms  == exfs
+mivec/dsg/cc-exp/b1/d10/S12/n1000: mivec/dsg                                nTG=   14384 d=10  fast(given input)=   1.048 ms  fast(shuffled)=   1.419 ms  == exfs
+mivec/dsg/cc-exp/b1/d20/S10/n300: mivec/dsg                                nTG=    4778 d=20  fast(given input)=   0.588 ms  fast(shuffled)=   0.788 ms  == exfs
+mivec/sg/cc-exp/b1/d10/S12/n1000: mivec/sg                                 nTG=    2724 d=10  fast(given input)=   0.200 ms  fast(shuffled)=   0.249 ms  == exfs

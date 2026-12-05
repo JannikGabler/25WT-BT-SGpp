@@ -80,6 +80,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   butterflies; doubling sizes unaffected); the final `tools::fourier` split restored the bits. Check weights bitwise
   over n ≤ 300 + 2^k ± 1 after moving FFT / weight code. Small closed-CC micro cases (`cc_weights/n33`,
   `inner_weights/cc/n31`) shift ±2–6 % (20–60 ns) with such moves (one non-inlined call, placement).
+  WP-104: even changes in **unrelated** code (grid classes) can move LTO partitions so that `forwardRealDFT` / kissfft
+  get other FMA contractions (7 → 1) → CC weights n ≥ 257: 0.2 % of the values ≤ 1.9e-13 relative off, 1 reference case
+  1 ulp (`quad/dsg/cc/b0/d2/L10/uq-unit`). Diagnose a lone CC reference change with `results/WP-104/tools/ccw.cpp`
+  (weight hash before / after) before suspecting the WP's code. Pinning options: Numerics backlog B.
 - **Lambdas around hot loops** (WP-85): putting a hot loop's caller into a lambda (e.g. `ParallelExceptionCapture::run`)
   can change GCC's inlining (DSG interplin `evaluateBlock` out of line, +8 % instructions) and FMA contraction (forced
   inlining: 17 reference values 1 ulp off) → keep the body a named function, compare `perf_reference` bitwise. SG
@@ -258,3 +262,26 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   reference values 1 ulp off (FMA contraction of `acc += w * v` in the new inlining context) — dropped for bitwise equality.
 - WP-103 refinement-state reconstruction by d forward lookups per MI (400-byte copy each) + re-run coefficient walk (prototype,
   synthetic GG set d = 100 / 22k MIs, DSG): 100 ms → replaced by "mark every backward neighbour" (O(nnz) lookups) 11.3 ms.
+- WP-104 design v1 = WP-103 §4.1 (non-virtual protected base `assignTensorGrids(mis, bool deltaNodes)` shared with the base
+  constructor, strong exception guarantee; judged `mivec/` + `quad/` e2e): 146 / 146 bitwise, e2e 1.000x, micro `gen/`
+  0.999x, memory 1.005 — replaced by the owner: the base must not know the node kind; grid types extend by overriding.
+- WP-104 v2 (v3 + static `computeMetaValues(levels, handler, out maxima)` into locals before the swap → strong guarantee
+  for SG / DSG; same context): e2e 1.001x, micro 0.999x — owner chose the simpler member form (simple code over guarantees).
+- WP-104 v3 (v4 + protected `clearTensorGrids()` called by subtypes before rethrowing when their own state failed; same
+  context): e2e 1.002x, micro 1.003x — removed by the owner for simpler code (the exception propagates, grid may only be
+  destroyed / reassigned).
+- WP-104 alternatives discussed with the owner, not built: virtual hooks `usesDeltaNodes` / `selectMIs` in the base (leak
+  grid-type details into the base), tag type `EmptyGrid` for the protected constructors (the `SGCoreAttributes` overload
+  suffices), member `computeMetaValues(newLevels, newHandler)` writing only at its end (strong guarantee at no cost, owner
+  preferred the original form).
+- WP-116 largest first with the provided order as tie-break (`lf`; TG-order prototype, 22 e2e-like cases, 16 t): neutral
+  (≤ 0.3 %; SG interplin d2 L16 1.026 in one run) but history-dependent (order / DSG `interpolate` bits depend on the
+  source) — replaced by the canonical order `exfs` (owner O1b).
+- WP-116 canonical colex / sum-colex tails (same context): DSG b1 d20 L6 +3.3–4.1 %, d15 L7 +1.4 % (locality of the
+  many tiny delta TGs) — sum-lex tail neutral. Unfloored exact sort by size (`exs`): DSG b1 d20 +1.8 %, d15 +1.0 % for
+  ≤ 8 ms saved per build → the WP-77 floor (total/4096) stays.
+- WP-116 pure lex tail (same context): 0.2–0.4 % faster on DSG b1 d15 / d20 (≈ −4.5 ms per call at d20 L6), neutral
+  elsewhere, but complete grids (generated sum-lex) need a full radix sort (+83 ms serial at d20 L6, break-even ≈ 20 calls)
+  → owner kept sum-lex (idea not planned: generators emit lex).
+- WP-116 naive comparator sort for the canonical order (serial prototype): 79 ms at DSG d20 L6 → sortedness check +
+  radix + head sort 11.6 ms (sorted input) / 90 ms (shuffled worst case).
