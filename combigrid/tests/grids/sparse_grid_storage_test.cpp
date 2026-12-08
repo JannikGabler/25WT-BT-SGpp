@@ -26,9 +26,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <numeric>
 #include <ranges>
 #include <set>
 #include <sgpp/base/datatypes/DataVector.hpp>
+#include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -211,6 +213,27 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
   return genInstr;
 }
 
+/// Checks the order contract of @c SparseGridBase: tensor grids with at least total / 4096 points
+/// first, by decreasing size, then the others in sum-lex order; ties in sum-lex order.
+void checkOrderContract(const SparseGridBase& grid) {
+  std::vector<size_t> nGP, sums;
+  for (const TensorGridCTDataView tg : grid.domainTensorGrids()) {
+    nGP.push_back(tg.tensorGrid.nGP());
+    sums.push_back(std::accumulate(tg.mi.begin(), tg.mi.end(), size_t{0}));
+  }
+  const size_t floorPts = std::accumulate(nGP.begin(), nGP.end(), size_t{0}) /
+                          constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR;
+  for (size_t idx = 1; idx < grid.nTG(); idx++) {
+    const size_t keyPrev = nGP[idx - 1] >= floorPts ? nGP[idx - 1] : 0;
+    const size_t key = nGP[idx] >= floorPts ? nGP[idx] : 0;
+    const LvlMIView prev = grid.getLevels()[idx - 1], cur = grid.getLevels()[idx];
+    BOOST_CHECK(keyPrev > key ||
+                (keyPrev == key &&
+                 (sums[idx - 1] < sums[idx] || (sums[idx - 1] == sums[idx] &&
+                                                std::ranges::lexicographical_compare(prev, cur)))));
+  }
+}
+
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(sparse_grid_storage)
@@ -376,17 +399,23 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
   const SparseGrid sg(genInstr);
   const auto [miVec, coeffs] = genInstr.genReducedMIVecWithCoeffs();
 
-  // The levels and coefficients are those of the generation, in its order
+  // The levels and coefficients are those of the generation, in the grid's order
   BOOST_REQUIRE_EQUAL(sg.nTG(), miVec.size());
   BOOST_REQUIRE_EQUAL(sg.getLevels().size(), miVec.size());
-  BOOST_CHECK(std::ranges::equal(sg.getCoefficients(), coeffs));
+  std::set<std::pair<std::vector<LvlType>, CTCoeffType>> generated, stored;
+  for (size_t idx = 0; idx < sg.nTG(); idx++) {
+    generated.emplace(std::vector<LvlType>(miVec[idx].begin(), miVec[idx].end()), coeffs[idx]);
+    stored.emplace(std::vector<LvlType>(sg.getLevels()[idx].begin(), sg.getLevels()[idx].end()),
+                   sg.getCoefficients()[idx]);
+  }
+  BOOST_CHECK(stored == generated);
+  checkOrderContract(sg);
 
   size_t maxGPCnt = 0, maxSum = 0;
   for (size_t idx = 0; idx < sg.nTG(); idx++) {
     const TensorGridCTDataView tg = sg.getDomainTensorGrid(idx);
-    BOOST_CHECK(tg.mi == miVec[idx]);
     BOOST_CHECK(tg.mi == sg.getLevels()[idx]);
-    BOOST_CHECK_EQUAL(tg.coefficient, coeffs[idx]);
+    BOOST_CHECK_EQUAL(tg.coefficient, sg.getCoefficients()[idx]);
 
     // View accessors vs. an owning copy
     const TensorGridCTData copy = tg.toTensorGridCTData();

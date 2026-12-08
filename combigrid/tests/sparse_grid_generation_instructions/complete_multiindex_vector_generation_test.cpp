@@ -8,8 +8,7 @@
  * @brief Boost.Test cases for @c SGGenInstr::genFullMIVec and @c genFullMIVecWithCoeffs of
  * @c CompleteSGGenInstr and @c MIVecSGGenInstr, which return all multi-indices of the downwards
  * closed set including those with combination coefficient 0 (as needed by @c DeltasSparseGrid),
- * their consistency with the reduced variants, and the partitioning helpers of
- * @c tools::extensive_sparse_grid_generation.
+ * and their consistency with the reduced variants.
  *
  * Expected multi-indices and coefficients are computed by closed formulas or brute force.
  */
@@ -29,7 +28,6 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/extensive_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <utility>
@@ -386,107 +384,6 @@ BOOST_AUTO_TEST_CASE(Reduced_Is_Full_Without_Zero_Coefficients) {
       }
     }
   }
-}
-
-BOOST_AUTO_TEST_CASE(Zero_Coefficients_Come_First) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t run = 0; run < 30; run++) {
-      const size_t nDim = 1 + randGen.getUniformIndexRN(4);
-
-      BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim) {
-        const LvlMIVec input(randomInputMIs(nDim));
-        const MIVecSGGenInstr genInstr(input);
-
-        const std::vector<CTCoeffType> coeffs = genInstr.genFullMIVecWithCoeffs().second;
-
-        BOOST_CHECK(std::is_partitioned(coeffs.begin(), coeffs.end(),
-                                        [](const CTCoeffType coeff) { return coeff == 0; }));
-        BOOST_CHECK(
-            tools::extensive_sparse_grid_generation::areTGsCorrectlyPartitionedForExtensiveSG(
-                coeffs));
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_SUITE_END()
-
-/*************************
-Partitioning helpers
-*************************/
-
-BOOST_AUTO_TEST_SUITE(extensive_sparse_grid_generation_partitioning)
-
-BOOST_AUTO_TEST_CASE(Handwritten_Partition) {
-  LvlMIVec miVec{{0, 0}, {1, 0}, {0, 1}, {2, 0}, {1, 1}};
-  std::vector<CTCoeffType> coeffs{0, 1, 0, -1, 0};
-
-  const size_t nZeroCoeffs =
-      tools::extensive_sparse_grid_generation::partitionForExtensiveSG(miVec, coeffs);
-
-  // Stable: both groups keep their relative order
-  BOOST_CHECK_EQUAL(nZeroCoeffs, size_t{3});
-  checkSameMIVec(miVec, LvlMIVec{{0, 0}, {0, 1}, {1, 1}, {1, 0}, {2, 0}});
-  BOOST_CHECK(coeffs == (std::vector<CTCoeffType>{0, 0, 0, 1, -1}));
-}
-
-BOOST_AUTO_TEST_CASE(Random_Partition_Is_Stable) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t run = 0; run < 30; run++) {
-      const size_t nDim = 1 + randGen.getUniformIndexRN(4);
-      const size_t nMI = randGen.getUniformIndexRN(40);
-
-      std::vector<std::pair<MIKey, CTCoeffType>> expected;
-      std::vector<LvlMI> mis;
-      std::vector<CTCoeffType> coeffs;
-
-      for (size_t i = 0; i < nMI; i++) {
-        const LvlMI mi = randomMI(nDim, 5);
-        const CTCoeffType coeff = static_cast<CTCoeffType>(randGen.getUniformIndexRN(5)) - 2;
-
-        mis.push_back(mi);
-        coeffs.push_back(coeff);
-        expected.emplace_back(toKey(mi), coeff);
-      }
-
-      std::stable_partition(expected.begin(), expected.end(),
-                            [](const auto& entry) { return entry.second == 0; });
-      const size_t expectedNZeroCoeffs =
-          static_cast<size_t>(std::count(coeffs.begin(), coeffs.end(), CTCoeffType{0}));
-
-      BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim << ", nMI: " << nMI) {
-        LvlMIVec miVec = nMI == 0 ? LvlMIVec(nDim, 0) : LvlMIVec(mis);
-
-        const size_t nZeroCoeffs =
-            tools::extensive_sparse_grid_generation::partitionForExtensiveSG(miVec, coeffs);
-
-        BOOST_CHECK_EQUAL(nZeroCoeffs, expectedNZeroCoeffs);
-        BOOST_REQUIRE_EQUAL(miVec.nMI(), nMI);
-        BOOST_REQUIRE_EQUAL(coeffs.size(), nMI);
-
-        for (size_t i = 0; i < nMI; i++) {
-          BOOST_TEST_CONTEXT("Index " << i) {
-            BOOST_CHECK(toKey(miVec[i]) == expected[i].first);
-            BOOST_CHECK_EQUAL(coeffs[i], expected[i].second);
-          }
-        }
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Correctly_Partitioned_Predicate) {
-  using tools::extensive_sparse_grid_generation::areTGsCorrectlyPartitionedForExtensiveSG;
-
-  BOOST_CHECK(areTGsCorrectlyPartitionedForExtensiveSG({}));
-  BOOST_CHECK(areTGsCorrectlyPartitionedForExtensiveSG({0, 0}));
-  BOOST_CHECK(areTGsCorrectlyPartitionedForExtensiveSG({1, -1}));
-  BOOST_CHECK(areTGsCorrectlyPartitionedForExtensiveSG({0, 0, 1, 2, -3}));
-  BOOST_CHECK(!areTGsCorrectlyPartitionedForExtensiveSG({1, 0}));
-  BOOST_CHECK(!areTGsCorrectlyPartitionedForExtensiveSG({0, 1, 0}));
-  BOOST_CHECK(!areTGsCorrectlyPartitionedForExtensiveSG({0, -1, 2, 0, 1}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

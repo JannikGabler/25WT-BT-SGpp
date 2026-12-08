@@ -43,7 +43,6 @@ std::vector<double> estimateDeltaTensorGrids(const GenericDSGOperatorContext& co
                                              const SourceFunc& sourceFunc) {
   const DeltasSparseGrid& deltasSparseGrid = context.deltasSparseGrid;
   const size_t nTG = deltasSparseGrid.nTG();
-  const std::span<const size_t> order = deltasSparseGrid.getTGProcessingOrder();
 
   std::vector<double> values(nTG);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
@@ -53,10 +52,9 @@ std::vector<double> estimateDeltaTensorGrids(const GenericDSGOperatorContext& co
     std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
         deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim());
 
-    // Delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
 #pragma omp for schedule(dynamic) nowait
-    for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
-      const size_t tgIdx = order[orderIdx];
+    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
         values[tgIdx] = processDeltaTensorGrid(
             context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx), *scratch);
@@ -73,7 +71,6 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
   const DeltasSparseGrid& deltasSparseGrid = context.deltasSparseGrid;
   const size_t nTG = deltasSparseGrid.nTG();
   const size_t nOutputs = sourceFunc.nOutputs();
-  const std::span<const size_t> order = deltasSparseGrid.getTGProcessingOrder();
 
   FlatNestedVec<double, 2> values(nTG, nOutputs);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
@@ -83,10 +80,9 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
     std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
         deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
 
-    // Delta tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
 #pragma omp for schedule(dynamic) nowait
-    for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
-      const size_t tgIdx = order[orderIdx];
+    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
         processDeltaTensorGrid(context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx),
                                *scratch, values[tgIdx]);

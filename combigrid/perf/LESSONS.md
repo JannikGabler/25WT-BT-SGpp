@@ -6,6 +6,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **TG-index-based micro cases** (WP-117): `micro/dsg/sub_tries`, `dsg/process_delta_tgs`, `dsg/row_loop` pick every k-th TG
+  by storage index → any change of the TG order makes them process other TGs (WP-117 A/B −15…+10 % meaningless); compare
+  them across an order change only after they select TGs by MI (hygiene W). `floats.nodeChecksum` in `perf_reference` sums
+  nodes in TG order (≤ 5e-15 rel. moves on order changes, not a result change).
+
 - **Machine / noise**: a reboot re-enables boost (up to 1.6x throttling; `envcheck` fails → ask the
   owner). Full e2e A/B ≈ 25–30 min since WP-76 (`expensive/` 5 rounds ≈ 7 min). Sanitizer / heap-profiler runs: `systemd-run --user --scope -p
   MemoryMax=8G`. OpenBLAS pool +63…+130 ms on the first operator call (not in `total`). Hot loops
@@ -285,3 +290,7 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   → owner kept sum-lex (idea not planned: generators emit lex).
 - WP-116 naive comparator sort for the canonical order (serial prototype): 79 ms at DSG d20 L6 → sortedness check +
   radix + head sort 11.6 ms (sorted input) / 90 ms (shuffled worst case).
+- WP-117 first canonical-sort variant (DSG / SG generation, 1 t): head via `std::sort` with a comparator recomputing |ℓ|₁ per
+  comparison + second sort of the positions, radix passes gathering level rows: `gen/sg/equi/b0/d5/L10` 610 µs (kept: 266,
+  before 102), shuffled DSG d20 L6 86.7 ms (kept: 48.1) → sums carried through the permutation, stable size sort + tie
+  fix-up, precomputed radix keys.

@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-116 (2026-12-05; accepted, commit pending) · Next free WP number: 118 ·
+Last processed: WP-117 (2026-12-08; accepted, commit pending) · Next free WP number: 118 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -33,9 +33,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1)**: protected **virtual** `assignTensorGrids(mis)` per grid
     type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
     exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
-  - **TG order (owner 12-05, WP-116 → WP-117)**: storage = processing order = canonical largest first, sorted by the grid on
+  - **TG order (owner 12-05, WP-116 → WP-117, implemented, accepted 12-08)**: storage = processing order = canonical largest first, sorted by the grid on
     every assignment (≥ total/4096 points by count, rest + ties sum-lex); no processing index / size classes; refinement passes
     any order; visible order change of grids + `MIVecSGGenInstr` outputs agreed; DSG `interpolate` compensation → WP-09.
+    Generation follow-ups (owner 12-08): adaptive "canonical + new" merge / parallel radix / small-grid head move =
+    potential later optimizations, **not planned** (PLAN.md WP-117 entry).
   - Expensive group (WP-76, 11-17): `expensive/` (c1us / c100us FMA-chain integrands, `-ramp`,
     `-cached` unranked) has its own sum line; **ranking unchanged** (cheap-suite savings), its effects
     are reported separately; no baseline values (history in `results/WP-76/history/`).
@@ -76,8 +78,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-117 | Canonical largest-first TG storage order (sorted on every assignment, sum-lex tail) + drop processing index / size classes / `tgsBySize_` / `partitionForExtensiveSG` + `operator==` as sequence comparison + order-contract docs (from WP-116) | **in progress** (prompt 12-05) · **owner-placed** (before WP-105) |
-| then | WP-105 … 107 | Refinement R2 engine core + `SparseGrid::refine` → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
+| next | WP-105 … 107 | Refinement R2 engine core + `SparseGrid::refine` → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | WP-105 **ready** (prompt on hold), 106 / 107 planned · **owner-placed** |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
@@ -113,7 +114,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-117** (canonical TG storage order, from WP-116) — **in progress** (prompt issued 12-05). Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ (accepted 12-05) → **WP-117** → 105 (R2) → 106 (R3) →
+**WP-105** (R2 engine core) — **ready to issue; prompt on hold (owner 12-08: wait)**. Owner order (WP-102): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ (accepted 12-08) → **105 (R2)** → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -144,10 +145,10 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 - Adaptive as the default `CachePolicy` (not planned): cheap functions 0.57–0.91x of plain instead
   of 0.07–0.30x; expensive pay ≈ 3–7 ns per hit.
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
-- Owner files outdated (backlog E; CLAUDE.md §6 `getQuadRule` fixed in WP-85, owner 12-04): CLAUDE.md §6 names
-  `tools::cross_call::getOperatorData`, code has `tools::cross_operator_call` (WP-103); after WP-117: CLAUDE.md §6
-  "`operator==` is O(nTG²)" and any order remark in §2; CLAUDE.md §5 banner claim; ANALYSIS.md WP-29c symbol names;
-  SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
+- Owner files outdated (backlog E): CLAUDE.md fixed (§6 `getQuadRule` in WP-85; §6 `tools::cross_operator_call`, §6
+  TG-order gotcha replacing the O(nTG²) `operator==` line, §2 order remark: owner request 12-08, edited by the master;
+  §5 no longer has the banner-build claim). Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
+  Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
 - WP-87 (cache: wait on in-flight keys): optional, owner decides later (11-25: not important); after WP-106's duplicate count.
@@ -158,15 +159,19 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-05 WP-116 **accepted** (owner; commit pending; design, no library change): owner decisions O1–O5 → canonical
-  largest-first storage order (≥ total/4096 by count, sum-lex tail; prototype 0.993–1.003 on 22 cases, −8 B/TG), no
-  processing index; DSG `interpolate` compensation → WP-09. New **WP-117** (owner-placed before WP-105; owner: incl.
-  `operator==` sequence comparison). "From WP-116" in WP-09 / 77 / 105 / 109 / 111; Documentation backlog L / M; 4 LESSONS
-  lines. No rule-7 count (RP counter 1). No rank change. WP-104 committed f4f749d20. **WP-117** prompt issued.
+- 2026-12-08 WP-117 **accepted** (owner; commit pending; owner-placed, functional order change agreed in WP-116):
+  canonical largest-first order sorted in `setTensorGrids`; processing index / size classes / `tgsBySize_` /
+  `partitionForExtensiveSG` dropped; `operator==` O(nTG·d). Suite 0.999x, `expensive/` 0.999x, −8 B/TG (1 MEM−: dsg d15 L7
+  0.955; geomean 1.008, 0 MEM+); generation micro DSG d20 L6 0.80x (1 t) / 0.91x (16 t), small grids +10…120 µs,
+  shuffled assignment DSG d20 L6 5.6 → 38.4 ms. Refcheck WARN as predicted (interp/dsg d1 / d2). Owner: generation
+  follow-ups not planned (potential later optimizations; no effect on the refinement plan — WP-105 only reports the sort's
+  share of a refine call). No rule-7 count (RP counter 1). No rank change. WP-116 committed cba829ef4. Next: WP-105
+  (prompt on hold, owner: wait). Owner request: outdated CLAUDE.md entries updated by the master (§2 order, §6
+  order gotcha / `operator==`, §6 `tools::cross_operator_call`).

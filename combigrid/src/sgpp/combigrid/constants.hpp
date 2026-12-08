@@ -132,21 +132,28 @@ constexpr size_t FSG_MIN_MI_PER_THREAD = 500;
 /**
  * @brief Constants of the storage of the tensor grids of a sparse grid (@c SparseGridBase).
  */
+// TODO: Rename namespace
 namespace sparse_grid_storage {
 
 /// Minimum number of tensor grids for a parallel pass over their levels (the cached maxima of the
 /// grid-point counts).
 constexpr size_t MIN_TG_FOR_CONCURRENCY = 10000;
 /**
- * Tensor grids with fewer than 1 / SMALL_TG_POINT_SHARE_DIVISOR of all grid points keep their
- * index order at the end of the largest-first processing order of the operators
- * (@c SparseGridBase::getTGProcessingOrder): each of them is too small to unbalance the threads
- * (in a simulation of the e2e benchmark grids at 16 threads, at least 99.8 % of the efficiency of
- * sorting them too), and in index order neighbouring tensor grids, which share node rows and
- * combination-coefficient paths, are processed together (deltas sparse grid quadrature, d20 L6 with
- * 2.3e5 small delta tensor grids at 16 threads: 1.9 % faster than sorted by size).
+ * Tensor grids with fewer than 1 / SMALL_TG_POINT_SHARE_DIVISOR of all grid points are stored (and
+ * processed by the operators) in sum-lex order after the larger ones, which are sorted by size
+ * (the canonical order of @c SparseGridBase; tools/sparse_grid/tensor_grid_order.hpp): each of them
+ * is too small to unbalance the threads (in a simulation of at 16 threads, at least 99.8 % of the 
+ * efficiency of sorting them too), and in sum-lex order neighbouring tensor grids, which share node 
+ * rows and combination-coefficient paths, are processed together.
  */
 constexpr size_t SMALL_TG_POINT_SHARE_DIVISOR = 4096;
+/// Number of partitions of the parallel check whether the tensor grids are already sorted (fixed:
+/// the result does not depend on the number of threads).
+constexpr size_t ORDER_CHECK_PARTITIONS = 64;
+/// Maximum number of buckets of a counting pass of the radix sort into sum-lex order: digits
+/// (levels of consecutive dimensions, the level sum) share a pass up to this product of their
+/// ranges.
+constexpr size_t RADIX_MAX_BUCKETS = 4096;
 
 }  // namespace sparse_grid_storage
 

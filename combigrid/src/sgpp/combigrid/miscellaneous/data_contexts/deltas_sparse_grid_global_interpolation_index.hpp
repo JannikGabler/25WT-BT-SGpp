@@ -102,10 +102,6 @@ class DSGGlobalInterpIndex {
   /// @brief Returns the maximum number of nodes of a row.
   size_t maxRowSize() const noexcept { return maxRowSize_; }
 
-  /// @brief Returns the indices of the tensor grids of the deltas sparse grid ordered by their
-  /// number of grid points, largest first (the order in which the threads process them).
-  std::span<const size_t> tgsBySize() const noexcept { return tgsBySize_; }
-
   /// @brief Returns the number of grid points of the deltas sparse grid.
   size_t nGridPoints() const noexcept { return nGridPoints_; }
 
@@ -126,7 +122,6 @@ class DSGGlobalInterpIndex {
   CTCoeffTrie coeffTrie_;                              ///< See @ref coeffTrie.
   std::vector<size_t> rowDim_;                         ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                     ///< See @ref rowsBySize.
-  std::vector<size_t> tgsBySize_;                      ///< See @ref tgsBySize.
   std::vector<std::vector<double>> rowNodes;           ///< Per row: regular nodes.
   std::vector<const InterpolationMethod*> rowMethods;  ///< Per row: 1D interpolation method.
   std::vector<GPCntType> deltaOrder_;                  ///< Delta orders of the rows, back to back.

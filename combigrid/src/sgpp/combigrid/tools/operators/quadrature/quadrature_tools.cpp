@@ -37,7 +37,6 @@ std::vector<double> estimateTensorGrids(const QuadratureContext& context,
                                         const SourceFunc& sourceFunc) {
   const SparseGrid& sparseGrid = context.sparseGrid;
   const size_t nTG = sparseGrid.nTG();
-  const std::span<const size_t> order = sparseGrid.getTGProcessingOrder();
 
   std::vector<double> estimates(nTG);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the parallel region
@@ -48,10 +47,9 @@ std::vector<double> estimateTensorGrids(const QuadratureContext& context,
         exceptions.construct<QuadratureScratch>(sparseGrid.nDim());
     context.weightTable.computeAllRows(exceptions);  // Nowait operation
 
-    // The tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
 #pragma omp for schedule(dynamic) nowait
-    for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
-      const size_t tgIdx = order[orderIdx];
+    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
         estimates[tgIdx] = processTensorGrid(
             context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid, *scratch);
@@ -68,7 +66,6 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const QuadratureContext& cont
   const SparseGrid& sparseGrid = context.sparseGrid;
   const size_t nTG = sparseGrid.nTG();
   const size_t nOutputs = sourceFunc.nOutputs();
-  const std::span<const size_t> order = sparseGrid.getTGProcessingOrder();
 
   misc::FlatNestedVec<double, 2> estimates(nTG, nOutputs);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
@@ -79,10 +76,9 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const QuadratureContext& cont
         exceptions.construct<QuadratureScratch>(sparseGrid.nDim(), nOutputs);
     context.weightTable.computeAllRows(exceptions);  // Nowait operation
 
-    // The tensor grids differ in size by orders of magnitude -> Dynamic scheduling, largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
 #pragma omp for schedule(dynamic) nowait
-    for (size_t orderIdx = 0; orderIdx < nTG; orderIdx++) {
-      const size_t tgIdx = order[orderIdx];
+    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
         processTensorGrid(context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
                           *scratch, estimates[tgIdx]);

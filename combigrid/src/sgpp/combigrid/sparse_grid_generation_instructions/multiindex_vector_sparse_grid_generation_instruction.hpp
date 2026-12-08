@@ -19,7 +19,10 @@ namespace combigrid {
  *
  * Useful when the level multi-indices come from an external algorithm
  * (e.g. an adaptive refinement loop). Combination coefficients are
- * computed on demand by @ref tools::computeCTCoeffs.
+ * computed on demand by @ref tools::computeCTCoeffs. The generated multi-indices are the
+ * downwards closure of the set in colexicographic order (the reduced variants without the zero
+ * coefficients); a grid built from the instruction stores its tensor grids in its own order (see
+ * @c SparseGridBase).
  *
  * @note The instruction stores a reference to @c miVec. The caller must
  * keep that vector alive for as long as this instruction is in use. A sparse

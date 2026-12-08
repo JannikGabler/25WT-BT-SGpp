@@ -8,7 +8,8 @@
  * @brief Boost.Test cases for replacing the tensor grids of a grid (the protected
  * @c assignTensorGrids of @c SparseGrid and @c DeltasSparseGrid, through test subclasses that
  * expose it): after an assignment the grid equals a fresh grid of the same tensor grids
- * (structure, node lines, meta values, operator results bitwise) for growing and shrinking sets,
+ * (structure incl. the order of the tensor grids, node lines, meta values, operator results
+ * bitwise) for growing and shrinking sets,
  * coefficients that turn zero or non-zero, all built-in node families, boundary level offsets
  * 0 / 1 / 2, unit and non-unit domains and a custom @c NodeStorage; node spans of kept
  * (dimension, level) pairs stay valid; the cross-call operator data cache is empty afterwards; an
@@ -284,9 +285,6 @@ void checkStructureEqual(const SparseGridBase& assigned, const SparseGridBase& f
   }
   BOOST_CHECK_EQUAL(assigned.getMaxTGGPCnt(), fresh.getMaxTGGPCnt());
   BOOST_CHECK_EQUAL(assigned.getMaxTGSumOverGPCntsPerDim(), fresh.getMaxTGSumOverGPCntsPerDim());
-  BOOST_CHECK_EQUAL_COLLECTIONS(
-      assigned.getTGProcessingOrder().begin(), assigned.getTGProcessingOrder().end(),
-      fresh.getTGProcessingOrder().begin(), fresh.getTGProcessingOrder().end());
   BOOST_CHECK(assigned == fresh);
 }
 
@@ -337,7 +335,6 @@ struct GridState {
   std::vector<const double*> unitNodes;
   size_t maxTGGPCnt;
   size_t maxTGSum;
-  std::vector<size_t> order;
   size_t cacheEntries;
   std::vector<uint64_t> results;
 };
@@ -350,7 +347,6 @@ GridState stateOf(const Grid& grid) {
                   {},
                   grid.getMaxTGGPCnt(),
                   grid.getMaxTGSumOverGPCntsPerDim(),
-                  {grid.getTGProcessingOrder().begin(), grid.getTGProcessingOrder().end()},
                   grid.getCrossCallOperatorDataCacheEntries().size(),
                   operatorResults(grid)};
   for (size_t dim = 0; dim < grid.nDim(); dim++) {
@@ -369,7 +365,6 @@ void checkStatesEqual(const GridState& after, const GridState& before) {
   BOOST_CHECK(after.unitNodes == before.unitNodes);
   BOOST_CHECK_EQUAL(after.maxTGGPCnt, before.maxTGGPCnt);
   BOOST_CHECK_EQUAL(after.maxTGSum, before.maxTGSum);
-  BOOST_CHECK(after.order == before.order);
   BOOST_CHECK_EQUAL(after.cacheEntries, before.cacheEntries);
   BOOST_CHECK(after.results == before.results);
 }

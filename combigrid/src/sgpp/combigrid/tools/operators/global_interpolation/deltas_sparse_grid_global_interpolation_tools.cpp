@@ -65,7 +65,6 @@ void runPassesInParallel(const DSGGlobalInterpIndex& index,
                          const base::DataVector& normPoint, FlatNestedVec<double, 3>& weights,
                          const size_t nOutputs, Process&& process) {
   const std::span<const size_t> rowsBySize = index.rowsBySize();
-  const std::span<const size_t> tgsBySize = index.tgsBySize();
   const size_t nTG = deltasSparseGrid.nTG();
   tools::parallel::ParallelExceptionCapture exceptions;
 
@@ -84,8 +83,8 @@ void runPassesInParallel(const DSGGlobalInterpIndex& index,
         deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
 
 #pragma omp for schedule(dynamic)
-    for (size_t k = 0; k < nTG; k++) {
-      exceptions.run([&]() { process(tgsBySize[k], *scratch); });
+    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
+      exceptions.run([&]() { process(tgIdx, *scratch); });
     }
   }
   exceptions.rethrowIfFailed();
@@ -96,8 +95,9 @@ void runPassesInParallel(const DSGGlobalInterpIndex& index,
  * then calls process(tgIdx, scratch) for every delta tensor grid of @p deltasSparseGrid, with a
  * scratch per thread (m = @p nOutputs, 0 for a scalar source function). In parallel, both passes
  * run in one parallel region: the rows largest first (generic rules cost O(n^2) per row), then,
- * after the barrier of the first loop, the delta tensor grids (dynamic scheduling as in the deltas
- * sparse grid quadrature: they differ in size by orders of magnitude).
+ * after the barrier of the first loop, the delta tensor grids in the grid's order (largest first;
+ * dynamic scheduling as in the deltas sparse grid quadrature: they differ in size by orders of
+ * magnitude).
  */
 template <typename Process>
 void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltasSparseGrid,

@@ -9,7 +9,6 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/extensive_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <sgpp/globaldef.hpp>
 #include <typeinfo>
@@ -61,9 +60,6 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> MIVecSGGenInstr::internalGenMIVecW
   miVec.shrink_to_fit();
   coeffs.resize(writeIdx);
   coeffs.shrink_to_fit();
-
-  // Partition the tensor grids such that all tensor grids with a CT coeff of zero are at the front.
-  tools::extensive_sparse_grid_generation::partitionForExtensiveSG(miVec, coeffs);
 
   return {std::move(miVec), std::move(coeffs)};
 }

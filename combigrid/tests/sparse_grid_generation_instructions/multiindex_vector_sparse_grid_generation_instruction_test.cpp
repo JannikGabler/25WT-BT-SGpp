@@ -20,7 +20,6 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/extensive_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <utility>
@@ -97,7 +96,7 @@ bool colexLess(const std::vector<LvlType>& a, const std::vector<LvlType>& b) {
 }
 
 // Expected output of genFull/ReducedMIVecWithCoeffs: the closure in colexicographic order, its
-// coefficients, optionally without zero coefficients, stably partitioned (zero coefficients first).
+// coefficients, optionally without zero coefficients (in the same order).
 std::pair<LvlMIVec, std::vector<CTCoeffType>> expectedGeneratorOutput(const LvlMIVec& input,
                                                                       const bool includeZeros) {
   const LvlMIVec setClosure = computeDownwardClosure(input);
@@ -117,7 +116,6 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> expectedGeneratorOutput(const LvlM
       kept.push_back(coeffs[i]);
     }
   }
-  tools::extensive_sparse_grid_generation::partitionForExtensiveSG(mis, kept);
   return {std::move(mis), std::move(kept)};
 }
 
@@ -155,8 +153,7 @@ BOOST_AUTO_TEST_CASE(OutputOrderIsColexClosureOrder) {
       BOOST_TEST_CONTEXT("nDim = " << nDim << ", nInput = " << nInput) {
         const MIVecSGGenInstr instr(input);
         checkSameSequence(instr.genFullMIVecWithCoeffs(), expectedGeneratorOutput(input, true));
-        checkSameSequence(instr.genReducedMIVecWithCoeffs(),
-                          expectedGeneratorOutput(input, false));
+        checkSameSequence(instr.genReducedMIVecWithCoeffs(), expectedGeneratorOutput(input, false));
       }
     }
   }

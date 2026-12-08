@@ -11,7 +11,7 @@
  * parallelism off or on), with inactive parallel regions (team of one thread, but the maximum
  * thread count unchanged) and at fewer threads. The reference is the generation outside any
  * parallel region with the default thread count; equality includes the order of the
- * multi-indices.
+ * multi-indices (the generator's order, and the grids' own canonical order of the same sets).
  *
  * The cases are portable: on a machine with one thread or without nested parallelism they compare
  * serial generations.
@@ -24,6 +24,7 @@
 #include <boost/test/tools/context.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
@@ -75,6 +76,17 @@ Generated generate(const Config& config) {
   return {genInstr.genFullMIVecWithCoeffs(), genInstr.genReducedMIVecWithCoeffs(),
           sparseGrid.getLevels(), toVector(sparseGrid.getCoefficients()),
           deltasSparseGrid.getLevels()};
+}
+
+/// The (multi-index, coefficient) pairs of @p levels / @p coeffs, sorted (set comparison).
+std::vector<std::pair<std::vector<LvlType>, CTCoeffType>> sortedPairs(
+    const LvlMIVec& levels, const std::span<const CTCoeffType> coeffs) {
+  std::vector<std::pair<std::vector<LvlType>, CTCoeffType>> pairs;
+  for (size_t i = 0; i < levels.nMI(); i++) {
+    pairs.emplace_back(std::vector<LvlType>(levels[i].begin(), levels[i].end()), coeffs[i]);
+  }
+  std::ranges::sort(pairs);
+  return pairs;
 }
 
 /// Bitwise comparison of the multi-indices of @p a and @p b, including their order.
@@ -136,6 +148,20 @@ class OmpSettingsGuard {
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(complete_sparse_grid_generation_team_size)
+
+BOOST_AUTO_TEST_CASE(Grids_Hold_The_Generated_Sets) {
+  // The grids sort their tensor grids (SparseGridBase): the same sets as the generator's output
+  for (const Config& config : CONFIGS) {
+    BOOST_TEST_CONTEXT("Max. level " << config.maxLvl << ", nDim " << config.nDim) {
+      const Generated generated = generate(config);
+      BOOST_CHECK(sortedPairs(generated.gridLevels, generated.gridCoeffs) ==
+                  sortedPairs(generated.reduced.first, generated.reduced.second));
+      const std::vector<CTCoeffType> noCoeffs(generated.full.second.size(), 0);  // Levels only
+      BOOST_CHECK(sortedPairs(generated.deltasGridLevels, noCoeffs) ==
+                  sortedPairs(generated.full.first, noCoeffs));
+    }
+  }
+}
 
 BOOST_AUTO_TEST_CASE(Generation_Inside_Parallel_Region_Equals_Outside) {
   const OmpSettingsGuard guard;

@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <memory>
 #include <optional>
+#include <random>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -65,6 +66,7 @@
 #include <sgpp/combigrid/operators/textbook/textbook_linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
@@ -1288,6 +1290,68 @@ void addGridConstruction(Suite& suite, const std::string& gridName, const std::s
                  });
 }
 
+/// Construction of a grid of type Grid from an MIVecSGGenInstr (closure, coefficients, tensor
+/// grids) of the anisotropic set of the mivec e2e cases.
+template <typename Grid>
+void addMIVecGridConstruction(Suite& suite, const std::string& gridName, const std::string& nodes,
+                              const LvlType boundary, const size_t nDim, const LvlType maxSum,
+                              const size_t nMI) {
+  suite.addMicro("micro/gen/mivec_" + gridName + "/" + nodes + "/b" + std::to_string(boundary) +
+                     "/d" + std::to_string(nDim) + "/S" + std::to_string(maxSum) + "/n" +
+                     std::to_string(nMI),
+                 [=](MicroRun& run) {
+                   const LvlMIVec mis = perf::anisotropicMIs(nDim, nMI, maxSum, 2000 + nDim);
+                   cg::MIVecSGGenInstr genInstr(mis);
+                   perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
+                   run.setItems(static_cast<double>(Grid(genInstr).nTG()));
+                   run.measure([&]() {
+                     const Grid grid(genInstr);
+                     doNotOptimize(grid.nTG());
+                   });
+                 });
+}
+
+/// A DeltasSparseGrid that exposes its (protected) assignTensorGrids.
+class AssignableDSG : public DeltasSparseGrid {
+ public:
+  using DeltasSparseGrid::DeltasSparseGrid;
+
+  void assign(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) {
+    assignTensorGrids(std::move(mis));
+  }
+};
+
+/// Assignment of the tensor grids of a complete deltas sparse grid to a grid (as a refinement
+/// assigns them): in the generator's order or randomly shuffled (fixed seed). The copy of the
+/// multi-indices passed in is timed too (O(nTG * d), small against the node generation).
+void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boundary,
+                      const size_t nDim, const LvlType maxLvl, const bool shuffled) {
+  suite.addMicro("micro/gen/dsg_assign_" + std::string(shuffled ? "shuffled" : "generated") + "/" +
+                     cfg(nodes, boundary, nDim, maxLvl),
+                 [=](MicroRun& run) {
+                   CompleteSGGenInstr genInstr(maxLvl, nDim);
+                   perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
+                   const auto generated = genInstr.genFullMIVecWithCoeffs();
+                   const size_t nTG = generated.second.size();
+                   std::vector<size_t> perm(nTG);
+                   for (size_t i = 0; i < nTG; i++) perm[i] = i;
+                   if (shuffled) std::shuffle(perm.begin(), perm.end(), std::mt19937_64(7));
+                   std::pair<LvlMIVec, std::vector<CTCoeffType>> input{
+                       LvlMIVec(nDim, nTG), std::vector<CTCoeffType>(nTG)};
+                   for (size_t i = 0; i < nTG; i++) {
+                     for (size_t k = 0; k < nDim; k++)
+                       input.first(i, k) = generated.first(perm[i], k);
+                     input.second[i] = generated.second[perm[i]];
+                   }
+                   AssignableDSG grid(genInstr);
+                   run.setItems(static_cast<double>(nTG));
+                   run.measure([&]() {
+                     grid.assign(input);
+                     doNotOptimize(grid.nTG());
+                   });
+                 });
+}
+
 /*******************************************************************************
 Node storage
 *******************************************************************************/
@@ -1792,6 +1856,16 @@ int main(int argc, char** argv) {
   // lines of their own)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 0, 2, 20);
   addGridConstruction<SparseGrid>(suite, "sg", "cc", 0, 2, 20, true);
+  // WP-117: grids sort their tensor grids on every assignment (canonical largest-first order):
+  // grids of MIVecSGGenInstr (colex closure as input), assignments in the generator's order
+  // (complete grids: already sum-lex) and shuffled (worst case of the sort)
+  addMIVecGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 10, 12, 1000);
+  addMIVecGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 10, 12, 1000);
+  addMIVecGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 20, 10, 300);
+  for (const bool shuffled : {false, true}) {
+    addDSGAssignment(suite, "equi", 1, 15, 7, shuffled);
+    addDSGAssignment(suite, "equi", 1, 20, 6, shuffled);
+  }
   // WP-91: node storage (lookup of existing lines; cold generation, run with 16 threads)
   addNodeStorageLookupHit(suite, "d20L6", 6, true);
   addNodeStorageLookupHit(suite, "d2L20", 20, false);

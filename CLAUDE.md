@@ -39,7 +39,8 @@ for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGrid
 `LvlMIVec`, coefficients, `misc::SGNodesHandler` = per (dim, level) a slot (span) into a shared 1D node line of
 a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
 `SGCoreAttributes` (its base class: domain, node families,
-count functions, boundary offset; `getCoreAttributes()`); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
+count functions, boundary offset; `getCoreAttributes()`); TGs in a canonical largest-first order
+(sorted on every assignment, §6); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
 `unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies, sharing the node lines)
 → operators `interpolate`, `interpolateLinear`, `quadrature`. A `DeltasSparseGrid` (nested nodes
@@ -196,7 +197,13 @@ covered by tests.
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
 - Zero-coefficient tensor grids are never stored in a `SparseGrid` (`CompleteSGGenInstr` and
   `MIVecSGGenInstr`); a `DeltasSparseGrid` keeps every MI of the downwards closure.
-- `SparseGrid::operator==` is O(nTG²) — avoid in loops.
+- Tensor-grid order: every assignment sorts the TGs into one canonical order, which is also the
+  operators' processing order — TGs with ≥ total/4096 grid points first by decreasing point count,
+  the rest by |ℓ|₁, then lexicographically (dim 0 most significant). Index i is a position in that
+  order, not in the generator's / caller's MI order, and is not stable across assignments
+  (refinement). Same MI set → same sequence from any source; `operator==` compares the sequences
+  (O(nTG·d)). Results do not depend on the input order (DSG `interpolate`: round-off-level
+  differences until it gets the compensated combination).
 - New grid types (derived from `SparseGridBase`, `SparseGrid`, …): each type overrides the
   protected virtual `assignTensorGrids(mis)` (checks its invariants, builds its node slots, calls
   the parent's / `setTensorGrids`; own state afterwards; after an exception the grid may only be
@@ -212,7 +219,7 @@ covered by tests.
   grid (and its storage) are gone.
 - Cross-call operator data cache: an operator touches it only with its option on (off = no read,
   no write, no lock); per-grid data of a new operator goes through
-  `tools::cross_call::getOperatorData` and reports `memoryBytes()`; results must not depend on the
+  `tools::cross_operator_call::getOperatorData` and reports `memoryBytes()`; results must not depend on the
   option; hold the returned `shared_ptr` for the whole call.
 - Orphaned OpenMP worksharing (`#pragma omp for` outside the function's own `parallel`) must not
   run on a serial path that skips the operator's parallel region: it would bind to a caller's

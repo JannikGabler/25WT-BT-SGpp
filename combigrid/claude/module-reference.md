@@ -201,18 +201,33 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   proxy iterator: range-for, `size`, `[]`); they yield `TensorGridCTDataView`s
   (`toTensorGridCTData()` copies the MI, shares the node lines); kernels take `TensorGridView` (`nGPInDim(dim)`,
   `nodesInDim(dim)`: a span into the grid's lines). Grids are not copyable. Computed with the grid
-  (`computeMetaValues`, one pass over the levels): `getMaxTGGPCnt()`,
-  `getMaxTGSumOverGPCntsPerDim()` and (WP-77) `getTGProcessingOrder()` (internal to the operators,
-  not in Python): the TG indices largest first, by a size class of nGP (bit width + 3 mantissa
-  bits, [tools/sparse_grid/tensor_grid_processing_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_processing_order.hpp),
-  stable O(nTG) counting sort, `nTG` × 8 bytes); TGs below 1/4096 of all points
-  (`constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR`) share the last class, i.e. keep
-  their index order (locality). Grid-type structure (WP-104): `SparseGridBase` knows nothing about
+  (`computeMetaValues`, one parallel pass over the levels): `getMaxTGGPCnt()`,
+  `getMaxTGSumOverGPCntsPerDim()`, and nGP / |ℓ|₁ per TG for the sort below.
+  **TG order** (WP-117, owner 2026-12-05; replaces WP-77's separate processing index): every grid
+  stores its TGs in one canonical order, which is also the operators' processing order — first the
+  TGs with ≥ total/4096 points (`constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR`) by
+  decreasing nGP, then the rest in sum-lex order (|ℓ|₁ ascending, then lexicographic, dim 0 most
+  significant); ties sum-lex. Depends only on the MI set and the node counts: complete, MIVec and
+  refined grids of the same set are the same sequence (`operator==` compares sequences, O(nTG·d) +
+  nodes per (dim, level) slot unless the lines are shared); indices are not stable across
+  assignments. Sorted in `setTensorGrids` → `computeMetaValues` →
+  `tools::sparse_grid::sortTensorGrids`
+  ([tools/sparse_grid/tensor_grid_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp)):
+  parallel check whether the tail (TGs below the floor) is already sum-lex (complete grids are:
+  their generator emits sum-lex), else an LSD radix sort (digits = levels of dims d−1 … 0, then
+  |ℓ|₁; consecutive digits share a counting pass up to `RADIX_MAX_BUCKETS` = 4096 buckets) applied
+  in place by a cycle walk; then the head (< 2·4096 TGs) is sorted exactly and moved to the front
+  (tail rows shifted back segment by segment, no second copy of the levels). Why this order
+  (WP-116, 22 e2e-like cases, `results/WP-116/`): largest first balances the dynamic schedules; the
+  floor + sum-lex tail keep the many tiny delta TGs of high-d DSGs with their neighbours (shared
+  node rows / coefficient paths): colex tail +3.5 %, all sorted by size +1.8 % on DSG b1 d20 L6.
+  Grid-type structure (WP-104): `SparseGridBase` knows nothing about
   node kinds or MI-set structure. Each grid type overrides the protected virtual
   `assignTensorGrids(mis)` (SG: asserts c ≠ 0, regular-node slots; DSG: delta-node slots, closure
   not checked; nested check in the DSG constructor), which builds its `SGNodesHandler` from the
   grid's own `NodeStorage` and calls the base's non-virtual `setTensorGrids(mis, nodeHandler)`
-  (cache clear → levels / coefficients / nodes → `computeMetaValues()` from the members; owner
+  (cache clear → levels / coefficients / nodes → `computeMetaValues()` (incl. the sort) from the
+  members; MIs may come in any order; owner
   2026-12-05: simple code over exception guarantees — checks and node generation throw before
   anything changes, a later exception (only `bad_alloc`) leaves a grid that may only be destroyed
   or assigned again). Every
@@ -223,8 +238,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   pass the instruction instead of `static_cast<const SGCoreAttributes&>` (CLAUDE.md §6). A grid
   without tensor grids allows only assignment, destruction, `nDim`, `nTG`, `getCoreAttributes`,
   `getNodeStorage`. `assignTensorGrids` is the basis of the planned in-place `SparseGrid::refine`
-  (WP-105). An assignment invalidates tensor-grid views / ranges / iterators and the coefficient /
-  order spans; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
+  (WP-105). An assignment invalidates tensor-grid views / ranges / iterators and the coefficient
+  span; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
 - `DeltasSparseGrid` ([grids/deltas_sparse_grid.hpp](../src/sgpp/combigrid/grids/deltas_sparse_grid.hpp)):
   constructed from an `SGGenInstr`; `quadrature(const SourceFunc&, const DeltasSparseGrid&)`
   ([deltas_sparse_grid_quadrature.hpp](../src/sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp))
@@ -255,9 +270,11 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   regular nodes (copied from the regular unit lines of the grid's `NodeStorage`, one batch, WP-92;
   copies because `InterpolationMethod::basisValues` takes a `std::vector`, see WP-94), method and
   delta order. Per call, one parallel region: basis values per row
-  (largest first), then `dsg_weighted_sum::processDeltaTensorGrid` per delta TG (largest first;
+  (largest first), then `dsg_weighted_sum::processDeltaTensorGrid` per delta TG (in the grid's
+  order, i.e. largest first, `schedule(dynamic)`; WP-117 dropped the index's own `tgsBySize`, −8 B/TG;
   the DSG quadrature's kernel with the basis values as 1D weights);
-  the delta-TG sums are added in grid order (bitwise independent of the thread count — matters for
+  the delta-TG sums are added in grid order (plain sum, not compensated: the only operator whose
+  bits depend on the storage order; compensation planned with WP-09) (bitwise independent of the thread count — matters for
   high-Lebesgue rules, e.g. equidistant d2 L5); serial below `DSG_PARALLEL_MIN_GRID_POINTS`.
   Nested nodes only (the DSG constructor throws otherwise; cheb1 is not nested). Per-TG sums are
   not formed (refinement indicators would need the `SparseGrid` operator).
@@ -337,7 +354,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     **reference** to the input (caller keeps it alive while the instruction is used; grids built
     from it do not reference it). On construction: (1) downwards closure by
     recursive enumeration over the dimensions (colexicographic order; since WP-03), (2)
-    `tools::computeCTCoeffs()` (dimension-separated O(|I|·d)), (3) drops zero-coefficient MIs.
+    `tools::computeCTCoeffs()` (dimension-separated O(|I|·d)), (3) drops zero-coefficient MIs
+    (reduced variants). Output = the colex closure (WP-117 dropped the old "c = 0 first" partition
+    of the full variant, a leftover of the removed extensive sparse grid); grids re-sort it.
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
   wraps `std::function<double(const base::DataVector&)>`; maps `[0,1]^d → domain` before calling it
   (`tools::mapToDomain`). End-of-operator hook: every operator calls the virtual
@@ -483,7 +502,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   kernel each); generation and CT coefficients are parallel above the thresholds in
   `constants.hpp`. SG quadrature: each thread first takes weight-table rows
   (`QuadWeightTable::computeAllRows`, largest first, `omp for schedule(dynamic, 1) nowait`), then
-  tensor grids (`schedule(dynamic)` over `getTGProcessingOrder()`, largest first; WP-77); a tensor
+  tensor grids (`schedule(dynamic)` over the storage order, largest first; WP-77 / WP-117); a tensor
   grid whose row is still being computed waits for it in `call_once`. The estimate of tensor grid i goes to slot i of a per-call buffer (nTG
   doubles, × m for vector-valued; `tools::quadrature::estimateTensorGrids`), summed serially in
   TG order with compensated summation (`tools::numerics::compensatedDotProduct(s)`,
@@ -508,9 +527,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Every operator is now bitwise thread-count independent (the DSG interpolations were already,
   WP-45 / WP-49). Interplin keeps the full team for small calls: serial or fewer threads lost up
   to 2x on d2 L16 (per-thread cache locality of the node rows, WP-48).
-  TG-loop order (WP-77): SG quadrature / mivec, DSG quadrature and SG `interpolate` hand out the
-  TGs one at a time largest first (`schedule(dynamic)` over `getTGProcessingOrder()`; SG
-  `interpolate` was `guided`); results are bitwise unchanged (slots). SG interplin: no order
+  TG-loop order (WP-77, since WP-117 = the storage order): SG quadrature / mivec, DSG quadrature,
+  SG `interpolate` and DSG `interpolate` hand out the TGs one at a time in index order, i.e.
+  largest first (`schedule(dynamic)` over 0 … nTG−1; SG `interpolate` was `guided`); results are
+  independent of the order (slots + compensated sums; DSG `interpolate` see above). SG interplin: no order
   (uniform 2^d corners per TG), but `schedule(dynamic)` in index order (was `static`) for source
   functions of position-dependent cost: `-ramp` −16 %, at the price of d2 L16 +4 % (static kept
   the node rows in each thread's caches across calls; owner's decision). With a

@@ -11,6 +11,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
+#include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
@@ -42,24 +43,16 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
     return rowNodes[a].size() > rowNodes[b].size();
   });
 
-  std::vector<size_t> nGP(deltasSparseGrid.nTG());
-  for (size_t tgIdx = 0; tgIdx < nGP.size(); tgIdx++) {
-    nGP[tgIdx] = deltasSparseGrid.getDomainTensorGrid(tgIdx).tensorGrid.nGP();
-    nGridPoints_ += nGP[tgIdx];
+  for (const TensorGridCTDataView tg : deltasSparseGrid.domainTensorGrids()) {
+    nGridPoints_ += tg.tensorGrid.nGP();
   }
-
-  tgsBySize_.resize(deltasSparseGrid.nTG());
-  std::iota(tgsBySize_.begin(), tgsBySize_.end(), size_t{0});
-  std::ranges::stable_sort(tgsBySize_,
-                           [&](const size_t a, const size_t b) { return nGP[a] > nGP[b]; });
 }
 
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
   size_t bytes = sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) +
-                 vectorBytes(rowsBySize_) + vectorBytes(tgsBySize_) + vectorBytes(rowNodes) +
-                 vectorBytes(rowMethods) + vectorBytes(deltaOrder_) + vectorBytes(weightStart_) +
-                 weightLayout_.heapBytes();
+                 vectorBytes(rowsBySize_) + vectorBytes(rowNodes) + vectorBytes(rowMethods) +
+                 vectorBytes(deltaOrder_) + vectorBytes(weightStart_) + weightLayout_.heapBytes();
   for (const std::vector<double>& nodes : rowNodes) bytes += vectorBytes(nodes);
   return bytes;
 }
