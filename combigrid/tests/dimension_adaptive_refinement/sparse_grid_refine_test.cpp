@@ -8,10 +8,10 @@
  * @brief Boost.Test cases for @c SparseGrid::refine with a synthetic indicator of known values:
  * the refined set, stop reason, counts, rounds and error estimate equal a naive reference
  * implementation of the algorithm (starts from a root-only, a complete and a multi-index-vector
- * grid; budgets, maxLevel, minTensorGrids, relative and absolute tolerances, bulk parameters); the refined grid
- * equals a fresh grid of the same set (sequence, nodes, operator results bitwise) for all node
- * families, boundary level offsets 0 / 1 / 2 and non-unit domains; budgets are never exceeded;
- * repeated calls reuse the indicator's data; an explicit maxBulk makes the result
+ * grid; budgets, maxLevel, minTensorGrids, relative and absolute tolerances, bulk parameters); the
+ * refined grid equals a fresh grid of the same set (sequence, nodes, operator results bitwise) for
+ * all node families, boundary level offsets 0 / 1 / 2 and non-unit domains; budgets are never
+ * exceeded; repeated calls reuse the indicator's data; an explicit maxBulk makes the result
  * thread-count independent; the engine keeps every multi-index for grids that store their whole
  * set (deltas sparse grid).
  */
@@ -43,7 +43,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <vector>
@@ -374,12 +374,11 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = 4;
   criteria.maxTensorGrids = 25;
-  const auto result = sgpp::combigrid::tools::dim_adapt_ref::refine(grid, /*storesZeroCoeffs=*/true,
-                                                                    indicator, criteria);
-  const LvlMIVec& mis = result.tensorGrids.first;
+  const auto result = sgpp::combigrid::tools::dim_adapt_ref::refine(grid, indicator, criteria);
+  const auto [mis, coefficients] = result.closure.tensorGrids(/*nonZeroOnly=*/false);
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + result.statistics.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());
-  BOOST_CHECK(result.tensorGrids.second == sgpp::combigrid::tools::computeCTCoeffs(mis));
+  BOOST_CHECK(coefficients == sgpp::combigrid::tools::computeCTCoeffs(mis));
   // The same set as for a SparseGrid of the same start
   SparseGrid sg(genInstr);
   SyntheticIndicator sgIndicator;

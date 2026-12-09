@@ -25,8 +25,12 @@
 #pragma once
 
 // Type aliases and multi-indices
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
+#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
 // Source functions
@@ -73,6 +77,7 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 
 // Dimension-adaptive refinement (SparseGrid::refine): indicator interface, criteria, statistics
+// TODO: Do all of them have to be exposed (e.g. dim_adapt_ref_context)?
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>

@@ -15,10 +15,11 @@
 #include <limits>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <vector>
 
 namespace sgpp {
@@ -49,25 +50,23 @@ class DimAdaptRefContext {
   /**
    * @brief Constructs the view (by the refinement engine; all arguments must outlive it).
    * @param coreAttributes Core attributes of the grid.
-   * @param set            The multi-index set with its coefficients.
+   * @param closure        The multi-index set with its coefficients.
+   * @param nodeHandler    Nodes of every (dimension, level) of the set.
    * @param active         Per multi-index: whether it is active (candidate for refinement).
-   * @param nodes          Nodes of every (dimension, level) of the set (regular nodes).
-   * @param pointCounts    Per multi-index: the number of grid points of its tensor grid.
    */
-  DimAdaptRefContext(const SGCoreAttributes& coreAttributes, const misc::dim_adapt_ref::MISet& set,
-                     const std::vector<uint8_t>& active, const misc::SGNodesHandler& nodes,
-                     const std::vector<size_t>& pointCounts) noexcept
+  DimAdaptRefContext(const SGCoreAttributes& coreAttributes, const CTCoeffMIClosure& closure,
+                     const misc::SGNodesHandler& nodeHandler,
+                     const std::vector<uint8_t>& active) noexcept
       : coreAttributes_(coreAttributes),
-        set_(set),
-        active_(active),
-        nodeHandler_(nodes),
-        pointCounts_(pointCounts) {}
+        closure_(closure),
+        nodeHandler_(nodeHandler),
+        active_(active) {}
 
   /// @name The grid
   /// @{
 
   /// @brief Returns the dimensionality.
-  size_t nDim() const noexcept { return set_.nDim(); }
+  size_t nDim() const noexcept { return closure_.nDim(); }
 
   /// @brief Returns the core attributes of the grid (domain, node families, counts, offset).
   const SGCoreAttributes& getCoreAttributes() const noexcept { return coreAttributes_; }
@@ -81,30 +80,35 @@ class DimAdaptRefContext {
   /// @{
 
   /// @brief Returns the number of multi-indices of the set.
-  size_t nMI() const noexcept { return set_.size(); }
+  size_t nMI() const noexcept { return closure_.size(); }
 
   /// @brief Returns multi-index @p idx (dense view).
-  LvlMIView getLevels(size_t idx) const noexcept { return set_.levels(toIdx(idx)); }
+  LvlMIView getMI(size_t idx) const noexcept { return closure_[idx]; }
 
   /// @brief Returns the current combination coefficient of multi-index @p idx.
-  CTCoeffType getCoefficient(size_t idx) const noexcept { return set_.coefficient(toIdx(idx)); }
+  CTCoeffType getCoefficient(size_t idx) const { return closure_.coefficient(idx); }
 
   /// @brief Returns whether multi-index @p idx is active (a candidate for refinement).
   bool isActive(size_t idx) const noexcept { return active_[idx] != 0; }
 
-  /// @brief Returns the number of grid points of the tensor grid of multi-index @p idx.
-  size_t nGP(size_t idx) const noexcept { return pointCounts_[idx]; }
+  /// @brief Returns the number of grid points of the tensor grid of multi-index @p idx (O(d);
+  /// the largest @c size_t if the product overflows).
+  size_t nGP(size_t idx) const noexcept;
 
   /// @brief Returns the index of @p mi, or @ref NOT_FOUND.
-  size_t find(LvlMIView mi) const noexcept;
+  size_t find(std::span<const LvlType> mi) const noexcept;
 
   /// @brief Returns the index of multi-index @p idx minus the unit vector of @p dim, or
-  /// @ref NOT_FOUND (also at level 0). O(nnz).
-  size_t backwardNeighbour(size_t idx, size_t dim) const noexcept;
+  /// @ref NOT_FOUND (also at level 0). O(1) hash, O(d) comparison.
+  size_t backwardNeighbour(size_t idx, size_t dim) const noexcept {
+    return closure_.backwardNeighbour(idx, dim);
+  }
 
   /// @brief Returns the index of multi-index @p idx plus the unit vector of @p dim, or
-  /// @ref NOT_FOUND. O(nnz).
-  size_t forwardNeighbour(size_t idx, size_t dim) const noexcept;
+  /// @ref NOT_FOUND. O(1) hash, O(d) comparison.
+  size_t forwardNeighbour(size_t idx, size_t dim) const noexcept {
+    return closure_.forwardNeighbour(idx, dim);
+  }
 
   /// @}
 
@@ -114,14 +118,14 @@ class DimAdaptRefContext {
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes in domain coordinates
   /// (the points at which the operators evaluate the source function).
   TensorGridView getDomainTensorGrid(size_t idx) const noexcept {
-    return TensorGridView(getLevels(idx), nodeHandler_.firstSlotOfDim().data(),
+    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
                           nodeHandler_.domainSlots().data(), &nodeHandler_);
   }
 
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes on the unit interval
   /// (for weights, as the operators compute them).
   TensorGridView getUnitTensorGrid(size_t idx) const noexcept {
-    return TensorGridView(getLevels(idx), nodeHandler_.firstSlotOfDim().data(),
+    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
                           nodeHandler_.unitSlots().data(), &nodeHandler_);
   }
 
@@ -130,8 +134,8 @@ class DimAdaptRefContext {
   /// @name Internal access (for helpers such as @c misc::dim_adapt_ref::MIRecordMap)
   /// @{
 
-  /// @brief Returns the set (sparse keys, hashes, dense levels, coefficients).
-  const misc::dim_adapt_ref::MISet& getMISet() const noexcept { return set_; }
+  /// @brief Returns the set with its coefficients (hashes, neighbour lookups, maximal flags).
+  const CTCoeffMIClosure& getCTCoeffMIClosure() const noexcept { return closure_; }
 
   /// @brief Returns the nodes of the set's (dimension, level) pairs.
   const misc::SGNodesHandler& getSGNodesHandler() const noexcept { return nodeHandler_; }
@@ -139,13 +143,10 @@ class DimAdaptRefContext {
   /// @}
 
  private:
-  static uint32_t toIdx(const size_t idx) noexcept { return static_cast<uint32_t>(idx); }
-
   const SGCoreAttributes& coreAttributes_;   ///< Of the grid.
-  const misc::dim_adapt_ref::MISet& set_;    ///< The multi-index set.
+  const CTCoeffMIClosure& closure_;          ///< The multi-index set with its coefficients.
+  const misc::SGNodesHandler& nodeHandler_;  ///< Nodes of the set.
   const std::vector<uint8_t>& active_;       ///< Per multi-index: active.
-  const misc::SGNodesHandler& nodeHandler_;  ///< Nodes of the set (with headroom).
-  const std::vector<size_t>& pointCounts_;   ///< Per multi-index: grid points.
 };
 
 }  // namespace combigrid

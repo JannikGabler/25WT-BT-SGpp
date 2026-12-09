@@ -10,8 +10,7 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <vector>
 
 namespace sgpp {
@@ -21,14 +20,14 @@ namespace tools {
 namespace dim_adapt_ref {
 
 /**
- * @brief Max-heap of multi-indices of an @c MISet by ranking value; equal values are ordered by
- * the multi-index (the lexicographically smaller one first, dimension 0 most significant), so the
- * order does not depend on the numbering.
+ * @brief Max-heap of multi-indices of a @c MIDownwardsClosure by ranking value; equal values
+ * are ordered by the multi-index (the lexicographically smaller one first, dimension 0 most
+ * significant), so the order does not depend on the numbering.
  */
 class ActiveQueue {
  public:
-  /// @brief Constructs an empty queue over @p set (must outlive the queue).
-  explicit ActiveQueue(const misc::dim_adapt_ref::MISet& set) noexcept : set_(&set) {}
+  /// @brief Constructs an empty queue over @p closure (must outlive the queue).
+  explicit ActiveQueue(const MIDownwardsClosure& closure) noexcept : closure_(&closure) {}
 
   /// @brief Returns whether the queue is empty.
   bool empty() const noexcept { return heap_.empty(); }
@@ -40,23 +39,23 @@ class ActiveQueue {
   double topValue() const noexcept { return heap_.front().value; }
 
   /// @brief Adds multi-index @p idx with ranking value @p value.
-  void push(uint32_t idx, double value);
+  void push(size_t idx, double value);
 
   /// @brief Removes the first multi-index and returns it (queue not empty).
-  uint32_t pop();
+  size_t pop();
 
  private:
   /// One queued multi-index.
   struct Entry {
     double value;  ///< Ranking value.
-    uint32_t idx;  ///< Index in the set.
+    size_t idx;    ///< Index in the closure.
   };
 
   /// @brief Whether @p a comes after @p b (heap order).
   bool after(const Entry& a, const Entry& b) const noexcept;
 
-  const misc::dim_adapt_ref::MISet* set_;  ///< The multi-indices (for the tie-break).
-  std::vector<Entry> heap_;                ///< Binary heap (std::push_heap order).
+  const MIDownwardsClosure* closure_;  ///< The multi-indices (for the tie-break).
+  std::vector<Entry> heap_;            ///< Binary heap (std::push_heap order).
 };
 
 }  // namespace dim_adapt_ref

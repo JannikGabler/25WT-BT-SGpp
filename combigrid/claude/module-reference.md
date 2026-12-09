@@ -49,11 +49,9 @@ grids/
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
 miscellaneous/         (namespace misc)
-  dimension_adaptive_refinement/  (misc::dim_adapt_ref, WP-105) SparseMIEntry (dim, lvl), additive
-                         hash (componentHash / changedHash), MIKeyIndex (insert-only open-addressing
-                         index of sparse keys), MISet (closed set + dense levels + incremental CT
-                         coefficients, Gray-code backward-box update), MIRecordMap<T> (per-MI
-                         records by content, for indicators)
+  dimension_adaptive_refinement/  (misc::dim_adapt_ref) MIRecordMap<T> (per-MI records by content
+                         for indicators: dense keys on MIHashIndex, lookups by (context, index) /
+                         dense MI)
   sparse_grid_nodes/     SGNodesHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
@@ -126,6 +124,20 @@ miscellaneous/         (namespace misc)
   multiindex_vector_lookup*, multiindex_lookup_equal   MI → index hash map
 multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references, iterators, hashes,
                        lexicographic less
+  mi_downwards_closure   MIDownwardsClosure (WP-119; public C++, not Python-bound yet): growing
+                         downwards-closed MI set, dense levels, operator[](idx) → LvlMIView, find /
+                         findNeighbour / forward- / backwardNeighbour (O(1) hash), maxLvl per dim,
+                         maximal flags as a meta-value, one virtual insertion primitive insert(mi,
+                         hash) + non-virtual wrappers (parameters std::span<const LvlType>),
+                         construction = one-pass closure of any set. Possible extension: inserting
+                         several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
+  ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients through a
+                         CTCoeffStrategy (ct_coeff_strategy; clone() for deep copies): coefficients(),
+                         coefficient(idx), tensorGrids(nonZeroOnly); regular_ct_coeff_strategy:
+                         RegularCTCoeffStrategy = incremental Gray-code backward-box update, batch d
+                         sweeps, initialization from known coefficients; lazy strategies (Opticom)
+                         fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
+                         hash, misc::MIHashIndex open addressing, shared with MIRecordMap)
 operators/
   global_interpolation/  interpolate() for SparseGrid (global_interpolation.cpp) and
                          DeltasSparseGrid (deltas_sparse_grid_global_interpolation.cpp); methods/
@@ -173,7 +185,7 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
   reduced reducedAngle / unitRoot, requireFFTBackend (throws base::dependency_exception without
   a backend; every transform calls it))
   math/ (binomial, pow, ceil), numerics/ (namespace tools::numerics: compensated summation,
-  CompensatedSum + compensatedSum(s) / compensatedDotProduct(s)), comparison/ (nearly_equal), data_vector/ (normalization
+  CompensatedSum + compensatedSum(s) / compensatedDotProduct(s); saturatingMultiply / saturatingAdd), comparison/ (nearly_equal), data_vector/ (normalization
   [0,1]^d ↔ domain; mapToDomain = std::fma, the one unit → domain mapping of all operators),
   collections/ (k-way unique merge), node_families/ (equidistant node index maps,
   namespace tools::equidistant_nodes), os/, concurrency.hpp (range partitioning), iterators.hpp, benchmarking/
@@ -573,20 +585,27 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - `tools::computeCTCoeffs(miVec)`: CT coefficients of a downwards-closed MI set.
 - **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
   DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
-  `DimAdaptRefStatistics` = `tools::dim_adapt_ref::refine(grid, storesZeroCoeffs = false, …)` +
-  the grid's own virtual `assignTensorGrids` (any order; the grid sorts). Engine
+  `DimAdaptRefStatistics` = `tools::dim_adapt_ref::refine(grid, indicator, criteria)` (returns
+  the grown `CTCoeffMIClosure` + statistics) + the grid's own virtual `assignTensorGrids`
+  (`closure.tensorGrids(true)`; any order, the grid sorts). Engine
   ([tools/dimension_adaptive_refinement/](../src/sgpp/combigrid/tools/dimension_adaptive_refinement/),
-  `RefinementEngine`, one object per call, serial): state rebuilt per call from the grid
-  (`reconstructState`: closure of the stored MIs by hash lookups + "maximal = active" in one pass;
-  a DSG passes its whole set), Gerstner–Griebel with bulk marking (queue by ranking value, ties
-  lexicographic; θ, maxBulk = 4 × threads by default), admissibility (all backward neighbours old),
-  candidates of one selected MI inserted all-or-nothing (budget exceeded → it stays active, the call
+  `RefinementEngine`, one object per call, serial; WP-119 rebuilt it on the closure types): state
+  built per call from the grid (`CTCoeffMIClosure(levels, coefficients)`: closure of the stored MIs,
+  coefficient 0 for added ones; active = the closure's maximal MIs; WP-120 makes the grid store the
+  closure), Gerstner–Griebel with bulk marking (queue by ranking value, ties
+  lexicographic; θ, maxBulk = 4 × threads by default), admissibility (all backward neighbours old;
+  no forward lookup: an active MI never has a forward neighbour, asserted), candidates = (dimension,
+  points) with points O(1) from the parent (n_k(ℓ+1) / n_k(ℓ), saturating) and
+  inserted all-or-nothing (budget exceeded → it stays active, the call
   stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
   component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
   = error estimate (Σ of the active MIs' error contributions per output ≤ max(rel · root's, abs);
   owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds. Nodes for the
-  indicator: own `SGNodesHandler` with one level of headroom (regular nodes, grid's storage;
-  regenerated when outgrown), `TensorGridPointCounter` (O(nnz) point counts). Indicator contract:
+  indicator: own `SGNodesHandler` of the closure's levels (regular nodes, grid's storage; extended
+  after a round that raised a maximum level; no headroom), point counts from the count functions +
+  boundary rule (no nodes needed). Context = core attributes + closure + nodes + active flags
+  (`getMI(idx)`, `nGP` O(d) from the nodes; internal `getCTCoeffMIClosure()`; turning it into a struct is a
+  follow-up for the cleanup after WP-120). Indicator contract:
   hooks `beginRefinement` / `computeBatch` (largest first; values ≥ 0, not NaN, else
   `runtime_error`) / `markedOld` / `endRefinement` (not on exceptions, like `finishOperatorCall`),
   `memoryBytes` / `clear`; `adoptCoreAttributes` (non-virtual) clears the indicator's data when
@@ -595,7 +614,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY` grid points, dynamic, per-thread
   scratch, `ParallelExceptionCapture`). Exceptions: everything that can throw runs before the grid
   changes (grid unchanged). Tests: `tests/dimension_adaptive_refinement/` (naive reference
-  implementation in `dim_adapt_ref_test_tools.hpp`), `tests/miscellaneous/dimension_adaptive_refinement/`.
+  implementation in `dim_adapt_ref_test_tools.hpp`), `tests/miscellaneous/dimension_adaptive_refinement/`
+  (record map), `tests/miscellaneous/mi_downwards_closure/` (closure, coefficient strategies).
 
 ## Design rationale (thesis §5)
 
@@ -701,7 +721,7 @@ operation machinery.
 - **Dimension-adaptive refinement**: engine + `SparseGrid::refine` exist (WP-105), but no built-in
   indicator yet (WP-106), no Python binding of it (WP-107; SWIG sees `refine` with opaque types),
   `SparseGrid` only (DSG: WP-109). Doubling growth: refining one dimension deeply needs node lines
-  of 2^(ℓ+1) nodes (the engine holds one level of headroom) — bound such runs with `maxLevel`.
+  of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the
   `DataVector`-returning overloads of all three operators are bound, for `SparseGrid` and
   `DeltasSparseGrid` (WP-50); the `std::span` overloads are C++ only. Python callables run

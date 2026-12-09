@@ -256,10 +256,10 @@ lower ranks are low / unsized (see their entries).
 | – | WP-116 | Tensor-grid ordering: exploration + planning with the owner — storage order vs. the separate largest-first processing order (WP-77); all uses of the order (owner 2026-12-05) | accepted (2026-12-05; commit pending; design) · owner-placed | design: canonical largest-first storage order sorted on every assignment (≥ total/4096 points by count, sum-lex tail) → WP-117; prototype `exfs` 0.993–1.003 on 22 cases; −8 B/TG |
 | – | WP-117 | Canonical largest-first TG storage order: grids sort their TGs on every assignment (≥ total/4096 points first by count, the rest sum-lex); drop the processing index + size classes + DSG interp `tgsBySize_`; drop `partitionForExtensiveSG`; `operator==` as a sequence comparison; document the order contract (from WP-116) | accepted (2026-12-08; a1b4b3138) · owner-placed | measured: suite 0.999x, `expensive/` 0.999x, −8 B/TG (1 MEM−); generation micro DSG d20 L6 0.80x (1 t) / 0.91x (16 t), small grids +10…120 µs, shuffled assignment 5.6 → 38.4 ms; follow-ups not planned (owner 12-08) |
 | – | WP-105 | Refinement R2: engine core + `SparseGrid::refine` (state per call, GG + bulk marking, sparse keys + Zobrist hash, `MISet` incremental coefficients, `MIRecordMap`; tolerance (i) only) | accepted (2026-12-09; 381e0c597) · owner-placed; owner: internals need simplification → WP-118 / 119 | feature: judged code bitwise, e2e 1.001x, memory 0.993 (0 flags); bookkeeping 1.6–2.1 µs per MI (d = 10 … 100) |
-| – | WP-118 | Downwards-closure type (`MIDownwardsClosure`) + simplification review of the refinement internals: exploration + design with the owner (from WP-105; owner 2026-12-09) | accepted (2026-12-09; commit pending; design) · owner-placed | design (`results/WP-118/plan.md`): `MIDownwardsClosure` + coefficient subclass with strategies (virtual insert), grids store it (V1) → WP-119 … 122; prototype engine 1.02–1.26x (d = 2 … 100), refine adding nothing d100 32 → 10 ms (default allocator), batch CT coefficients 1.7–4.7x vs. `computeCTCoeffs` (1 t) |
-| – | WP-119 | Closure types (`MIDownwardsClosure` + coefficient subclass + regular strategy) + refinement engine on them, S1–S9 (no judged code) (from WP-118) | ready · owner-placed (next) | engine ≈ 1.2x faster bookkeeping; ≈ −600 net lines (2 583 → ≈ 2 000), 30 → ≈ 24 files; judged code untouched |
-| – | WP-120 | Grids store the closure (V1: non-zero TGs as prefix, c = 0 MIs after it; unified storage in `SparseGridBase`); generation through the strategy; in-place `SparseGrid::refine` (from WP-118) | planned · owner-placed (after WP-119) | refine per call −1.5 / −13 / −26 ms (default allocator, d = 10 / 50 / 100); operators neutral expected; MIVec SG generation ≈ +0.6 ms / 16.8 ms, MIVec SG d10 S12 2 724 → 14 384 stored MIs; owner decisions at start (`getLevels()`, D8 table) |
-| – | WP-121 | Code-base cleanup around `MIDownwardsClosure` (grids, generation, MI utilities, operators' TG access, bindings) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-120) | less duplicated level / coefficient / lookup code; judged neutral or better (generation without `MIVecLookup`) |
+| – | WP-118 | Downwards-closure type (`MIDownwardsClosure`) + simplification review of the refinement internals: exploration + design with the owner (from WP-105; owner 2026-12-09) | accepted (2026-12-09; 38f4bbb0d; design) · owner-placed | design (`results/WP-118/plan.md`): `MIDownwardsClosure` + coefficient subclass with strategies (virtual insert), grids store it (V1) → WP-119 … 122; prototype engine 1.02–1.26x (d = 2 … 100), refine adding nothing d100 32 → 10 ms (default allocator), batch CT coefficients 1.7–4.7x vs. `computeCTCoeffs` (1 t) |
+| – | WP-119 | Closure types (`MIDownwardsClosure` + coefficient subclass + regular strategy) + refinement engine on them, S1–S9 (no judged code) (from WP-118) | accepted (2026-12-09; commit pending; refactoring) · owner-placed | engine 1.08–1.11x tuned (1.17–1.63x default allocator), refine bitwise; refine adding nothing 0.70–0.91x (→ WP-120); insert 1.5–3x slower (→ WP-122); code lines 1 423 → 1 449 (−600 missed); e2e 0.999x |
+| – | WP-120 | Grids store the closure (V1: non-zero TGs as prefix, c = 0 MIs after it; unified storage in `SparseGridBase`); generation through the strategy; in-place `SparseGrid::refine` (from WP-118) | **ready** (2026-12-09; prompt on hold, owner: wait) · owner-placed (next) | refine per call −1.5 / −13 / −26 ms (default allocator, d = 10 / 50 / 100); operators neutral expected; MIVec SG generation ≈ +0.6 ms / 16.8 ms, MIVec SG d10 S12 2 724 → 14 384 stored MIs; owner decisions at start (`getLevels()`, D8 table) |
+| – | WP-121 | Code-base cleanup around `MIDownwardsClosure` (grids, generation, MI utilities, operators' TG access, bindings) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-120) | less duplicated level / coefficient / lookup code; judged neutral or better (generation without `MIVecLookup`); + test-suite runtime (346 s, owner 12-09) |
 | – | WP-122 | Final cleanup review of the complete refinement code on the final state (before R3 / R4 freeze) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-121, before WP-106) | smaller consistent refinement code; no performance change |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
@@ -549,6 +549,11 @@ After WP-118 (accepted 2026-12-09; design, no library change, no rule-7 count): 
 closure type), **WP-122** (final refinement cleanup); owner order 119 → 120 → 121 → 122 → 106 → 107. **WP-31 dropped**
 (merged into WP-121, whose MI-utility scope covers `isMIVecDownwardsClosed`; rank 2 vacated, other numbered ranks
 unchanged). "From WP-118" notes in WP-106 / 107 / 109; Documentation backlog O. Next: WP-119 (prompt on hold; owner: wait).
+WP-118 committed 38f4bbb0d (2026-12-09); WP-119 prompt issued 2026-12-09.
+After WP-119 (accepted 2026-12-09; refactoring, e2e 0.999x, no rule-7 count): "From WP-119" notes in WP-120 (realistic
+refine calls matter, empty calls only nice to have (owner 12-09); `getLevels()` rename), WP-121 (**test-suite runtime 346 s**, owner 12-09; `DimAdaptRefContext` →
+struct stays in WP-122), WP-122 (insert cost options, line trim), WP-106 / 107 (names, bindings); Documentation backlog O
+extended. Numbered ranks unchanged. Next: WP-120 (ready; prompt on hold, owner: wait).
 
 ---
 
@@ -5031,7 +5036,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-118**: per-MI indicator data in `MIRecordMap<T>` on the shared open-addressing table with dense keys (lookups by
   (context, index) / dense MI); context gives access to the grid's closure (coefficient subclass) instead of `getMISet()`;
   active = maximal at the start of every call (old maximal MIs re-activated each call: one extra indicator value each);
-  check the summaries of WP-119 … 122 for the final names.
+  check the summaries of WP-119 … 122 for the final names. **WP-119**: `DimAdaptRefContext::getCTCoeffMIClosure()`,
+  `getMI(idx)`; lazy strategies: call `coefficients()` serially before concurrent reads (the engine does before each batch).
 - **From WP-105** (accepted 12-09; internals may change in WP-119 — check its summary): indicator contract = values depend
   on ℓ and its backward box only, per-call indices, per-MI data keyed by content (`MIRecordMap`); hooks not called on
   exceptions; batch gate 2048 points tuned with one `exp` per point (cheap f; re-check with real indicators); serial
@@ -5053,6 +5059,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-105**: `combigrid.i` declares `DimAdaptRefIndicator` / criteria / statistics opaque and namespace-qualified
   (unqualified names → SWIG compile error); nothing `%ignore`d yet. WP-118 / 119 may change the internal context
   accessors before the Python API is frozen here.
+- **From WP-119** (owner): Python bindings of the closure types (`MIDownwardsClosure`, `CTCoeffMIClosure`, strategies)
+  here; `std::span` parameters, `operator[]` and `unique_ptr<CTCoeffStrategy>` constructors need `%extend` / `%ignore`.
 - **CLAUDE.md (owner 12-09: update with R4)**: §6 "Not implemented: dimension-adaptive refinement" → engine +
   `SparseGrid::refine` + built-in indicators + Python exist (DSG from R6); new gotcha: `refine` invalidates views; an
   exception from indicator / node generation may leave the grid destroy-only (WP-120, owner D4; invalid criteria throw
@@ -5334,7 +5342,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Deliverables**: `results/WP-118/plan.md` (inventory, simplification list, interface, measurements, migration order,
   WP-119 scope + later WPs), prototypes only in `results/WP-118/`; owner checkpoint(s) in-session.
 - **Dependencies**: WP-105 (accepted). **Effort**: ≈ 1 session. **Risk**: design quality. **Functional change**: none
-  (study; no production source change). **Status**: **accepted** (2026-12-09; commit pending) · owner-placed.
+  (study; no production source change). **Status**: **accepted** (2026-12-09; 38f4bbb0d) · owner-placed.
 - **Result** (summary `summaries/WP-118-closure-type-exploration.md`, plan `results/WP-118/plan.md`): inventory of 14
   closure / lookup / coefficient structures (overlaps: two hash indices, `MISet` stores every MI twice, per-call
   reconstruction, two coefficient computations); owner checkpoint decisions D1–D8 (plan §7): coefficient-independent
@@ -5389,7 +5397,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   d50 default allocator 35.9 → 19.7 ms; forward lookups 10–15 % of the engine at d ≥ 10.
 - **Expected**: engine ≈ 1.2x faster bookkeeping; ≈ −600 net library lines (2 583 → ≈ 2 000 incl. the new general
   types), 30 → ≈ 24 files. **Risk**: low–medium (new types; prototype passes the oracles).
-- **Dependencies**: WP-118 (accepted). **Effort**: ≈ 1 session. **Status**: ready · owner-placed (next).
+- **Dependencies**: WP-118 (accepted). **Effort**: ≈ 1 session. **Status**: **accepted** (2026-12-09, commit pending) · owner-placed.
+- **Result** ([summary](summaries/WP-119-closure-types-engine.md)): types in `multiindices/` (namespace `sgpp::combigrid`,
+  umbrella header, not Python-bound yet; owner in-session: not `misc`, `levels()` → `operator[]`, deep copies via
+  `CTCoeffStrategy::clone()`, no template); engine 1.08–1.11x tuned, refine bitwise; costs: per-call state 0.70–0.91x,
+  insert 469 / 557 / 820 ns per MI (d10 / 50 / 100); −600 lines missed (general types ≈ 50 % docs).
 
 ## WP-120 — Grids store the closure (judged code; from WP-118; owner 2026-12-09)
 - **Source**: WP-118 plan §3.3, §6 (WP-120 scope + "Which tensor grids each operation sees"), §7 (D3, D4, D7, D8).
@@ -5418,8 +5430,19 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   16.8 ms generation; complete SG at d ≥ 10 unchanged; owner accepts reasonable generation / memory increases (D7).
 - **Tests / benchmarks**: all grid / operator / refine tests; refcheck (structure bitwise); judged A/B `micro/gen/…`,
   full e2e suite + memory; `SG_PYTHON=1` + Python examples (getter changes).
-- **Dependencies**: WP-119. **Risk**: medium–high (judged storage, public getters, bindings). **Status**: planned ·
-  owner-placed.
+- **From WP-119** (accepted 12-09): types `MIDownwardsClosure` / `CTCoeffMIClosure` / `CTCoeffStrategy` /
+  `RegularCTCoeffStrategy` in `multiindices/` (public C++, not Python-bound), `misc::MIHashIndex`; context accessors
+  `getCTCoeffMIClosure()` / `getMI(idx)`, `getCoefficient` no longer `noexcept`. WP-119 made a refine call that adds
+  nothing 0.91 / 0.75 / 0.70x slower (tuned, d10 / 50 / 100; d100 13.6 → 19.3 ms; `reconstruct` d100 ≈ 35 % closure
+  construction, ≈ 12 % initial point counts). **Owner 12-09**: getting this back is nice to have only, like any
+  optimization without significant downsides (e.g. code complexity); the runtime of **realistic refinement calls** (that
+  add MIs) matters much more → judge the refinement by realistic calls (`micro/dim_adapt_ref/{engine,refine}` default +
+  tuned), report the empty call only as a side number. Batch CT coefficients vs. `computeCTCoeffs` (1 t, final refinement sets) 2.1 / 6.1 / 9.3x (d10 / 50 / 100).
+  Owner: `SparseGridBase::getLevels()` gets **renamed** (name open; part of start decision 1). Behaviour detail: a node
+  generation failing for a level of the first round now throws after `beginRefinement` (no headroom lines) — with D4
+  this becomes "grid may be destroy-only".
+- **Dependencies**: WP-119 (accepted). **Risk**: medium–high (judged storage, public getters, bindings). **Status**:
+  **ready** (2026-12-09; prompt on hold, owner: wait) · owner-placed.
 
 ## WP-121 — Code-base cleanup around `MIDownwardsClosure` (from WP-118; owner 2026-12-09)
 - **Why**: once grids store the closure (WP-120), code that manages levels, coefficients, closures and lookups on its own
@@ -5439,8 +5462,14 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   decisions with options.
 - **Evidence**: tests unchanged + passing; refcheck OK (structure bitwise); judged A/B `micro/gen/…`, `micro/mivec/…`,
   full e2e if grid / operator code changes; `SG_PYTHON=1` + Python examples if the umbrella header changes.
-- **Expected**: less duplicated code; judged neutral or better (e.g. generation without `MIVecLookup`). **Risk**:
-  medium (judged code, public API). **Dependencies**: WP-120. **Status**: planned · owner-placed.
+- **Test-suite runtime** (owner 2026-12-09): the whole Boost suite (`test_combigrid_boost`) takes ≈ **346 s** — too long.
+  Measure per-suite / per-case times (e.g. `--report_level=detailed`, `--log_level=test_suite` timestamps; debug and
+  normal build), find the dominant cases and cut their cost (sizes, repetitions, redundant oracles / sweeps, naive
+  references at high d, cases made obsolete by the closure) without losing coverage or portability (CLAUDE.md §4:
+  scope may adapt to the environment, every branch stays covered); report before / after times per build. Refinement-test
+  items (WP-105 / 119 suites) may be listed for WP-122 instead if they depend on its cleanup.
+- **Expected**: less duplicated code; judged neutral or better (e.g. generation without `MIVecLookup`); a markedly
+  shorter test run. **Risk**: medium (judged code, public API). **Dependencies**: WP-120. **Status**: planned · owner-placed.
 
 ## WP-122 — Final cleanup of the refinement code (from WP-118; owner 2026-12-09)
 - **Why**: WP-119 / 120 change the refinement in two steps with transition code; a last review on the final state before
@@ -5458,6 +5487,12 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   owner decisions with options. **Evidence**: WP-105 / 119 / 120 tests unchanged + passing (bitwise);
   `micro/dim_adapt_ref/…`, `micro/gen/…` neutral; e2e `^(quad/sg|mivec)/` if grid code is touched; `SG_PYTHON=1` if an
   umbrella-header type changes.
+- **From WP-119**: closure insert is now the largest bookkeeping item (≈ 10 of 22.8 ms engine at d50, ≈ 18 of 43.3 at
+  d100; 469 / 557 / 820 ns per MI vs. 315 / 229 / 271 before): O(d) compares per box member + maximal-flag lookups that
+  duplicate the Gray walk's → options: per-dim max in the primitive's backward loop, let the strategy reuse the
+  primitive's backward neighbours, `insertNeighbour` with the parent. Line target missed (1 449 code lines; general types
+  docs-heavy) → trim once WP-120 / 121 use them. `DimAdaptRefContext` → struct (owner follow-up after WP-120).
+  `MIView` → `std::span` case by case (owner). Measure the insert options with `micro/dim_adapt_ref/closure_insert`.
 - **Expected**: smaller consistent refinement code; no performance change. **Risk**: low. **Dependencies**: WP-121.
   **Status**: planned · owner-placed (before WP-106).
 
@@ -5697,3 +5732,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   an exception during an in-place refine may leave the grid destroy-only (WP-120; **supersedes N's "grid unchanged"**
   from WP-120 on); dense keys at d = 100 = 400 B per MI (`LvlType` 4 B); index rebuilt / remapped after sorts;
   coefficient strategies (regular incremental / batch, Opticom lazy) (manual: advanced / developer; header docs).
+  WP-119: active = maximal at the start of a call; active MIs never have forward neighbours; coefficients only through
+  `CTCoeffMIClosure` (lazy strategies: call `coefficients()` serially before concurrent reads); a regular-strategy insert
+  costs 2^nnz lookups (nnz ≥ 63 impossible: the closure would hold ≥ 2^63 MIs); context `nGP` O(d); closure types copy
+  deeply (strategy `clone()`).

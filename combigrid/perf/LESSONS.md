@@ -102,6 +102,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   35.9 (glibc default) vs. 23.2 ms (`GLIBC_TUNABLES` trim / mmap thresholds raised), reconstruction d100 26.3 vs. 6.4 ms;
   a d100 prototype case was bimodal (46 / 60 ms) from page faults. Report default (= what users get) **and** tuned (=
   algorithm) for allocation-heavy refinement / generation micro cases; one case per process.
+- WP-119 (12-09): ad-hoc check programs over refinement results must be bounded (`maxLevel`) and run under
+  `systemd-run --user --scope -p MemoryMax=…` (an unbounded one crashed the 12 GB laptop); 2-s micro A/Bs need WARN
+  retries under VS Code load. Line-count estimates for general types: ≈ 50 % of their lines are docs.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -311,3 +314,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   subclass with strategies and a **virtual** insertion primitive, grids storing the closure (owner's design vision, D1–D3).
 - WP-105 assumption "d = 100 bookkeeping dominated by forward lookups" (sparse keys): with dense keys forward lookups are
   10–15 % at d ≥ 10 and redundant (an active MI never has a forward neighbour) → dropped in WP-119 (S3), not optimized.
+- WP-119 O(d) point-count product per MI (S4 literally; refinement state construction, d = 100): `reconstruct` 28.7 ms
+  (0.47x of the kept 19.3 ms), `nodeCount` 24 % → kept: level-0 product with O(nnz) corrections; hoisting its exactness
+  test changed nothing (kept for readability).
+- WP-119 aliasing-safe `append` for views into the closure's own storage: unnecessary (such an MI is always present → no
+  insert happens) → plain insert.

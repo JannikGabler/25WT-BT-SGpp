@@ -5,15 +5,13 @@
 
 /**
  * @file refinement_result.hpp
- * @brief Result of the dimension-adaptive refinement engine: the new tensor grids of the grid and
- * the statistics of the call.
+ * @brief Result of the dimension-adaptive refinement engine: the grown downwards closure with its
+ * coefficients and the statistics of the call.
  */
 #pragma once
 
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
-#include <utility>
-#include <vector>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 
 namespace sgpp {
 namespace combigrid {
@@ -21,11 +19,12 @@ namespace combigrid {
 namespace tools {
 namespace dim_adapt_ref {
 
-/// @brief Result of @c refine: what the grid assigns (@c assignTensorGrids) and the statistics.
+/// @brief Result of @c refine: the refined set (the grid takes its tensor grids from it, e.g.
+/// with @c CTCoeffMIClosure::tensorGrids) and the statistics.
 struct RefinementResult {
-  /// Level multi-indices and coefficients of the refined grid, in no particular order (the grid
-  /// sorts them): the whole set, or only the non-zero coefficients (see @c refine).
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> tensorGrids;
+  /// The downwards closure of the grid's tensor grids plus the added multi-indices, with the
+  /// coefficients of the combination technique on it.
+  CTCoeffMIClosure closure;
   /// Statistics of the call.
   DimAdaptRefStatistics statistics;
 };

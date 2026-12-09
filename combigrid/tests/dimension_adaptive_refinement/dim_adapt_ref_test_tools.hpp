@@ -151,13 +151,13 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
     if (checkContext && context.nMI() <= 600) checkInvariants(context, batch);
     std::vector<size_t> fresh;
     for (const size_t idx : batch.mis) {
-      if (cache_.find(context.getMISet(), static_cast<uint32_t>(idx)) == nullptr) {
+      if (cache_.find(context, idx) == nullptr) {
         fresh.push_back(idx);
       }
     }
     sgpp::combigrid::tools::dim_adapt_ref::forEachInBatch<int>(
         context, fresh, [&](const size_t pos, int&) { checkFailure(context, fresh[pos]); });
-    for (const size_t idx : fresh) cache_.insert(context.getMISet(), static_cast<uint32_t>(idx), 0);
+    for (const size_t idx : fresh) cache_.insert(context, idx, 0);
     for (size_t pos = 0; pos < batch.mis.size(); pos++) fill(context, batch, pos);
     nComputed += fresh.size();
     nBatches++;
@@ -170,7 +170,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
 
  private:
   void checkFailure(const DimAdaptRefContext& context, const size_t idx) const {
-    const LvlMIView mi = context.getLevels(idx);
+    const LvlMIView mi = context.getMI(idx);
     if (throwAt.has_value() && mi == viewOf(*throwAt)) {
       throw std::runtime_error("synthetic indicator failure");
     }
@@ -178,7 +178,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
 
   void fill(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch,
             const size_t pos) const {
-    const LvlMIView mi = context.getLevels(batch.mis[pos]);
+    const LvlMIView mi = context.getMI(batch.mis[pos]);
     const bool nan = nanAt.has_value() && mi == viewOf(*nanAt);
     batch.rankingValues[pos] = nan ? std::numeric_limits<double>::quiet_NaN() : rankingOf(mi);
     for (size_t out = 0; out < nErr_; out++) {
@@ -190,14 +190,14 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
   static void checkInvariants(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       const size_t idx = batch.mis[pos];
-      BOOST_CHECK_EQUAL(context.find(context.getLevels(idx)), idx);
+      BOOST_CHECK_EQUAL(context.find(context.getMI(idx)), idx);
       if (pos > 0) BOOST_CHECK_GE(context.nGP(batch.mis[pos - 1]), context.nGP(idx));
       size_t nGP = 1;
       for (size_t k = 0; k < context.nDim(); k++) {
         nGP *= context.getDomainTensorGrid(idx).nGPInDim(k);
         BOOST_CHECK_EQUAL(context.getUnitTensorGrid(idx).nGPInDim(k),
                           context.getDomainTensorGrid(idx).nGPInDim(k));
-        if (context.getLevels(idx)[k] == 0) continue;
+        if (context.getMI(idx)[k] == 0) continue;
         const size_t back = context.backwardNeighbour(idx, k);
         BOOST_REQUIRE(back != DimAdaptRefContext::NOT_FOUND);
         BOOST_CHECK(!context.isActive(back));
@@ -206,7 +206,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
       BOOST_CHECK_EQUAL(context.nGP(idx), nGP);
     }
     LvlMIVec all(context.nDim(), context.nMI());
-    for (size_t i = 0; i < context.nMI(); i++) all.setMI(i, context.getLevels(i));
+    for (size_t i = 0; i < context.nMI(); i++) all.setMI(i, context.getMI(i));
     const std::vector<CTCoeffType> expected = sgpp::combigrid::tools::computeCTCoeffs(all);
     for (size_t i = 0; i < context.nMI(); i++) {
       BOOST_CHECK_EQUAL(context.getCoefficient(i), expected[i]);

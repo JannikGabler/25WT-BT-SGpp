@@ -65,7 +65,7 @@ class DimAdaptRefIndicator {
   virtual size_t nErrorContributions() const { return 0; }
 
   /// @brief Called at the start of a refinement call, after the compatibility check.
-  virtual void beginRefinement(const DimAdaptRefContext& context) {};
+  virtual void beginRefinement(const DimAdaptRefContext& context) {}
 
   /**
    * @brief Computes the ranking values (and error contributions) of @p batch.
@@ -76,11 +76,11 @@ class DimAdaptRefIndicator {
 
   /// @brief Called after the multi-indices @p mis were refined (moved from active to old) in a
   /// round, before their new forward neighbours are computed.
-  virtual void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) {};
+  virtual void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) {}
 
   /// @brief Called at the end of a successful refinement call (e.g. to call
   /// @c finishOperatorCall of the source function once).
-  virtual void endRefinement(const DimAdaptRefContext& context) {};
+  virtual void endRefinement(const DimAdaptRefContext& context) {}
 
   /// @brief Returns the memory of the data the indicator keeps across calls, in bytes.
   virtual size_t memoryBytes() const { return 0; }

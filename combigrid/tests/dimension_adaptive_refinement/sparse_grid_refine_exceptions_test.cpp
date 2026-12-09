@@ -171,17 +171,18 @@ BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_indicator_returns_nan) {
 
 BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_node_generation_throws) {
   const Settings throwing{&throwingNodes, 1, true};
-  // Level 1 has 3 inner nodes, level 2 has 7: the headroom of the start (level 2) throws
+  // Level 1 has 3 inner nodes, level 2 has 7: the nodes of the first round's new level 2 throw
   throwingNodes.throwAbove = 0;
   SparseGrid grid = completeGrid(1, 2, throwing);
   throwingNodes.throwAbove = 3;
   SyntheticIndicator indicator;
   BOOST_CHECK_THROW(grid.refine(indicator, boundedCriteria()), std::runtime_error);
-  BOOST_CHECK_EQUAL(indicator.nBegin, 0U);
+  BOOST_CHECK_EQUAL(indicator.nBegin, 1U);
+  BOOST_CHECK_EQUAL(indicator.nEnd, 0U);
   throwingNodes.throwAbove = 0;
   checkUnchanged(grid, 1, throwing);
 
-  // A root-only grid: level 1 fits, the headroom after the first round (level 2) throws
+  // A root-only grid: level 1 fits, the nodes of the second round's new level 2 throw
   throwingNodes.throwAbove = 0;
   SparseGrid root = completeGrid(0, 2, throwing);
   throwingNodes.throwAbove = 3;

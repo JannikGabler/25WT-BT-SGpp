@@ -1,0 +1,4 @@
+62c62
+< {"case":"quad/dsg/cc/b0/d2/L10/uq-unit","op":"quad","values":[0.82405241802608875],"exact":[0.8240524180260892],"magnitude":0.8240524180260892,"sumAbsCoeffs":21,"sumGP":28673,"ints":{"nTG":"66","sumGP":"28673","tgHash":"0550cc8cec8e7afd"},"floats":{"nodeChecksum":24429.706664629553},"info":{"nEvals":28673}}
+---
+> {"case":"quad/dsg/cc/b0/d2/L10/uq-unit","op":"quad","values":[0.82405241802608886],"exact":[0.8240524180260892],"magnitude":0.8240524180260892,"sumAbsCoeffs":21,"sumGP":28673,"ints":{"nTG":"66","sumGP":"28673","tgHash":"0550cc8cec8e7afd"},"floats":{"nodeChecksum":24429.706664629553},"info":{"nEvals":28673}}

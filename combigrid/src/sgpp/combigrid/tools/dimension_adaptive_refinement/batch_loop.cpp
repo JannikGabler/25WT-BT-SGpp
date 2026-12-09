@@ -7,7 +7,7 @@
 #include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/tensor_grid_point_counter.hpp>
+#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
 #include <span>
 
 namespace sgpp {
@@ -18,11 +18,13 @@ namespace dim_adapt_ref {
 
 bool runsInParallel(const DimAdaptRefContext& context, const std::span<const size_t> mis) noexcept {
   if (mis.size() < 2) return false;
+
   size_t points = 0;
   for (const size_t idx : mis) {
-    points = saturatingAdd(points, context.nGP(idx));
+    points = numerics::saturatingAdd(points, context.nGP(idx));
     if (points >= constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY) return true;
   }
+
   return false;
 }
 

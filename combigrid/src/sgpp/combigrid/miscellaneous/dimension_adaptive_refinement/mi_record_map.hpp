@@ -10,11 +10,15 @@
  */
 #pragma once
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_key_index.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
+#include <cstring>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
+#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
+#include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -26,12 +30,14 @@ namespace dim_adapt_ref {
 
 /**
  * @brief Insert-only map from level multi-indices to records of type @p T, keyed by the content
- * of the multi-index (the refinement engine renumbers the multi-indices in every call).
+ * of the multi-index (the refinement engine numbers the multi-indices anew in every call).
  *
- * Uses the sparse keys and the additive hash of the engine's set (@c MISet): a lookup of a
- * multi-index of the engine's set (@ref find(const MISet&, uint32_t) const) reuses its stored hash
- * and costs O(nnz). Pointers and references to records are invalidated by @ref insert (the
- * records may move). Const member functions may be
+ * Keys are stored densely with their additive hash (@c mi_hash) in a @c MIHashIndex (the keys of
+ * different calls and grids are not downwards closed together, so this is not a closure): a lookup
+ * of a multi-index of a refinement call (@ref find(const DimAdaptRefContext&, size_t) const)
+ * reuses the hash the call's closure stores and costs one table probe plus an O(d) comparison.
+ * The dimensionality is fixed by the first insertion (until @ref clear). Pointers and references
+ * to records are invalidated by @ref insert (the records may move). Const member functions may be
  * called concurrently; @ref insert and @ref clear need exclusive access (e.g. compute the records
  * of a batch in parallel into a buffer, insert them serially afterwards).
  *
@@ -43,53 +49,83 @@ class MIRecordMap {
   /// @brief Returns the number of records.
   size_t size() const noexcept { return records_.size(); }
 
-  /// @brief Returns the record of multi-index @p idx of @p set, or @c nullptr.
-  const T* find(const MISet& set, const uint32_t idx) const noexcept {
-    return recordOrNull(keys_.find(set.entries(idx), set.hash(idx)));
+  /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
+  const T* find(const DimAdaptRefContext& context, const size_t idx) const noexcept {
+    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
   }
 
-  /// @brief Returns the record of multi-index @p idx of @p set, or @c nullptr.
-  T* find(const MISet& set, const uint32_t idx) noexcept {
-    return recordOrNull(keys_.find(set.entries(idx), set.hash(idx)));
+  /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
+  T* find(const DimAdaptRefContext& context, const size_t idx) noexcept {
+    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
   }
 
-  /// @brief Returns the record of the dense multi-index @p mi, or @c nullptr.
-  const T* find(const LvlMIView mi) const noexcept { return recordOrNull(keys_.findDense(mi)); }
+  /// @brief Returns the record of the multi-index @p mi, or @c nullptr.
+  const T* find(const std::span<const LvlType> mi) const noexcept {
+    return recordOrNull(findKey(mi, mi_hash::hashOf(mi)));
+  }
 
   /**
-   * @brief Inserts or overwrites the record of multi-index @p idx of @p set.
+   * @brief Inserts or overwrites the record of multi-index @p idx of @p context.
    * @return The stored record (valid until the next insertion).
    */
-  T& insert(const MISet& set, const uint32_t idx, T record) {
-    const uint32_t pos = keys_.find(set.entries(idx), set.hash(idx));
-    if (pos != MIKeyIndex::NONE) return records_[pos] = std::move(record);
-    keys_.insert(set.entries(idx), set.hash(idx));
-    records_.push_back(std::move(record));
-    return records_.back();
+  T& insert(const DimAdaptRefContext& context, const size_t idx, T record) {
+    return insertKey(context.getMI(idx), hashOf(context, idx), std::move(record));
+  }
+
+  /// @brief Inserts or overwrites the record of the multi-index @p mi.
+  T& insert(const std::span<const LvlType> mi, T record) {
+    return insertKey(mi, mi_hash::hashOf(mi), std::move(record));
   }
 
   /// @brief Removes all records.
   void clear() noexcept {
+    nDim_ = 0;
     keys_.clear();
+    index_.clear();
     records_.clear();
   }
 
   /// @brief Returns the memory held in bytes (keys and the records' own size, not memory the
   /// records own).
   size_t memoryBytes() const noexcept {
-    return keys_.memoryBytes() + records_.capacity() * sizeof(T);
+    return keys_.capacity() * sizeof(LvlType) + index_.memoryBytes() +
+           records_.capacity() * sizeof(T);
   }
 
  private:
-  const T* recordOrNull(const uint32_t pos) const noexcept {
-    return pos == MIKeyIndex::NONE ? nullptr : &records_[pos];
-  }
-  T* recordOrNull(const uint32_t pos) noexcept {
-    return pos == MIKeyIndex::NONE ? nullptr : &records_[pos];
+  static uint64_t hashOf(const DimAdaptRefContext& context, const size_t idx) noexcept {
+    return context.getCTCoeffMIClosure().hash(idx);
   }
 
-  MIKeyIndex keys_;         ///< Keys of the records (key i: record i).
-  std::vector<T> records_;  ///< The records.
+  size_t findKey(const std::span<const LvlType> mi, const uint64_t hash) const noexcept {
+    if (mi.size() != nDim_) return MIHashIndex::NOT_FOUND;
+    return index_.find(hash, [&](const size_t pos) {
+      return std::memcmp(keys_.data() + pos * nDim_, mi.data(), nDim_ * sizeof(LvlType)) == 0;
+    });
+  }
+
+  T& insertKey(const std::span<const LvlType> mi, const uint64_t hash, T record) {
+    const size_t pos = findKey(mi, hash);
+    if (pos != MIHashIndex::NOT_FOUND) return records_[pos] = std::move(record);
+    if (records_.empty()) nDim_ = mi.size();
+    assert(mi.size() == nDim_);
+    keys_.insert(keys_.end(), mi.begin(), mi.end());
+    index_.append(hash);
+    records_.push_back(std::move(record));
+    return records_.back();
+  }
+
+  const T* recordOrNull(const size_t pos) const noexcept {
+    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos];
+  }
+  T* recordOrNull(const size_t pos) noexcept {
+    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos];
+  }
+
+  size_t nDim_ = 0;            ///< Dimensionality of the keys (0 while empty).
+  std::vector<LvlType> keys_;  ///< Keys, multi-index after multi-index (key i: record i).
+  MIHashIndex index_;          ///< Hashes and the lookup table of the keys.
+  std::vector<T> records_;     ///< The records.
 };
 
 }  // namespace dim_adapt_ref

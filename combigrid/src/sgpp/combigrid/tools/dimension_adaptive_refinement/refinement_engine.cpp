@@ -4,24 +4,23 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
+#include <cassert>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <limits>
 #include <optional>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_hash.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/sparse_mi_entry.hpp>
+#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/state_reconstruction.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/tensor_grid_point_counter.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_result.hpp>
+#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -37,8 +36,8 @@ namespace dim_adapt_ref {
 
 namespace {
 
-using misc::dim_adapt_ref::MISet;
-using misc::dim_adapt_ref::SparseMIEntry;
+
+constexpr size_t SATURATED = std::numeric_limits<size_t>::max();
 
 /// Throws if an indicator value is negative or NaN.
 void checkIndicatorValue(const double value) {
@@ -57,25 +56,29 @@ const SparseGridBase& checkedGrid(const SparseGridBase& grid, const DimAdaptRefI
 
 }  // namespace
 
-RefinementEngine::RefinementEngine(const SparseGridBase& grid, const bool storesZeroCoeffs,
-                                   DimAdaptRefIndicator& indicator,
-                                   const DimAdaptRefCriteria& criteria)
+RefinementResult refine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
+                        const DimAdaptRefCriteria& criteria) {
+  return RefinementEngine(grid, indicator, criteria).run();
+}
+
+RefinementEngine::RefinementEngine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
+                                   DimAdaptRefCriteria criteria)
     : grid_(checkedGrid(grid, indicator, criteria)),
-      storesZeroCoeffs_(storesZeroCoeffs),
       indicator_(indicator),
-      criteria_(criteria),
+      criteria_(std::move(criteria)),
       nDim_(grid.nDim()),
       nErr_(indicator.nErrorContributions()),
-      maxBulk_(effectiveMaxBulk(criteria)),
-      maxLevel_(maxLevelPerDim(criteria, grid.nDim())),
-      set_(grid.nDim()),
-      nodes_(grid.getNodeStorage()),
-      context_(grid.getCoreAttributes(), set_, active_, nodes_, pointCounts_),
-      queue_(set_) {}
+      maxBulk_(effectiveMaxBulk(criteria_)),
+      maxLevel_(maxLevelPerDim(criteria_, grid.nDim())),
+      closure_(grid.nDim()),
+      nodeCounts_(grid.nDim()),
+      nodeHandler_(grid.getNodeStorage()),
+      context_(grid.getCoreAttributes(), closure_, nodeHandler_, active_),
+      queue_(closure_) {}
 
 RefinementResult RefinementEngine::run() {
   startTime_ = std::chrono::steady_clock::now();
-  reconstruct();
+  buildState();
   stats_.reconstructionSeconds = elapsedSeconds();
   stats_.indicatorReset = indicator_.adoptCoreAttributes(grid_.getCoreAttributes());
   indicator_.beginRefinement(context_);
@@ -86,48 +89,47 @@ RefinementResult RefinementEngine::run() {
 
   indicator_.endRefinement(context_);
   finishStatistics(*reason);
-  return {collectTensorGrids(), std::move(stats_)};
+  return {std::move(closure_), std::move(stats_)};
 }
 
 /// @name Start of the call
 /// @{
 
-void RefinementEngine::reconstruct() {
-  reconstructState(grid_, storesZeroCoeffs_, set_, active_);  // active = maximal
-  root_ = set_.find({}, 0);
+/// The closure adds the missing backward neighbours of the grid's tensor grids with coefficient
+/// 0 (a SparseGrid stores exactly its non-zero ones; a DeltasSparseGrid is closed already).
+void RefinementEngine::buildState() {
+  closure_ = CTCoeffMIClosure(grid_.getLevels(), grid_.getCoefficients());
+  const size_t nMI = closure_.size();
+  active_.resize(nMI);
+  for (size_t idx = 0; idx < nMI; idx++) active_[idx] = closure_.isMaximal(idx) ? 1 : 0;
+  probe_.assign(nDim_, 0);
+  root_ = closure_.find(probe_);
+  assert(root_ != CTCoeffMIClosure::NOT_FOUND);
   updateNodes();
-  pointCounts_.resize(set_.size());
-  for (uint32_t idx = 0; idx < set_.size(); idx++) {
-    pointCounts_[idx] = counter_.count(set_.entries(idx));
-  }
-  ranking_.assign(set_.size(), 0.0);
-  errors_.assign(set_.size() * nErr_, 0.0);
+  lvl0Product_ = lvl0Product();
+  pointCounts_.resize(nMI);
+  for (size_t idx = 0; idx < nMI; idx++) pointCounts_[idx] = pointCount(closure_[idx]);
+  ranking_.assign(nMI, 0.0);
+  errors_.assign(nMI * nErr_, 0.0);
 }
 
-/**
- * Per dimension the levels of the set plus one (within maxLevel), so that the point counts of all
- * candidates of the next round are known; regenerated only when the set outgrows the headroom
- * (the node lines come from the grid's storage and are shared).
- */
+/// The node lines come from the grid's storage; the lines the old handler holds are reused.
 void RefinementEngine::updateNodes() {
-  bool covered = nodes_.nDim() == nDim_;
-  LvlMIVec wanted(nDim_, 1);
-  for (size_t dim = 0; dim < nDim_; dim++) {
-    const LvlType lvl = set_.maxLvl(dim);
-    wanted(0, dim) = std::max(lvl, std::min<LvlType>(lvl + 1, maxLevel_[dim]));
-    covered = covered && nodes_.maxLvl(dim) >= wanted(0, dim);
+  bool covered = nodeHandler_.nDim() == nDim_;
+  for (size_t dim = 0; covered && dim < nDim_; dim++) {
+    covered = nodeHandler_.maxLvl(dim) >= closure_.maxLvl(dim);
   }
   if (covered) return;
-  nodes_ =
-      sparse_grid_node_generation::genSGNodesHandler(grid_.getCoreAttributes(), wanted,
-                                                     /*deltaNodes=*/false, grid_.getNodeStorage());
-  counter_ = TensorGridPointCounter(nodes_);
+  LvlMIVec maxima(nDim_, 1);
+  for (size_t dim = 0; dim < nDim_; dim++) maxima(0, dim) = closure_.maxLvl(dim);
+  nodeHandler_ = sparse_grid_node_generation::genSGNodesHandler(
+      grid_.getCoreAttributes(), maxima, /*deltaNodes=*/false, grid_.getNodeStorage());
 }
 
 /// The active (maximal) multi-indices and the root, the reference of the relative tolerance.
 void RefinementEngine::computeInitialBatch() {
   std::vector<size_t> mis;
-  for (uint32_t idx = 0; idx < set_.size(); idx++) {
+  for (size_t idx = 0; idx < closure_.size(); idx++) {
     if (active_[idx] != 0) mis.push_back(idx);
   }
   if (active_[root_] == 0) mis.push_back(root_);
@@ -146,6 +148,7 @@ void RefinementEngine::computeBatch(std::vector<size_t>& mis) {
   });
   batchRanking_.assign(mis.size(), 0.0);
   batchErrors_.assign(mis.size() * nErr_, 0.0);
+  closure_.coefficients();  // a lazy strategy computes here, before concurrent reads
   const auto start = std::chrono::steady_clock::now();
   indicator_.computeBatch(context_, {mis, batchRanking_, batchErrors_});
   stats_.indicatorSeconds +=
@@ -155,7 +158,7 @@ void RefinementEngine::computeBatch(std::vector<size_t>& mis) {
 
 void RefinementEngine::storeBatchValues(const std::span<const size_t> mis) {
   for (size_t pos = 0; pos < mis.size(); pos++) {
-    const auto idx = static_cast<uint32_t>(mis[pos]);
+    const size_t idx = mis[pos];
     checkIndicatorValue(batchRanking_[pos]);
     ranking_[idx] = batchRanking_[pos];
     for (size_t out = 0; out < nErr_; out++) {
@@ -166,10 +169,9 @@ void RefinementEngine::storeBatchValues(const std::span<const size_t> mis) {
   }
 }
 
-/// Whether some forward neighbour of @p idx is within maxLevel (in every component: a multi-index
-/// of the grid beyond maxLevel is not refined).
-bool RefinementEngine::isRefinable(const uint32_t idx) const noexcept {
-  const LvlMIView lvls = set_.levels(idx);
+/// A multi-index of the grid beyond maxLevel in some component is not refined.
+bool RefinementEngine::isRefinable(const size_t idx) const noexcept {
+  const LvlMIView lvls = closure_[idx];
   bool below = false;
   for (size_t dim = 0; dim < nDim_; dim++) {
     if (lvls[dim] > maxLevel_[dim]) return false;
@@ -210,10 +212,10 @@ bool RefinementEngine::toleranceReached() const {
   return true;
 }
 
-/// Per output the sum of the error contributions of the active multi-indices (in index order).
+/// Summed in index order.
 std::vector<double> RefinementEngine::errorEstimate() const {
   std::vector<double> estimate(nErr_, 0.0);
-  for (size_t idx = 0; idx < set_.size(); idx++) {
+  for (size_t idx = 0; idx < closure_.size(); idx++) {
     if (active_[idx] == 0) continue;
     for (size_t out = 0; out < nErr_; out++) estimate[out] += errors_[idx * nErr_ + out];
   }
@@ -222,7 +224,7 @@ std::vector<double> RefinementEngine::errorEstimate() const {
 
 double RefinementEngine::maxActiveRankingValue() const noexcept {
   double best = 0.0;
-  for (size_t idx = 0; idx < set_.size(); idx++) {
+  for (size_t idx = 0; idx < closure_.size(); idx++) {
     if (active_[idx] != 0) best = std::max(best, ranking_[idx]);
   }
   return best;
@@ -263,17 +265,15 @@ void RefinementEngine::selectBulk() {
   }
 }
 
-/**
- * Marks @p idx old and inserts its admissible forward neighbours, unless they exceed a budget:
- * then @p idx stays active, the budget is recorded and false is returned.
- */
-bool RefinementEngine::refineOne(const uint32_t idx) {
+/// Marks @p idx old; if its candidates exceed a budget, @p idx stays active and the budget is
+/// recorded.
+bool RefinementEngine::refineOne(const size_t idx) {
   active_[idx] = 0;
   collectCandidates(idx);
   size_t points = 0;
-  for (const size_t p : candPoints_) points = saturatingAdd(points, p);
-  const size_t nCandidates = candHashes_.size();
-  if (nCandidates > criteria_.maxTensorGrids - stats_.addedTensorGrids) {
+  for (const auto& candidate : candidates_)
+    points = numerics::saturatingAdd(points, candidate.second);
+  if (candidates_.size() > criteria_.maxTensorGrids - stats_.addedTensorGrids) {
     budgetStop_ = DimAdaptRefStopReason::MaxTensorGrids;
   } else if (points > criteria_.maxEvaluations - stats_.requestedPoints) {
     budgetStop_ = DimAdaptRefStopReason::MaxEvaluations;
@@ -282,86 +282,129 @@ bool RefinementEngine::refineOne(const uint32_t idx) {
     active_[idx] = 1;
     return false;
   }
-  insertCandidates();
+  insertCandidates(idx);
   markedOld_.push_back(idx);
   return true;
 }
 
-/// The forward neighbours of @p idx that are absent, within maxLevel and admissible (@p idx is
-/// refinable: its other components are within maxLevel).
-void RefinementEngine::collectCandidates(const uint32_t idx) {
-  candKeys_.clear();
-  candOffsets_.assign(1, 0);
-  candHashes_.clear();
-  candPoints_.clear();
-  const LvlMIView lvls = set_.levels(idx);
+/// probe_ holds the levels of @p idx (one component raised while a candidate is checked).
+void RefinementEngine::collectCandidates(const size_t idx) {
+  candidates_.clear();
+  const LvlMIView lvls = closure_[idx];
+  probe_.assign(lvls.begin(), lvls.end());
+  support_.clear();
   for (size_t dim = 0; dim < nDim_; dim++) {
-    const auto dim32 = static_cast<uint32_t>(dim);
-    const LvlType lvl = lvls[dim] + 1;
-    if (lvl > maxLevel_[dim] || set_.findNeighbour(idx, dim32, lvl) != MISet::NONE) continue;
-    buildCandidateKey(idx, dim32, lvl);
-    const uint64_t hash = misc::dim_adapt_ref::changedHash(set_.hash(idx), dim, lvl - 1, lvl);
-    if (!isAdmissible(dim32, hash)) continue;
-    candKeys_.insert(candKeys_.end(), probe_.begin(), probe_.end());
-    candOffsets_.push_back(candKeys_.size());
-    candHashes_.push_back(hash);
-    candPoints_.push_back(counter_.count(probe_));
+    if (lvls[dim] != 0) support_.push_back(dim);
+  }
+  for (size_t dim = 0; dim < nDim_; dim++) {
+    const LvlType lvl = probe_[dim] + 1;
+    if (lvl > maxLevel_[dim]) continue;
+    assert(closure_.findNeighbour(idx, dim, lvl) == CTCoeffMIClosure::NOT_FOUND);  // invariant
+    probe_[dim] = lvl;
+    const bool admissible =
+        isAdmissible(dim, misc::mi_hash::changedHash(closure_.hash(idx), dim, lvl - 1, lvl));
+    probe_[dim] = lvl - 1;
+    if (admissible) candidates_.emplace_back(dim, candidatePoints(idx, dim));
   }
 }
 
-/// Writes the key of multi-index @p idx with component @p dim set to @p lvl > 0 into probe_.
-void RefinementEngine::buildCandidateKey(const uint32_t idx, const uint32_t dim,
-                                         const LvlType lvl) {
-  probe_.clear();
-  bool placed = false;
-  for (const SparseMIEntry& e : set_.entries(idx)) {
-    if (!placed && e.dim >= dim) {
-      probe_.push_back({dim, lvl});
-      placed = true;
-      if (e.dim == dim) continue;
-    }
-    probe_.push_back(e);
-  }
-  if (!placed) probe_.push_back({dim, lvl});
-}
-
-/// Whether every backward neighbour of the candidate in probe_ (with hash @p hash) except the
-/// one in @p dim (the multi-index just marked old) is in the set and old.
-bool RefinementEngine::isAdmissible(const uint32_t dim, const uint64_t hash) {
-  for (SparseMIEntry& e : probe_) {
-    if (e.dim == dim) continue;
-    const LvlType lvl = e.lvl;
-    const uint64_t backwardHash = misc::dim_adapt_ref::changedHash(hash, e.dim, lvl, lvl - 1);
-    e.lvl = lvl - 1;
-    const uint32_t j = set_.find(probe_, backwardHash);
-    e.lvl = lvl;
-    if (j == MISet::NONE || active_[j] != 0) return false;
+/// The candidate's backward neighbour in @p dim is the multi-index just marked old; the others
+/// lie in the dimensions of the parent's support.
+bool RefinementEngine::isAdmissible(const size_t dim, const uint64_t hash) {
+  for (const size_t k : support_) {
+    if (k == dim) continue;
+    const LvlType lvl = probe_[k];
+    probe_[k] = lvl - 1;
+    const size_t back = closure_.find(probe_, misc::mi_hash::changedHash(hash, k, lvl, lvl - 1));
+    probe_[k] = lvl;
+    if (back == CTCoeffMIClosure::NOT_FOUND || active_[back] != 0) return false;
   }
   return true;
 }
 
-void RefinementEngine::insertCandidates() {
-  for (size_t c = 0; c < candHashes_.size(); c++) {
-    const std::span<const SparseMIEntry> key(candKeys_.data() + candOffsets_[c],
-                                             candKeys_.data() + candOffsets_[c + 1]);
-    newMIs_.push_back(set_.insert(key, candHashes_[c]));
+/// n(l + 1) / n(l) times the parent's count; recomputed if n(l) = 0 or the parent saturated.
+size_t RefinementEngine::candidatePoints(const size_t idx, const size_t dim) {
+  const LvlType lvl = probe_[dim];
+  const size_t parent = pointCounts_[idx], from = nodeCount(dim, lvl);
+  if (from != 0 && parent != SATURATED) {
+    return numerics::saturatingMultiply(parent / from, nodeCount(dim, lvl + 1));
+  }
+  probe_[dim] = lvl + 1;
+  const size_t points = pointCount(probe_);
+  probe_[dim] = lvl;
+  return points;
+}
+
+void RefinementEngine::insertCandidates(const size_t idx) {
+  for (const auto& [dim, points] : candidates_) {
+    newMIs_.push_back(closure_.insertNeighbour(idx, dim, closure_[idx][dim] + 1));
     active_.push_back(1);
-    pointCounts_.push_back(candPoints_[c]);
+    pointCounts_.push_back(points);
     ranking_.push_back(0.0);
     errors_.resize(errors_.size() + nErr_, 0.0);
-    stats_.requestedPoints = saturatingAdd(stats_.requestedPoints, candPoints_[c]);
+    stats_.requestedPoints = numerics::saturatingAdd(stats_.requestedPoints, points);
   }
-  stats_.addedTensorGrids += candHashes_.size();
+  stats_.addedTensorGrids += candidates_.size();
 }
 
 /// @}
 
-/// @name Result
+/// @name Point counts
 /// @{
+
+/// Regular nodes: the count function's inner nodes plus the two boundary nodes from the boundary
+/// level offset on (as @c genSGNodesHandler has them, without generating them).
+size_t RefinementEngine::nodeCount(const size_t dim, const LvlType lvl) {
+  std::vector<size_t>& counts = nodeCounts_[dim];
+  const SGCoreAttributes& attributes = grid_.getCoreAttributes();
+  while (counts.size() <= lvl) {
+    const auto next = static_cast<LvlType>(counts.size());
+    const bool boundary = sparse_grid_node_generation::includesBoundary(attributes, next, false);
+    counts.push_back(static_cast<size_t>(attributes.getLvl2GPCntFuncForDim(dim)(next)) +
+                     (boundary ? 2 : 0));
+  }
+  return counts[lvl];
+}
+
+/// The exact product of the level-0 node counts, or 0 if it overflows or has a factor 0.
+size_t RefinementEngine::lvl0Product() {
+  size_t product = 1;
+  for (size_t dim = 0; dim < nDim_; dim++) {
+    const size_t count = nodeCount(dim, 0);
+    if (count == 0 || product > SATURATED / count) return 0;
+    product *= count;
+  }
+  return product;
+}
+
+/**
+ * The exact level-0 product divided by the level-0 counts of the non-zero components times their
+ * counts: O(nnz) multiplications (refinement sets in high dimensions are sparse); all d factors
+ * only if the level-0 product is not exact.
+ */
+size_t RefinementEngine::pointCount(const std::span<const LvlType> mi) {
+  size_t product = 1;
+  if (lvl0Product_ == 0) {
+    for (size_t dim = 0; dim < nDim_; dim++) {
+      product = numerics::saturatingMultiply(product, nodeCount(dim, mi[dim]));
+    }
+    return product;
+  }
+  size_t zeroPart = lvl0Product_;
+  const LvlType* const lvls = mi.data();
+  for (size_t dim = 0; dim < nDim_; dim++) {
+    if (lvls[dim] == 0) continue;
+    zeroPart /= nodeCounts_[dim][0];
+    product = numerics::saturatingMultiply(product, nodeCount(dim, lvls[dim]));
+  }
+  return numerics::saturatingMultiply(zeroPart, product);
+}
+
+/// @}
 
 void RefinementEngine::finishStatistics(const DimAdaptRefStopReason reason) {
   stats_.stopReason = reason;
-  stats_.nMI = set_.size();
+  stats_.nMI = closure_.size();
   stats_.nActive = static_cast<size_t>(std::ranges::count(active_, uint8_t{1}));
   if (nErr_ > 0) {
     stats_.errorEstimate = errorEstimate();
@@ -372,27 +415,6 @@ void RefinementEngine::finishStatistics(const DimAdaptRefStopReason reason) {
   stats_.indicatorMemoryBytes = indicator_.memoryBytes();
   stats_.seconds = elapsedSeconds();
 }
-
-/// The set's multi-indices in index order (all, or those with a non-zero coefficient).
-std::pair<LvlMIVec, std::vector<CTCoeffType>> RefinementEngine::collectTensorGrids() const {
-  const std::span<const CTCoeffType> coefficients = set_.coefficients();
-  const size_t nTG =
-      storesZeroCoeffs_ ? coefficients.size()
-                        : coefficients.size() -
-                              static_cast<size_t>(std::ranges::count(coefficients, CTCoeffType{0}));
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> result{LvlMIVec(nDim_, nTG), {}};
-  result.second.reserve(nTG);
-  LvlType* out = result.first.data();
-  for (uint32_t idx = 0; idx < coefficients.size(); idx++) {
-    if (!storesZeroCoeffs_ && coefficients[idx] == 0) continue;
-    std::memcpy(out, set_.levels(idx).data(), nDim_ * sizeof(LvlType));
-    out += nDim_;
-    result.second.push_back(coefficients[idx]);
-  }
-  return result;
-}
-
-/// @}
 
 }  // namespace dim_adapt_ref
 }  // namespace tools

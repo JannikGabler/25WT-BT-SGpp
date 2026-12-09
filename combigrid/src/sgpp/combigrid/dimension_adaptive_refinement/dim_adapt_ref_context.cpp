@@ -4,35 +4,27 @@
 // sgpp.sparsegrids.org
 
 #include <cstddef>
-#include <cstdint>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
+#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
 
-namespace {
+size_t DimAdaptRefContext::nGP(const size_t idx) const noexcept {
+  const LvlMIView mi = getMI(idx);
 
-size_t toContextIdx(const uint32_t idx) noexcept {
-  return idx == misc::dim_adapt_ref::MISet::NONE ? DimAdaptRefContext::NOT_FOUND : idx;
+  size_t product = 1;
+  for (size_t dim = 0; dim < mi.size(); dim++) {
+    product = tools::numerics::saturatingMultiply(product, nodeHandler_.nNodes(dim, mi[dim]));
+  }
+
+  return product;
 }
 
-}  // namespace
-
-size_t DimAdaptRefContext::find(const LvlMIView mi) const noexcept {
-  return mi.size() == nDim() ? toContextIdx(set_.findDense(mi)) : NOT_FOUND;
-}
-
-size_t DimAdaptRefContext::backwardNeighbour(const size_t idx, const size_t dim) const noexcept {
-  const LvlType lvl = getLevels(idx)[dim];
-  if (lvl == 0) return NOT_FOUND;
-  return toContextIdx(set_.findNeighbour(toIdx(idx), static_cast<uint32_t>(dim), lvl - 1));
-}
-
-size_t DimAdaptRefContext::forwardNeighbour(const size_t idx, const size_t dim) const noexcept {
-  const LvlType lvl = getLevels(idx)[dim];
-  return toContextIdx(set_.findNeighbour(toIdx(idx), static_cast<uint32_t>(dim), lvl + 1));
+size_t DimAdaptRefContext::find(const std::span<const LvlType> mi) const noexcept {
+  return mi.size() == nDim() ? closure_.find(mi) : NOT_FOUND;
 }
 
 }  // namespace combigrid

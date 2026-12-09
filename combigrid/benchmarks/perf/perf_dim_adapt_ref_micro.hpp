@@ -15,17 +15,22 @@
  * - refine: SparseGrid::refine from the root grid (engine + the grid's assignment);
  * - engine: the engine alone (tools::dim_adapt_ref::refine, grid unchanged);
  * - reconstruct: a refine call that adds nothing on the final grid (state reconstruction,
- *   indicator over the active multi-indices, result); reconstruct_state: the reconstruction alone;
+ *   indicator over the active multi-indices, result); reconstruct_state: the reconstruction alone
+ *   (the closure of the grid's tensor grids with their coefficients and maximal flags);
  * - assign_{unsorted,sorted}: the final grid's assignTensorGrids with the engine's output order /
  *   the canonical order (difference = the canonical sort), assign_input_copy: copying the input;
- * - mi_set_insert: inserting the final set into an MISet in refinement order (incremental
- *   coefficients included); neighbours: forward lookups in every dimension and backward lookups in
- *   every non-zero dimension of every multi-index;
+ * - closure_insert: inserting the final set into a CTCoeffMIClosure in refinement order
+ *   (incremental coefficients and maximal flags included; WP-105's mi_set_insert measured the same
+ *   on its MISet); closure_neighbours: forward lookups in every dimension and backward lookups in
+ *   every non-zero dimension of every multi-index (WP-105's neighbours);
+ * - ct_coeffs_batch / ct_coeffs_compute: the coefficients of the final set by the closure's batch
+ *   d sweeps (closure construction included) / by tools::computeCTCoeffs;
  * - batch_loop/{serial,parallel}: a cheap per-point loop over k tensor grids of p points (work gate
  *   of the indicators' batches; run at 16 threads).
  */
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -36,12 +41,10 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_key_index.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_set.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/sparse_mi_entry.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/state_reconstruction.hpp>
+#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -57,10 +60,9 @@ namespace combigrid {
 namespace perf {
 namespace dim_adapt_ref_micro {
 
-using misc::dim_adapt_ref::MISet;
-using misc::dim_adapt_ref::SparseMIEntry;
 
-/// The architecture study's synthetic indicator (see the file documentation), O(nnz) per MI.
+/// The architecture study's synthetic indicator (see the file documentation), O(d) per MI (dense
+/// levels of the context).
 class SyntheticProfitIndicator : public DimAdaptRefIndicator {
  public:
   size_t nErrorContributions() const override { return 1; }
@@ -68,10 +70,11 @@ class SyntheticProfitIndicator : public DimAdaptRefIndicator {
   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       double delta = 1.0, newPoints = 1.0;
-      for (const SparseMIEntry& e :
-           context.getMISet().entries(static_cast<uint32_t>(batch.mis[pos]))) {
-        delta *= std::pow(0.25, static_cast<double>(e.lvl) - 1.0) / static_cast<double>(e.dim + 1);
-        newPoints *= static_cast<double>(nNodes(e.lvl) - nNodes(e.lvl - 1));
+      const LvlMIView mi = context.getMI(batch.mis[pos]);
+      for (size_t k = 0; k < mi.size(); k++) {
+        if (mi[k] == 0) continue;
+        delta *= std::pow(0.25, static_cast<double>(mi[k]) - 1.0) / static_cast<double>(k + 1);
+        newPoints *= static_cast<double>(nNodes(mi[k]) - nNodes(mi[k] - 1));
       }
       batch.rankingValues[pos] = delta / newPoints;
       batch.errorContributions[pos] = delta;
@@ -134,9 +137,9 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
     SyntheticProfitIndicator indicator;
     size_t nSet = 0;
     run.measure([&]() {
-      const auto result = tools::dim_adapt_ref::refine(grid, false, indicator, criteria(nMI));
+      const auto result = tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI));
       nSet = result.statistics.nMI;
-      doNotOptimize(result.tensorGrids.second.data());
+      doNotOptimize(result.closure.coefficients().data());
     });
     run.setItems(static_cast<double>(nSet));
   });
@@ -148,7 +151,8 @@ inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
     suite.addMicro(name(kind, nDim, nMI), [=](MicroRun& run) {
       AssignableSG grid(rootInstr(nDim));
       SyntheticProfitIndicator indicator;
-      auto input = tools::dim_adapt_ref::refine(grid, false, indicator, criteria(nMI)).tensorGrids;
+      auto input =
+          tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI)).closure.tensorGrids(true);
       grid.assign(input);
       if (kind == "assign_sorted")
         input = {grid.getLevels(), std::vector<CTCoeffType>(grid.getCoefficients().begin(),
@@ -173,9 +177,9 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     none.maxTensorGrids = 0;
     DimAdaptRefStatistics stats;
     run.measure([&]() {
-      const auto result = tools::dim_adapt_ref::refine(grid, false, indicator, none);
+      const auto result = tools::dim_adapt_ref::refine(grid, indicator, none);
       stats = result.statistics;
-      doNotOptimize(result.tensorGrids.second.data());
+      doNotOptimize(result.closure.coefficients().data());
     });
     run.setItems(static_cast<double>(stats.nMI));
     run.setCounter("reconstruction_ms", 1e3 * stats.reconstructionSeconds);
@@ -187,11 +191,9 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     grid.refine(indicator, criteria(nMI));
     size_t nSet = 0;
     run.measure([&]() {
-      MISet set(nDim);
-      std::vector<uint8_t> isMaximal;
-      tools::dim_adapt_ref::reconstructState(grid, false, set, isMaximal);
-      nSet = set.size();
-      doNotOptimize(isMaximal.data());
+      const CTCoeffMIClosure closure(grid.getLevels(), grid.getCoefficients());
+      nSet = closure.size();
+      doNotOptimize(closure.isMaximal(0));
     });
     run.setItems(static_cast<double>(nSet));
   });
@@ -202,51 +204,63 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
 inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   const SparseGrid grid(rootInstr(nDim));
   SyntheticProfitIndicator indicator;
-  return tools::dim_adapt_ref::refine(grid, /*storesZeroCoeffs=*/true, indicator, criteria(nMI))
-      .tensorGrids.first;
+  return tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI))
+      .closure.tensorGrids(/*nonZeroOnly=*/false)
+      .first;
 }
 
-inline std::vector<SparseMIEntry> sparseOf(const LvlMIView mi) {
-  std::vector<SparseMIEntry> key;
-  for (size_t k = 0; k < mi.size(); k++) {
-    if (mi[k] != 0) key.push_back({static_cast<uint32_t>(k), mi[k]});
-  }
-  return key;
-}
-
-/// MISet insertion (incremental coefficients) and neighbour lookups.
-inline void addMISetCases(Suite& suite, const size_t nDim, const size_t nMI) {
-  suite.addMicro(name("mi_set_insert", nDim, nMI), [=](MicroRun& run) {
+/// Closure insertion (incremental coefficients, maximal flags) and neighbour lookups.
+inline void addClosureCases(Suite& suite, const size_t nDim, const size_t nMI) {
+  suite.addMicro(name("closure_insert", nDim, nMI), [=](MicroRun& run) {
     const LvlMIVec order = refinementOrder(nDim, nMI);
-    std::vector<std::vector<SparseMIEntry>> keys;
-    for (size_t i = 0; i < order.size(); i++) keys.push_back(sparseOf(order[i]));
     run.setItems(static_cast<double>(order.size()));
     run.measure([&]() {
-      MISet set(nDim);
-      for (const auto& key : keys) set.insert(key, misc::dim_adapt_ref::MIKeyIndex::hashOf(key));
-      doNotOptimize(set.coefficients().data());
+      CTCoeffMIClosure closure(nDim);
+      for (size_t i = 0; i < order.size(); i++) closure.insert(order[i]);
+      doNotOptimize(closure.coefficients().data());
     });
   });
-  suite.addMicro(name("neighbours", nDim, nMI), [=](MicroRun& run) {
+  suite.addMicro(name("closure_neighbours", nDim, nMI), [=](MicroRun& run) {
     const LvlMIVec order = refinementOrder(nDim, nMI);
-    MISet set(nDim);
+    CTCoeffMIClosure closure(nDim);
     size_t nLookups = 0;
     for (size_t i = 0; i < order.size(); i++) {
-      const auto key = sparseOf(order[i]);
-      set.insert(key, misc::dim_adapt_ref::MIKeyIndex::hashOf(key));
-      nLookups += nDim + key.size();
+      closure.insert(order[i]);
+      nLookups += nDim + static_cast<size_t>(std::ranges::count_if(
+                             order[i], [](const LvlType lvl) { return lvl != 0; }));
     }
     run.setItems(static_cast<double>(nLookups));
     run.measure([&]() {
       size_t found = 0;
-      for (uint32_t idx = 0; idx < set.size(); idx++) {
-        const LvlMIView lvls = set.levels(idx);
-        for (uint32_t k = 0; k < nDim; k++)
-          found += set.findNeighbour(idx, k, lvls[k] + 1) != MISet::NONE;
-        for (const SparseMIEntry& e : set.entries(idx))
-          found += set.findNeighbour(idx, e.dim, e.lvl - 1) != MISet::NONE;
+      for (size_t idx = 0; idx < closure.size(); idx++) {
+        const LvlMIView lvls = closure[idx];
+        for (size_t k = 0; k < nDim; k++) {
+          found += closure.forwardNeighbour(idx, k) != CTCoeffMIClosure::NOT_FOUND;
+          if (lvls[k] != 0)
+            found += closure.backwardNeighbour(idx, k) != CTCoeffMIClosure::NOT_FOUND;
+        }
       }
       doNotOptimize(found);
+    });
+  });
+}
+
+/// Coefficients of the final set: the closure's batch d sweeps vs. tools::computeCTCoeffs.
+inline void addCTCoeffCases(Suite& suite, const size_t nDim, const size_t nMI) {
+  suite.addMicro(name("ct_coeffs_batch", nDim, nMI), [=](MicroRun& run) {
+    const LvlMIVec order = refinementOrder(nDim, nMI);
+    run.setItems(static_cast<double>(order.size()));
+    run.measure([&]() {
+      const CTCoeffMIClosure closure(order);
+      doNotOptimize(closure.coefficients().data());
+    });
+  });
+  suite.addMicro(name("ct_coeffs_compute", nDim, nMI), [=](MicroRun& run) {
+    const LvlMIVec order = refinementOrder(nDim, nMI);
+    run.setItems(static_cast<double>(order.size()));
+    run.measure([&]() {
+      const LvlMIVec copy = order;  // computeCTCoeffs caches its lookup in the vector
+      doNotOptimize(tools::computeCTCoeffs(copy).data());
     });
   });
 }
@@ -294,7 +308,8 @@ inline void addCases(Suite& suite) {
   for (const auto& [nDim, nMI] : {std::pair<size_t, size_t>{10, 4892}, {50, 17794}, {100, 22033}}) {
     addRefineCases(suite, nDim, nMI);
     addPerCallCases(suite, nDim, nMI);
-    addMISetCases(suite, nDim, nMI);
+    addClosureCases(suite, nDim, nMI);
+    addCTCoeffCases(suite, nDim, nMI);
   }
   for (const size_t nMI : {2, 8, 32}) {
     for (const size_t nPoints : {32, 128, 512, 2048, 8192}) addBatchLoopCases(suite, nMI, nPoints);

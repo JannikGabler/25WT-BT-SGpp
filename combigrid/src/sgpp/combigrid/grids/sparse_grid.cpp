@@ -14,7 +14,7 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_result.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -50,8 +50,9 @@ void SparseGrid::assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>>
 DimAdaptRefStatistics SparseGrid::refine(DimAdaptRefIndicator& indicator,
                                          const DimAdaptRefCriteria& criteria) {
   tools::dim_adapt_ref::RefinementResult result =
-      tools::dim_adapt_ref::refine(*this, /*storesZeroCoeffs=*/false, indicator, criteria);
-  assignTensorGrids(std::move(result.tensorGrids));  // virtual: the grid type's own assignment
+      tools::dim_adapt_ref::refine(*this, indicator, criteria);
+  // virtual: the grid type's own assignment; a SparseGrid stores the non-zero coefficients
+  assignTensorGrids(result.closure.tensorGrids(/*nonZeroOnly=*/true));
   return std::move(result.statistics);
 }
 
