@@ -72,6 +72,14 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 
+// Dimension-adaptive refinement (SparseGrid::refine): indicator interface, criteria, statistics
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
+
 // Operators (SparseGrid and DeltasSparseGrid overloads)
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>

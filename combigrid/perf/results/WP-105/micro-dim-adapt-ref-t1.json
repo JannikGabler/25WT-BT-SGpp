@@ -1,0 +1,535 @@
+{
+ "suite": "micro",
+ "snapshot": "WP-105-after",
+ "threads": 1,
+ "environment": {
+  "cpu": "AMD Ryzen 7 5825U with Radeon Graphics",
+  "n_cpus": 16,
+  "governor": "performance",
+  "epp": "performance",
+  "boost": "0",
+  "platform_profile": "performance",
+  "ac_online": "1",
+  "perf_event_paranoid": "1",
+  "kernel": "7.0.0-48-generic",
+  "compiler": "15.2.0",
+  "load_avg": [
+   "10.16",
+   "4.63",
+   "1.83"
+  ]
+ },
+ "records": [
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.008094481428571429,
+     0.008362352571428571
+    ]
+   },
+   "items": 4892,
+   "batch": 7,
+   "counters": {
+    "rounds": 45,
+    "requested_points": 4979479,
+    "engine_ms": 7.722138,
+    "indicator_ms": 0.5196200000000001
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.007838872571428571,
+     0.007714904285714286
+    ]
+   },
+   "items": 4892,
+   "batch": 7,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00213278475,
+     0.002140784035714286
+    ]
+   },
+   "items": 4892,
+   "batch": 28,
+   "counters": {
+    "reconstruction_ms": 1.392355,
+    "initial_batch": 2467
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct_state/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0013072280444444446,
+     0.0013049015555555556
+    ]
+   },
+   "items": 4892,
+   "batch": 45,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00047493896,
+     0.000475434552
+    ]
+   },
+   "items": 4795,
+   "batch": 125,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0002062625625,
+     0.0002066195277777778
+    ]
+   },
+   "items": 4795,
+   "batch": 288,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     7.844960251869342e-06,
+     7.845592417683327e-06
+    ]
+   },
+   "items": 4795,
+   "batch": 7623,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/mi_set_insert/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0022726800384615382,
+     0.002287832923076923
+    ]
+   },
+   "items": 4892,
+   "batch": 26,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/neighbours/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0020300612413793103,
+     0.0020219957931034483
+    ]
+   },
+   "items": 64797,
+   "batch": 29,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0409215965,
+     0.041175469
+    ]
+   },
+   "items": 17793,
+   "batch": 2,
+   "counters": {
+    "rounds": 52,
+    "requested_points": 2371976,
+    "engine_ms": 30.805999,
+    "indicator_ms": 0.8531830000000002
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.035583036,
+     0.035691779
+    ]
+   },
+   "items": 17793,
+   "batch": 2,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.007055476875,
+     0.007150845125
+    ]
+   },
+   "items": 17793,
+   "batch": 8,
+   "counters": {
+    "reconstruction_ms": 4.688793,
+    "initial_batch": 14795
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct_state/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0039018724666666665,
+     0.0039126234
+    ]
+   },
+   "items": 17793,
+   "batch": 15,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.006012198999999999,
+     0.005950979222222222
+    ]
+   },
+   "items": 17700,
+   "batch": 9,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.001972312172413793,
+     0.0019685816896551724
+    ]
+   },
+   "items": 17700,
+   "batch": 29,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00014850871604938273,
+     0.00014679131111111111
+    ]
+   },
+   "items": 17700,
+   "batch": 405,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/mi_set_insert/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0041389323571428575,
+     0.004053815785714286
+    ]
+   },
+   "items": 17793,
+   "batch": 14,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/neighbours/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.023838938333333334,
+     0.023473226333333333
+    ]
+   },
+   "items": 938361,
+   "batch": 3,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.059863871,
+     0.060021084
+    ]
+   },
+   "items": 22027,
+   "batch": 1,
+   "counters": {
+    "rounds": 58,
+    "requested_points": 2285910,
+    "engine_ms": 44.412541,
+    "indicator_ms": 1.0346969999999998
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.066015629,
+     0.066014372
+    ]
+   },
+   "items": 22027,
+   "batch": 1,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0114973788,
+     0.01146521
+    ]
+   },
+   "items": 22027,
+   "batch": 5,
+   "counters": {
+    "reconstruction_ms": 6.548665000000001,
+    "initial_batch": 18624
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/reconstruct_state/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.006189494888888889,
+     0.0061749445555555555
+    ]
+   },
+   "items": 22027,
+   "batch": 9,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.01597903275,
+     0.0158948565
+    ]
+   },
+   "items": 21960,
+   "batch": 4,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.006221582999999999,
+     0.006050029555555555
+    ]
+   },
+   "items": 21960,
+   "batch": 9,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0008194549107142857,
+     0.0005304860982142857
+    ]
+   },
+   "items": 21960,
+   "batch": 112,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/mi_set_insert/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.005935823666666667,
+     0.005817264222222222
+    ]
+   },
+   "items": 22027,
+   "batch": 9,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/neighbours/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.063153953,
+     0.063225959
+    ]
+   },
+   "items": 2258972,
+   "batch": 1,
+   "counters": {}
+  }
+ ],
+ "process_floor_kib": null
+}

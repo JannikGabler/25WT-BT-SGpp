@@ -11,9 +11,13 @@ a matching source are stale build artifacts):
 
 ```
 constants.hpp          parallelism thresholds per subsystem (mi_vec, sg_gen_instr, ct_coefficients,
-                       sg_gen_node_lookup); source_func_cache (shards, arena chunk, default limits,
+                       sg_gen_node_lookup, dim_adapt_ref batch gate); source_func_cache (shards, arena chunk, default limits,
                        spill batch, records per LMDB transaction, ADAPTIVE_* factors / windows)
 type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperCubeArea
+dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndicator (base class of
+                       the indicators), DimAdaptRefContext (the indicator's read-only view of a
+                       call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
+                       DimAdaptRefStopReason; the entry point is SparseGrid::refine
 functions/
   level_to_grid_point_count_functions/  linear / doubling growth (level → #inner nodes)
   source_functions/                     SourceFunc, VectorSourceFunc (m outputs; virtual
@@ -45,6 +49,11 @@ grids/
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
 miscellaneous/         (namespace misc)
+  dimension_adaptive_refinement/  (misc::dim_adapt_ref, WP-105) SparseMIEntry (dim, lvl), additive
+                         hash (componentHash / changedHash), MIKeyIndex (insert-only open-addressing
+                         index of sparse keys), MISet (closed set + dense levels + incremental CT
+                         coefficients, Gray-code backward-box update), MIRecordMap<T> (per-MI
+                         records by content, for indicators)
   sparse_grid_nodes/     SGNodesHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
@@ -562,6 +571,31 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Per-TG results `(c_ℓ, Op_ℓ f)` are formed in the loop but not returned (a natural hook for
   refinement indicators of a later dimension-adaptive CT).
 - `tools::computeCTCoeffs(miVec)`: CT coefficients of a downwards-closed MI set.
+- **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
+  DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
+  `DimAdaptRefStatistics` = `tools::dim_adapt_ref::refine(grid, storesZeroCoeffs = false, …)` +
+  the grid's own virtual `assignTensorGrids` (any order; the grid sorts). Engine
+  ([tools/dimension_adaptive_refinement/](../src/sgpp/combigrid/tools/dimension_adaptive_refinement/),
+  `RefinementEngine`, one object per call, serial): state rebuilt per call from the grid
+  (`reconstructState`: closure of the stored MIs by hash lookups + "maximal = active" in one pass;
+  a DSG passes its whole set), Gerstner–Griebel with bulk marking (queue by ranking value, ties
+  lexicographic; θ, maxBulk = 4 × threads by default), admissibility (all backward neighbours old),
+  candidates of one selected MI inserted all-or-nothing (budget exceeded → it stays active, the call
+  stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
+  component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
+  = error estimate (Σ of the active MIs' error contributions per output ≤ max(rel · root's, abs);
+  owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds. Nodes for the
+  indicator: own `SGNodesHandler` with one level of headroom (regular nodes, grid's storage;
+  regenerated when outgrown), `TensorGridPointCounter` (O(nnz) point counts). Indicator contract:
+  hooks `beginRefinement` / `computeBatch` (largest first; values ≥ 0, not NaN, else
+  `runtime_error`) / `markedOld` / `endRefinement` (not on exceptions, like `finishOperatorCall`),
+  `memoryBytes` / `clear`; `adoptCoreAttributes` (non-virtual) clears the indicator's data when
+  the grid's core attributes change. Context indices are per call (data across calls keyed by
+  content: `MIRecordMap`). Batch helper `tools::dim_adapt_ref::forEachInBatch` (parallel above
+  `constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY` grid points, dynamic, per-thread
+  scratch, `ParallelExceptionCapture`). Exceptions: everything that can throw runs before the grid
+  changes (grid unchanged). Tests: `tests/dimension_adaptive_refinement/` (naive reference
+  implementation in `dim_adapt_ref_test_tools.hpp`), `tests/miscellaneous/dimension_adaptive_refinement/`.
 
 ## Design rationale (thesis §5)
 
@@ -664,8 +698,10 @@ operation machinery.
 
 ## Known limitations (future work, thesis §8)
 
-- **Dimension-adaptive refinement** is not implemented; the caller builds the loop on
-  `MIVecSGGenInstr` (highest-priority future work; planned by the owner).
+- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` exist (WP-105), but no built-in
+  indicator yet (WP-106), no Python binding of it (WP-107; SWIG sees `refine` with opaque types),
+  `SparseGrid` only (DSG: WP-109). Doubling growth: refining one dimension deeply needs node lines
+  of 2^(ℓ+1) nodes (the engine holds one level of headroom) — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the
   `DataVector`-returning overloads of all three operators are bound, for `SparseGrid` and
   `DeltasSparseGrid` (WP-50); the `std::span` overloads are C++ only. Python callables run

@@ -231,6 +231,24 @@ constexpr size_t DSG_PARALLEL_MIN_GRID_POINTS = 128;
 }  // namespace global_interpolation
 
 /**
+ * @brief Constants of the dimension-adaptive refinement (@c SparseGrid::refine).
+ */
+namespace dim_adapt_ref {
+
+/**
+ * An indicator batch (@c tools::dim_adapt_ref::forEachInBatch) runs in parallel only with at
+ * least this many grid points in total (and at least two multi-indices): below, starting the
+ * threads costs more than they save for cheap source functions. Measured at 16 threads with one
+ * exp per point (about 10 ns): starting the region costs about 4.5 us; break-even at 600 - 1000
+ * points with 8 or more multi-indices, about 3000 points with two; above this gate the parallel
+ * loop is 0.8 - 1.3x as fast with two multi-indices and up to 9x with 32. Expensive functions
+ * would profit from a lower gate (to be tuned with real indicators).
+ */
+constexpr size_t MIN_BATCH_POINTS_FOR_CONCURRENCY = 2048;
+
+}  // namespace dim_adapt_ref
+
+/**
  * @brief Constants controlling sparse-grid node lookup population.
  */
 namespace sg_gen_node_lookup {

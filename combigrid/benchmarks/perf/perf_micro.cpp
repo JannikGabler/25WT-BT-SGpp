@@ -85,6 +85,7 @@
 
 #include "perf_cache.hpp"
 #include "perf_cache_proto.hpp"
+#include "perf_dim_adapt_ref_micro.hpp"
 #include "perf_harness.hpp"
 #include "perf_interp_sol.hpp"
 #include "perf_problems.hpp"
@@ -1952,6 +1953,10 @@ int main(int argc, char** argv) {
 
   // Overhead of the exception capture of the operators' parallel regions per work item
   addExceptionCapture(suite, 1024);
+
+  // WP-105: dimension-adaptive refinement engine (bookkeeping, per-call reconstruction and
+  // replacement, multi-index set, batch work gate)
+  perf::dim_adapt_ref_micro::addCases(suite);
 
   return suite.main(argc, argv);
 }

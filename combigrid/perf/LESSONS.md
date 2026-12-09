@@ -94,6 +94,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   inlining: 17 reference values 1 ulp off) → keep the body a named function, compare `perf_reference` bitwise. SG
   `interp/sg/cc` d5–d10 moved 0.980–0.987 with identical instructions (±0.02 %): `sumOverRows` %64 offset 8 → 56
   (placement; ≈ 90 % of cycles in the integrand) — the SG global-interpolation loop is placement-sensitive too.
+- WP-105 (12-09): serial code right after an OpenMP region runs 1.05–1.2x slower while libgomp workers spin-wait
+  (gone with `OMP_WAIT_POLICY=passive`; not placement). Micro cases that allocate tens of MB per call depend on allocator
+  state: refine d = 100 46 ms alone in a process, 62–66 ms after other cases (~220 vs. ~5 400 page faults per call, memory
+  glibc returned to the OS) → run such cases in their own process or report both.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -294,3 +298,6 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   comparison + second sort of the positions, radix passes gathering level rows: `gen/sg/equi/b0/d5/L10` 610 µs (kept: 266,
   before 102), shuffled DSG d20 L6 86.7 ms (kept: 48.1) → sums carried through the permutation, stable size sort + tie
   fix-up, precomputed radix keys.
+- WP-105 tolerance variant (ii) "largest ranking value ≤ tol" (refinement stop criterion, synthetic GG runs d = 10 / 50 / 100):
+  η / max ranking = 644 / 2 845 / 3 683x (gain rankings), 1.6–2.1e5x (gain / cost) → no usable relation to the error
+  estimate; implemented + tested, removed by the owner (12-08: tolerance (i) only, (ii) addable later without API break).

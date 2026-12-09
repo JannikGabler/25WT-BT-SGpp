@@ -389,6 +389,17 @@ namespace std {
   %template(CrossCallOperatorDataInfoVector) vector<sgpp::combigrid::CrossCallOperatorDataInfo>;
 }
 
+// Types of SparseGrid::refine (dimension-adaptive refinement), opaque to Python until the
+// refinement bindings exist (indicators, criteria, statistics); declared so that SWIG qualifies
+// their names in the wrapper.
+namespace sgpp {
+namespace combigrid {
+class DimAdaptRefIndicator;
+struct DimAdaptRefCriteria;
+struct DimAdaptRefStatistics;
+}  // namespace combigrid
+}  // namespace sgpp
+
 COMBIGRID_SPARSE_GRID_BASE_METHODS(SparseGrid)
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp"
 

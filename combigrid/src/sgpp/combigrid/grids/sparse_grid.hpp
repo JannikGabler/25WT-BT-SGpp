@@ -10,6 +10,8 @@
  */
 #pragma once
 
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
@@ -21,6 +23,9 @@
 
 namespace sgpp {
 namespace combigrid {
+
+// Forward declaration
+class DimAdaptRefIndicator;
 
 /**
  * @brief Sparse grid expressed as a weighted sum of tensor grids
@@ -59,6 +64,52 @@ class SparseGrid : public SparseGridBase {
    * must outlive the grid.
    */
   SparseGrid(const SGGenInstr& genInstruction, NodeStorage& nodeStorage = getGlobalNodeStorage());
+
+  /// @}
+
+  /// @name Dimension-adaptive refinement
+  /// @{
+
+  /**
+   * @brief Grows the grid where @p indicator ranks the candidates best (dimension-adaptive
+   * refinement, Gerstner-Griebel with bulk marking) until a criterion of @p criteria holds.
+   *
+   * The refinement works on the downwards closure of the grid's tensor grids: its maximal
+   * multi-indices are the active ones (candidates), the others old. Each round refines the best
+   * active multi-indices (bulk marking, see @c DimAdaptRefCriteria): they become old, and their
+   * admissible forward neighbours (all backward neighbours old) are added as new active ones,
+   * which the indicator evaluates. At the end the grid holds the tensor grids of the grown set
+   * with their combination coefficients (non-zero ones only) and the canonical order; the result
+   * equals a grid built from the same set (e.g. with @c MIVecSGGenInstr). Calls can be repeated
+   * (each starts from the grid as it is, with its own budgets), also with another indicator.
+   *
+   * - Invalidates views, ranges and iterators of the grid and clears its cross-call operator data
+   *   cache (as every replacement of the tensor grids, see @c SparseGridBase); node spans of
+   *   (dimension, level) pairs the grid keeps stay valid. Not thread-safe: no operator may run
+   *   on the grid meanwhile.
+   * - If the criteria, the indicator or the node generation throw, the grid is unchanged (the
+   *   indicator may keep the values it computed). Only an allocation failure while the grid takes
+   *   over the new tensor grids leaves a grid that may only be destroyed or assigned again.
+   * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
+   *   the grid, the criteria and the indicator's values (not on the number of threads).
+   *
+   * @code
+   * SparseGrid grid(CompleteSGGenInstr(0, nDim));  // root only, or any existing grid
+   * DimAdaptRefCriteria criteria;
+   * criteria.maxEvaluations = 100000;
+   * const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
+   * @endcode
+   *
+   * @param indicator Ranks the candidates (keeps its data across calls; see
+   *                  @c DimAdaptRefIndicator).
+   * @param criteria  Stopping criteria and bulk parameters.
+   * @return Statistics of the call.
+   * @throws std::invalid_argument for inconsistent criteria (see @c DimAdaptRefCriteria);
+   *         @c std::runtime_error if the indicator returns a negative or NaN value; whatever the
+   *         indicator or the node generation throw.
+   */
+  DimAdaptRefStatistics refine(DimAdaptRefIndicator& indicator,
+                               const DimAdaptRefCriteria& criteria = DimAdaptRefCriteria());
 
   /// @}
 
