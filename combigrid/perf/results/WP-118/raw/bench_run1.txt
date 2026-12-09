@@ -1,0 +1,137 @@
+engine_prod                  d=2   items=150      median=    6.2626 ms  min=    6.2295 ms  per-item= 41750.8 ns
+  nMI=149 indicator=0.056 ms (last run)
+engine_proto                 d=2   items=150      median=    4.4806 ms  min=    4.4669 ms  per-item= 29870.9 ns
+  indicator=0.052 ms (last run)
+engine_proto_fwd             d=2   items=150      median=    4.4750 ms  min=    4.4554 ms  per-item= 29833.2 ns
+  indicator=0.053 ms (last run)
+engine_prod                  d=3   items=800      median=    7.0219 ms  min=    6.9705 ms  per-item=  8777.3 ns
+  nMI=799 indicator=0.112 ms (last run)
+engine_proto                 d=3   items=800      median=    6.7143 ms  min=    6.6694 ms  per-item=  8392.9 ns
+  indicator=0.111 ms (last run)
+engine_proto_fwd             d=3   items=800      median=    6.8071 ms  min=    6.7368 ms  per-item=  8508.9 ns
+  indicator=0.114 ms (last run)
+engine_prod                  d=5   items=3000     median=    4.8407 ms  min=    4.7809 ms  per-item=  1613.6 ns
+  nMI=3000 indicator=0.346 ms (last run)
+engine_proto                 d=5   items=3000     median=    3.6075 ms  min=    3.5309 ms  per-item=  1202.5 ns
+  indicator=0.377 ms (last run)
+engine_proto_fwd             d=5   items=3000     median=    3.7613 ms  min=    3.7422 ms  per-item=  1253.8 ns
+  indicator=0.392 ms (last run)
+engine_prod                  d=10  items=4892     median=    7.5281 ms  min=    7.3572 ms  per-item=  1538.9 ns
+  nMI=4892 indicator=0.426 ms (last run)
+engine_proto                 d=10  items=4892     median=    6.0514 ms  min=    6.0120 ms  per-item=  1237.0 ns
+  indicator=0.690 ms (last run)
+engine_proto_fwd             d=10  items=4892     median=    6.5416 ms  min=    6.4971 ms  per-item=  1337.2 ns
+  indicator=0.711 ms (last run)
+engine_prod                  d=20  items=10000    median=   16.6793 ms  min=   15.7968 ms  per-item=  1667.9 ns
+  nMI=9999 indicator=0.686 ms (last run)
+engine_proto                 d=20  items=10000    median=   13.5909 ms  min=   12.6849 ms  per-item=  1359.1 ns
+  indicator=1.307 ms (last run)
+engine_proto_fwd             d=20  items=10000    median=   15.2508 ms  min=   14.3524 ms  per-item=  1525.1 ns
+  indicator=1.344 ms (last run)
+engine_prod                  d=50  items=17794    median=   35.6152 ms  min=   33.3776 ms  per-item=  2001.5 ns
+  nMI=17793 indicator=0.828 ms (last run)
+engine_proto                 d=50  items=17794    median=   19.9709 ms  min=   19.7522 ms  per-item=  1122.3 ns
+  indicator=2.198 ms (last run)
+engine_proto_fwd             d=50  items=17794    median=   22.9112 ms  min=   22.5570 ms  per-item=  1287.6 ns
+  indicator=2.276 ms (last run)
+engine_prod                  d=100 items=22033    median=   46.1034 ms  min=   45.4925 ms  per-item=  2092.5 ns
+  nMI=22027 indicator=0.932 ms (last run)
+engine_proto                 d=100 items=22033    median=   61.0615 ms  min=   43.3506 ms  per-item=  2771.4 ns
+  indicator=3.517 ms (last run)
+engine_proto_fwd             d=100 items=22033    median=   65.0600 ms  min=   50.2849 ms  per-item=  2952.8 ns
+  indicator=3.441 ms (last run)
+recon_prod                   d=2   items=150      median=    0.0163 ms  min=    0.0161 ms  per-item=   109.0 ns
+recon_proto                  d=2   items=150      median=    0.0127 ms  min=    0.0124 ms  per-item=    84.7 ns
+call0_prod                   d=2   items=150      median=    2.1853 ms  min=    2.1702 ms  per-item= 14568.8 ns
+call0_proto                  d=2   items=150      median=    0.0252 ms  min=    0.0248 ms  per-item=   168.1 ns
+call0_kept                   d=2   items=150      median=    0.0162 ms  min=    0.0159 ms  per-item=   108.0 ns
+insert_prod                  d=2   items=149      median=    0.0205 ms  min=    0.0199 ms  per-item=   137.8 ns
+insert_proto                 d=2   items=149      median=    0.0173 ms  min=    0.0166 ms  per-item=   115.8 ns
+nbr_prod(fwd all d + bwd nnz) d=2   items=564      median=    0.0134 ms  min=    0.0133 ms  per-item=    23.8 ns
+  found=6384
+nbr_proto(fwd all d + bwd nnz) d=2   items=564      median=    0.0129 ms  min=    0.0127 ms  per-item=    22.9 ns
+  found=6384
+recon_prod                   d=5   items=3000     median=    0.6761 ms  min=    0.6416 ms  per-item=   225.4 ns
+recon_proto                  d=5   items=3000     median=    0.5399 ms  min=    0.5260 ms  per-item=   180.0 ns
+call0_prod                   d=5   items=3000     median=    1.1729 ms  min=    1.1237 ms  per-item=   391.0 ns
+call0_proto                  d=5   items=3000     median=    0.9794 ms  min=    0.9667 ms  per-item=   326.5 ns
+call0_kept                   d=5   items=3000     median=    0.2328 ms  min=    0.2195 ms  per-item=    77.6 ns
+insert_prod                  d=5   items=3000     median=    1.5287 ms  min=    1.5036 ms  per-item=   509.6 ns
+insert_proto                 d=5   items=3000     median=    1.2633 ms  min=    1.2468 ms  per-item=   421.1 ns
+nbr_prod(fwd all d + bwd nnz) d=5   items=24931    median=    0.8101 ms  min=    0.7901 ms  per-item=    32.5 ns
+  found=238344
+nbr_proto(fwd all d + bwd nnz) d=5   items=24931    median=    0.8169 ms  min=    0.7955 ms  per-item=    32.8 ns
+  found=238344
+recon_prod                   d=10  items=4892     median=    1.5333 ms  min=    1.5137 ms  per-item=   313.4 ns
+recon_proto                  d=10  items=4892     median=    1.5002 ms  min=    1.4520 ms  per-item=   306.7 ns
+call0_prod                   d=10  items=4892     median=    2.5544 ms  min=    2.4944 ms  per-item=   522.1 ns
+call0_proto                  d=10  items=4892     median=    2.3395 ms  min=    2.3017 ms  per-item=   478.2 ns
+call0_kept                   d=10  items=4892     median=    0.6152 ms  min=    0.5990 ms  per-item=   125.8 ns
+insert_prod                  d=10  items=4892     median=    1.8842 ms  min=    1.8430 ms  per-item=   385.2 ns
+insert_proto                 d=10  items=4892     median=    1.8805 ms  min=    1.8625 ms  per-item=   384.4 ns
+nbr_prod(fwd all d + bwd nnz) d=10  items=64797    median=    2.0353 ms  min=    2.0190 ms  per-item=    31.4 ns
+  found=381048
+nbr_proto(fwd all d + bwd nnz) d=10  items=64797    median=    2.0387 ms  min=    2.0301 ms  per-item=    31.5 ns
+  found=381048
+recon_prod                   d=50  items=17794    median=   12.7888 ms  min=   12.6280 ms  per-item=   718.7 ns
+recon_proto                  d=50  items=17794    median=   15.3422 ms  min=   15.2071 ms  per-item=   862.2 ns
+call0_prod                   d=50  items=17794    median=   15.8526 ms  min=   15.7233 ms  per-item=   890.9 ns
+call0_proto                  d=50  items=17794    median=   11.2849 ms  min=   11.2296 ms  per-item=   634.2 ns
+call0_kept                   d=50  items=17794    median=    4.5964 ms  min=    4.5547 ms  per-item=   258.3 ns
+insert_prod                  d=50  items=17793    median=    4.0950 ms  min=    4.0494 ms  per-item=   230.1 ns
+insert_proto                 d=50  items=17793    median=    6.9312 ms  min=    6.8813 ms  per-item=   389.5 ns
+nbr_prod(fwd all d + bwd nnz) d=50  items=938361   median=   23.7748 ms  min=   23.6966 ms  per-item=    25.3 ns
+  found=1169064
+nbr_proto(fwd all d + bwd nnz) d=50  items=938361   median=   21.4762 ms  min=   21.3380 ms  per-item=    22.9 ns
+  found=1169064
+recon_prod                   d=100 items=22033    median=   26.0100 ms  min=   25.9023 ms  per-item=  1180.5 ns
+recon_proto                  d=100 items=22033    median=   33.2410 ms  min=   33.0948 ms  per-item=  1508.7 ns
+call0_prod                   d=100 items=22033    median=   32.2599 ms  min=   31.5469 ms  per-item=  1464.2 ns
+call0_proto                  d=100 items=22033    median=   24.1842 ms  min=   23.7549 ms  per-item=  1097.6 ns
+call0_kept                   d=100 items=22033    median=   10.1148 ms  min=    9.6779 ms  per-item=   459.1 ns
+insert_prod                  d=100 items=22027    median=   26.0463 ms  min=   25.7434 ms  per-item=  1182.5 ns
+insert_proto                 d=100 items=22027    median=   33.2824 ms  min=   32.9750 ms  per-item=  1511.0 ns
+nbr_prod(fwd all d + bwd nnz) d=100 items=2258972  median=   63.5614 ms  min=   63.2283 ms  per-item=    28.1 ns
+  found=1350528
+nbr_proto(fwd all d + bwd nnz) d=100 items=2258972  median=   57.1902 ms  min=   56.8303 ms  per-item=    25.3 ns
+  found=1350528
+construct/sg_d20_L5          d=20  items=1        median=    4.7002 ms  min=    4.5929 ms  per-item=4700214.0 ns
+  nTG=53130
+dense_closure/sg_d20_L5      d=20  items=53130    median=   14.6638 ms  min=   14.5267 ms  per-item=   276.0 ns
+sparse_closure/sg_d20_L5     d=20  items=53130    median=   13.6044 ms  min=   13.4845 ms  per-item=   256.1 ns
+construct/sg_d10_L7          d=10  items=1        median=    1.1714 ms  min=    1.1336 ms  per-item=1171369.0 ns
+  nTG=19448
+dense_closure/sg_d10_L7      d=10  items=19448    median=    4.5970 ms  min=    4.5816 ms  per-item=   236.4 ns
+sparse_closure/sg_d10_L7     d=10  items=19448    median=    6.6461 ms  min=    6.5858 ms  per-item=   341.7 ns
+construct/sg_d5_L10          d=5   items=1        median=    0.1902 ms  min=    0.1634 ms  per-item=190176.0 ns
+  nTG=2751
+dense_closure/sg_d5_L10      d=5   items=2751     median=    0.5760 ms  min=    0.5590 ms  per-item=   209.4 ns
+sparse_closure/sg_d5_L10     d=5   items=2751     median=    0.7282 ms  min=    0.6997 ms  per-item=   264.7 ns
+construct/sg_d2_L20          d=2   items=1        median=    0.0177 ms  min=    0.0161 ms  per-item= 17670.0 ns
+  nTG=41
+dense_closure/sg_d2_L20      d=2   items=41       median=    0.0145 ms  min=    0.0140 ms  per-item=   354.3 ns
+sparse_closure/sg_d2_L20     d=2   items=41       median=    0.0233 ms  min=    0.0228 ms  per-item=   567.2 ns
+construct/dsg_d20_L6         d=20  items=1        median=   20.6924 ms  min=   20.5765 ms  per-item=20692421.0 ns
+  nTG=230230
+dense_index/dsg_d20_L6       d=20  items=230230   median=   15.7203 ms  min=   15.4926 ms  per-item=    68.3 ns
+sparse_index/dsg_d20_L6      d=20  items=230230   median=  111.3588 ms  min=   94.3466 ms  per-item=   483.7 ns
+construct/dsg_d15_L7         d=15  items=1        median=   19.5588 ms  min=   15.0216 ms  per-item=19558836.0 ns
+  nTG=170544
+dense_index/dsg_d15_L7       d=15  items=170544   median=    9.4943 ms  min=    9.3045 ms  per-item=    55.7 ns
+sparse_index/dsg_d15_L7      d=15  items=170544   median=   55.0322 ms  min=   54.8873 ms  per-item=   322.7 ns
+construct/dsg_d3_L16         d=3   items=1        median=    0.0642 ms  min=    0.0587 ms  per-item= 64184.0 ns
+  nTG=969
+dense_index/dsg_d3_L16       d=3   items=969      median=    0.0282 ms  min=    0.0277 ms  per-item=    29.1 ns
+sparse_index/dsg_d3_L16      d=3   items=969      median=    0.1567 ms  min=    0.1311 ms  per-item=   161.7 ns
+construct/mivec_sg_d10_S12   d=10  items=1        median=   47.5751 ms  min=   46.9116 ms  per-item=47575108.0 ns
+  nTG=7955
+dense_closure/mivec_sg_d10_S12 d=10  items=7955     median=   11.3902 ms  min=   11.3071 ms  per-item=  1431.8 ns
+sparse_closure/mivec_sg_d10_S12 d=10  items=7955     median=   12.4953 ms  min=   12.3897 ms  per-item=  1570.7 ns
+construct/mivec_dsg_d10_S12  d=10  items=1        median=   47.3224 ms  min=   47.0243 ms  per-item=47322423.0 ns
+  nTG=7955
+dense_closure/mivec_dsg_d10_S12 d=10  items=7955     median=   11.5325 ms  min=   11.3609 ms  per-item=  1449.7 ns
+sparse_closure/mivec_dsg_d10_S12 d=10  items=7955     median=   12.4468 ms  min=   12.4215 ms  per-item=  1564.7 ns
+construct/mivec_dsg_d20_S10  d=20  items=1        median=   54.2511 ms  min=   53.9023 ms  per-item=54251116.0 ns
+  nTG=1839
+dense_closure/mivec_dsg_d20_S10 d=20  items=1839     median=    6.9120 ms  min=    6.8051 ms  per-item=  3758.6 ns
+sparse_closure/mivec_dsg_d20_S10 d=20  items=1839     median=    6.1057 ms  min=    6.0535 ms  per-item=  3320.1 ns

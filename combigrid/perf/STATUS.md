@@ -1,6 +1,6 @@
 # Optimization status — combigrid (master file)
 
-Last processed: WP-105 (2026-12-09; accepted, commit pending) · Next free WP number: 120 ·
+Last processed: WP-118 (2026-12-09; accepted, commit pending) · Next free WP number: 123 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -33,6 +33,12 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     **R2 (owner 12-08, WP-105)**: budgets win over `minTensorGrids`; `maxTensorGrids` per call; tolerance (i) only (error
     contributions; (ii) dropped, addable later). **WP-105 accepted 12-09 with polishing**: internals to be simplified →
     WP-118 (closure type + simplification review) → WP-119 (implementation), before R3.
+    **WP-118 checkpoint (owner 12-09; `results/WP-118/plan.md` §7)**: coefficient-independent `MIDownwardsClosure` +
+    coefficient subclass with exchangeable strategies (regular; Opticom later, lazy), **virtual** insertion primitive;
+    grids store it (V1: canonical order, c ≠ 0 TGs as prefix, storage unified in `SparseGridBase`; refine stays on
+    `SparseGrid` until WP-109); in-place refine may leave the grid destroy-only on exceptions (D4); active = maximal per
+    call; split WP-119 (types + engine) → 120 (grid storage, judged) → 121 (code-base cleanup) → 122 (final refinement
+    cleanup) → 106; reasonable generation time / memory increases accepted.
     **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1)**: protected **virtual** `assignTensorGrids(mis)` per grid
     type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
     exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
@@ -58,7 +64,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     decisions, code, docs, tooling) in the summary or directly (note in every prompt).
   - **Small optimizations (12-01)**: WP-74 / WP-21, then all small ones (WP-51, 57, 60, 44, 07, 32, 86, 97) only if
     they simplify code or achieve significant gains; expected gains are too low to justify more complex code → on hold.
-    WP-31 qualifies (simpler code) → ranked behind WP-09. WP-33 on hold too (depends on WP-32).
+    WP-31 qualified (simpler code); merged into WP-121 (12-09). WP-33 on hold too (depends on WP-32).
   - **Documentation concept (12-05, during WP-104; PLAN.md header)**: wiki (overview + references) · external PDF
     manual (main, exhaustive source: levels new user → advanced → developer / AI) · header docs (compact intro →
     usage notes / restrictions (no fixed order) → details; `@brief` = first sentence; `@warning` / `@code` where
@@ -81,7 +87,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-118 → 119 → 106 → 107 | Downwards-closure type + simplification review of R2's internals (exploration, owner checkpoint) → its implementation (owner's polishing of WP-105) → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | WP-118 **ready** (prompt on hold: owner 12-09 "wait"), 119 / 106 / 107 planned · **owner-placed** |
+| next | WP-119 → 120 → 121 → 122 → 106 → 107 | Closure types + engine on them (S1–S9, no judged code) → grids store the closure (judged; `getLevels()` decision at start) → code-base cleanup around the closure → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | WP-119 **ready** (prompt on hold: owner "wait"), 120 / 121 / 122 / 106 / 107 planned · **owner-placed** |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
@@ -96,7 +102,6 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-57 | Per-thread scratch without zero-filled max-TG buffers (dsg b0 d3 L16 ≈ −19 % RSS) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low; memory; session with WP-60)) |
 | – | WP-60 | DSG quadrature: share 1D weight rows, keyed by node line (≤ 0.02 s) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low)) |
 | 1 | WP-09 | Multi-point interpolation API (proposal: gains vs. complexity) | ready |
-| 2 | WP-31 | MI-set: O(n·d) `isMIVecDownwardsClosed` | ready (owner 12-01: off hold — simpler code; keep only if the new code is simpler or at least no more complex) |
 | – | WP-32 | Cache-line-align per-thread scratch / shared query data | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (≈ 0 judged)) |
 | – | WP-33 | Base's global `operator new` replacement | **on hold** (owner 12-01: depends on WP-32, which is on hold) |
 | 3 | WP-54 | TODO inventory of combigrid (measurement) | ready (low) |
@@ -117,8 +122,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-118** (closure type + simplification review of the refinement internals; exploration) — **ready; prompt on hold
-(owner 12-09: wait)**. Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ (accepted 12-09) → **WP-118** → WP-119 → 106 (R3) →
+**WP-119** (closure types + refinement engine on them; no judged code) — **ready; prompt on hold (owner 12-09: wait)**.
+Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ (accepted 12-09) → **WP-119** → WP-120 → WP-121 → WP-122 → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -127,7 +132,10 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 ## Open decisions for the owner
 
 - Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103, R2 in WP-105): R7 / WP-110 D9; R8 / WP-111
-  needs a 256-core machine (owner). WP-118 checkpoint: interface, eager vs. lazy closure in grids, WP-119 scope.
+  needs a 256-core machine (owner). **WP-120 start**: `getLevels()` return type ((a) `LvlMIVecView` + Python copy —
+  recommended, (b) whole closure + new getter, (c) extra `LvlMIVec`), `operator==` / `getCoefficients` semantics, confirm
+  the per-operation table (plan §6). **WP-121**: retire or keep `MIVecLookup` / `MIVec::lookup()` (public). **Opticom**
+  (WP-118 §5): lazy strategy + `double` coefficients in grids (operators multiply by `int`) → own design WP; placement?
 - Refinement follow-ups (WP-103): public `grid.addTensorGrids(mis)` on the same primitive (owner's WP-102 idea; not
   planned) — want a WP? WP-115 (parallel `DSGQuadIndex`) placement (master: before / with WP-109).
 - Documentation concept (12-05): structure of the AI-agent docs (later); header-doc structure retroactively for existing
@@ -150,9 +158,8 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 - WP-06 option (B) (only if asked): fix dimensions with unit-vector basis values (on-node queries).
 - Owner files outdated (backlog E): CLAUDE.md fixed (§6 `getQuadRule` in WP-85; §6 `tools::cross_operator_call`, §6
   TG-order gotcha replacing the O(nTG²) `operator==` line, §2 order remark: owner request 12-08, edited by the master;
-  §5 no longer has the banner-build claim). **New (WP-105)**: CLAUDE.md §6 "Not implemented: dimension-adaptive
-  refinement" outdated (engine + `SparseGrid::refine` exist; indicators R3, Python R4, DSG R6); candidate gotcha: `refine`
-  invalidates views, grid unchanged on exceptions — update now or with R4? Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
+  §5 no longer has the banner-build claim). WP-105's CLAUDE.md §6 items
+  ("not implemented: refinement", `refine` gotcha): owner 12-09 → with R4 (WP-107 entry). Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
   Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
@@ -164,20 +171,17 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
 placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-09 WP-105 **accepted** (owner; commit pending; R2 feature, owner-placed) **with polishing**: the internals need
-  simplification → new **WP-118** (exploration: `MIDownwardsClosure` closure type with coefficient policy by composition,
-  inventory of ≈ 7 closure / lookup / coefficient structures, simplification review of R2's ≈ 2 600 lines, eager vs. lazy
-  closure in grids, Opticom requirements, migration order) and **WP-119** (implementation), both before WP-106 (owner).
-  Engine + `SparseGrid::refine`; owner 12-08: budgets win over `minTensorGrids`, `maxTensorGrids` per call, tolerance (i)
-  only. Judged code bitwise, e2e 1.001x, memory 0.993 (0 flags); 1.6–2.1 µs per MI, reconstruction 1.3 / 3.9 / 6.2 ms
-  (d = 10 / 50 / 100); canonical sort 3 / 10 / 12–16 % of a refine call (evidence for WP-117 follow-up 1, noted). No
-  rule-7 count (RP counter 1). No rank change. WP-117 committed a1b4b3138. LESSONS: tolerance (ii) + spin-wait /
-  allocator measurement note. PLAN: WP-118 / 119 entries, "From WP-105" in WP-106 / 107 / 111 / 117, Documentation backlog
-  N. CLAUDE.md §6 "not implemented" outdated → owner. WP-118 prompt on hold (owner: wait).
+- 2026-12-09 WP-118 **accepted** (owner; commit pending; design, owner-placed): checkpoint D1–D8 (closure type +
+  coefficient subclass with strategies, virtual insert, grids store the closure V1, destroy-only grid on exceptions in an
+  in-place refine). Prototype: engine 1.02–1.26x (d = 2 … 100, tuned allocator), refine adding nothing d100 32 → 10 ms
+  (default), batch CT coefficients 1.7–4.7x (1 t); WP-119 ≈ −600 net lines. No rule-7 count (RP counter 1). PLAN: WP-119
+  rewritten (ready), new WP-120 / 121 / 122 (numbers as proposed), **WP-31 dropped → merged into WP-121** (rank 2 vacated),
+  "From WP-118" in WP-106 / 107 / 109, Documentation backlog O. LESSONS: allocator first-touch note, 2 dropped lines.
+  WP-105 log line → HISTORY. **WP-119** ready; prompt on hold (owner: wait).

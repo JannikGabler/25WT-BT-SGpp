@@ -1,0 +1,20 @@
+computeCTCoeffs              d=10  items=14384    median=   12.1111 ms  min=   11.9599 ms  per-item=   842.0 ns
+hashset_incremental          d=10  items=14384    median=   15.0288 ms  min=   13.6115 ms  per-item=  1044.8 ns
+hashset_sweeps               d=10  items=14384    median=    5.6394 ms  min=    5.5953 ms  per-item=   392.1 ns
+  closure=14384 equal(incremental)=1 equal(sweeps)=1
+computeCTCoeffs              d=20  items=4778     median=    9.0685 ms  min=    9.0185 ms  per-item=  1898.0 ns
+hashset_incremental          d=20  items=4778     median=    2.5403 ms  min=    2.5210 ms  per-item=   531.7 ns
+hashset_sweeps               d=20  items=4778     median=    2.3343 ms  min=    2.3105 ms  per-item=   488.5 ns
+  closure=4778 equal(incremental)=1 equal(sweeps)=1
+computeCTCoeffs              d=20  items=1026     median=    1.7231 ms  min=    1.6950 ms  per-item=  1679.4 ns
+hashset_incremental          d=20  items=1026     median=    0.3420 ms  min=    0.3288 ms  per-item=   333.3 ns
+hashset_sweeps               d=20  items=1026     median=    0.3693 ms  min=    0.3550 ms  per-item=   360.0 ns
+  closure=1026 equal(incremental)=1 equal(sweeps)=1
+computeCTCoeffs              d=5   items=5592     median=    1.6700 ms  min=    1.6187 ms  per-item=   298.6 ns
+hashset_incremental          d=5   items=5592     median=    2.7233 ms  min=    2.6426 ms  per-item=   487.0 ns
+hashset_sweeps               d=5   items=5592     median=    0.9555 ms  min=    0.9477 ms  per-item=   170.9 ns
+  closure=5592 equal(incremental)=1 equal(sweeps)=1
+computeCTCoeffs              d=15  items=4066     median=    5.2773 ms  min=    5.2246 ms  per-item=  1297.9 ns
+hashset_incremental          d=15  items=4066     median=    2.1482 ms  min=    2.1101 ms  per-item=   528.3 ns
+hashset_sweeps               d=15  items=4066     median=    2.1115 ms  min=    2.1053 ms  per-item=   519.3 ns
+  closure=4066 equal(incremental)=1 equal(sweeps)=1

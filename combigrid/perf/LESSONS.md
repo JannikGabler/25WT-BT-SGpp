@@ -98,6 +98,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   (gone with `OMP_WAIT_POLICY=passive`; not placement). Micro cases that allocate tens of MB per call depend on allocator
   state: refine d = 100 46 ms alone in a process, 62–66 ms after other cases (~220 vs. ~5 400 page faults per call, memory
   glibc returned to the OS) → run such cases in their own process or report both.
+- WP-118 (12-09): allocator first-touch dominates single-process timings of large vectors: production d50 refine engine
+  35.9 (glibc default) vs. 23.2 ms (`GLIBC_TUNABLES` trim / mmap thresholds raised), reconstruction d100 26.3 vs. 6.4 ms;
+  a d100 prototype case was bimodal (46 / 60 ms) from page faults. Report default (= what users get) **and** tuned (=
+  algorithm) for allocation-heavy refinement / generation micro cases; one case per process.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -301,3 +305,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-105 tolerance variant (ii) "largest ranking value ≤ tol" (refinement stop criterion, synthetic GG runs d = 10 / 50 / 100):
   η / max ranking = 644 / 2 845 / 3 683x (gain rankings), 1.6–2.1e5x (gain / cost) → no usable relation to the error
   estimate; implemented + tested, removed by the owner (12-08: tolerance (i) only, (ii) addable later without API break).
+- WP-118 draft designs for the closure type (refinement internals, prototype in `results/WP-118/proto/`): refinement state
+  kept in the grid beside its own `LvlMIVec`; a single hash set with free coefficient functions; non-virtual insert +
+  post-insert hook (session's recommendation) → superseded at the owner's checkpoint by `MIDownwardsClosure` + coefficient
+  subclass with strategies and a **virtual** insertion primitive, grids storing the closure (owner's design vision, D1–D3).
+- WP-105 assumption "d = 100 bookkeeping dominated by forward lookups" (sparse keys): with dense keys forward lookups are
+  10–15 % at d ≥ 10 and redundant (an active MI never has a forward neighbour) → dropped in WP-119 (S3), not optimized.
