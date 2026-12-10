@@ -284,7 +284,11 @@ bindings or a bound C++ API. Essentials:
 - **Never run clang-format on `.i` files** (also not format-on-save): SWIG then fails with
   `Unknown SWIG preprocessor directive`.
 
-## 8. Performance optimization phase
+## 8. Development phase
+
+WPs are optimizations, refactorings / clean-ups, features, explorations or re-profilings. Performance is measured
+on every code change and should not regress significantly without the owner's consent. Only optimization WPs need a
+gain. Tooling keeps its names (`combigrid/perf/`, `perf.py`, skills `perf-master` / `perf-work`).
 
 Benchmarks (micro / phase / end-to-end), A/B comparisons, reference check, protected files and
 all commands: [combigrid/perf/README.md](combigrid/perf/README.md). Status and plan:

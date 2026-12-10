@@ -1,6 +1,6 @@
-# Optimization status — combigrid (master file)
+# Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-119 (2026-12-09; accepted, commit pending) · Next free WP number: 123 ·
+Last processed: WP-120 (2026-12-10; accepted, b460559e9) · Next free WP number: 125 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -20,6 +20,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
   against API / maintainability / readability); functional / interface / flag changes only after
   consulting the owner; errors stay in the same order of magnitude (refcheck OK/WARN/FAIL); high
   dimensions first; STATUS.md may exceed ~120 lines slightly. Dated decisions:
+  - **Phase scope + name (12-10)**: "development phase" (was "optimization phase"; tooling names `perf/`, `perf.py`, skills
+    unchanged). WPs are optimizations, refactorings / clean-ups, features, explorations or re-profilings. Performance is
+    measured on every code change and should not regress significantly without the owner's consent. Only optimization
+    WPs need a gain. Every WP has a **type** (PLAN.md entry + prompt); success per type: skill `perf-work`; `NO-GAIN`
+    for optimizations only. Rule 7 counts accepted optimizations (unchanged).
   - Memory (10-28): runtime ranks; peak memory reported with every change; reduction = secondary goal.
   - Prompt notes (PLAN.md header): strict aliasing (10-28, code-changing WPs), dimension-adaptive
     refinement (10-29, API WPs), Python `.venv/` (10-30, every prompt).
@@ -92,7 +97,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | (WP-123?) → WP-121 → 122 → 106 → 107 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 follow-ups) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | 121 / 122 / 106 / 107 planned · **owner-placed** |
+| next | WP-124 | Pre-cleanup: the owner's biggest clean-up points (stated in-session; checks overlap with WP-121 / 122 / hygiene backlog) (owner 12-10) | **in progress** (prompt 12-10) · **owner-placed** |
+| then | WP-121 → 122 → 106 → 107 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 follow-ups) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | 121 / 122 / 106 / 107 planned · **owner-placed** |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **placement open** (master: before WP-121) |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
@@ -128,9 +134,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**Waiting for the owner** (owner 12-10: wait before the next prompt): placement of **WP-123** (master: before WP-121,
-≤ 1 session; WP-121's generation A/Bs are otherwise distorted by the OpenBLAS window), then the prompt for WP-123 or WP-121.
-Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ (accepted 12-10) → (WP-123?) → **WP-121** → WP-122 → 106 (R3) →
+**WP-124** (pre-cleanup, owner's points in-session) — **in progress** (prompt issued 12-10). Open: placement of **WP-123**
+(owner 12-10: ranking open for decision; master's input: before WP-121, whose generation A/Bs the OpenBLAS window distorts).
+Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ (accepted 12-10) → **WP-124** → WP-121 → WP-122 → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -186,11 +192,13 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-10 WP-120 **accepted** (owner; commit pending; refactoring / API, owner-placed): grids store the
+- 2026-12-10 WP-120 **accepted** (owner; b460559e9; refactoring / API, owner-placed): grids store the
   `CTCoeffMIClosure` (layout A), `TGSelection`, `getTensorGridMIs()`, lazy index, generation through the strategy, in-place
   refine. Realistic refine calls 1.30–1.57x (default; tuned 1.30–1.38x), MIVec generation 1.42–2.50x, suite 1.011x
   (−387 ms), `expensive/` 1.000x, memory 1.002 (3 MEM+ ≤ +5.5 %, 4 MEM− ≤ −12.3 %); complete-grid generation 0.92–0.95x
   (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (neutral with `OPENBLAS_NUM_THREADS=1`). No rule-7
   count. Owner: new exploration **WP-123** (OpenBLAS pool; placement open). PLAN: "From WP-120" in WP-121 / 122, WP-10
   note, Documentation backlog O + P. LESSONS: 1 note, 3 dropped lines. WP-119 committed ac20f488b, log line → HISTORY.
-  Owner: wait before the next prompt.
+  Owner: wait before the next prompt. Owner 12-10: new **WP-124** (pre-cleanup of the owner's points) before WP-121 → prompt issued.
+  Owner 12-10: WP-123 ranking open; **phase renamed "development phase"** + WP types with success criteria (owner's
+  scope wording) in both skills, CLAUDE.md §8, README, summary TEMPLATE, the four master files; WP-124 already running → type as addendum. WP-120 committed b460559e9.

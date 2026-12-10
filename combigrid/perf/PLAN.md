@@ -1,4 +1,11 @@
-# Optimization plan — combigrid
+# Development plan — combigrid (formerly optimization plan)
+
+**Phase scope** (owner 2026-12-10; phase renamed from "optimization phase" to "development phase"): WPs are
+optimizations, refactorings / clean-ups, features, explorations or re-profilings. Performance is measured on every
+code change and should not regress significantly without the owner's consent. Only optimization WPs need a gain.
+**WP type**: every WP entry has a **Type** field (optimization | refactoring / clean-up | feature | exploration |
+re-profiling; set at the latest when its prompt is written; older entries: implied by their title / status).
+Success criteria per type: skill `perf-work`.
 
 Ranked work packages (WPs). The master keeps this file current (status, ranks, new WPs from
 summaries); evidence and profiles: [ANALYSIS.md](ANALYSIS.md). Numbers: baseline (boost off,
@@ -258,10 +265,11 @@ lower ranks are low / unsized (see their entries).
 | – | WP-105 | Refinement R2: engine core + `SparseGrid::refine` (state per call, GG + bulk marking, sparse keys + Zobrist hash, `MISet` incremental coefficients, `MIRecordMap`; tolerance (i) only) | accepted (2026-12-09; 381e0c597) · owner-placed; owner: internals need simplification → WP-118 / 119 | feature: judged code bitwise, e2e 1.001x, memory 0.993 (0 flags); bookkeeping 1.6–2.1 µs per MI (d = 10 … 100) |
 | – | WP-118 | Downwards-closure type (`MIDownwardsClosure`) + simplification review of the refinement internals: exploration + design with the owner (from WP-105; owner 2026-12-09) | accepted (2026-12-09; 38f4bbb0d; design) · owner-placed | design (`results/WP-118/plan.md`): `MIDownwardsClosure` + coefficient subclass with strategies (virtual insert), grids store it (V1) → WP-119 … 122; prototype engine 1.02–1.26x (d = 2 … 100), refine adding nothing d100 32 → 10 ms (default allocator), batch CT coefficients 1.7–4.7x vs. `computeCTCoeffs` (1 t) |
 | – | WP-119 | Closure types (`MIDownwardsClosure` + coefficient subclass + regular strategy) + refinement engine on them, S1–S9 (no judged code) (from WP-118) | accepted (2026-12-09; ac20f488b; refactoring) · owner-placed | engine 1.08–1.11x tuned (1.17–1.63x default allocator), refine bitwise; refine adding nothing 0.70–0.91x (→ WP-120); insert 1.5–3x slower (→ WP-122); code lines 1 423 → 1 449 (−600 missed); e2e 0.999x |
-| – | WP-120 | Grids store the closure (V1: non-zero TGs as prefix, c = 0 MIs after it; unified storage in `SparseGridBase`); generation through the strategy; in-place `SparseGrid::refine` (from WP-118) | accepted (2026-12-10; commit pending; refactoring / API) · owner-placed | measured: realistic refine calls 1.30 / 1.45 / 1.57x default (1.30 / 1.32 / 1.38x tuned, d10 / 50 / 100); MIVec generation 1.42–2.50x; suite 1.011x (−387 ms), `expensive/` 1.000x, memory 1.002; complete-grid generation 0.92–0.95x (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (→ WP-123) |
+| – | WP-120 | Grids store the closure (V1: non-zero TGs as prefix, c = 0 MIs after it; unified storage in `SparseGridBase`); generation through the strategy; in-place `SparseGrid::refine` (from WP-118) | accepted (2026-12-10; b460559e9; refactoring / API) · owner-placed | measured: realistic refine calls 1.30 / 1.45 / 1.57x default (1.30 / 1.32 / 1.38x tuned, d10 / 50 / 100); MIVec generation 1.42–2.50x; suite 1.011x (−387 ms), `expensive/` 1.000x, memory 1.002; complete-grid generation 0.92–0.95x (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (→ WP-123) |
 | – | WP-121 | Code-base cleanup around `MIDownwardsClosure` (grids, generation, MI utilities, operators' TG access, bindings) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-120) | less duplicated level / coefficient / lookup code; judged neutral or better (generation without `MIVecLookup`); + test-suite runtime (346 s, owner 12-09) |
 | – | WP-122 | Final cleanup review of the complete refinement code on the final state (before R3 / R4 freeze) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-121, before WP-106) | smaller consistent refinement code; no performance change |
 | – | WP-123 | OpenBLAS thread pool vs. combigrid's OpenMP regions: exploration (why some regions fall into its busy-wait window, who needs Armadillo / OpenBLAS, options with numbers; revisits WP-10 / D-3 on new evidence) (from WP-120; owner 2026-12-10) | ready · **placement open** (owner; master: before WP-121) | judged mivec/sg b1 d15 / d20 5–11x in affected processes (intermittent); first-call latency +63…+130 ms per process (RP-3); user-facing short programs / Python scripts |
+| – | WP-124 | Pre-cleanup: the owner's biggest clean-up points (stated in-session), before WP-121 / 122 (owner 2026-12-10) | **in progress** (prompt 2026-12-10) · owner-placed (before WP-121) | cleaner code base for WP-121 / 122; judged neutral expected |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -560,6 +568,11 @@ notes in WP-121 (public-API options, complete-grid generation +7–9 %, closure 
 layout check) and WP-122 (nodes / point counts twice per refine, engine inputs, TODOs, micro cases); new **WP-123**
 (OpenBLAS pool vs. OpenMP regions, exploration; owner 12-10; placement open, master: before WP-121); WP-10 note;
 Documentation backlog O extended, P new. Numbered ranks unchanged.
+Owner 2026-12-10: new **WP-124** (small pre-cleanup of the owner's biggest points, stated in-session) before WP-121 /
+122; prompt issued 2026-12-10. WP-123 ranking open for the owner's decision (owner 12-10).
+Owner 2026-12-10: phase renamed **development phase**, WP **Type** field + success criteria per type (header); types
+set for WP-121 … 124; WP-124 had already started → type given to the running session as an addendum. WP-120
+committed b460559e9.
 
 ---
 
@@ -2238,7 +2251,7 @@ Documentation backlog O extended, P new. Numbered ranks unchanged.
 
 ## WP-43 — Final clean-up: phase references out of code documentation + phase leftovers
 - **Source**: owner 2026-11-03 (rule "Comments stay general", CLAUDE.md §5). Always
-  the **last** WP of the optimization phase (after every other WP, incl. late ones and the last
+  the **last** WP of the development phase (after every other WP, incl. late ones and the last
   RP); its scope grows with every WP that runs before it.
 - **Scope**:
   1. **Code documentation**: find every comment / Doxygen block in `combigrid/` code (`src/`,
@@ -5450,7 +5463,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   generation failing for a level of the first round now throws after `beginRefinement` (no headroom lines) — with D4
   this becomes "grid may be destroy-only".
 - **Dependencies**: WP-119 (accepted). **Risk**: medium–high (judged storage, public getters, bindings). **Status**:
-  **accepted** (2026-12-10; commit pending) · owner-placed.
+  **accepted** (2026-12-10; b460559e9) · owner-placed.
 - **Result** (summary `WP-120-grids-store-closure.md`): owner decisions (1) `getLevels()` → `getTensorGridMIs()`
   (`LvlMIVecView`; Python copy), `operator==` = closure + coefficients as sequences + nodes, (2) `enum class TGSelection
   {NonZeroCoeff, All}` on `nTG`, ranges, `getTensorGridMIs`, `getCoefficients`, by-MI lookup (no-arg = grid type's
@@ -5461,6 +5474,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   cases (→ WP-123). SG results bitwise, DSG with c = 0 MIs round-off (agreed order).
 
 ## WP-121 — Code-base cleanup around `MIDownwardsClosure` (from WP-118; owner 2026-12-09)
+- **Type**: refactoring / clean-up (+ test-suite runtime).
 - **Why**: once grids store the closure (WP-120), code that manages levels, coefficients, closures and lookups on its own
   becomes redundant or simpler (module-wide, centred on the closure type; WP-122 does the same for the refinement).
 - **Scope** (plan §6): grids (`SparseGridBase` / `SparseGrid` / `DeltasSparseGrid` storage + WP-117 sort / permutation /
@@ -5503,6 +5517,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   - Measure generation changes at 16 t also with `OPENBLAS_NUM_THREADS=1` (LESSONS WP-120 note) unless WP-123 settled it.
 
 ## WP-122 — Final cleanup of the refinement code (from WP-118; owner 2026-12-09)
+- **Type**: refactoring / clean-up.
 - **Why**: WP-119 / 120 change the refinement in two steps with transition code; a last review on the final state before
   R3 builds on the context / `MIRecordMap` and R4 freezes the Python API.
 - **Scope** (plan §6): public API (`DimAdaptRefContext` accessors / index type, `DimAdaptRefIndicator` hooks /
@@ -5538,7 +5553,23 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   retire / rename `reconstruct_state`, `assign_input_copy`, `ct_coeffs_compute`; `engine` now runs on a copied closure.
   Judge by `micro/dim_adapt_ref/refine_steps10` (new in WP-120; realistic calls) + `refine` / `engine` tuned.
 
+## WP-124 — Pre-cleanup: the owner's biggest points (owner 2026-12-10)
+- **Type**: refactoring / clean-up.
+- **Why**: before the two planned clean-up WPs (WP-121 module-wide around the closure, WP-122 refinement code) the owner
+  wants a small package that cleans up the biggest points the owner noticed; the owner states them to the work session
+  directly (not recorded here beforehand).
+- **Scope**: the owner's points only; agree scope / interface changes with the owner in-session. Check the planned
+  clean-ups (WP-121 / 122 entries incl. "From WP-119 / 120", Code-hygiene backlog, `results/WP-118/plan.md` §6) for
+  overlap: take items that belong to a point naturally, avoid half-doing a planned item, report which planned items are
+  done / obsolete / changed so WP-121 / 122 can be updated.
+- **Evidence**: tests unchanged + passing; refcheck (structure / results bitwise where no numerics change); judged A/B
+  (micro of the touched code; e2e when grid / generation / operator code changes; `SG_PYTHON=1` + Python examples when
+  the umbrella header or bindings change).
+- **Dependencies**: WP-120 (accepted). **Risk**: depends on the points (low–medium). **Effort**: 1 session (small).
+  **Status**: **in progress** (prompt 2026-12-10) · owner-placed (before WP-121).
+
 ## WP-123 — OpenBLAS thread pool vs. combigrid's OpenMP regions (exploration; from WP-120; owner 2026-12-10)
+- **Type**: exploration.
 - **Source**: WP-120 summary ("Profile shift / follow-ups"); revisits WP-10 / D-3 (dropped 2026-10-30 on RP-3's data:
   judged `total` unchanged, only cold first-call latency) on new evidence.
 - **Evidence**: with the judged build (`USE_EIGEN=1 USE_ARMADILLO=1`) every process starts OpenBLAS's pool (15 threads

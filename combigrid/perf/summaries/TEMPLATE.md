@@ -1,6 +1,7 @@
 # WP-NN — <title>
 
-Status: PROPOSED | NO-GAIN | BLOCKED | ABORTED · Date: YYYY-MM-DD · Base commit: <short rev>
+Status: PROPOSED | NO-GAIN | BLOCKED | ABORTED · Type: optimization | refactoring / clean-up | feature | exploration | re-profiling ·
+Date: YYYY-MM-DD · Base commit: <short rev>
 Recommendation: accept | reject | owner decision needed — <one sentence why>
 Machine: `perf.py calibrate` ratios <e2e x.xxx, micro x.xxx> (1.000 = as at baseline time)
 
@@ -9,8 +10,9 @@ Machine: `perf.py calibrate` ratios <e2e x.xxx, micro x.xxx> (1.000 = as at base
 - Files: <list of changed/added files>
 
 ## Gain vs. cost
-- Gain: <headline: e2e speedups of the main cases at 16 threads, absolute time saved; say
-  explicitly if the gain is minimal or within noise>
+- Gain: <optimization: headline e2e speedups of the main cases at 16 threads, absolute time saved; say
+  explicitly if the gain is minimal or within noise. Other types: the WP's goal achieved (e.g. lines, simplifications,
+  feature) + performance effect ("neutral" or the regressions with numbers)>
 - Memory: <peak RSS from the `ab e2e` report: geomean B/A, `MEM+`/`MEM-` cases with values, or
   "unchanged (no flag)">
 - API / functionality: none | <description — must have been agreed with the owner>

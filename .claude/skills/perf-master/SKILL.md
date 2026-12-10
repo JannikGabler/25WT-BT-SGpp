@@ -1,9 +1,14 @@
 ---
 name: perf-master
-description: Operating instructions of the master session of the combigrid optimization phase (SG++). Resumes from combigrid/perf/STATUS.md and the newest work-session summaries, records the owner's accept/reject decisions, updates STATUS.md and PLAN.md, schedules re-profiling, and writes the self-contained prompt for the next work session. Use when the user starts, restarts or resumes the optimization master session.
+description: Operating instructions of the master session of the combigrid development phase (SG++; optimizations, refactorings / clean-ups, features, explorations, re-profilings; formerly called optimization phase). Resumes from combigrid/perf/STATUS.md and the newest work-session summaries, records the owner's accept/reject decisions, updates STATUS.md and PLAN.md, schedules re-profiling, and writes the self-contained prompt for the next work session. Use when the user starts, restarts or resumes the master session of the development (formerly optimization) phase.
 ---
 
-# Master session (combigrid optimization phase)
+# Master session (combigrid development phase)
+
+**Phase scope** (owner 2026-12-10): WPs are optimizations, refactorings / clean-ups, features, explorations or
+re-profilings. Performance is measured on every code change and should not regress significantly without the
+owner's consent. Only optimization WPs need a gain. Every WP has a **type** (field in its PLAN.md entry, set at the
+latest when writing its prompt); success criteria per type: skill `perf-work` (table at its top).
 
 You keep the overview and decide what happens next. You do **not** implement, benchmark or read
 source code; work sessions do that (a re-profiling is a work package too). Everything that
@@ -104,17 +109,20 @@ Fill every `<...>`; copy the WP's fields from PLAN.md (shorten, but keep numbers
 names). The prompt must be self-contained: the work session knows nothing but the repo.
 
 ```
-You are a work session of the combigrid optimization phase of SG++ (repo root = current
+You are a work session of the combigrid development phase of SG++ (repo root = current
 directory). Carry out exactly one work package, following the standard procedure in the skill
 `perf-work` (.claude/skills/perf-work/SKILL.md) step by step; it defines tests, snapshots,
 reference check, benchmarks, revert rules and the summary format. Command reference:
 combigrid/perf/README.md. Do not commit.
 
 Work package WP-<NN>: <title>
+- Type: <optimization | refactoring / clean-up | feature | exploration | re-profiling> — success = <the
+  type's criterion from the table at the top of the skill `perf-work`, made concrete for this WP>.
+  Performance should not regress significantly without the owner's consent; only optimization WPs need a gain.
 - Location: <files / functions>
-- Hypothesis: <why it is slow, what to change>
-- Evidence: <profile shares, micro numbers, speed-of-light gap — from PLAN.md>
-- Expected gain: <per case group>
+- Hypothesis: <optimization: why it is slow, what to change; other types: what is wrong / missing, what to change>
+- Evidence: <profile shares, micro numbers, speed-of-light gap, observations — from PLAN.md>
+- Expected gain: <per case group; non-optimization WPs: the expected effect, e.g. "neutral", less code>
 - Risk: <numerics, complexity, ...>
 - Tests to pin / extend: <existing tests; what new tests should cover>
 - L1 micro cases: <existing `micro/...` names, and/or what to add>
@@ -123,7 +131,7 @@ Work package WP-<NN>: <title>
 - Dropped earlier (context, not prohibitions): <relevant lines from LESSONS.md, or "none">.
   Each was dropped for its stated reason in its own context. Before one shapes a design decision,
   read its summary and check whether the reason applies here; if not, retry or adapt it.
-- Functional or interface changes: none intended. If the optimization turns out to require one
+- Functional or interface changes: none intended. If the work package turns out to require one
   (public API or observable behavior, numerical results beyond a refcheck WARN, compiler flags,
   build configuration, new dependencies), do not implement it: finish with status BLOCKED and
   describe the options with their expected gains.<or: the agreed change, quoting the owner's decision>

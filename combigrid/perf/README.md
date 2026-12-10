@@ -1,7 +1,10 @@
-# combigrid performance suite and optimization phase
+# combigrid performance suite and development phase
 
-Infrastructure for optimizing the combination technique module in a sequence of small,
-independent sessions. Who reads what:
+Infrastructure for developing the combination technique module in a sequence of small, independent sessions
+(the **development phase**, formerly "optimization phase"; renamed by the owner 2026-12-10). WPs are optimizations,
+refactorings / clean-ups, features, explorations or re-profilings. Performance is measured on every code change and
+should not regress significantly without the owner's consent. Only optimization WPs need a gain (success criteria
+per type: skill `perf-work`). Who reads what:
 
 | Reader | Start here |
 |---|---|
@@ -14,7 +17,7 @@ independent sessions. Who reads what:
 ```
 combigrid/perf/
   README.md          this file (commands, methodology, protection)
-  STATUS.md          compact status of the optimization phase (the master's main input)
+  STATUS.md          compact status of the development phase (the master's main input)
   HISTORY.md         finished WPs with results, commit archive, old log lines
   LESSONS.md         dropped-earlier list (ideas, context, numbers, reason), measurement notes
   PLAN.md            ranked work packages (WPs) with location, hypothesis, evidence, risk, ...

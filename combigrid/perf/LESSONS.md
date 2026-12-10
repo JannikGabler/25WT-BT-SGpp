@@ -1,4 +1,4 @@
-# Lessons — combigrid optimization phase
+# Lessons — combigrid development phase (formerly optimization phase)
 
 Ideas tried and dropped (the relevant lines go into work-session prompts as context) and
 measurement notes that are not in [README.md](README.md). Maintained by the master session; current state:

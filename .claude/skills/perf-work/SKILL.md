@@ -1,9 +1,23 @@
 ---
 name: perf-work
-description: Standard procedure of a work session of the combigrid optimization phase (SG++): exactly one work package (WP) from combigrid/perf/PLAN.md, with pinning tests, before/after snapshots, reference check, A/B benchmarks at all levels and a fixed-format summary. Use when a prompt asks to carry out a combigrid performance work package or refers to the perf-work procedure.
+description: Standard procedure of a work session of the combigrid development phase (SG++; optimizations, refactorings / clean-ups, features, explorations, re-profilings): exactly one work package (WP) from combigrid/perf/PLAN.md, with pinning tests, before/after snapshots, reference check, A/B benchmarks at all levels and a fixed-format summary. Use when a prompt asks to carry out a combigrid work package (development phase, formerly optimization phase) or refers to the perf-work procedure.
 ---
 
-# Work session procedure (combigrid optimization phase)
+# Work session procedure (combigrid development phase)
+
+**Phase scope** (owner 2026-12-10): WPs are optimizations, refactorings / clean-ups, features, explorations or
+re-profilings. Performance is measured on every code change and should not regress significantly without the
+owner's consent. Only optimization WPs need a gain. The prompt states the WP's **type**; its success criterion:
+
+| Type | Success = |
+|---|---|
+| optimization | a gain beyond noise on the relevant cases (otherwise `NO-GAIN`) |
+| refactoring / clean-up | the WP's goal (simpler / less / clearer code, the listed points) with no significant performance regression |
+| feature | the feature works and is tested (own benchmarks where useful); existing code without significant regression |
+| exploration | a decision basis: findings, options with numbers, recommendation (no library change unless the prompt says so) |
+| re-profiling | the RP content of the prompt (profiles, cumulative A/B, re-ranking proposal; no source change) |
+
+Do not hunt for speedups in a non-optimization WP; report opportunities as follow-ups.
 
 You carry out **exactly one work package** given in the prompt of the master session. The owner
 reviews and commits afterwards; the master plans the next step from your summary alone. Command
@@ -13,7 +27,7 @@ reference and methodology: `combigrid/perf/README.md` (read it first). `perf.py`
 
 ## Rules
 
-1. **Scope**: one coherent optimization, the one in the prompt. Ideas beyond it go into the
+1. **Scope**: one coherent change, the one in the prompt. Ideas beyond it go into the
    summary ("Follow-ups"), not into the code.
 2. **No commits**, no pushes, no branch switches. Leave the result in the working tree.
 3. **Protected files** (baseline, reference, tolerances, `perf.py`, `perf_e2e.cpp`,
@@ -31,7 +45,7 @@ reference and methodology: `combigrid/perf/README.md` (read it first). `perf.py`
    `SG_PYTHON=1` and run the Python checks (CLAUDE.md §7), and say so in the summary.
 5. **Tests first**: tests that pin the current behavior of the code you change are written (or
    identified) and **pass on the unchanged code** before you change it. New code gets new tests.
-6. **Evidence at every level**: L1 micro-benchmark at the optimized spot, L2 phase (`operator`
+6. **Evidence at every level**: L1 micro-benchmark at the changed spot, L2 phase (`operator`
    or `generation` metric) and L3 end-to-end (`total`, 16 threads) for all e2e cases that
    exercise the changed code. Acceptance is decided by the owner, never by you. `ab e2e` also
    reports the peak memory (max RSS) per case: report it alongside the runtime.
@@ -92,7 +106,8 @@ reference and methodology: `combigrid/perf/README.md` (read it first). `perf.py`
 **4. Implement**
 - Iterate in the debug build (asserts on): `perf.py build debug`, `perf.py test`. For quick
   performance checks of variants: `perf.py build normal` + `perf.py run micro --filter ...`.
-- Drop and revert variants that do not pay off (record them for the summary).
+- Drop and revert variants that do not meet the WP's success criterion (or cost more than they give;
+  record them for the summary).
 
 **5. Verify**
 - Debug: `perf.py build debug`, `perf.py test --repeat 3`.
@@ -118,13 +133,15 @@ reference and methodology: `combigrid/perf/README.md` (read it first). `perf.py`
   placement (README: "Pitfalls"): check before attributing them.
 - Optional: `perf.py profile` of the main case after the change ("profile shift").
 
-**7. Assess**
+**7. Assess** (by the WP's type, table above)
 - Gain vs. cost: absolute time saved (sum line), high-d cases first; API/functionality impact;
   maintainability/readability.
 - Memory: peak-RSS change from the `ab e2e` report (geomean B/A, `MEM+`/`MEM-` cases) is weighed
   in the decision; runtime stays the ranking metric, a memory reduction is a valid secondary gain.
-- If no variant gains beyond noise on any relevant case: status `NO-GAIN`, recommend reject, but
-  leave the final variant in the tree for the owner's review (the owner runs `perf.py reject`).
+- Optimization WPs: if no variant gains beyond noise on any relevant case: status `NO-GAIN`, recommend
+  reject, but leave the final variant in the tree for the owner's review (the owner runs `perf.py reject`).
+- Other types: judge the WP's goal; performance must show no significant regression. A significant regression
+  → state it with numbers and its cause, status `PROPOSED` with "owner decision needed" (or remove it if possible).
 
 **8. Summary** — `combigrid/perf/summaries/WP-NN-<slug>.md`, filled in from
 `combigrid/perf/summaries/TEMPLATE.md` (fixed headings, ≤ ~80 lines, numbers from the saved
@@ -134,7 +151,7 @@ status, recommendation, headline numbers, summary path.
 ## Status values
 
 - `PROPOSED`: the change works, evidence complete, awaiting the owner's decision.
-- `NO-GAIN`: implemented and measured, no gain beyond noise; recommendation: reject.
+- `NO-GAIN` (optimization WPs only): implemented and measured, no gain beyond noise; recommendation: reject.
 - `BLOCKED`: needs a decision (functional/interface/flag change) or is not feasible; nothing
   half-done remains in the tree except tests/benchmarks that are useful on their own (list them).
 - `ABORTED`: environment/tooling problem; describe it.
