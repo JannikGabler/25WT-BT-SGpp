@@ -12,12 +12,11 @@
 
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <utility>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -38,7 +37,8 @@ namespace combigrid {
  *
  * Each tensor grid (a @c TensorGridCTDataView, see @c SparseGridBase) has the level multi-index,
  * the CT coefficient of that multi-index (0 for multi-indices of the closure that are not
- * combined; unlike @c SparseGrid, such tensor grids are kept) and the delta tensor grid. The
+ * combined; unlike for a @c SparseGrid, they are part of the default selection,
+ * @c TGSelection::All: the operators use them) and the delta tensor grid. The
  * nodes of every (dimension, level) are its delta nodes, on the unit interval and on the domain
  * (delta node lines of a @c NodeStorage); for nested nodes, the lists of a dimension together are
  * the nodes of its finest level, each stored once. The grid copies the core attributes of the
@@ -78,12 +78,10 @@ class DeltasSparseGrid : public SparseGridBase {
   DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
 
   /**
-   * @brief Replaces the tensor grids by @p mis with their delta nodes (see
+   * @brief Replaces the tensor grids by those of @p closure with their delta nodes (see
    * @c SparseGridBase::assignTensorGrids).
-   * @param mis Level multi-indices and coefficients: the whole downwards closure of the combined
-   *            multi-indices, with coefficient 0 for those that are not combined (not checked).
    */
-  void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) override;
+  void assignTensorGrids(CTCoeffMIClosure closure) override;
 };
 
 }  // namespace combigrid

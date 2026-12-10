@@ -6,9 +6,11 @@
 /**
  * @file sparse_grid_tensor_grid_order_test.cpp
  * @brief Boost.Test cases for the storage order of the tensor grids of @c SparseGrid and
- * @c DeltasSparseGrid (the order contract of @c SparseGridBase): first the tensor grids with at
- * least 1/4096 of all grid points by decreasing number of grid points, then the others in sum-lex
- * order (|l|_1 ascending, then lexicographic, dimension 0 most significant), ties in sum-lex order.
+ * @c DeltasSparseGrid (the order contract of @c SparseGridBase): the tensor grids with a non-zero
+ * coefficient first, then those with coefficient 0; within each part first the tensor grids with at
+ * least 1/4096 of the part's grid points by decreasing number of grid points, then the others in
+ * sum-lex order (|l|_1 ascending, then lexicographic, dimension 0 most significant), ties in
+ * sum-lex order.
  *
  * Checked against a comparator sort for complete and multi-index-vector grids of all built-in node
  * families, boundary level offsets 0 / 1 / 2, unit and non-unit domains, d = 1, a single tensor
@@ -53,6 +55,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -80,7 +83,9 @@ using MIsWithCoeffs = std::pair<LvlMIVec, std::vector<CTCoeffType>>;
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
-  void assign(MIsWithCoeffs mis) { assignTensorGrids(std::move(mis)); }
+  void assign(const MIsWithCoeffs& mis) {
+    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first, mis.second));
+  }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
     return genInstr.genReducedMIVecWithCoeffs();
   }
@@ -90,7 +95,9 @@ class AssignableSG : public SparseGrid {
 class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
-  void assign(MIsWithCoeffs mis) { assignTensorGrids(std::move(mis)); }
+  void assign(const MIsWithCoeffs& mis) {
+    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first, mis.second));
+  }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
     return genInstr.genFullMIVecWithCoeffs();
   }
@@ -117,18 +124,21 @@ CompleteSGGenInstr completeInstr(const LvlType maxLvl, const size_t nDim,
   return genInstr;
 }
 
-/// Grid points of every tensor grid of @p grid, in storage order.
-std::vector<size_t> pointCounts(const SparseGridBase& grid) {
-  std::vector<size_t> counts(grid.nTG());
-  for (size_t tg = 0; tg < grid.nTG(); tg++)
-    counts[tg] = grid.getDomainTensorGrid(tg).tensorGrid.nGP();
+/// Grid points of the tensor grids [begin, end) of @p grid (default: the default selection), in
+/// storage order.
+std::vector<size_t> pointCounts(const SparseGridBase& grid, const size_t begin = 0,
+                                size_t end = SIZE_MAX) {
+  end = std::min(end, grid.nTG());
+  std::vector<size_t> counts(end - begin);
+  for (size_t tg = begin; tg < end; tg++)
+    counts[tg - begin] = grid.getDomainTensorGrid(tg).tensorGrid.nGP();
   return counts;
 }
 
 /// Whether tensor grid @p a precedes @p b in the order contract (strict, a comparator-based oracle
 /// independent of the implementation); @p floorPts = total / SMALL_TG_POINT_SHARE_DIVISOR.
-bool precedes(const LvlMIVec& levels, const std::vector<size_t>& nGP, const size_t floorPts,
-              const size_t a, const size_t b) {
+bool precedes(const sgpp::combigrid::LvlMIVecView levels, const std::vector<size_t>& nGP,
+              const size_t floorPts, const size_t a, const size_t b) {
   const size_t keyA = nGP[a] >= floorPts ? nGP[a] : 0, keyB = nGP[b] >= floorPts ? nGP[b] : 0;
   if (keyA != keyB) return keyA > keyB;
   size_t sumA = 0, sumB = 0;
@@ -143,31 +153,47 @@ bool precedes(const LvlMIVec& levels, const std::vector<size_t>& nGP, const size
   return false;
 }
 
-/// Number of tensor grids of @p grid at or above the floor (the exactly sorted head).
+/// Number of tensor grids with a non-zero coefficient of @p grid at or above the floor (the exactly
+/// sorted head of that part).
 size_t headSize(const SparseGridBase& grid) {
-  const std::vector<size_t> nGP = pointCounts(grid);
+  const std::vector<size_t> nGP =
+      pointCounts(grid, 0, grid.nTG(sgpp::combigrid::TGSelection::NonZeroCoeff));
   const size_t floorPts =
       std::accumulate(nGP.begin(), nGP.end(), size_t{0}) /
       sgpp::combigrid::constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR;
   return static_cast<size_t>(std::ranges::count_if(nGP, [&](size_t n) { return n >= floorPts; }));
 }
 
-/// Checks that the tensor grids of @p grid are stored in the order of the contract.
-void checkContract(const SparseGridBase& grid) {
-  const std::vector<size_t> nGP = pointCounts(grid);
+/// Checks that the tensor grids [begin, end) of @p grid (one part) are in the order of the
+/// contract; returns the number of violations.
+size_t partViolations(const SparseGridBase& grid, const size_t begin, const size_t end) {
+  const std::vector<size_t> nGP = pointCounts(grid, begin, end);
   const size_t floorPts =
       std::accumulate(nGP.begin(), nGP.end(), size_t{0}) /
       sgpp::combigrid::constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR;
+  const sgpp::combigrid::LvlMIVecView levels = grid.getTensorGridMIs().subview(begin, end - begin);
   size_t nViolations = 0;
-  for (size_t tg = 1; tg < grid.nTG(); tg++) {
-    if (!precedes(grid.getLevels(), nGP, floorPts, tg - 1, tg)) nViolations++;
+  for (size_t tg = 1; tg < nGP.size(); tg++) {
+    if (!precedes(levels, nGP, floorPts, tg - 1, tg)) nViolations++;
   }
-  BOOST_CHECK_EQUAL(nViolations, 0u);
+  return nViolations;
+}
+
+/// Checks that the tensor grids of @p grid (default selection) are stored in the order of the
+/// contract: the non-zero coefficients first, each part in its order.
+void checkContract(const SparseGridBase& grid) {
+  const size_t nNonZero =
+      std::min(grid.nTG(sgpp::combigrid::TGSelection::NonZeroCoeff), grid.nTG());
+  for (size_t tg = 0; tg < grid.nTG(); tg++) {
+    BOOST_CHECK_EQUAL(grid.getCoefficients()[tg] != 0, tg < nNonZero);
+  }
+  BOOST_CHECK_EQUAL(partViolations(grid, 0, nNonZero), 0u);
+  BOOST_CHECK_EQUAL(partViolations(grid, nNonZero, grid.nTG()), 0u);
 }
 
 /// (multi-index, coefficient) pairs of @p levels / @p coeffs, sorted (set comparison).
 std::vector<std::pair<std::vector<LvlType>, CTCoeffType>> sortedPairs(
-    const LvlMIVec& levels, const std::vector<CTCoeffType>& coeffs) {
+    const sgpp::combigrid::LvlMIVecView levels, const std::span<const CTCoeffType> coeffs) {
   std::vector<std::pair<std::vector<LvlType>, CTCoeffType>> pairs;
   for (size_t i = 0; i < levels.nMI(); i++) {
     std::vector<LvlType> mi(levels.nDim());
@@ -182,7 +208,8 @@ std::vector<std::pair<std::vector<LvlType>, CTCoeffType>> sortedPairs(
 void checkSameSet(const SparseGridBase& grid, const MIsWithCoeffs& mis) {
   const std::vector<CTCoeffType> coeffs(grid.getCoefficients().begin(),
                                         grid.getCoefficients().end());
-  BOOST_CHECK(sortedPairs(grid.getLevels(), coeffs) == sortedPairs(mis.first, mis.second));
+  BOOST_CHECK(sortedPairs(grid.getTensorGridMIs(), coeffs) ==
+              sortedPairs(mis.first.getView(), mis.second));
 }
 
 MIsWithCoeffs permuted(const MIsWithCoeffs& mis, const std::vector<size_t>& perm) {
@@ -238,7 +265,7 @@ std::vector<uint64_t> operatorResults(const Grid& grid) {
 template <typename Grid>
 void checkSameGrid(const Grid& grid, const Grid& fresh, const bool withResults) {
   BOOST_REQUIRE_EQUAL(grid.nTG(), fresh.nTG());
-  BOOST_CHECK(grid.getLevels() == fresh.getLevels());
+  BOOST_CHECK(grid.getTensorGridMIs() == fresh.getTensorGridMIs());
   BOOST_CHECK(std::ranges::equal(grid.getCoefficients(), fresh.getCoefficients()));
   BOOST_CHECK(grid == fresh);
   BOOST_CHECK(fresh == grid);
@@ -370,7 +397,7 @@ BOOST_AUTO_TEST_CASE(One_Dimension_Largest_First) {
   const std::vector<size_t> expectedLvls{5, 4, 3, 2, 0, 1};
   BOOST_REQUIRE_EQUAL(dsg.nTG(), expectedLvls.size());
   for (size_t tg = 0; tg < dsg.nTG(); tg++) {
-    BOOST_CHECK_EQUAL(static_cast<size_t>(dsg.getLevels()(tg, 0)), expectedLvls[tg]);
+    BOOST_CHECK_EQUAL(static_cast<size_t>(dsg.getTensorGridMIs()(tg, 0)), expectedLvls[tg]);
   }
   checkGridOfInstr<AssignableDSG, DeltasSparseGrid>(completeInstr(5, 1, settings));
 }
@@ -385,7 +412,7 @@ BOOST_AUTO_TEST_CASE(Equal_Sizes_In_Sum_Lex_Order) {
   BOOST_REQUIRE(std::ranges::all_of(nGP, [&](size_t n) { return n == 27; }));
   checkGridOfInstr<AssignableSG, SparseGrid>(genInstr);
   // Ties in sum-lex order: (0,0,1) first (|l| = 1), ..., (3,0,0) last (|l| = 3)
-  const LvlMIVec& levels = grid.getLevels();
+  const sgpp::combigrid::LvlMIVecView levels = grid.getTensorGridMIs();
   const size_t last = grid.nTG() - 1;
   BOOST_CHECK(levels(0, 0) == 0 && levels(0, 1) == 0 && levels(0, 2) == 1);
   BOOST_CHECK(levels(last, 0) == 3 && levels(last, 1) == 0 && levels(last, 2) == 0);

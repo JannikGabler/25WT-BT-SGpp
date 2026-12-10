@@ -1,0 +1,7 @@
+SG nTG 9 9 15 len 9 default True
+DSG nTG 15 9 15 True
+MIs 9 15 LvlMIVec
+copy alive [0, 0]
+c=0 MI default lookup: None | All: 0
+tuples 9 15 idx beyond prefix coeff 0
+eq True

@@ -23,7 +23,6 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_result.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -36,24 +35,23 @@ namespace tools {
 namespace dim_adapt_ref {
 
 /**
- * @brief Runs one refinement call on the tensor grids of @p grid without changing it: returns the
- * grown downwards closure with its coefficients and the statistics.
+ * @brief Runs one refinement call: grows @p closure (in place; usually the grid's own closure,
+ * @c SparseGridBase::getClosure) and returns the statistics.
  *
- * Independent of the grid type: the engine works on the downwards closure of the grid's tensor
- * grids with their coefficients (0 for multi-indices the grid does not store: a @c SparseGrid
- * stores exactly those with a non-zero coefficient). Everything that can throw (criteria, engine,
- * indicator, node generation) runs here, before the grid is changed.
+ * Independent of the grid type: @p grid provides the core attributes (regular nodes for the
+ * indicator, point counts) and the node storage. The criteria are validated before @p closure is
+ * changed; the caller updates the grid afterwards (nodes, order) if multi-indices were added.
  *
- * @throws std::invalid_argument for inconsistent criteria or an empty grid; whatever the
- * indicator or the node generation throws; @c std::runtime_error if the indicator returns a
- * negative or NaN value.
+ * @throws std::invalid_argument for inconsistent criteria or an empty closure (nothing changed);
+ * whatever the indicator or the node generation throws; @c std::runtime_error if the indicator
+ * returns a negative or NaN value (then @p closure may have grown).
  */
-RefinementResult refine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
-                        const DimAdaptRefCriteria& criteria);
+DimAdaptRefStatistics refine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                             DimAdaptRefIndicator& indicator, const DimAdaptRefCriteria& criteria);
 
 /**
- * @brief One refinement call (see @ref refine): builds the closure of the grid, lets the indicator
- * rank the candidates and grows the closure until a criterion stops it.
+ * @brief One refinement call (see @ref refine): lets the indicator rank the candidates and grows
+ * the closure until a criterion stops it.
  *
  * <b>State.</b> The closure with its coefficients (@c CTCoeffMIClosure), split into old and
  * active multi-indices (active = candidates for refinement; at the start the maximal ones), the
@@ -76,19 +74,20 @@ RefinementResult refine(const SparseGridBase& grid, DimAdaptRefIndicator& indica
 class RefinementEngine {
  public:
   /**
-   * @brief Prepares a call on @p grid (@p grid and @p indicator must outlive the engine).
-   * @throws std::invalid_argument if @p criteria are inconsistent or @p grid has no tensor grids.
+   * @brief Prepares a call on @p closure with the attributes of @p grid (@p grid, @p closure and
+   * @p indicator must outlive the engine).
+   * @throws std::invalid_argument if @p criteria are inconsistent or @p closure is empty.
    */
-  RefinementEngine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
-                   DimAdaptRefCriteria criteria);
+  RefinementEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                   DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria);
 
-  /// @brief Runs the call; returns the grown closure and the statistics.
-  RefinementResult run();
+  /// @brief Runs the call (grows the closure); returns the statistics.
+  DimAdaptRefStatistics run();
 
  private:
   /// @name Start of the call
   /// @{
-  /// @brief Builds the closure of the grid; active = maximal; point counts; value buffers.
+  /// @brief Active = maximal; point counts; value buffers.
   void buildState();
   /// @brief Extends the nodes to the closure's maximum levels (no-op if they are covered).
   void updateNodes();
@@ -152,7 +151,7 @@ class RefinementEngine {
   /// @brief Fills the statistics at the end of the call.
   void finishStatistics(DimAdaptRefStopReason reason);
 
-  const SparseGridBase& grid_;           ///< The grid (read only).
+  const SparseGridBase& grid_;           ///< The grid (attributes and node storage).
   DimAdaptRefIndicator& indicator_;      ///< The indicator.
   const DimAdaptRefCriteria criteria_;   ///< The criteria.
   const size_t nDim_;                    ///< Dimensionality.
@@ -160,7 +159,7 @@ class RefinementEngine {
   const size_t maxBulk_;                 ///< Effective maxBulk.
   const std::vector<LvlType> maxLevel_;  ///< Per dimension: the maximum level.
 
-  CTCoeffMIClosure closure_;                     ///< The set with its coefficients.
+  CTCoeffMIClosure& closure_;                    ///< The set with its coefficients.
   std::vector<uint8_t> active_;                  ///< Per multi-index: active (1) or old (0).
   std::vector<size_t> pointCounts_;              ///< Per multi-index: grid points.
   std::vector<double> ranking_;                  ///< Per multi-index: ranking value.

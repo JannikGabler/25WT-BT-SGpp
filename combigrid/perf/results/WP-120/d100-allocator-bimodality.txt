@@ -1,0 +1,10 @@
+# micro/dim_adapt_ref/{engine,refine}/cc/b1/d100: per-process call times (s, 2 samples, warmups 0, 1 thread, default glibc allocator)
+# depending only on the --filter string (heap history before the case -> glibc dynamic mmap threshold)
+engine | filter '^micro/dim_adapt_ref/engine/cc/b1/d100/n22033$' | WP-120-before | "call":[0.042951242000000001,0.043315672 11154,,page-faults 
+engine | filter '^micro/dim_adapt_ref/engine/cc/b1/d100/n22033$' | WP-120-after | "call":[0.065518512000000001,0.065599037999999998 21736,,page-faults 
+engine | filter '^micro/dim_adapt_ref/engine/cc/b1/d100' | WP-120-before | "call":[0.064094805000000005,0.064727493999999997 21740,,page-faults 
+engine | filter '^micro/dim_adapt_ref/engine/cc/b1/d100' | WP-120-after | "call":[0.044567780000000001,0.044523848999999997 11149,,page-faults 
+refine | filter '^micro/dim_adapt_ref/refine/cc/b1/d100/n22033$' | WP-120-before | "call":[0.058105947999999998,0.058493075999999998 13303,,page-faults 
+refine | filter '^micro/dim_adapt_ref/refine/cc/b1/d100/n22033$' | WP-120-after | "call":[0.078182691999999998,0.075051514999999999 21746,,page-faults 
+refine | filter '^micro/dim_adapt_ref/refine/cc/b1/d100' | WP-120-before | "call":[0.080837693000000002,0.080684112000000002 23886,,page-faults 
+refine | filter '^micro/dim_adapt_ref/refine/cc/b1/d100' | WP-120-after | "call":[0.057328618999999997,0.058678644000000002 11154,,page-faults 

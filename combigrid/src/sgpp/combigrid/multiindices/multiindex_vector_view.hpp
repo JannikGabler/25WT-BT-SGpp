@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
@@ -220,6 +221,12 @@ class MIVecView {
   /// @brief Reverse iterator before the first viewed multi-index.
   const_reverse_iterator crend() const noexcept { return rend(); }
 
+  /// @brief Equality of the viewed sequences (dimensionality and multi-indices, in order).
+  friend bool operator==(const MIVecView& a, const MIVecView& b) noexcept {
+    return a.nDim_ == b.nDim_ && a.nMI_ == b.nMI_ &&
+           std::equal(a.data_, a.data_ + a.nMI_ * a.nDim_, b.data_);
+  }
+
  private:
   const T* data_ = nullptr;  ///< First entry of the first viewed multi-index.
   size_t nDim_ = 0;          ///< Dimensionality of every viewed multi-index.
@@ -256,10 +263,9 @@ static_assert(std::ranges::borrowed_range<MIVecView<unsigned int>>);
 static_assert(std::ranges::random_access_range<MIVecView<unsigned int>>);
 static_assert(std::ranges::sized_range<MIVecView<unsigned int>>);
 static_assert(std::ranges::common_range<MIVecView<unsigned int>>);
-static_assert(std::same_as<std::ranges::range_reference_t<MIVecView<unsigned int>>,
-                           MIView<unsigned int>>);
 static_assert(
-    std::same_as<std::ranges::range_value_t<MIVecView<unsigned int>>, MI<unsigned int>>);
+    std::same_as<std::ranges::range_reference_t<MIVecView<unsigned int>>, MIView<unsigned int>>);
+static_assert(std::same_as<std::ranges::range_value_t<MIVecView<unsigned int>>, MI<unsigned int>>);
 #endif
 
 }  // namespace combigrid

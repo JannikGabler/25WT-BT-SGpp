@@ -595,7 +595,7 @@ void addProcessDeltaTG(Suite& suite, const std::string& nodes, const LvlType bou
         const SourceFunc sourceFunc(perf::expSum);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getLevels().getView(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -621,7 +621,7 @@ void addDeltaPrep(Suite& suite, const std::string& nodes, const LvlType boundary
     run.measure([&]() {
       const cg::misc::FlatNestedVec<double, 3> weights1D =
           cg::tools::dsg_quadrature::comp1DWeights(dsg);
-      const cg::misc::CTCoeffTrie coeffTrie(dsg.getLevels().getView(), dsg.getCoefficients());
+      const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
       doNotOptimize(weights1D.flat().data());
       doNotOptimize(coeffTrie.leafCoeffs().data());
     });
@@ -640,7 +640,7 @@ void addSubTries(Suite& suite, const std::string& nodes, const LvlType boundary,
         const DeltasSparseGrid dsg(genInstr);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getLevels().getView(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -677,7 +677,7 @@ void addProcessDeltaTGs(Suite& suite, const std::string& nodes, const LvlType bo
             constant ? SourceFunc([](const DataVector&) { return 1.0; }) : SourceFunc(perf::expSum);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getLevels().getView(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -707,7 +707,7 @@ struct VectorDeltaQuadSetup {
     perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
     dsg.emplace(genInstr);
     weights1D.emplace(cg::tools::dsg_quadrature::comp1DWeights(*dsg));
-    coeffTrie.emplace(dsg->getLevels().getView(), dsg->getCoefficients());
+    coeffTrie.emplace(dsg->getTensorGridMIs(), dsg->getCoefficients());
     if (stride == 0) {
       tgs.push_back(largestDomainTensorGrid(*dsg));
     } else {
@@ -1317,14 +1317,17 @@ class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
 
-  void assign(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) {
-    assignTensorGrids(std::move(mis));
+  /// Assigns the closed set @p mis (copied: the copy is timed) with its coefficients; the
+  /// closure's index stays unbuilt, as for a generated grid.
+  void assign(const std::pair<LvlMIVec, std::vector<CTCoeffType>>& mis) {
+    assignTensorGrids(
+        cg::CTCoeffMIClosure(cg::MIDownwardsClosure::ofDownwardsClosedSet(mis.first), mis.second));
   }
 };
 
-/// Assignment of the tensor grids of a complete deltas sparse grid to a grid (as a refinement
-/// assigns them): in the generator's order or randomly shuffled (fixed seed). The copy of the
-/// multi-indices passed in is timed too (O(nTG * d), small against the node generation).
+/// Assignment of the tensor grids of a complete deltas sparse grid to a grid: in the generator's
+/// order or randomly shuffled (fixed seed). The copy of the multi-indices and coefficients passed
+/// in is timed too (O(nTG * d), small against the node generation).
 void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boundary,
                       const size_t nDim, const LvlType maxLvl, const bool shuffled) {
   suite.addMicro("micro/gen/dsg_assign_" + std::string(shuffled ? "shuffled" : "generated") + "/" +
@@ -1587,9 +1590,8 @@ void addCrossCallQuadDSG(Suite& suite, const std::string& nodes, const LvlType b
   addCrossCall<DeltasSparseGrid>(
       suite, "quad_dsg", nodes, boundary, nDim, maxLvl,
       [](const DeltasSparseGrid& dsg) {
-        return std::make_pair(
-            cg::tools::dsg_quadrature::comp1DWeights(dsg),
-            cg::misc::CTCoeffTrie(dsg.getLevels().getView(), dsg.getCoefficients()));
+        return std::make_pair(cg::tools::dsg_quadrature::comp1DWeights(dsg),
+                              cg::misc::CTCoeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients()));
       },
       [](const DeltasSparseGrid& dsg, const DataVector&, const bool flipped) {
         return cg::quadrature(

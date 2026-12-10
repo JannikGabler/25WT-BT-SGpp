@@ -5,7 +5,7 @@
 
 /**
  * @file tensor_grid_order.hpp
- * @brief Sorts the tensor grids of a sparse grid into its canonical storage order (largest first,
+ * @brief The canonical storage order of the tensor grids of a sparse grid (largest first,
  * then sum-lex; the order contract of @c SparseGridBase).
  *
  * The order: first the tensor grids with at least @f$N / 4096@f$ of all @f$N@f$ grid points
@@ -34,20 +34,19 @@ namespace tools {
 namespace sparse_grid {
 
 /**
- * @brief Sorts the tensor grids given by @p levels and @p coeffs into the canonical order (see the
- * file documentation), in place.
+ * @brief Returns the tensor grids @p tensorGrids (indices of rows of @p levels) in the canonical
+ * order (see the file documentation; the floor is taken from their own total of grid points).
  *
- * @param levels  Level multi-indices of the tensor grids (distinct; permuted in place).
- * @param coeffs  Their combination coefficients (permuted along).
- * @param nGP     Number of grid points of every tensor grid (scratch: permuted along, then
- *                undefined).
- * @param lvlSums @f$|\vec{\ell}|_1@f$ of every tensor grid (scratch: permuted along, then
- *                undefined).
- * @param totalGPCnt Sum of @p nGP.
+ * @param levels      Level multi-indices (distinct), of which @p tensorGrids are sorted.
+ * @param nGP         Number of grid points of every row of @p levels.
+ * @param lvlSums     @f$|\vec{\ell}|_1@f$ of every row of @p levels.
+ * @param tensorGrids The rows to sort (any order; consumed).
+ * @return The rows of @p tensorGrids in the canonical order.
  * @note Parallel (OpenMP) for many tensor grids; the result does not depend on the thread count.
  */
-void sortTensorGrids(LvlMIVec& levels, std::vector<CTCoeffType>& coeffs, std::span<size_t> nGP,
-                     std::span<size_t> lvlSums, size_t totalGPCnt);
+std::vector<size_t> canonicalOrder(LvlMIVecView levels, std::span<const size_t> nGP,
+                                   std::span<const size_t> lvlSums,
+                                   std::vector<size_t> tensorGridIndices);
 
 }  // namespace sparse_grid
 }  // namespace tools

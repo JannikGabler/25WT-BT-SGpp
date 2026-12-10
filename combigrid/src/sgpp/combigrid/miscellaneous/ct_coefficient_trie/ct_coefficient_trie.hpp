@@ -68,7 +68,7 @@ class CTCoeffTrie {
 
   /**
    * @brief Builds the trie over the level multi-indices @p levels with a non-zero coefficient
-   * (e.g. the storage of a sparse grid: @c SparseGridBase::getLevels and
+   * (e.g. the storage of a sparse grid: @c SparseGridBase::getTensorGridMIs and
    * @c SparseGridBase::getCoefficients). Multi-indices with coefficient 0 are skipped.
    *
    * @param levels       Pairwise distinct level multi-indices (in any order); their number of

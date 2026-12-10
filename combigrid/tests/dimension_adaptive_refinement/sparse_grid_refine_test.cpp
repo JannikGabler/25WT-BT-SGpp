@@ -374,9 +374,11 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = 4;
   criteria.maxTensorGrids = 25;
-  const auto result = sgpp::combigrid::tools::dim_adapt_ref::refine(grid, indicator, criteria);
-  const auto [mis, coefficients] = result.closure.tensorGrids(/*nonZeroOnly=*/false);
-  BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + result.statistics.addedTensorGrids);
+  sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
+  const DimAdaptRefStatistics stats =
+      sgpp::combigrid::tools::dim_adapt_ref::refine(grid, closure, indicator, criteria);
+  const auto [mis, coefficients] = closure.tensorGrids(/*nonZeroOnly=*/false);
+  BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());
   BOOST_CHECK(coefficients == sgpp::combigrid::tools::computeCTCoeffs(mis));
   // The same set as for a SparseGrid of the same start

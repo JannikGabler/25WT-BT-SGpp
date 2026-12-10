@@ -16,10 +16,10 @@
 #include <ranges>
 #include <sgpp/combigrid/miscellaneous/multiindex_vector_lookup.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
-#include <sgpp/combigrid/multiindices/multiindex_vector_iterator.hpp>
-#include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_lexicographic_less.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_reference.hpp>
+#include <sgpp/combigrid/multiindices/multiindex_vector_iterator.hpp>
+#include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_view.hpp>
 #include <sgpp/combigrid/tools/downwards_closedness.hpp>
 #include <sgpp/combigrid/tools/multiindex_vector/multiindex_vector_component_wise_max.hpp>
@@ -163,6 +163,17 @@ class MIVec {
       setMI(idx++, mi);
     }
   }
+
+  /**
+   * @brief Constructs an @c MIVec holding a copy of the viewed multi-indices (e.g. of
+   * @c SparseGridBase::getTensorGridMIs).
+   * @param view Multi-indices to copy.
+   */
+  explicit MIVec(const MIVecView<T> view)
+      : nDim_(view.nDim()),
+        nMI_(view.nMI()),
+        data_(view.data(), view.data() + view.nMI() * view.nDim()),
+        cacheCleared(true) {}
 
 #ifndef SWIG
   /**
@@ -387,9 +398,8 @@ class MIVec {
    * @param idx Index of the multi-index slot to overwrite.
    * @param mi  View of the new multi-index. Must have @c nDim_ entries.
    */
-  template <typename View,
-            typename std::enable_if<tools::mi_view::MITypeTraits<View>::IsView::value,
-                                    int>::type = 0>
+  template <typename View, typename std::enable_if<
+                               tools::mi_view::MITypeTraits<View>::IsView::value, int>::type = 0>
   void setMI(const size_t idx, const View& mi) {
     const MIView<T> view(mi);
     setMIImpl(idx, view.data(), view.size());

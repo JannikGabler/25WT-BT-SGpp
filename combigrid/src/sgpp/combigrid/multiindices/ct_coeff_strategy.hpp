@@ -55,6 +55,10 @@ class CTCoeffStrategy {
   /// @brief Called after multi-index @p idx (the last one) was inserted into @p closure.
   virtual void inserted(const MIDownwardsClosure& closure, size_t idx) = 0;
 
+  /// @brief Called after the closure renumbered its multi-indices (@c
+  /// MIDownwardsClosure::permute): multi-index @c i is the old multi-index @c order[i].
+  virtual void permute(std::span<const size_t> order) = 0;
+
   // TODO: Update documentation: @param tag, @return tag and warn about concurrent calls to @ref
   // coefficients with a lazy strategy.
   /**

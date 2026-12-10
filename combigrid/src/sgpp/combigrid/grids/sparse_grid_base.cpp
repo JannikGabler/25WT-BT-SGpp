@@ -10,9 +10,10 @@
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -22,13 +23,13 @@ namespace sgpp {
 namespace combigrid {
 
 SparseGridBase::const_iterator SparseGridBase::getDomainTensorGrid(
-    const LvlMIView& mi) const noexcept {
-  return findTensorGrid(domainTensorGrids(), mi);
+    const LvlMIView& mi, const TGSelection selection) const {
+  return findTensorGrid(domainTensorGrids(selection), mi);
 }
 
 SparseGridBase::const_iterator SparseGridBase::getUnitTensorGrid(
-    const LvlMIView& mi) const noexcept {
-  return findTensorGrid(unitTensorGrids(), mi);
+    const LvlMIView& mi, const TGSelection selection) const {
+  return findTensorGrid(unitTensorGrids(selection), mi);
 }
 
 void SparseGridBase::clearCrossCallOperatorDataCache() const {
@@ -44,10 +45,12 @@ size_t SparseGridBase::getCrossCallOperatorDataCacheBytes() const {
   return crossCallOperatorDataCache_.memoryBytes();
 }
 
+/// The selections are prefixes of the closure: an index beyond the range is outside the selection.
 SparseGridBase::const_iterator SparseGridBase::findTensorGrid(const TensorGridRange range,
-                                                              const LvlMIView& mi) noexcept {
-  return std::ranges::find_if(range,
-                              [&mi](const TensorGridCTDataView& data) { return data.mi == mi; });
+                                                              const LvlMIView& mi) const {
+  if (mi.size() != nDim_) return range.end();
+  const size_t idx = closure_.find(mi);
+  return idx < range.size() ? range.begin() + static_cast<std::ptrdiff_t>(idx) : range.end();
 }
 
 /**
@@ -55,11 +58,10 @@ SparseGridBase::const_iterator SparseGridBase::findTensorGrid(const TensorGridRa
  * per (dimension, level) slot (the same node line in the common case of a shared storage).
  */
 bool SparseGridBase::operator==(const SparseGridBase& other) const {
-  if (nDim() != other.nDim() || nTG() != other.nTG() || levels_ != other.levels_ ||
-      coefficients_ != other.coefficients_) {
+  if (nDim() != other.nDim() || nTG() != other.nTG() || !(closure_ == other.closure_)) {
     return false;
   }
-  if (nTG() == 0) return true;  // No nodes
+  if (closure_.size() == 0) return true;  // No nodes
 
   for (size_t dim = 0; dim < nDim(); dim++) {
     for (LvlType lvl = 0; lvl <= maxLvl(dim); lvl++) {
@@ -74,43 +76,51 @@ bool SparseGridBase::operator==(const SparseGridBase& other) const {
   return true;
 }
 
-SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage)
+SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage,
+                               const TGSelection defaultSelection)
     : nDim_(coreAttributes.nDim()),
       coreAttributes_(coreAttributes),
-      levels_(nDim_, 0),
+      defaultSelection_(defaultSelection),
+      closure_(nDim_),
       nodeHandler_(nodeStorage) {}
 
-void SparseGridBase::setTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis,
-                                    misc::SGNodesHandler nodeHandler) {
-  assert(mis.first.nDim() == nDim_ && mis.first.size() == mis.second.size());
+void SparseGridBase::setTensorGrids(CTCoeffMIClosure closure, misc::SGNodesHandler nodeHandler) {
+  assert(closure.nDim() == nDim_);
+
+  closure_ = std::move(closure);
+  tensorGridsUpdated(std::move(nodeHandler));
+}
+
+void SparseGridBase::tensorGridsUpdated(misc::SGNodesHandler nodeHandler) {
   assert(nodeHandler.nDim() == nDim_ && &nodeHandler.storage() == &getNodeStorage());
 
   crossCallOperatorDataCache_.clear();
-  levels_ = std::move(mis.first);
-  coefficients_ = std::move(mis.second);
   nodeHandler_ = std::move(nodeHandler);  // Releases old unused node lines
   computeMetaValues();
 }
 
 // TODO: Make virtual to allow sub classes to compute their own meta values?
 /**
- * One pass over the contiguous levels (in parallel: a deltas sparse grid in high dimensions has
- * hundreds of thousands of tensor grids), with the counts read from the node slots; the grid-point
- * counts and level sums of the pass then drive the sort into the canonical order.
+ * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
+ * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node
+ * slots; the maxima cover the default selection (the coefficients decide membership before the
+ * sort). The grid-point counts and level sums of the pass then drive the sort into the canonical
+ * order.
  */
 void SparseGridBase::computeMetaValues() {
   const size_t nDim = nDim_;
-  const size_t nTG = this->nTG();
-  const LvlType* const lvls = levels_.data();
+  const size_t nMI = closure_.size();
+  const LvlType* const lvls = closure_.levels().data();
+  const CTCoeffType* const coeffs = closure_.coefficients().data();
+  const bool all = defaultSelection_ == TGSelection::All;
   const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
   const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
-  std::vector<size_t> nGP(nTG), lvlSums(nTG);
-  size_t maxGPCnt = 0, maxSum = 0, totalGPCnt = 0;
-  const bool parallel = nTG >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
+  std::vector<size_t> nGP(nMI), lvlSums(nMI);
+  size_t maxGPCnt = 0, maxSum = 0;
+  const bool parallel = nMI >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
 
-#pragma omp parallel for schedule(static) if (parallel) reduction(max : maxGPCnt, maxSum) \
-    reduction(+ : totalGPCnt)
-  for (size_t tg = 0; tg < nTG; tg++) {
+#pragma omp parallel for schedule(static) if (parallel) reduction(max : maxGPCnt, maxSum)
+  for (size_t tg = 0; tg < nMI; tg++) {
     size_t product = (nDim == 0) ? 0 : 1;
     size_t sum = 0, lvlSum = 0;
     for (size_t dim = 0; dim < nDim; dim++) {
@@ -123,14 +133,16 @@ void SparseGridBase::computeMetaValues() {
     }
     nGP[tg] = product;
     lvlSums[tg] = lvlSum;
-    maxGPCnt = std::max(maxGPCnt, product);
-    maxSum = std::max(maxSum, sum);
-    totalGPCnt += product;
+    if (all || coeffs[tg] != 0) {
+      maxGPCnt = std::max(maxGPCnt, product);
+      maxSum = std::max(maxSum, sum);
+    }
   }
 
   maxTGGPCnt_ = maxGPCnt;
   maxTGSumOverGPCntsPerDim_ = maxSum;
-  tools::sparse_grid::sortTensorGrids(levels_, coefficients_, nGP, lvlSums, totalGPCnt);
+  nNonZero_ = closure_.sortTensorGrids(nGP, lvlSums);
+  coefficients_ = closure_.coefficients();
 }
 
 }  // namespace combigrid

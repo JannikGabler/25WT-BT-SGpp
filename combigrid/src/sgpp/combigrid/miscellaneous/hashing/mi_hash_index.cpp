@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <limits>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
+#include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -48,6 +50,21 @@ void MIHashIndex::reserve(const size_t nEntries) {
 void MIHashIndex::clear() noexcept {
   hashes_.clear();
   std::ranges::fill(slots_, EMPTY_SLOT);
+}
+
+/// The slots keep their positions (same hashes); only the entry indices in them change.
+void MIHashIndex::permute(const std::span<const size_t> order, std::vector<uint8_t>& visited) {
+  assert(order.size() == size());
+
+  tools::permuteRows(hashes_.data(), 1, order, visited);
+
+  std::vector<uint32_t> newIndex(order.size());
+  for (size_t idx = 0; idx < order.size(); idx++) newIndex[order[idx]] = static_cast<uint32_t>(idx);
+
+  for (uint64_t& slot : slots_) {
+    if (slot == EMPTY_SLOT) continue;
+    slot = ((slot >> 32) << 32) | newIndex[static_cast<uint32_t>(slot)];
+  }
 }
 
 size_t MIHashIndex::memoryBytes() const noexcept {

@@ -40,6 +40,7 @@ class RegularCTCoeffStrategy : public CTCoeffStrategy {
                   std::vector<CTCoeffType> coefficients) override;
   void compute(const MIDownwardsClosure& closure) override;
   void inserted(const MIDownwardsClosure& closure, size_t idx) override;
+  void permute(std::span<const size_t> order) override;
   std::span<const CTCoeffType> coefficients(const MIDownwardsClosure& closure) override;
   size_t memoryBytes() const noexcept override;
   std::unique_ptr<CTCoeffStrategy> clone() const override;

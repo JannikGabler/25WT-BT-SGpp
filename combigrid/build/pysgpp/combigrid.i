@@ -159,6 +159,9 @@ namespace constants = sgpp::combigrid::constants;
 %ignore sgpp::combigrid::SGCoreAttributes::SGCoreAttributes(SGCoreAttributes&&);
 %ignore sgpp::combigrid::SGCoreAttributes::operator=;
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp"
+// genCTCoeffMIClosure returns a CTCoeffMIClosure (C++ only until the refinement bindings).
+%ignore sgpp::combigrid::SGGenInstr::genCTCoeffMIClosure;
+%ignore sgpp::combigrid::MIVecSGGenInstr::genCTCoeffMIClosure;
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp"
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp"
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp"
@@ -249,17 +252,23 @@ namespace std {
 // indexing: every accessor names the coordinates of the nodes it returns; len(grid) = nTG), the
 // getters internal to the operators (getCrossCallOperatorDataCache, getSGNodesHandler) and the
 // protected constructors used by both grids. Indices and sequences follow the grid's canonical
-// order of the tensor grids (largest first, then sum-lex; see SparseGridBase), not the order of
-// the generation instruction's multi-indices.
+// order of the tensor grids (those with a non-zero coefficient first, each part largest first,
+// then sum-lex; see SparseGridBase), not the order of the generation instruction's multi-indices.
+// Methods without a TGSelection cover the grid type's default (SparseGrid:
+// TGSelection_NonZeroCoeff, DeltasSparseGrid: TGSelection_All); the overloads with a selection
+// cover the tensor grids with a non-zero coefficient or the whole stored downwards closure. An
+// index means the same tensor grid in both selections: getDomainTensorGrid(idx) /
+// getUnitTensorGrid(idx) take any idx < nTG(TGSelection_All).
 //  - getDomainTensorGrid(idx) / getUnitTensorGrid(idx): the C++ methods return a
 //    TensorGridCTDataView into the grid's storage (not wrapped); these return an owned copy
 //    (TensorGridCTData) with the nodes in domain coordinates / on the unit interval.
 //  - getDomainTensorGrid(mi) / getUnitTensorGrid(mi): the C++ overloads return a const_iterator,
 //    which cannot be used from Python; these return an owned copy of the matching tensor grid, or
-//    None if the grid contains no tensor grid with this level multi-index.
-//  - getDomainTensorGrids / getUnitTensorGrids: all tensor grids as a tuple of owned copies
-//    (TensorGridCTDataVector), in place of the C++ ranges.
-//  - getLevels: the level multi-indices of the tensor grids (an LvlMIVec in the grid).
+//    None if the selection contains no tensor grid with this level multi-index.
+//  - getDomainTensorGrids / getUnitTensorGrids: the tensor grids of the selection as a tuple of
+//    owned copies (TensorGridCTDataVector), in place of the C++ ranges.
+//  - getTensorGridMIs: a copy (LvlMIVec) of the level multi-indices of the tensor grids of the
+//    selection (C++: an LvlMIVecView into the grid).
 //  - getCoreAttributes: an owned copy of the grid's core attributes (SGCoreAttributes; C++ returns
 //    a const reference). A copy, because SWIG drops the const of a returned reference: setters
 //    called on it would change the attributes stored in the grid without regenerating its nodes.
@@ -268,7 +277,7 @@ namespace std {
 //    nNodes(dim, lvl), maxLvl(dim): their number and the levels (the same in both coordinates).
 //  - getNodeStorage: the NodeStorage the grid obtained its node lines from (a non-owning proxy).
 //  - operator== compares grids of the same class only.
-// Keep-alive references: getLevels and getNodeStorage return references owned elsewhere (_owner:
+// Keep-alive references: getNodeStorage returns a reference owned elsewhere (_owner:
 // the grid). The grid does not reference its generation instruction, so the instruction need not
 // be kept alive by the grid. A custom NodeStorage passed to the constructor
 // (SparseGrid(genInstr, nodeStorage)) must outlive the grid: the grid keeps it alive
@@ -276,9 +285,6 @@ namespace std {
 // (No '#' comments inside the %pythoncode of the macro: '#' is the stringification operator of
 // SWIG macros.)
 %define COMBIGRID_SPARSE_GRID_BASE_METHODS(Class)
-%pythonappend sgpp::combigrid::Class::getLevels %{
-  val._owner = self
-%}
 %pythonappend sgpp::combigrid::Class::getNodeStorage %{
   val._owner = self
 %}
@@ -293,6 +299,12 @@ namespace std {
 
   size_t nTG() const { return $self->nTG(); }
 
+  size_t nTG(sgpp::combigrid::TGSelection selection) const { return $self->nTG(selection); }
+
+  sgpp::combigrid::TGSelection getDefaultTGSelection() const {
+    return $self->getDefaultTGSelection();
+  }
+
   sgpp::combigrid::TensorGridCTData getDomainTensorGrid(size_t idx) const {
     return $self->getDomainTensorGrid(idx).toTensorGridCTData();
   }
@@ -301,9 +313,27 @@ namespace std {
     return $self->getUnitTensorGrid(idx).toTensorGridCTData();
   }
 
+  sgpp::combigrid::TensorGridCTData* getDomainTensorGrid(
+      const sgpp::combigrid::LvlMI& mi,
+      sgpp::combigrid::TGSelection selection) const {
+    auto it = $self->getDomainTensorGrid(mi, selection);
+    return (it == $self->domainTensorGrids(selection).end())
+               ? nullptr
+               : new sgpp::combigrid::TensorGridCTData((*it).toTensorGridCTData());
+  }
+
   sgpp::combigrid::TensorGridCTData* getDomainTensorGrid(const sgpp::combigrid::LvlMI& mi) const {
     auto it = $self->getDomainTensorGrid(mi);
     return (it == $self->domainTensorGrids().end())
+               ? nullptr
+               : new sgpp::combigrid::TensorGridCTData((*it).toTensorGridCTData());
+  }
+
+  sgpp::combigrid::TensorGridCTData* getUnitTensorGrid(
+      const sgpp::combigrid::LvlMI& mi,
+      sgpp::combigrid::TGSelection selection) const {
+    auto it = $self->getUnitTensorGrid(mi, selection);
+    return (it == $self->unitTensorGrids(selection).end())
                ? nullptr
                : new sgpp::combigrid::TensorGridCTData((*it).toTensorGridCTData());
   }
@@ -315,10 +345,30 @@ namespace std {
                : new sgpp::combigrid::TensorGridCTData((*it).toTensorGridCTData());
   }
 
+  std::vector<sgpp::combigrid::TensorGridCTData> getDomainTensorGrids(
+      sgpp::combigrid::TGSelection selection) const {
+    std::vector<sgpp::combigrid::TensorGridCTData> result;
+    result.reserve($self->nTG(selection));
+    for (const auto& tg : $self->domainTensorGrids(selection)) {
+      result.push_back(tg.toTensorGridCTData());
+    }
+    return result;
+  }
+
   std::vector<sgpp::combigrid::TensorGridCTData> getDomainTensorGrids() const {
     std::vector<sgpp::combigrid::TensorGridCTData> result;
     result.reserve($self->nTG());
     for (const auto& tg : $self->domainTensorGrids()) result.push_back(tg.toTensorGridCTData());
+    return result;
+  }
+
+  std::vector<sgpp::combigrid::TensorGridCTData> getUnitTensorGrids(
+      sgpp::combigrid::TGSelection selection) const {
+    std::vector<sgpp::combigrid::TensorGridCTData> result;
+    result.reserve($self->nTG(selection));
+    for (const auto& tg : $self->unitTensorGrids(selection)) {
+      result.push_back(tg.toTensorGridCTData());
+    }
     return result;
   }
 
@@ -329,7 +379,13 @@ namespace std {
     return result;
   }
 
-  const sgpp::combigrid::LvlMIVec& getLevels() const { return $self->getLevels(); }
+  sgpp::combigrid::LvlMIVec getTensorGridMIs(sgpp::combigrid::TGSelection selection) const {
+    return sgpp::combigrid::LvlMIVec($self->getTensorGridMIs(selection));
+  }
+
+  sgpp::combigrid::LvlMIVec getTensorGridMIs() const {
+    return sgpp::combigrid::LvlMIVec($self->getTensorGridMIs());
+  }
 
   sgpp::combigrid::SGCoreAttributes getCoreAttributes() const {
     return $self->getCoreAttributes();
@@ -388,6 +444,10 @@ namespace std {
 namespace std {
   %template(CrossCallOperatorDataInfoVector) vector<sgpp::combigrid::CrossCallOperatorDataInfo>;
 }
+
+// TGSelection: which tensor grids an accessor of a grid covers (TGSelection_NonZeroCoeff,
+// TGSelection_All).
+%include "combigrid/src/sgpp/combigrid/grids/tensor_grid_selection.hpp"
 
 // Types of SparseGrid::refine (dimension-adaptive refinement), opaque to Python until the
 // refinement bindings exist (indicators, criteria, statistics); declared so that SWIG qualifies

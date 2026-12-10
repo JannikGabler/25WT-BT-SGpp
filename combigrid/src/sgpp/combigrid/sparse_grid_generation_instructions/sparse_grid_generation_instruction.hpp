@@ -10,6 +10,7 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
 #include <vector>
@@ -70,6 +71,16 @@ class SGGenInstr : public SGCoreAttributes {
    * unequal to 0.
    */
   virtual std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const = 0;
+
+  /**
+   * @brief Returns the downwards closure of the multi-indices with their combination
+   * coefficients: what a sparse grid stores (@c SparseGridBase).
+   *
+   * The default takes over @ref genFullMIVecWithCoeffs (a closed set by definition) without
+   * lookups; an instruction overrides it if it can hand over its closure more cheaply (e.g.
+   * @c MIVecSGGenInstr: closure + coefficients by the closure's strategy).
+   */
+  virtual CTCoeffMIClosure genCTCoeffMIClosure() const;
 
   /********
   Operators

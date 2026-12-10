@@ -13,7 +13,7 @@ namespace misc {
 
 DSGQuadIndex::DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid)
     : weights1D_(tools::dsg_quadrature::comp1DWeights(deltasSparseGrid)),
-      coeffTrie_(deltasSparseGrid.getLevels().getView(), deltasSparseGrid.getCoefficients()) {}
+      coeffTrie_(deltasSparseGrid.getTensorGridMIs(), deltasSparseGrid.getCoefficients()) {}
 
 }  // namespace misc
 }  // namespace combigrid

@@ -5,10 +5,11 @@
 
 #include <cstddef>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <sgpp/globaldef.hpp>
 #include <typeinfo>
@@ -41,27 +42,13 @@ bool MIVecSGGenInstr::operator==(const SGGenInstr& other) const {
   return miVecRef.downwardsClosure() == otherMIVec.downwardsClosure();
 }
 
+CTCoeffMIClosure MIVecSGGenInstr::genCTCoeffMIClosure() const {
+  return CTCoeffMIClosure(MIDownwardsClosure::ofDownwardsClosedSet(miVecRef.downwardsClosure()));
+}
+
 std::pair<LvlMIVec, std::vector<CTCoeffType>> MIVecSGGenInstr::internalGenMIVecWithCoeffs(
     const bool includeMIsWithZeroCoeff) const {
-  LvlMIVec miVec = miVecRef.downwardsClosure();
-  std::vector<CTCoeffType> coeffs = tools::computeCTCoeffs(miVec);
-  const size_t nMI = miVec.nMI();
-
-  size_t writeIdx = 0;
-  for (size_t readIdx = 0; readIdx < nMI; readIdx++) {
-    if (includeMIsWithZeroCoeff || coeffs[readIdx] != 0) {
-      miVec.moveMI(writeIdx, readIdx);
-      coeffs[writeIdx] = std::move(coeffs[readIdx]);
-      writeIdx++;
-    }
-  }
-
-  miVec.resize(writeIdx);
-  miVec.shrink_to_fit();
-  coeffs.resize(writeIdx);
-  coeffs.shrink_to_fit();
-
-  return {std::move(miVec), std::move(coeffs)};
+  return genCTCoeffMIClosure().tensorGrids(/*nonZeroOnly=*/!includeMIsWithZeroCoeff);
 }
 
 }  // namespace combigrid

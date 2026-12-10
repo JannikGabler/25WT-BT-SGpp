@@ -15,6 +15,7 @@
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
@@ -23,8 +24,8 @@ namespace tools {
 namespace sparse_grid_node_generation {
 
 /**
- * @brief Obtains the nodes of the tensor grids of @p levels from @p storage: per dimension the
- * levels 0, ..., (maximum level of the dimension in @p levels; 0 for an empty set), on the unit
+ * @brief Obtains the nodes of the levels 0, ..., @p maxLvls[k] of every dimension @c k from
+ * @p storage (e.g. the maxima of a downwards closure, @c MIDownwardsClosure::maxLvls), on the unit
  * interval and on the domain of @p coreAttributes.
  *
  * Per (dimension, level) the unit line is @ref unitLineKey; its boundary nodes belong to the level
@@ -33,13 +34,13 @@ namespace sparse_grid_node_generation {
  *
  * @param coreAttributes Core attributes of the sparse grid (nodes, counts, domain, boundary level
  *                       offset).
- * @param levelMIs       Level multi-indices of the tensor grids.
+ * @param maxLvls        Per dimension the maximum level.
  * @param deltaNodes     Whether the lists are the delta nodes of the levels (@c DeltasSparseGrid)
  *                       or the regular nodes (@c SparseGrid).
  * @param storage        Storage of the lines.
  */
 misc::SGNodesHandler genSGNodesHandler(const SGCoreAttributes& coreAttributes,
-                                       const LvlMIVec& levelMIs, bool deltaNodes,
+                                       std::span<const LvlType> maxLvls, bool deltaNodes,
                                        NodeStorage& storage);
 
 /**

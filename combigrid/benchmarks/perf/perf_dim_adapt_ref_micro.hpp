@@ -12,13 +12,20 @@
  * growth, boundary offset 1, unit cube; ranking = |Delta| / new points with
  * |Delta_l| = prod_{l_k > 0} (k + 1)^-1 0.25^(l_k - 1), bulk theta = 0.5, maxBulk = 64) from the
  * root until n multi-indices (4892 / 17794 / 22033 at d = 10 / 50 / 100, the sizes of that study):
- * - refine: SparseGrid::refine from the root grid (engine + the grid's assignment);
- * - engine: the engine alone (tools::dim_adapt_ref::refine, grid unchanged);
- * - reconstruct: a refine call that adds nothing on the final grid (state reconstruction,
- *   indicator over the active multi-indices, result); reconstruct_state: the reconstruction alone
- *   (the closure of the grid's tensor grids with their coefficients and maximal flags);
+ * - refine: SparseGrid::refine from the root grid (engine + the grid's update afterwards; until
+ *   WP-119 its assignment);
+ * - refine_steps10: the same set grown from the root in 10 refine calls of n/10 multi-indices
+ *   each (a user loop; every call starts from the grid of the previous one);
+ * - engine: the engine alone (tools::dim_adapt_ref::refine on a copy of the root grid's closure;
+ *   until WP-119 on the grid, unchanged);
+ * - reconstruct: a refine call that adds nothing on the final grid (state preparation, indicator
+ *   over the active multi-indices; until WP-119 with the state reconstruction and without the
+ *   grid's assignment, since WP-120 the whole SparseGrid::refine, which then leaves the grid as it
+ *   is); reconstruct_state: the closure of the grid's tensor grids with their coefficients built
+ *   from its non-zero multi-indices (the per-call reconstruction until WP-119);
  * - assign_{unsorted,sorted}: the final grid's assignTensorGrids with the engine's output order /
- *   the canonical order (difference = the canonical sort), assign_input_copy: copying the input;
+ *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
+ *   closure incl. its built index), assign_input_copy: copying the input;
  * - closure_insert: inserting the final set into a CTCoeffMIClosure in refinement order
  *   (incremental coefficients and maximal flags included; WP-105's mi_set_insert measured the same
  *   on its MISet); closure_neighbours: forward lookups in every dimension and backward lookups in
@@ -60,7 +67,6 @@ namespace combigrid {
 namespace perf {
 namespace dim_adapt_ref_micro {
 
-
 /// The architecture study's synthetic indicator (see the file documentation), O(d) per MI (dense
 /// levels of the context).
 class SyntheticProfitIndicator : public DimAdaptRefIndicator {
@@ -88,12 +94,15 @@ class SyntheticProfitIndicator : public DimAdaptRefIndicator {
   }
 };
 
-/// A SparseGrid that exposes its assignTensorGrids.
+/// A SparseGrid that exposes its assignTensorGrids and the refinement engine on its own closure
+/// without the grid's update afterwards (nodes, order).
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
-  void assign(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) {
-    assignTensorGrids(std::move(mis));
+  void assign(CTCoeffMIClosure closure) { assignTensorGrids(std::move(closure)); }
+  DimAdaptRefStatistics engineOnly(DimAdaptRefIndicator& indicator,
+                                   const DimAdaptRefCriteria& criteria) {
+    return tools::dim_adapt_ref::refine(*this, getClosure(), indicator, criteria);
   }
 };
 
@@ -132,31 +141,43 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.setCounter("engine_ms", 1e3 * stats.seconds);
     run.setCounter("indicator_ms", 1e3 * stats.indicatorSeconds);
   });
+  suite.addMicro(name("refine_steps10", nDim, nMI), [=](MicroRun& run) {
+    const CompleteSGGenInstr genInstr = rootInstr(nDim);
+    SyntheticProfitIndicator indicator;
+    DimAdaptRefCriteria step = criteria(nMI);
+    step.maxTensorGrids = (nMI - 1) / 10;
+    size_t nSet = 0;
+    run.measure([&]() {
+      SparseGrid grid(genInstr);
+      for (int call = 0; call < 10; call++) nSet = grid.refine(indicator, step).nMI;
+      doNotOptimize(grid.nTG());
+    });
+    run.setItems(static_cast<double>(nSet));
+  });
   suite.addMicro(name("engine", nDim, nMI), [=](MicroRun& run) {
     const SparseGrid grid(rootInstr(nDim));
     SyntheticProfitIndicator indicator;
     size_t nSet = 0;
     run.measure([&]() {
-      const auto result = tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI));
-      nSet = result.statistics.nMI;
-      doNotOptimize(result.closure.coefficients().data());
+      CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();  // the root: one multi-index
+      nSet = tools::dim_adapt_ref::refine(grid, closure, indicator, criteria(nMI)).nMI;
+      doNotOptimize(closure.coefficients().data());
     });
     run.setItems(static_cast<double>(nSet));
   });
 }
 
-/// The grid's assignTensorGrids with the engine's output (unsorted) and canonical input.
+/// The grid's assignTensorGrids with the engine's output (unsorted) and canonical input (the
+/// closure of the final set, its index built).
 inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
   for (const std::string kind : {"assign_unsorted", "assign_sorted", "assign_input_copy"}) {
     suite.addMicro(name(kind, nDim, nMI), [=](MicroRun& run) {
       AssignableSG grid(rootInstr(nDim));
       SyntheticProfitIndicator indicator;
-      auto input =
-          tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI)).closure.tensorGrids(true);
+      grid.engineOnly(indicator, criteria(nMI));
+      CTCoeffMIClosure input = grid.getCTCoeffMIClosure();  // in refinement order
       grid.assign(input);
-      if (kind == "assign_sorted")
-        input = {grid.getLevels(), std::vector<CTCoeffType>(grid.getCoefficients().begin(),
-                                                            grid.getCoefficients().end())};
+      if (kind == "assign_sorted") input = grid.getCTCoeffMIClosure();
       run.setItems(static_cast<double>(grid.nTG()));
       run.measure([&]() {
         auto copy = input;
@@ -177,9 +198,8 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     none.maxTensorGrids = 0;
     DimAdaptRefStatistics stats;
     run.measure([&]() {
-      const auto result = tools::dim_adapt_ref::refine(grid, indicator, none);
-      stats = result.statistics;
-      doNotOptimize(result.closure.coefficients().data());
+      stats = grid.refine(indicator, none);
+      doNotOptimize(grid.nTG());
     });
     run.setItems(static_cast<double>(stats.nMI));
     run.setCounter("reconstruction_ms", 1e3 * stats.reconstructionSeconds);
@@ -190,8 +210,11 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     SyntheticProfitIndicator indicator;
     grid.refine(indicator, criteria(nMI));
     size_t nSet = 0;
+    const LvlMIVecView tgs = grid.getTensorGridMIs();
+    LvlMIVec mis(nDim, tgs.size());
+    std::copy_n(tgs.data(), tgs.size() * nDim, mis.data());
     run.measure([&]() {
-      const CTCoeffMIClosure closure(grid.getLevels(), grid.getCoefficients());
+      const CTCoeffMIClosure closure(mis, grid.getCoefficients());
       nSet = closure.size();
       doNotOptimize(closure.isMaximal(0));
     });
@@ -204,9 +227,9 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
 inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   const SparseGrid grid(rootInstr(nDim));
   SyntheticProfitIndicator indicator;
-  return tools::dim_adapt_ref::refine(grid, indicator, criteria(nMI))
-      .closure.tensorGrids(/*nonZeroOnly=*/false)
-      .first;
+  CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
+  tools::dim_adapt_ref::refine(grid, closure, indicator, criteria(nMI));
+  return closure.tensorGrids(/*nonZeroOnly=*/false).first;
 }
 
 /// Closure insertion (incremental coefficients, maximal flags) and neighbour lookups.

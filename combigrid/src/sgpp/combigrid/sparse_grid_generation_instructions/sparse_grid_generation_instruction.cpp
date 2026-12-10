@@ -5,12 +5,21 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+#include <utility>
 
 namespace sgpp {
 namespace combigrid {
 
 SGGenInstr::SGGenInstr(const size_t nDim) : SGCoreAttributes(nDim) {}
+
+CTCoeffMIClosure SGGenInstr::genCTCoeffMIClosure() const {
+  auto [mis, coefficients] = genFullMIVecWithCoeffs();
+  return CTCoeffMIClosure(MIDownwardsClosure::ofDownwardsClosedSet(std::move(mis)),
+                          std::move(coefficients));
+}
 
 }  // namespace combigrid
 }  // namespace sgpp

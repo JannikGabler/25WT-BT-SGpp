@@ -6,10 +6,12 @@
 /**
  * @file sparse_grid_refine_exceptions_test.cpp
  * @brief Boost.Test cases for the failure paths of @c SparseGrid::refine: inconsistent criteria
- * and empty-bound criteria are rejected; the grid is unchanged when the indicator throws (also
- * inside its parallel batch loop, at 1 and 16 threads), returns NaN, or the node generation
- * throws (at the start or in a later round); the indicator drops its data when the grid's core
- * attributes change.
+ * and empty-bound criteria are rejected before any change (the grid is unchanged); an exception of
+ * the indicator (also inside its parallel batch loop, at 1 and 16 threads), a NaN value or an
+ * exception of the node generation (at the start or in a later round) propagates without
+ * @c endRefinement and leaves a grid that can be destroyed (the refinement works on the grid in
+ * place: the grid may only be destroyed or assigned again; ASan builds check the destruction);
+ * the indicator drops its data when the grid's core attributes change.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -132,7 +134,7 @@ BOOST_AUTO_TEST_CASE(inconsistent_criteria_are_rejected) {
   BOOST_CHECK_NO_THROW(grid.refine(noErrors, criteria));
 }
 
-BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_indicator_throws) {
+BOOST_AUTO_TEST_CASE(indicator_exception_propagates) {
   for (const int nThreads : {1, 16}) {
     const ThreadCount threads(nThreads);
     // In the initial batch (6 active multi-indices, 7290 points: a parallel batch) and in a
@@ -150,26 +152,21 @@ BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_indicator_throws) {
         } catch (const std::runtime_error& e) {
           BOOST_CHECK_EQUAL(std::string(e.what()), "synthetic indicator failure");
         }
-        checkUnchanged(grid, maxLvl, EQUI_B0);
         BOOST_CHECK_EQUAL(indicator.nEnd, 0U);
-        // The grid can be refined afterwards
-        indicator.throwAt.reset();
-        BOOST_CHECK_NO_THROW(grid.refine(indicator, boundedCriteria()));
-        BOOST_CHECK_GT(grid.nTG(), 1U);
-      }
+      }  // the grid (destroy-only) is destroyed here
     }
   }
 }
 
-BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_indicator_returns_nan) {
+BOOST_AUTO_TEST_CASE(indicator_nan_value_throws) {
   SparseGrid grid = completeGrid(1, 3, EQUI_B0);
   SyntheticIndicator indicator;
   indicator.nanAt = MI{0, 2, 0};
   BOOST_CHECK_THROW(grid.refine(indicator, boundedCriteria()), std::runtime_error);
-  checkUnchanged(grid, 1, EQUI_B0);
+  BOOST_CHECK_EQUAL(indicator.nEnd, 0U);
 }
 
-BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_node_generation_throws) {
+BOOST_AUTO_TEST_CASE(node_generation_exception_propagates) {
   const Settings throwing{&throwingNodes, 1, true};
   // Level 1 has 3 inner nodes, level 2 has 7: the nodes of the first round's new level 2 throw
   throwingNodes.throwAbove = 0;
@@ -180,7 +177,6 @@ BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_node_generation_throws) {
   BOOST_CHECK_EQUAL(indicator.nBegin, 1U);
   BOOST_CHECK_EQUAL(indicator.nEnd, 0U);
   throwingNodes.throwAbove = 0;
-  checkUnchanged(grid, 1, throwing);
 
   // A root-only grid: level 1 fits, the nodes of the second round's new level 2 throw
   throwingNodes.throwAbove = 0;
@@ -191,7 +187,6 @@ BOOST_AUTO_TEST_CASE(grid_unchanged_when_the_node_generation_throws) {
   BOOST_CHECK_EQUAL(rootIndicator.nBegin, 1U);
   BOOST_CHECK_EQUAL(rootIndicator.nEnd, 0U);
   throwingNodes.throwAbove = 0;
-  checkUnchanged(root, 0, throwing);
 }
 
 BOOST_AUTO_TEST_CASE(indicator_drops_its_data_when_the_core_attributes_change) {

@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <vector>
 
 namespace sgpp {
@@ -72,6 +73,14 @@ class MIHashIndex {
 
   /// @brief Removes all entries.
   void clear() noexcept;
+
+  /**
+   * @brief Renumbers the entries: entry @c i becomes the old entry @c order[i] (hashes moved, the
+   * slots remapped; no rehash).
+   * @param order   A permutation of the entries (new index -> old index).
+   * @param visited Scratch (see @c tools::permuteRows).
+   */
+  void permute(std::span<const size_t> order, std::vector<uint8_t>& visited);
 
   /// @brief Returns the memory held (capacity) in bytes.
   size_t memoryBytes() const noexcept;

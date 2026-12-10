@@ -320,7 +320,7 @@ struct DeltaQuadratureData {
   DeltaQuadratureData(const DeltasSparseGrid& deltasSG, const SourceFunc& sourceFunc)
       : sourceFunc(sourceFunc),
         weights1D(tools::dsg_quadrature::comp1DWeights(deltasSG)),
-        coeffTrie(deltasSG.getLevels().getView(), deltasSG.getCoefficients()),
+        coeffTrie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients()),
         context{.deltasSparseGrid = deltasSG, .weights1D = weights1D, .coeffTrie = coeffTrie},
         scratch(deltasSG.nDim(), deltasSG.getMaxTGSumOverGPCntsPerDim()) {}
 
@@ -1118,7 +1118,7 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Of_Sparse_Grids) {
       for (LvlType maxLvl = 0; maxLvl <= 5; maxLvl++) {
         BOOST_TEST_CONTEXT("Complete, nDim " << nDim << ", max. level " << maxLvl) {
           const DeltasSparseGrid deltasSG{CompleteSGGenInstr(maxLvl, nDim)};
-          const misc::CTCoeffTrie trie(deltasSG.getLevels().getView(), deltasSG.getCoefficients());
+          const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients());
 
           BOOST_CHECK(trieLeaves(trie) == nonZeroCoeffMIs(deltasSG, LvlMI(nDim, LvlType{0})));
         }
@@ -1135,7 +1135,7 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Of_Sparse_Grids) {
 
       BOOST_TEST_CONTEXT("MIVec, run " << run << ", nDim " << nDim) {
         const DeltasSparseGrid deltasSG{MIVecSGGenInstr(mis)};
-        const misc::CTCoeffTrie trie(deltasSG.getLevels().getView(), deltasSG.getCoefficients());
+        const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients());
 
         BOOST_CHECK(trieLeaves(trie) == nonZeroCoeffMIs(deltasSG, LvlMI(nDim, LvlType{0})));
       }
@@ -1153,7 +1153,7 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Independent_Of_Input_Order) {
 
     for (const DeltasSparseGrid* const deltasSG : {&complete, &miVec}) {
       BOOST_TEST_CONTEXT((deltasSG == &complete ? "Complete" : "Anisotropic")) {
-        const LvlMIVec& levels = deltasSG->getLevels();
+        const sgpp::combigrid::LvlMIVecView levels = deltasSG->getTensorGridMIs();
         const std::span<const CTCoeffType> coeffs = deltasSG->getCoefficients();
         LvlMIVec shuffled(deltasSG->nDim(), 0);
         std::vector<CTCoeffType> shuffledCoeffs;
@@ -1162,7 +1162,7 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Independent_Of_Input_Order) {
           shuffledCoeffs.push_back(coeffs[idx]);
         }
 
-        const misc::CTCoeffTrie trie(levels.getView(), coeffs);
+        const misc::CTCoeffTrie trie(levels, coeffs);
         const misc::CTCoeffTrie shuffledTrie(shuffled.getView(), shuffledCoeffs);
 
         for (size_t depth = 0; depth < trie.nDim(); depth++) {

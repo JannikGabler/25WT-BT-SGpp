@@ -14,12 +14,12 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <utility>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -39,12 +39,13 @@ class DimAdaptRefIndicator;
  * where each @f$f_{\vec{\ell}}@f$ is the (anisotropic) tensor-product
  * approximation on the level @f$\vec{\ell}@f$ tensor grid and
  * @f$c_{\vec{\ell}}@f$ is the integer combination coefficient. A
- * @c SparseGrid stores the tensor grids with a non-zero coefficient (see
- * @c SparseGridBase: their level multi-indices and coefficients, and the 1D
- * nodes once per (dimension, level), on the unit interval and mapped onto
- * the domain of the generation instruction, in shared node lines of a @c NodeStorage) and a copy
- * of the instruction's core
- * attributes (@c SparseGridBase::getCoreAttributes), not the instruction itself.
+ * @c SparseGrid combines the tensor grids with a non-zero coefficient (its default selection,
+ * @c TGSelection::NonZeroCoeff). It stores the downwards closure of their level multi-indices with
+ * the coefficients (also those with coefficient 0, after the others; see @c SparseGridBase), the
+ * 1D nodes once per (dimension, level), on the unit interval and mapped onto the domain of the
+ * generation instruction, in shared node lines of a @c NodeStorage, and a copy of the
+ * instruction's core attributes (@c SparseGridBase::getCoreAttributes), not the instruction
+ * itself.
  */
 class SparseGrid : public SparseGridBase {
  public:
@@ -74,22 +75,23 @@ class SparseGrid : public SparseGridBase {
    * @brief Grows the grid where @p indicator ranks the candidates best (dimension-adaptive
    * refinement, Gerstner-Griebel with bulk marking) until a criterion of @p criteria holds.
    *
-   * The refinement works on the downwards closure of the grid's tensor grids: its maximal
-   * multi-indices are the active ones (candidates), the others old. Each round refines the best
-   * active multi-indices (bulk marking, see @c DimAdaptRefCriteria): they become old, and their
-   * admissible forward neighbours (all backward neighbours old) are added as new active ones,
-   * which the indicator evaluates. At the end the grid holds the tensor grids of the grown set
-   * with their combination coefficients (non-zero ones only) and the canonical order; the result
-   * equals a grid built from the same set (e.g. with @c MIVecSGGenInstr). Calls can be repeated
-   * (each starts from the grid as it is, with its own budgets), also with another indicator.
+   * The refinement works on the grid's downwards closure (@c SparseGridBase::getCTCoeffMIClosure),
+   * in place: its maximal multi-indices are the active ones (candidates), the others old. Each
+   * round refines the best active multi-indices (bulk marking, see @c DimAdaptRefCriteria): they
+   * become old, and their admissible forward neighbours (all backward neighbours old) are added
+   * as new active ones, which the indicator evaluates. At the end the grid holds the grown closure
+   * with its combination coefficients in the canonical order; the result equals a grid built from
+   * the same set (e.g. with @c MIVecSGGenInstr). Calls can be repeated (each starts from the grid
+   * as it is, with its own budgets), also with another indicator.
    *
    * - Invalidates views, ranges and iterators of the grid and clears its cross-call operator data
-   *   cache (as every replacement of the tensor grids, see @c SparseGridBase); node spans of
-   *   (dimension, level) pairs the grid keeps stay valid. Not thread-safe: no operator may run
-   *   on the grid meanwhile.
-   * - If the criteria, the indicator or the node generation throw, the grid is unchanged (the
-   *   indicator may keep the values it computed). Only an allocation failure while the grid takes
-   *   over the new tensor grids leaves a grid that may only be destroyed or assigned again.
+   *   cache (as every replacement of the tensor grids, see @c SparseGridBase) unless the call adds
+   *   nothing (then the grid is unchanged); node spans of (dimension, level) pairs the grid keeps
+   *   stay valid. Not thread-safe: no operator may run on the grid meanwhile.
+   * - Invalid criteria throw before any change (the grid is unchanged).
+   * @warning If the indicator or the node generation throw (or an allocation fails), the grid
+   * may only be destroyed or assigned again: the call works on the grid itself, like every
+   * non-const grid operation (the indicator may keep the values it computed).
    * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
    *   the grid, the criteria and the indicator's values (not on the number of threads).
    *
@@ -104,7 +106,8 @@ class SparseGrid : public SparseGridBase {
    *                  @c DimAdaptRefIndicator).
    * @param criteria  Stopping criteria and bulk parameters.
    * @return Statistics of the call.
-   * @throws std::invalid_argument for inconsistent criteria (see @c DimAdaptRefCriteria);
+   * @throws std::invalid_argument for inconsistent criteria (see @c DimAdaptRefCriteria; the grid
+   *         is unchanged);
    *         @c std::runtime_error if the indicator returns a negative or NaN value; whatever the
    *         indicator or the node generation throw.
    */
@@ -122,12 +125,14 @@ class SparseGrid : public SparseGridBase {
   SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
 
   /**
-   * @brief Replaces the tensor grids by @p mis with their regular nodes (see
+   * @brief Replaces the tensor grids by those of @p closure with their regular nodes (see
    * @c SparseGridBase::assignTensorGrids).
-   * @param mis Level multi-indices and coefficients; no coefficient may be 0 (a @c SparseGrid
-   *            stores only the tensor grids that are combined).
    */
-  void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) override;
+  void assignTensorGrids(CTCoeffMIClosure closure) override;
+
+ private:
+  /// @brief Returns the regular nodes of every (dimension, level) pair of @p closure.
+  misc::SGNodesHandler genNodes(const CTCoeffMIClosure& closure) const;
 };
 
 }  // namespace combigrid

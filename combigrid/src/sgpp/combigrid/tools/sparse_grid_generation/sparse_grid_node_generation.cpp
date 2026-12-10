@@ -14,6 +14,7 @@
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -27,15 +28,6 @@ namespace {
 
 using KeyIndex = std::unordered_map<NodeLineKey, uint32_t, NodeLineKeyHash>;
 
-/// Maximum level per dimension over @p levels (0 for an empty set).
-std::vector<LvlType> compMaxLvls(const LvlMIVec& levelMIs) {
-  if (levelMIs.size() == 0) {
-    return std::vector<LvlType>(levelMIs.nDim(), 0);
-  }
-  const LvlMI& maxLvls = *levelMIs.componentWiseMax();
-  return std::vector<LvlType>(maxLvls.begin(), maxLvls.end());
-}
-
 /// Returns the index of @p key in @p keys; appends it first if it is not there yet.
 uint32_t keyIdx(const NodeLineKey& key, std::vector<NodeLineKey>& keys, KeyIndex& index) {
   const auto [it, inserted] = index.try_emplace(key, static_cast<uint32_t>(keys.size()));
@@ -48,7 +40,7 @@ uint32_t keyIdx(const NodeLineKey& key, std::vector<NodeLineKey>& keys, KeyIndex
  * returns them; @p unitKeyOfSlot / @p domainKeyOfSlot receive per slot the index of its key.
  */
 std::vector<NodeLineKey> collectKeys(const SGCoreAttributes& coreAttributes,
-                                     const std::vector<LvlType>& maxLvls, const bool deltaNodes,
+                                     const std::span<const LvlType> maxLvls, const bool deltaNodes,
                                      std::vector<uint32_t>& unitKeyOfSlot,
                                      std::vector<uint32_t>& domainKeyOfSlot) {
   std::vector<NodeLineKey> keys;
@@ -68,7 +60,7 @@ std::vector<NodeLineKey> collectKeys(const SGCoreAttributes& coreAttributes,
 
 /// Per slot (dimension-major): whether it includes the boundary nodes of its lines.
 std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
-                                         const std::vector<LvlType>& maxLvls,
+                                         const std::span<const LvlType> maxLvls,
                                          const bool deltaNodes) {
   std::vector<bool> includeBoundary;
   for (size_t dim = 0; dim < maxLvls.size(); dim++) {
@@ -87,20 +79,19 @@ std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
  * the index of its line.
  */
 misc::SGNodesHandler genSGNodesHandler(const SGCoreAttributes& coreAttributes,
-                                       const LvlMIVec& levelMIs, const bool deltaNodes,
-                                       NodeStorage& storage) {
-  assert(levelMIs.nDim() == coreAttributes.nDim());
+                                       const std::span<const LvlType> maxLvls,
+                                       const bool deltaNodes, NodeStorage& storage) {
+  assert(maxLvls.size() == coreAttributes.nDim());
 
-  std::vector<LvlType> maxLvls = compMaxLvls(levelMIs);
   std::vector<uint32_t> unitKeyOfSlot, domainKeyOfSlot;
   const std::vector<NodeLineKey> keys =
       collectKeys(coreAttributes, maxLvls, deltaNodes, unitKeyOfSlot, domainKeyOfSlot);
   const std::vector<bool> includeBoundary =
       collectBoundaryChoices(coreAttributes, maxLvls, deltaNodes);
 
-  return misc::SGNodesHandler(storage, storage.getLines(keys), std::move(maxLvls),
-                              std::move(unitKeyOfSlot), std::move(domainKeyOfSlot),
-                              includeBoundary);
+  return misc::SGNodesHandler(
+      storage, storage.getLines(keys), std::vector<LvlType>(maxLvls.begin(), maxLvls.end()),
+      std::move(unitKeyOfSlot), std::move(domainKeyOfSlot), includeBoundary);
 }
 
 NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,

@@ -130,6 +130,8 @@ namespace std {
 
 // std::initializer_list has no Python equivalent; use LvlMIVec([[0, 1], [1, 0]]) instead.
 %ignore sgpp::combigrid::MIVec::MIVec(const std::initializer_list<MI<T>>);
+// Views (MIVecView) are not wrapped; grids return copies of their multi-indices instead.
+%ignore sgpp::combigrid::MIVec::MIVec(const MIVecView<T>);
 // Raw pointer to the internal storage.
 %ignore sgpp::combigrid::MIVec::data;
 // The non-const operator() returns an MIVecElemProxy (C++ assignment proxy). Ignoring it leaves

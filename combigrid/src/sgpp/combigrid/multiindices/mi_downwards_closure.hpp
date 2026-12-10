@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <sgpp/combigrid/miscellaneous/concurrency/copyable_once_flag.hpp>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -21,17 +22,19 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief A downwards-closed set of level multi-indices, numbered 0, 1, ... by insertion, stored
- * densely (the levels of multi-index @c i are @c nDim() consecutive entries).
+ * @brief A downwards-closed set of level multi-indices, numbered 0, 1, ... (by insertion, until
+ * @ref permute renumbers them), stored densely as an @c LvlMIVec (@ref levels).
  *
  * - The set grows only through @ref insert(std::span<const LvlType>, uint64_t), the one insertion
- * primitive
- *   (@c virtual: a derived class such as @c CTCoeffMIClosure updates its own data there), and
- *   its non-virtual wrappers; the multi-index must be absent and all its backward neighbours
- *   present (asserted), so the set stays downwards closed.
- * - Constructing from any multi-index set adds its downwards closure in one pass.
- * - Views (@ref operator[]) are valid until the next insertion. Const member functions may be
- * called concurrently; insertions need exclusive access.
+ *   primitive (@c virtual: a derived class such as @c CTCoeffMIClosure updates its own data
+ *   there), and its non-virtual wrappers; the multi-index must be absent and all its backward
+ *   neighbours present (asserted), so the set stays downwards closed. @ref permute (also
+ *   @c virtual) reorders it.
+ * - Constructing from any multi-index set adds its downwards closure in one pass;
+ *   @ref ofDownwardsClosedSet takes over a set that is closed already (no lookups).
+ * - Views (@ref operator[], @ref levels) are valid until the next insertion or permutation. Const
+ *   member functions may be called concurrently; insertions and permutations need exclusive
+ *   access.
  *
  * Lookups hash the multi-index additively (@c misc::mi_hash): the hash of a neighbour (one
  * component changed) is O(1) from the stored hash of its multi-index, so @ref findNeighbour costs
@@ -39,12 +42,21 @@ namespace combigrid {
  * the maximum level per dimension (@ref maxLvl) and whether a multi-index is maximal (@ref
  * isMaximal: no forward neighbour in the set; an insertion visits the backward neighbours of the
  * new multi-index, which stop being maximal).
+ *
+ * <b>Lazy index.</b> The hashes, the lookup table and the maximal flags (the "index") of a set
+ * from @ref ofDownwardsClosedSet are built at their first use (lookup, @ref hash, @ref isMaximal,
+ * insertion): O(n d) hashing plus O(nnz) lookups per multi-index, once; thread-safe (concurrent
+ * first lookups wait for one build). A set that is never searched (e.g. the tensor grids of a
+ * sparse grid that is never refined) never pays for it. @ref permute keeps a built index (remaps
+ * it, no rehash). Copies take the index as it is; copying must not run concurrently with a first
+ * lookup on the source.
  */
 class MIDownwardsClosure {
  public:
   /// Returned by the lookups if the multi-index is absent.
   static constexpr size_t NOT_FOUND = misc::MIHashIndex::NOT_FOUND;
 
+  // TODO: Simplify construction (why is there static factory method?)
   /// @brief Constructs an empty set of @p nDim -dimensional multi-indices.
   explicit MIDownwardsClosure(size_t nDim);
 
@@ -55,6 +67,15 @@ class MIDownwardsClosure {
    * @param mis Any multi-index set (no duplicates).
    */
   explicit MIDownwardsClosure(const LvlMIVec& mis);
+
+  /**
+   * @brief Takes over @p closedMIs, a downwards-closed set without duplicates (checked by an
+   * assertion when the index is built), in its order; the index is built at its first use.
+   *
+   * O(n d) (the per-dimension maxima): for sets that are closed by construction, such as the
+   * multi-indices of a complete sparse grid or the output of @c MIVec::downwardsClosure.
+   */
+  static MIDownwardsClosure ofDownwardsClosedSet(LvlMIVec closedMIs);
 
   virtual ~MIDownwardsClosure() = default;
   MIDownwardsClosure(const MIDownwardsClosure&) = default;
@@ -69,24 +90,42 @@ class MIDownwardsClosure {
   size_t nDim() const noexcept { return nDim_; }
 
   /// @brief Returns the number of multi-indices.
-  size_t size() const noexcept { return index_.size(); }
+  size_t size() const noexcept { return levels_.size(); }
 
-  /// @brief Returns multi-index @p idx (valid until the next insertion).
+  /// @brief Returns multi-index @p idx (valid until the next insertion or permutation).
   LvlMIView operator[](const size_t idx) const noexcept {
     return LvlMIView(levels_.data() + idx * nDim_, nDim_);
   }
 
+  /// @brief Returns all multi-indices, by index (valid until the next insertion or permutation).
+  const LvlMIVec& levels() const noexcept { return levels_; }
+
   /// @brief Returns the hash of multi-index @p idx (@c misc::mi_hash::hashOf).
-  uint64_t hash(const size_t idx) const noexcept { return index_.hash(idx); }
+  uint64_t hash(const size_t idx) const {
+    ensureIndexed();
+    return index_.hash(idx);
+  }
 
   /// @brief Returns the maximum level of dimension @p dim over the set (0 if empty).
   LvlType maxLvl(const size_t dim) const noexcept { return maxLvl_[dim]; }
 
+  /// @brief Returns the maximum level of every dimension over the set (0 if empty).
+  std::span<const LvlType> maxLvls() const noexcept { return maxLvl_; }
+
   /// @brief Returns whether multi-index @p idx is maximal (no forward neighbour in the set).
-  bool isMaximal(const size_t idx) const noexcept { return maximal_[idx] != 0; }
+  bool isMaximal(const size_t idx) const {
+    ensureIndexed();
+    return maximal_[idx] != 0;
+  }
 
   /// @brief Returns the memory held in bytes.
   virtual size_t memoryBytes() const noexcept;
+
+  /// @brief Builds the lookup index unless it is built (see <b>Lazy index</b>), e.g. before a
+  /// parallel region whose lookups must not throw.
+  void ensureIndexed() const {
+    if (!indexed_.isSet()) indexed_.callOnce([this]() { buildIndex(); });
+  }
 
   /// @}
 
@@ -94,26 +133,26 @@ class MIDownwardsClosure {
   /// @{
 
   /// @brief Returns the index of @p mi with hash @p hash, or @ref NOT_FOUND.
-  size_t find(std::span<const LvlType> mi, uint64_t hash) const noexcept;
+  size_t find(std::span<const LvlType> mi, uint64_t hash) const;
 
   /// @brief Returns the index of @p mi, or @ref NOT_FOUND (O(d) hash).
-  size_t find(std::span<const LvlType> mi) const noexcept;
+  size_t find(std::span<const LvlType> mi) const;
 
   /// @brief Returns the index of multi-index @p idx with component @p dim set to @p lvl, or
   /// @ref NOT_FOUND (O(1) hash).
-  size_t findNeighbour(size_t idx, size_t dim, LvlType lvl) const noexcept;
+  size_t findNeighbour(size_t idx, size_t dim, LvlType lvl) const;
 
   /// @brief Returns the index of multi-index @p idx plus the unit vector of @p dim, or
   /// @ref NOT_FOUND.
-  size_t forwardNeighbour(size_t idx, size_t dim) const noexcept;
+  size_t forwardNeighbour(size_t idx, size_t dim) const;
 
   /// @brief Returns the index of multi-index @p idx minus the unit vector of @p dim, or
   /// @ref NOT_FOUND (also at level 0).
-  size_t backwardNeighbour(size_t idx, size_t dim) const noexcept;
+  size_t backwardNeighbour(size_t idx, size_t dim) const;
 
   /// @}
 
-  /// @name Insertion
+  /// @name Insertion and order
   /// @{
 
   /**
@@ -136,9 +175,37 @@ class MIDownwardsClosure {
   /// @brief Reserves memory for @p nMI multi-indices.
   void reserve(size_t nMI);
 
+  /**
+   * @brief Renumbers the multi-indices: multi-index @c i becomes the old multi-index
+   * @c order[i]. The permutation primitive: derived classes override it to reorder their own
+   * per-multi-index data (calling this one first). A built index is remapped (no rehash).
+   * @param order A permutation of @c 0 ... @ref size() - 1 (new index -> old index).
+   */
+  virtual void permute(std::span<const size_t> order);
+
   /// @}
 
+  /**
+   * @brief Equality of the sequences: the same multi-indices with the same indices.
+   *
+   * Two closures of the same set compare equal if they are in the same order, e.g. a canonical
+   * order such as that of the sparse grids. O(n d).
+   */
+  bool operator==(const MIDownwardsClosure& other) const noexcept;
+
  private:
+  /// @brief Takes over @p closedMIs (see @ref ofDownwardsClosedSet).
+  MIDownwardsClosure(size_t nDim, LvlMIVec&& closedMIs);
+
+  /// @brief Builds the hashes, the lookup table and the maximal flags of all multi-indices.
+  void buildIndex() const;
+
+  /// @brief @ref find without @ref ensureIndexed.
+  size_t lookup(std::span<const LvlType> mi, uint64_t hash) const noexcept;
+
+  /// @brief @ref findNeighbour without @ref ensureIndexed.
+  size_t lookupNeighbour(size_t idx, size_t dim, LvlType lvl) const noexcept;
+
   /// @brief Stores @p mi without the closure bookkeeping; updates the per-dimension maxima.
   /// @return Its index.
   size_t append(std::span<const LvlType> mi, uint64_t hash);
@@ -150,12 +217,13 @@ class MIDownwardsClosure {
   /// pass) and computes the maximal flags.
   void closeDownwards();
 
-  size_t nDim_;                     ///< Dimensionality.
-  std::vector<LvlType> levels_;     ///< Levels, multi-index after multi-index.
-  misc::MIHashIndex index_;         ///< Hashes and the lookup table.
-  std::vector<LvlType> maxLvl_;     ///< Per dimension: the maximum level.
-  std::vector<uint8_t> maximal_;    ///< Per multi-index: 1 if maximal.
-  std::vector<LvlType> neighbour_;  ///< Scratch: a neighbour being inserted.
+  size_t nDim_;                             ///< Dimensionality.
+  LvlMIVec levels_;                         ///< The multi-indices, by index.
+  std::vector<LvlType> maxLvl_;             ///< Per dimension: the maximum level.
+  std::vector<LvlType> neighbour_;          ///< Scratch: a neighbour being inserted.
+  mutable misc::MIHashIndex index_;         ///< Hashes and the lookup table (lazy).
+  mutable std::vector<uint8_t> maximal_;    ///< Per multi-index: 1 if maximal (lazy).
+  mutable misc::CopyableOnceFlag indexed_;  ///< Whether the index (two members above) is built.
 };
 
 }  // namespace combigrid

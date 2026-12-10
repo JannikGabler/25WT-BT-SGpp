@@ -19,7 +19,7 @@ namespace combigrid {
  *
  * Useful when the level multi-indices come from an external algorithm
  * (e.g. an adaptive refinement loop). Combination coefficients are
- * computed on demand by @ref tools::computeCTCoeffs. The generated multi-indices are the
+ * computed on demand (@ref genCTCoeffMIClosure). The generated multi-indices are the
  * downwards closure of the set in colexicographic order (the reduced variants without the zero
  * coefficients); a grid built from the instruction stores its tensor grids in its own order (see
  * @c SparseGridBase).
@@ -48,6 +48,13 @@ class MIVecSGGenInstr : public SGGenInstr {
 
   /// @copydoc SGGenInstr::genReducedMIVecWithCoeffs
   std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override;
+
+  /**
+   * @brief Returns the downwards closure of the multi-indices (@c MIVec::downwardsClosure, in its
+   * order) with the coefficients of the regular combination technique (the closure's batch
+   * computation, @c RegularCTCoeffStrategy::compute).
+   */
+  CTCoeffMIClosure genCTCoeffMIClosure() const override;
 
   /**
    * @brief Equal if @p other is a @c MIVecSGGenInstr with equal core attributes whose referenced

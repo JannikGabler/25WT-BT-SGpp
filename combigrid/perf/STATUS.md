@@ -41,6 +41,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     cleanup) → 106; reasonable generation time / memory increases accepted. **WP-119 accepted 12-09**: types in
     `multiindices/` (`sgpp::combigrid`, umbrella header, Python with R4), `levels()` → `operator[]`, deep copies, helpers
     `misc::MIHashIndex` / `tools::numerics::saturating*`; context `getCTCoeffMIClosure()` / `getMI(idx)`.
+    **WP-120 accepted 12-10**: `getLevels()` → `getTensorGridMIs()` (`LvlMIVecView`, Python copy); `TGSelection
+    {NonZeroCoeff, All}` on the accessors (defaults SG `NonZeroCoeff`, DSG `All`); layout A for both types (c ≠ 0 first,
+    then c = 0); `operator==` = closure + coefficients + nodes; `SGGenInstr::genCTCoeffMIClosure()`; in-place refine (D4).
     **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1)**: protected **virtual** `assignTensorGrids(mis)` per grid
     type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
     exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
@@ -89,7 +92,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-120 → 121 → 122 → 106 → 107 | Grids store the closure (judged; `getLevels()` decision at start) → code-base cleanup around the closure (+ test runtime 346 s) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | WP-120 **ready** (prompt on hold: owner "wait"), 121 / 122 / 106 / 107 planned · **owner-placed** |
+| next | (WP-123?) → WP-121 → 122 → 106 → 107 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 follow-ups) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | 121 / 122 / 106 / 107 planned · **owner-placed** |
+| – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **placement open** (master: before WP-121) |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
@@ -124,8 +128,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-120** (grids store the closure; judged; owner decisions at its start) — **ready; prompt on hold (owner 12-09: wait)**.
-Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ (accepted 12-09) → **WP-120** → WP-121 → WP-122 → 106 (R3) →
+**Waiting for the owner** (owner 12-10: wait before the next prompt): placement of **WP-123** (master: before WP-121,
+≤ 1 session; WP-121's generation A/Bs are otherwise distorted by the OpenBLAS window), then the prompt for WP-123 or WP-121.
+Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ (accepted 12-10) → (WP-123?) → **WP-121** → WP-122 → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -134,9 +139,9 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 ## Open decisions for the owner
 
 - Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103, R2 in WP-105): R7 / WP-110 D9; R8 / WP-111
-  needs a 256-core machine (owner). **WP-120 start**: `getLevels()` return type ((a) `LvlMIVecView` + Python copy —
-  recommended, (b) whole closure + new getter, (c) extra `LvlMIVec`), `operator==` / `getCoefficients` semantics, confirm
-  the per-operation table (plan §6); owner (WP-119): `getLevels()` gets renamed (name open). **WP-121**: retire or keep `MIVecLookup` / `MIVec::lookup()` (public). **Opticom**
+  needs a 256-core machine (owner). **WP-123** placement (master: before WP-121). **WP-121** (in-session, options from WP-120):
+  retire or forward `computeCTCoeffs` / `MIVecLookup` / `MIVec::lookup()` (public), `SGGenInstr::genFull / ReducedMIVec[WithCoeffs]`
+  → non-virtual helpers, read-only MI utilities taking `LvlMIVecView`. **Opticom**
   (WP-118 §5): lazy strategy + `double` coefficients in grids (operators multiply by `int`) → own design WP; placement?
 - Refinement follow-ups (WP-103): public `grid.addTensorGrids(mis)` on the same primitive (owner's WP-102 idea; not
   planned) — want a WP? Related (WP-119): closure insert of several MIs at once (their closure by increasing |ℓ|₁
@@ -174,17 +179,18 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-09 WP-119 **accepted** (owner; commit pending; refactoring, owner-placed): `MIDownwardsClosure` +
-  `CTCoeffMIClosure` + `RegularCTCoeffStrategy` (`multiindices/`), engine on dense keys (S1–S9). Engine 1.08–1.11x tuned
-  (1.17–1.63x default allocator), refine bitwise (80 digest lines), refine adding nothing 0.70–0.91x (per-call closure
-  build; owner: nice to have only, realistic refine calls matter much more), insert 1.5–3x slower per MI (→ WP-122 options); e2e 0.999x, memory 0.999 (0 flags);
-  −600 lines missed (code 1 423 → 1 449). No rule-7 count. PLAN: "From WP-119" in WP-120 / 121 / 122 / 106 / 107,
-  **test runtime (346 s, owner) → WP-121**, Documentation backlog O extended. LESSONS: 2 dropped lines + 1 note.
-  WP-118 log line → HISTORY. **WP-120** ready; prompt on hold (owner: wait).
+- 2026-12-10 WP-120 **accepted** (owner; commit pending; refactoring / API, owner-placed): grids store the
+  `CTCoeffMIClosure` (layout A), `TGSelection`, `getTensorGridMIs()`, lazy index, generation through the strategy, in-place
+  refine. Realistic refine calls 1.30–1.57x (default; tuned 1.30–1.38x), MIVec generation 1.42–2.50x, suite 1.011x
+  (−387 ms), `expensive/` 1.000x, memory 1.002 (3 MEM+ ≤ +5.5 %, 4 MEM− ≤ −12.3 %); complete-grid generation 0.92–0.95x
+  (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (neutral with `OPENBLAS_NUM_THREADS=1`). No rule-7
+  count. Owner: new exploration **WP-123** (OpenBLAS pool; placement open). PLAN: "From WP-120" in WP-121 / 122, WP-10
+  note, Documentation backlog O + P. LESSONS: 1 note, 3 dropped lines. WP-119 committed ac20f488b, log line → HISTORY.
+  Owner: wait before the next prompt.

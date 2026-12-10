@@ -74,8 +74,8 @@ Generated generate(const Config& config) {
   const DeltasSparseGrid deltasSparseGrid(genInstr);
 
   return {genInstr.genFullMIVecWithCoeffs(), genInstr.genReducedMIVecWithCoeffs(),
-          sparseGrid.getLevels(), toVector(sparseGrid.getCoefficients()),
-          deltasSparseGrid.getLevels()};
+          LvlMIVec(sparseGrid.getTensorGridMIs()), toVector(sparseGrid.getCoefficients()),
+          LvlMIVec(deltasSparseGrid.getTensorGridMIs())};
 }
 
 /// The (multi-index, coefficient) pairs of @p levels / @p coeffs, sorted (set comparison).

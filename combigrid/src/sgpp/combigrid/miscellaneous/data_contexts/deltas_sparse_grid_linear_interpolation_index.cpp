@@ -51,7 +51,7 @@ uint8_t maxNewInOneGap(const std::vector<double>& known, const std::span<const d
 
 DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
     : nodes_(deltasSparseGrid.getSGNodesHandler()),
-      levels_(deltasSparseGrid.getLevels().getView()),
+      levels_(deltasSparseGrid.getTensorGridMIs()),
       coeffs_(deltasSparseGrid.getCoefficients()),
       trie_(levels_) {
   maxNewCoords_.assign(nRows(), 0);

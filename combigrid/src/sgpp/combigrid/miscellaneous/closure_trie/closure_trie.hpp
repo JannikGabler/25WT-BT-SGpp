@@ -54,8 +54,8 @@ class ClosureTrie {
    * @brief Builds the trie over the level multi-indices @p mis.
    *
    * @param mis Downwards-closed set of pairwise distinct multi-indices with d > 0 components (in
-   *            any order; e.g. @c SparseGridBase::getLevels of a deltas sparse grid). The leaf
-   *            items are the indices into @p mis.
+   *            any order; e.g. @c SparseGridBase::getTensorGridMIs of a deltas sparse grid). The
+   * leaf items are the indices into @p mis.
    * @throws std::invalid_argument if the multi-indices are not pairwise distinct or if the levels
    *         of the children of some prefix are not 0, 1, ..., n - 1 (which holds for every
    *         downwards-closed set; the check does not detect every set that is not downwards

@@ -8,9 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -28,17 +30,22 @@ void RegularCTCoeffStrategy::initialize(const MIDownwardsClosure& closure,
 
 /**
  * After sweep k the coefficients are the alternating sums over the unit box of the first k
- * dimensions: c_k(l) = c_{k-1}(l) - c_{k-1}(l + e_k) (0 if absent), starting from 1.
+ * dimensions: c_k(l) = c_{k-1}(l) - c_{k-1}(l + e_k) (0 if absent), starting from 1. Each sweep is
+ * parallel above a threshold (as @c tools::computeCTCoeffs); the index is built before, so the
+ * lookups in the region cannot throw.
  */
 void RegularCTCoeffStrategy::compute(const MIDownwardsClosure& closure) {
   const size_t nMI = closure.size();
 
+  const bool parallel = nMI >= constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY;
+  closure.ensureIndexed();
   coefficients_.assign(nMI, 1);
   std::vector<CTCoeffType> next(nMI);
 
   for (size_t dim = 0; dim < closure.nDim(); dim++) {
     if (closure.maxLvl(dim) == 0) continue;  // no forward neighbours in this dimension
 
+#pragma omp parallel for schedule(static) if (parallel)
     for (size_t idx = 0; idx < nMI; idx++) {
       const size_t fwd = closure.forwardNeighbour(idx, dim);
       next[idx] = coefficients_[idx] -
@@ -93,6 +100,10 @@ void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure,
     assert(j != MIDownwardsClosure::NOT_FOUND);  // downwards closed
     coefficients_[j] += parity;
   }
+}
+
+void RegularCTCoeffStrategy::permute(const std::span<const size_t> order) {
+  tools::permuteEntries(coefficients_, order);
 }
 
 std::span<const CTCoeffType> RegularCTCoeffStrategy::coefficients(

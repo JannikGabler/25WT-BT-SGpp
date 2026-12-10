@@ -217,9 +217,10 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
   sgpp::combigrid::misc::dim_adapt_ref::MIRecordMap<int> cache_;
 };
 
-/// The downwards closure of the tensor grids of @p grid, as a set.
+/// The downwards closure of the tensor grids of @p grid (all multi-indices it stores), as a set.
 inline std::set<MI> closureOf(const SparseGridBase& grid) {
-  const LvlMIVec closure = grid.getLevels().downwardsClosure();
+  const sgpp::combigrid::LvlMIVecView closure =
+      grid.getTensorGridMIs(sgpp::combigrid::TGSelection::All);
   std::set<MI> result;
   for (size_t i = 0; i < closure.size(); i++) {
     result.insert(MI(closure[i].data(), closure[i].data() + closure.nDim()));

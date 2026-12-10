@@ -30,7 +30,7 @@ namespace misc {
 
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
     : nodes_(deltasSparseGrid.getSGNodesHandler()),
-      coeffTrie_(deltasSparseGrid.getLevels().getView(), deltasSparseGrid.getCoefficients()) {
+      coeffTrie_(deltasSparseGrid.getTensorGridMIs(), deltasSparseGrid.getCoefficients()) {
   const std::vector<NodeLine> lines = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());
   for (size_t dim = 0; dim < nDim(); dim++) {

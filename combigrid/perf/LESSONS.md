@@ -105,6 +105,14 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - WP-119 (12-09): ad-hoc check programs over refinement results must be bounded (`maxLevel`) and run under
   `systemd-run --user --scope -p MemoryMax=…` (an unbounded one crashed the 12 GB laptop); 2-s micro A/Bs need WARN
   retries under VS Code load. Line-count estimates for general types: ≈ 50 % of their lines are docs.
+- WP-120 (12-10): **OpenBLAS busy-wait window hits OpenMP regions that follow an operator call** (RP-3 effect, now in
+  judged numbers): short `mivec/sg/cc-exp/b1` d15 / d20 processes 5–11x slower (19.8 → 102 ms, 2.2 → 17.4 ms) in 5 of 8
+  processes when generation's regions fall into the window (barrier wake-ups once per 4-ms tick); `OMP_WAIT_POLICY=active`
+  does not help, `OPENBLAS_NUM_THREADS=1` makes them neutral (`results/WP-120/e2e-mivec-openblas1.md`); `computeCTCoeffs`'
+  regions escaped it (reason open → WP-123). 16-t generation timings ≤ 1.1 ms swing 0.25–15x from it → until WP-123: check such
+  changes with an `OPENBLAS_NUM_THREADS=1` run before attributing them. glibc mmap-threshold bimodality at d100 refine / engine micro
+  cases: even the length of the `--filter` string flips which snapshot is slow (`results/WP-120/d100-allocator-bimodality.txt`)
+  → judge them tuned, report default as a side number.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -319,3 +327,10 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   test changed nothing (kept for readability).
 - WP-119 aliasing-safe `append` for views into the closure's own storage: unnecessary (such an MI is always present → no
   insert happens) → plain insert.
+- WP-120 serial batch CT-coefficient sweep in `MIVecSGGenInstr` generation (16 t, `e2e-v1.md`): MIVec generation +0.4 … +6 ms
+  and the OpenBLAS window then hit the operator (mivec d15 17 → 35 ms) → parallel sweep (above `MIN_MIS_FOR_CONCURRENCY`) kept.
+- WP-120 sweep structured exactly like `computeCTCoeffs` (`parallel` + inner `omp for`): same OpenBLAS stalls as the kept
+  `parallel for` → structure is not why `computeCTCoeffs` escaped the window.
+- WP-120 `permuteRows` variants (closure sort, grid generation): element-wise row copies instead of `copy_n` no change
+  (0.98–1.01); gather with run detection into a temporary + copy back SG d10 L7 1.17x tuned but SG d5 L10 0.77x default,
+  DSG unchanged, + n·d temporary → cycle-walk permute kept.

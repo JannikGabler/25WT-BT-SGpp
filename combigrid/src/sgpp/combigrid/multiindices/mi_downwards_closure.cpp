@@ -10,79 +10,91 @@
 #include <cstring>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+#include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
+/// An empty set has its (empty) index.
 MIDownwardsClosure::MIDownwardsClosure(const size_t nDim)
-    : nDim_(nDim), maxLvl_(nDim, 0), neighbour_(nDim, 0) {}
+    : nDim_(nDim), levels_(nDim, 0), maxLvl_(nDim, 0), neighbour_(nDim, 0), indexed_(true) {}
 
 MIDownwardsClosure::MIDownwardsClosure(const LvlMIVec& mis) : MIDownwardsClosure(mis.nDim()) {
   reserve(mis.size());
 
   for (size_t i = 0; i < mis.size(); i++) {
     const LvlMIView mi = mis[i];
-    assert(find(mi) == NOT_FOUND);  // no duplicates
+    assert(lookup(mi, misc::mi_hash::hashOf(mi)) == NOT_FOUND);  // no duplicates
     append(mi, misc::mi_hash::hashOf(mi));
   }
 
   closeDownwards();
 }
 
+MIDownwardsClosure::MIDownwardsClosure(const size_t nDim, LvlMIVec&& closedMIs)
+    : nDim_(nDim),
+      levels_(std::move(closedMIs)),
+      maxLvl_(nDim, 0),
+      neighbour_(nDim, 0),
+      indexed_(false) {
+  const LvlType* const lvls = levels_.data();
+  for (size_t idx = 0; idx < size(); idx++) {
+    for (size_t dim = 0; dim < nDim_; dim++) {
+      maxLvl_[dim] = std::max(maxLvl_[dim], lvls[idx * nDim_ + dim]);
+    }
+  }
+}
+
+MIDownwardsClosure MIDownwardsClosure::ofDownwardsClosedSet(LvlMIVec closedMIs) {
+  const size_t nDim = closedMIs.nDim();
+  return MIDownwardsClosure(nDim, std::move(closedMIs));
+}
+
 size_t MIDownwardsClosure::memoryBytes() const noexcept {
-  return (levels_.capacity() + maxLvl_.capacity() + neighbour_.capacity()) * sizeof(LvlType) +
+  return (levels_.size() * nDim_ + maxLvl_.capacity() + neighbour_.capacity()) * sizeof(LvlType) +
          index_.memoryBytes() + maximal_.capacity();
 }
 
 /// @name Lookups
 /// @{
 
-size_t MIDownwardsClosure::find(const std::span<const LvlType> mi,
-                                const uint64_t hash) const noexcept {
-  assert(mi.size() == nDim_);
-
-  return index_.find(hash, [&](const size_t idx) {
-    return std::memcmp(levels_.data() + idx * nDim_, mi.data(), nDim_ * sizeof(LvlType)) == 0;
-  });
+size_t MIDownwardsClosure::find(const std::span<const LvlType> mi, const uint64_t hash) const {
+  ensureIndexed();
+  return lookup(mi, hash);
 }
 
-size_t MIDownwardsClosure::find(const std::span<const LvlType> mi) const noexcept {
+size_t MIDownwardsClosure::find(const std::span<const LvlType> mi) const {
   return find(mi, misc::mi_hash::hashOf(mi));
 }
 
-/// Compares a candidate with the base multi-index outside @p dim (two contiguous ranges).
 size_t MIDownwardsClosure::findNeighbour(const size_t idx, const size_t dim,
-                                         const LvlType lvl) const noexcept {
-  const LvlType* const base = levels_.data() + idx * nDim_;
-  const uint64_t h = misc::mi_hash::changedHash(index_.hash(idx), dim, base[dim], lvl);
-
-  return index_.find(h, [&](const size_t j) {
-    const LvlType* const key = levels_.data() + j * nDim_;
-    return key[dim] == lvl && std::memcmp(key, base, dim * sizeof(LvlType)) == 0 &&
-           std::memcmp(key + dim + 1, base + dim + 1, (nDim_ - dim - 1) * sizeof(LvlType)) == 0;
-  });
+                                         const LvlType lvl) const {
+  ensureIndexed();
+  return lookupNeighbour(idx, dim, lvl);
 }
 
-size_t MIDownwardsClosure::forwardNeighbour(const size_t idx, const size_t dim) const noexcept {
+size_t MIDownwardsClosure::forwardNeighbour(const size_t idx, const size_t dim) const {
   return findNeighbour(idx, dim, (*this)[idx][dim] + 1);
 }
 
-size_t MIDownwardsClosure::backwardNeighbour(const size_t idx, const size_t dim) const noexcept {
+size_t MIDownwardsClosure::backwardNeighbour(const size_t idx, const size_t dim) const {
   const LvlType lvl = (*this)[idx][dim];
   return lvl == 0 ? NOT_FOUND : findNeighbour(idx, dim, lvl - 1);
 }
 
 /// @}
 
-/// @name Insertion
+/// @name Insertion and order
 /// @{
 
 /// The new multi-index is maximal; its backward neighbours (present) no longer are.
 size_t MIDownwardsClosure::insert(const std::span<const LvlType> mi, const uint64_t hash) {
-  assert(mi.size() == nDim_ && hash == misc::mi_hash::hashOf(mi) && find(mi, hash) == NOT_FOUND);
+  ensureIndexed();
+  assert(mi.size() == nDim_ && hash == misc::mi_hash::hashOf(mi) && lookup(mi, hash) == NOT_FOUND);
 
   const size_t idx = append(mi, hash);
   maximal_.push_back(1);
@@ -90,7 +102,7 @@ size_t MIDownwardsClosure::insert(const std::span<const LvlType> mi, const uint6
   for (size_t dim = 0; dim < nDim_; dim++) {
     const LvlType lvl = mi[dim];
     if (lvl == 0) continue;
-    const size_t back = findNeighbour(idx, dim, lvl - 1);
+    const size_t back = lookupNeighbour(idx, dim, lvl - 1);
     assert(back != NOT_FOUND);  // the set stays downwards closed
     maximal_[back] = 0;
   }
@@ -107,15 +119,75 @@ size_t MIDownwardsClosure::insertNeighbour(const size_t idx, const size_t dim, c
 }
 
 void MIDownwardsClosure::reserve(const size_t nMI) {
-  levels_.reserve(nMI * nDim_);
-  index_.reserve(nMI);
-  maximal_.reserve(nMI);
+  levels_.reserve(nMI);
+  if (indexed_.isSet()) {
+    index_.reserve(nMI);
+    maximal_.reserve(nMI);
+  }
+}
+
+/// Levels always; hashes, table and maximal flags only if built (else they are built later, in
+/// the new order).
+void MIDownwardsClosure::permute(const std::span<const size_t> order) {
+  assert(order.size() == size());
+
+  std::vector<uint8_t> visited;
+  tools::permuteRows(levels_.data(), nDim_, order, visited);
+  if (indexed_.isSet()) {
+    index_.permute(order, visited);
+    tools::permuteRows(maximal_.data(), 1, order, visited);
+  }
 }
 
 /// @}
 
+bool MIDownwardsClosure::operator==(const MIDownwardsClosure& other) const noexcept {
+  return nDim_ == other.nDim_ && levels_ == other.levels_;
+}
+
+/// Hashes in index order; then each multi-index marks its backward neighbours as not maximal.
+void MIDownwardsClosure::buildIndex() const {
+  const size_t n = size();
+  index_.clear();
+  index_.reserve(n);
+  for (size_t idx = 0; idx < n; idx++) index_.append(misc::mi_hash::hashOf((*this)[idx]));
+
+  maximal_.assign(n, 1);
+  for (size_t idx = 0; idx < n; idx++) {
+    const LvlMIView mi = (*this)[idx];
+    for (size_t dim = 0; dim < nDim_; dim++) {
+      if (mi[dim] == 0) continue;
+      const size_t back = lookupNeighbour(idx, dim, mi[dim] - 1);
+      assert(back != NOT_FOUND);  // downwards closed
+      maximal_[back] = 0;
+    }
+  }
+}
+
+size_t MIDownwardsClosure::lookup(const std::span<const LvlType> mi,
+                                  const uint64_t hash) const noexcept {
+  assert(mi.size() == nDim_);
+
+  return index_.find(hash, [&](const size_t idx) {
+    return std::memcmp(levels_.data() + idx * nDim_, mi.data(), nDim_ * sizeof(LvlType)) == 0;
+  });
+}
+
+/// Compares a candidate with the base multi-index outside @p dim (two contiguous ranges).
+size_t MIDownwardsClosure::lookupNeighbour(const size_t idx, const size_t dim,
+                                           const LvlType lvl) const noexcept {
+  const LvlType* const base = levels_.data() + idx * nDim_;
+  const uint64_t h = misc::mi_hash::changedHash(index_.hash(idx), dim, base[dim], lvl);
+
+  return index_.find(h, [&](const size_t j) {
+    const LvlType* const key = levels_.data() + j * nDim_;
+    return key[dim] == lvl && std::memcmp(key, base, dim * sizeof(LvlType)) == 0 &&
+           std::memcmp(key + dim + 1, base + dim + 1, (nDim_ - dim - 1) * sizeof(LvlType)) == 0;
+  });
+}
+
 size_t MIDownwardsClosure::append(const std::span<const LvlType> mi, const uint64_t hash) {
-  levels_.insert(levels_.end(), mi.begin(), mi.end());
+  levels_.push_back(LvlMIView(mi.data(), nDim_));
 
   for (size_t dim = 0; dim < nDim_; dim++) {
     maxLvl_[dim] = std::max(maxLvl_[dim], mi[dim]);
@@ -139,13 +211,13 @@ void MIDownwardsClosure::closeDownwards() {
 
   for (size_t idx = 0; idx < size(); idx++) {
     for (size_t dim = 0; dim < nDim_; dim++) {
-      const LvlType lvl = levels_[idx * nDim_ + dim];
+      const LvlType lvl = levels_(idx, dim);
       if (lvl == 0) continue;
 
-      size_t back = findNeighbour(idx, dim, lvl - 1);
+      size_t back = lookupNeighbour(idx, dim, lvl - 1);
       if (back == NOT_FOUND) {
         back = append(neighbourOf(idx, dim, lvl - 1),
-                      misc::mi_hash::changedHash(hash(idx), dim, lvl, lvl - 1));
+                      misc::mi_hash::changedHash(index_.hash(idx), dim, lvl, lvl - 1));
         maximal_.push_back(1);
       }
       maximal_[back] = 0;

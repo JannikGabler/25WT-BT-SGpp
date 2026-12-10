@@ -19,7 +19,6 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_result.hpp>
 #include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -36,7 +35,6 @@ namespace dim_adapt_ref {
 
 namespace {
 
-
 constexpr size_t SATURATED = std::numeric_limits<size_t>::max();
 
 /// Throws if an indicator value is negative or NaN.
@@ -46,37 +44,38 @@ void checkIndicatorValue(const double value) {
   }
 }
 
-/// Throws if @p grid cannot be refined (no tensor grids) and validates @p criteria.
-const SparseGridBase& checkedGrid(const SparseGridBase& grid, const DimAdaptRefIndicator& indicator,
+/// Throws if @p closure cannot be refined (empty) and validates @p criteria.
+const SparseGridBase& checkedGrid(const SparseGridBase& grid, const CTCoeffMIClosure& closure,
+                                  const DimAdaptRefIndicator& indicator,
                                   const DimAdaptRefCriteria& criteria) {
-  if (grid.nTG() == 0) throw std::invalid_argument("The grid has no tensor grids");
+  if (closure.size() == 0) throw std::invalid_argument("The grid has no tensor grids");
   validateCriteria(criteria, grid.nDim(), indicator.nErrorContributions());
   return grid;
 }
 
 }  // namespace
 
-RefinementResult refine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
-                        const DimAdaptRefCriteria& criteria) {
-  return RefinementEngine(grid, indicator, criteria).run();
+DimAdaptRefStatistics refine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                             DimAdaptRefIndicator& indicator, const DimAdaptRefCriteria& criteria) {
+  return RefinementEngine(grid, closure, indicator, criteria).run();
 }
 
-RefinementEngine::RefinementEngine(const SparseGridBase& grid, DimAdaptRefIndicator& indicator,
-                                   DimAdaptRefCriteria criteria)
-    : grid_(checkedGrid(grid, indicator, criteria)),
+RefinementEngine::RefinementEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                                   DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria)
+    : grid_(checkedGrid(grid, closure, indicator, criteria)),
       indicator_(indicator),
       criteria_(std::move(criteria)),
       nDim_(grid.nDim()),
       nErr_(indicator.nErrorContributions()),
       maxBulk_(effectiveMaxBulk(criteria_)),
       maxLevel_(maxLevelPerDim(criteria_, grid.nDim())),
-      closure_(grid.nDim()),
+      closure_(closure),
       nodeCounts_(grid.nDim()),
       nodeHandler_(grid.getNodeStorage()),
       context_(grid.getCoreAttributes(), closure_, nodeHandler_, active_),
       queue_(closure_) {}
 
-RefinementResult RefinementEngine::run() {
+DimAdaptRefStatistics RefinementEngine::run() {
   startTime_ = std::chrono::steady_clock::now();
   buildState();
   stats_.reconstructionSeconds = elapsedSeconds();
@@ -89,16 +88,15 @@ RefinementResult RefinementEngine::run() {
 
   indicator_.endRefinement(context_);
   finishStatistics(*reason);
-  return {std::move(closure_), std::move(stats_)};
+  return std::move(stats_);
 }
 
 /// @name Start of the call
 /// @{
 
-/// The closure adds the missing backward neighbours of the grid's tensor grids with coefficient
-/// 0 (a SparseGrid stores exactly its non-zero ones; a DeltasSparseGrid is closed already).
+/// The closure is the grid's; its maximal multi-indices (index built at the first refinement of a
+/// grid, then kept) are the active ones.
 void RefinementEngine::buildState() {
-  closure_ = CTCoeffMIClosure(grid_.getLevels(), grid_.getCoefficients());
   const size_t nMI = closure_.size();
   active_.resize(nMI);
   for (size_t idx = 0; idx < nMI; idx++) active_[idx] = closure_.isMaximal(idx) ? 1 : 0;
@@ -120,10 +118,8 @@ void RefinementEngine::updateNodes() {
     covered = nodeHandler_.maxLvl(dim) >= closure_.maxLvl(dim);
   }
   if (covered) return;
-  LvlMIVec maxima(nDim_, 1);
-  for (size_t dim = 0; dim < nDim_; dim++) maxima(0, dim) = closure_.maxLvl(dim);
   nodeHandler_ = sparse_grid_node_generation::genSGNodesHandler(
-      grid_.getCoreAttributes(), maxima, /*deltaNodes=*/false, grid_.getNodeStorage());
+      grid_.getCoreAttributes(), closure_.maxLvls(), /*deltaNodes=*/false, grid_.getNodeStorage());
 }
 
 /// The active (maximal) multi-indices and the root, the reference of the relative tolerance.

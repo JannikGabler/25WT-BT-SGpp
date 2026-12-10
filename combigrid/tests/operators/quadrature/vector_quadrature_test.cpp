@@ -305,7 +305,7 @@ LvlMIVec sparseAnisotropicMIs(const size_t nDim) {
 struct DeltaQuadratureData {
   explicit DeltaQuadratureData(const DeltasSparseGrid& dsg)
       : weights1D(tools::dsg_quadrature::comp1DWeights(dsg)),
-        coeffTrie(dsg.getLevels().getView(), dsg.getCoefficients()),
+        coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients()),
         context{.deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie} {}
 
   const misc::FlatNestedVec<double, 3> weights1D;

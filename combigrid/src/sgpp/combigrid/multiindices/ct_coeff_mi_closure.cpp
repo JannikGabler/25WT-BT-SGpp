@@ -11,6 +11,7 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+#include <sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -36,6 +37,19 @@ CTCoeffMIClosure::CTCoeffMIClosure(const LvlMIVec& mis,
 
 CTCoeffMIClosure::CTCoeffMIClosure(const LvlMIVec& mis, std::unique_ptr<CTCoeffStrategy> strategy)
     : MIDownwardsClosure(mis), strategy_(std::move(strategy)) {
+  strategy_->compute(*this);
+}
+
+CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
+                                   std::vector<CTCoeffType> coefficients,
+                                   std::unique_ptr<CTCoeffStrategy> strategy)
+    : MIDownwardsClosure(std::move(closure)), strategy_(std::move(strategy)) {
+  strategy_->initialize(*this, std::move(coefficients));
+}
+
+CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
+                                   std::unique_ptr<CTCoeffStrategy> strategy)
+    : MIDownwardsClosure(std::move(closure)), strategy_(std::move(strategy)) {
   strategy_->compute(*this);
 }
 
@@ -71,10 +85,46 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> CTCoeffMIClosure::tensorGrids(
   return result;
 }
 
+/// The two parts are sorted separately and concatenated; one permutation reorders everything.
+size_t CTCoeffMIClosure::sortTensorGrids(const std::span<const size_t> nGP,
+                                         const std::span<const size_t> lvlSums) {
+  assert(nGP.size() == size() && lvlSums.size() == size());
+
+  const std::span<const CTCoeffType> coeffs = coefficients();
+  std::vector<size_t> nonZero, zero;
+  nonZero.reserve(size());
+  for (size_t idx = 0; idx < size(); idx++) (coeffs[idx] != 0 ? nonZero : zero).push_back(idx);
+  const size_t nNonZero = nonZero.size();
+
+  const LvlMIVecView view = levels().getView();
+  std::vector<size_t> order =
+      tools::sparse_grid::canonicalOrder(view, nGP, lvlSums, std::move(nonZero));
+  if (!zero.empty()) {
+    const std::vector<size_t> rest =
+        tools::sparse_grid::canonicalOrder(view, nGP, lvlSums, std::move(zero));
+    order.insert(order.end(), rest.begin(), rest.end());
+  }
+
+  bool identity = true;
+  for (size_t idx = 0; identity && idx < order.size(); idx++) identity = order[idx] == idx;
+  if (!identity) permute(order);
+  return nNonZero;
+}
+
 size_t CTCoeffMIClosure::insert(const std::span<const LvlType> mi, const uint64_t hash) {
   const size_t idx = MIDownwardsClosure::insert(mi, hash);
   strategy_->inserted(*this, idx);
   return idx;
+}
+
+void CTCoeffMIClosure::permute(const std::span<const size_t> order) {
+  MIDownwardsClosure::permute(order);
+  strategy_->permute(order);
+}
+
+bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {
+  return MIDownwardsClosure::operator==(other) &&
+         std::ranges::equal(coefficients(), other.coefficients());
 }
 
 size_t CTCoeffMIClosure::memoryBytes() const noexcept {

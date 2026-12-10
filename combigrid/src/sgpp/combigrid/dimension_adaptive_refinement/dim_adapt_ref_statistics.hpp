@@ -59,7 +59,8 @@ struct DimAdaptRefStatistics {
 
   /// Wall time of the call (without the grid's own update afterwards) in seconds.
   double seconds = 0.0;
-  /// Of which: rebuilding the refinement state from the grid.
+  /// Of which: preparing the call's state from the grid's closure (active flags, point counts,
+  /// nodes; at the first call on a grid also the closure's lookup index).
   double reconstructionSeconds = 0.0;
   /// Of which: the indicator's batch computations.
   double indicatorSeconds = 0.0;

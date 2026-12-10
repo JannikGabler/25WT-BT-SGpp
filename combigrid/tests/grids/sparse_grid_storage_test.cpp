@@ -226,7 +226,7 @@ void checkOrderContract(const SparseGridBase& grid) {
   for (size_t idx = 1; idx < grid.nTG(); idx++) {
     const size_t keyPrev = nGP[idx - 1] >= floorPts ? nGP[idx - 1] : 0;
     const size_t key = nGP[idx] >= floorPts ? nGP[idx] : 0;
-    const LvlMIView prev = grid.getLevels()[idx - 1], cur = grid.getLevels()[idx];
+    const LvlMIView prev = grid.getTensorGridMIs()[idx - 1], cur = grid.getTensorGridMIs()[idx];
     BOOST_CHECK(keyPrev > key ||
                 (keyPrev == key &&
                  (sums[idx - 1] < sums[idx] || (sums[idx - 1] == sums[idx] &&
@@ -401,12 +401,13 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
 
   // The levels and coefficients are those of the generation, in the grid's order
   BOOST_REQUIRE_EQUAL(sg.nTG(), miVec.size());
-  BOOST_REQUIRE_EQUAL(sg.getLevels().size(), miVec.size());
+  BOOST_REQUIRE_EQUAL(sg.getTensorGridMIs().size(), miVec.size());
   std::set<std::pair<std::vector<LvlType>, CTCoeffType>> generated, stored;
   for (size_t idx = 0; idx < sg.nTG(); idx++) {
     generated.emplace(std::vector<LvlType>(miVec[idx].begin(), miVec[idx].end()), coeffs[idx]);
-    stored.emplace(std::vector<LvlType>(sg.getLevels()[idx].begin(), sg.getLevels()[idx].end()),
-                   sg.getCoefficients()[idx]);
+    stored.emplace(
+        std::vector<LvlType>(sg.getTensorGridMIs()[idx].begin(), sg.getTensorGridMIs()[idx].end()),
+        sg.getCoefficients()[idx]);
   }
   BOOST_CHECK(stored == generated);
   checkOrderContract(sg);
@@ -414,7 +415,7 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
   size_t maxGPCnt = 0, maxSum = 0;
   for (size_t idx = 0; idx < sg.nTG(); idx++) {
     const TensorGridCTDataView tg = sg.getDomainTensorGrid(idx);
-    BOOST_CHECK(tg.mi == sg.getLevels()[idx]);
+    BOOST_CHECK(tg.mi == sg.getTensorGridMIs()[idx]);
     BOOST_CHECK_EQUAL(tg.coefficient, sg.getCoefficients()[idx]);
 
     // View accessors vs. an owning copy

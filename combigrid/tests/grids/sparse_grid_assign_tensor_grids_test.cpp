@@ -90,9 +90,7 @@ class AssignableSG : public SparseGrid {
 
   /// Assigns the tensor grids of @p genInstr (as a @c SparseGrid of it has
   /// them).
-  void assign(const SGGenInstr& genInstr) {
-    assignTensorGrids(genInstr.genReducedMIVecWithCoeffs());
-  }
+  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
 };
 
 /// A @c DeltasSparseGrid that exposes its @c assignTensorGrids.
@@ -102,7 +100,7 @@ class AssignableDSG : public DeltasSparseGrid {
 
   /// Assigns the tensor grids of @p genInstr (as a @c DeltasSparseGrid of it
   /// has them).
-  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genFullMIVecWithCoeffs()); }
+  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
 };
 
 /**
@@ -116,21 +114,19 @@ class OwnStateSG : public SparseGrid {
   explicit OwnStateSG(const SGGenInstr& genInstr)
       : SparseGrid(static_cast<const SGCoreAttributes&>(genInstr),
                    sgpp::combigrid::getGlobalNodeStorage()) {
-    OwnStateSG::assignTensorGrids(genInstr.genReducedMIVecWithCoeffs());
+    OwnStateSG::assignTensorGrids(genInstr.genCTCoeffMIClosure());
   }
 
-  void assign(const SGGenInstr& genInstr) {
-    assignTensorGrids(genInstr.genReducedMIVecWithCoeffs());
-  }
+  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
 
   std::vector<size_t> tgPointCounts;  ///< Own state: grid points per tensor grid.
   size_t nAssignments = 0;            ///< Calls of the own assignTensorGrids.
   bool failOwnState = false;          ///< Makes the rebuild of the own state throw.
 
  protected:
-  void assignTensorGrids(std::pair<LvlMIVec, std::vector<CTCoeffType>> mis) override {
+  void assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure closure) override {
     nAssignments++;
-    SparseGrid::assignTensorGrids(std::move(mis));
+    SparseGrid::assignTensorGrids(std::move(closure));
     rebuildOwnState();  // If it throws, the grid may only be destroyed or assigned again
   }
 
@@ -153,7 +149,7 @@ std::vector<size_t> pointCountsOf(const SparseGridBase& grid) {
   for (size_t tg = 0; tg < grid.nTG(); tg++) {
     size_t count = 1;
     for (size_t dim = 0; dim < grid.nDim(); dim++) {
-      count *= grid.nNodes(dim, grid.getLevels()[tg][dim]);
+      count *= grid.nNodes(dim, grid.getTensorGridMIs()[tg][dim]);
     }
     counts.push_back(count);
   }
@@ -267,7 +263,7 @@ std::vector<uint64_t> operatorResults(const DeltasSparseGrid& grid) {
 void checkStructureEqual(const SparseGridBase& assigned, const SparseGridBase& fresh) {
   BOOST_REQUIRE_EQUAL(assigned.nDim(), fresh.nDim());
   BOOST_REQUIRE_EQUAL(assigned.nTG(), fresh.nTG());
-  BOOST_CHECK(assigned.getLevels() == fresh.getLevels());
+  BOOST_CHECK(assigned.getTensorGridMIs() == fresh.getTensorGridMIs());
   BOOST_CHECK_EQUAL_COLLECTIONS(assigned.getCoefficients().begin(),
                                 assigned.getCoefficients().end(), fresh.getCoefficients().begin(),
                                 fresh.getCoefficients().end());
@@ -341,7 +337,7 @@ struct GridState {
 
 template <typename Grid>
 GridState stateOf(const Grid& grid) {
-  GridState state{grid.getLevels(),
+  GridState state{LvlMIVec(grid.getTensorGridMIs()),
                   {grid.getCoefficients().begin(), grid.getCoefficients().end()},
                   {},
                   {},

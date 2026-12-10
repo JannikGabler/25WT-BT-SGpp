@@ -82,6 +82,7 @@ class LazyCountingStrategy : public CTCoeffStrategy {
   void initialize(const MIDownwardsClosure&, std::vector<CTCoeffType>) override { dirty_ = true; }
   void compute(const MIDownwardsClosure&) override { dirty_ = true; }
   void inserted(const MIDownwardsClosure&, size_t) override { dirty_ = true; }
+  void permute(std::span<const size_t>) override { dirty_ = true; }
 
   std::span<const CTCoeffType> coefficients(const MIDownwardsClosure& closure) override {
     if (dirty_) {
