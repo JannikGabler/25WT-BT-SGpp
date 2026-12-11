@@ -14,8 +14,6 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
@@ -85,13 +83,13 @@ class SparseGrid : public SparseGridBase {
    * as it is, with its own budgets), also with another indicator.
    *
    * - Invalidates views, ranges and iterators of the grid and clears its cross-call operator data
-   *   cache (as every replacement of the tensor grids, see @c SparseGridBase) unless the call adds
+   *   cache (as every change of the tensor grids, see @c SparseGridBase) unless the call adds
    *   nothing (then the grid is unchanged); node spans of (dimension, level) pairs the grid keeps
    *   stay valid. Not thread-safe: no operator may run on the grid meanwhile.
    * - Invalid criteria throw before any change (the grid is unchanged).
    * @warning If the indicator or the node generation throw (or an allocation fails), the grid
-   * may only be destroyed or assigned again: the call works on the grid itself, like every
-   * non-const grid operation (the indicator may keep the values it computed).
+   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
+   * it computed).
    * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
    *   the grid, the criteria and the indicator's values (not on the number of threads).
    *
@@ -118,21 +116,12 @@ class SparseGrid : public SparseGridBase {
 
  protected:
   /**
-   * @brief Constructs a sparse grid without tensor grids.
+   * @brief Constructs a sparse grid without tensor grids (regular nodes; see
+   * @c SparseGridBase, <b>Implementing a grid type</b>).
    * @param coreAttributes Grid-defining attributes (copied).
    * @param nodeStorage    Storage of the node lines; must outlive the grid.
    */
   SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
-
-  /**
-   * @brief Replaces the tensor grids by those of @p closure with their regular nodes (see
-   * @c SparseGridBase::assignTensorGrids).
-   */
-  void assignTensorGrids(CTCoeffMIClosure closure) override;
-
- private:
-  /// @brief Returns the regular nodes of every (dimension, level) pair of @p closure.
-  misc::SGNodesHandler genNodes(const CTCoeffMIClosure& closure) const;
 };
 
 }  // namespace combigrid

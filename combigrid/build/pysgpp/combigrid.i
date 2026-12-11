@@ -251,7 +251,7 @@ namespace std {
 // the macro below and forward to the inherited C++ methods. Not declared again are the ranges
 // (domainTensorGrids / unitTensorGrids; as in C++, a grid has no default iteration and no
 // indexing: every accessor names the coordinates of the nodes it returns; len(grid) = nTG), the
-// getters internal to the operators (getCrossCallOperatorDataCache, getSGNodesHandler) and the
+// getters internal to the operators (getCrossCallOperatorDataCache, getSGNodeHandler) and the
 // protected constructors used by both grids. Indices and sequences follow the grid's canonical
 // order of the tensor grids (those with a non-zero coefficient first, each part largest first,
 // then sum-lex; see SparseGridBase), not the order of the generation instruction's multi-indices.

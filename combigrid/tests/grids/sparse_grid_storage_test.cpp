@@ -7,7 +7,7 @@
  * @file sparse_grid_storage_test.cpp
  * @brief Boost.Test cases for the storage of the tensor grids shared by @c SparseGrid and
  * @c DeltasSparseGrid (@c SparseGridBase): the struct of arrays (levels, coefficients), the nodes
- * (@c misc::SGNodesHandler: per (dimension, level) a slot into a node line of a @c NodeStorage, on
+ * (@c misc::SGNodeHandler: per (dimension, level) a slot into a node line of a @c NodeStorage, on
  * the unit interval and on the domain; lines shared between dimensions, grids and grid types), the
  * views (@c TensorGridView, @c TensorGridCTDataView), the iterator, the cached maxima and the
  * equality.
@@ -37,7 +37,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
@@ -146,7 +146,7 @@ void checkNodesAndViews(const Grid& grid, const bool deltaNodes) {
 
 /// Start of the node line the unit nodes of (dimension @p dim, level @p lvl) of @p grid lie in.
 const double* unitLineStart(const SparseGridBase& grid, const size_t dim, const LvlType lvl) {
-  const misc::SGNodesHandler& nodes = grid.getSGNodesHandler();
+  const misc::SGNodeHandler& nodes = grid.getSGNodeHandler();
   return nodes.lines()[nodes.unitLineIdx(dim, lvl)].nodes(true).data();
 }
 
@@ -163,7 +163,7 @@ void checkSlotInLine(const std::span<const double> slot, const NodeLine& line,
 /// k at firstSlotOfDim[k]) and that every slot views its unit / domain line with the boundary
 /// choice of its level (regular nodes: level >= offset, delta nodes: level == offset).
 void checkHandlerSlots(const SparseGridBase& grid, const bool deltaNodes) {
-  const misc::SGNodesHandler& handler = grid.getSGNodesHandler();
+  const misc::SGNodeHandler& handler = grid.getSGNodeHandler();
   const SGCoreAttributes& attributes = grid.getCoreAttributes();
   const LvlType boundary = attributes.getBoundaryLevelOffset();
   BOOST_REQUIRE_EQUAL(handler.firstSlotOfDim().size(), grid.nDim());
@@ -293,7 +293,7 @@ BOOST_AUTO_TEST_CASE(Each_Distinct_List_Stored_Once) {
   for (const SparseGridBase* grid :
        {static_cast<const SparseGridBase*>(&sg), static_cast<const SparseGridBase*>(&dsg)}) {
     // 6 levels: unit lines of cc and equi, domain lines of cc on [-1, 1]
-    BOOST_CHECK_EQUAL(grid->getSGNodesHandler().lines().size(), 3u * 6u);
+    BOOST_CHECK_EQUAL(grid->getSGNodeHandler().lines().size(), 3u * 6u);
     for (LvlType lvl = 0; lvl <= 5; lvl++) {
       BOOST_CHECK_EQUAL(grid->getDomainNodes(0, lvl).data(), grid->getDomainNodes(2, lvl).data());
       BOOST_CHECK_EQUAL(grid->getUnitNodes(0, lvl).data(), grid->getUnitNodes(3, lvl).data());
@@ -320,9 +320,9 @@ BOOST_AUTO_TEST_CASE(Dimensions_Have_Their_Own_Maximum_Levels) {
     BOOST_CHECK_EQUAL(grid->maxLvl(0), 1u);
     BOOST_CHECK_EQUAL(grid->maxLvl(1), 4u);
     BOOST_CHECK_EQUAL(grid->maxLvl(2), 3u);
-    BOOST_CHECK_EQUAL(grid->getSGNodesHandler().nSlots(), 2u + 5u + 4u);
+    BOOST_CHECK_EQUAL(grid->getSGNodeHandler().nSlots(), 2u + 5u + 4u);
     // 5 unit lines (levels 0-4), 5 domain lines of dimension 1
-    BOOST_CHECK_EQUAL(grid->getSGNodesHandler().lines().size(), 5u + 5u);
+    BOOST_CHECK_EQUAL(grid->getSGNodeHandler().lines().size(), 5u + 5u);
     for (LvlType lvl = 0; lvl <= 3; lvl++) {
       BOOST_CHECK_EQUAL(grid->getUnitNodes(1, lvl).data(), grid->getUnitNodes(2, lvl).data());
     }
@@ -377,11 +377,11 @@ BOOST_AUTO_TEST_CASE(Custom_Storage_And_Clear) {
     std::set<const double*> distinct;
     for (const SparseGridBase* grid :
          {static_cast<const SparseGridBase*>(&sg), static_cast<const SparseGridBase*>(&dsg)}) {
-      for (const NodeLine& line : grid->getSGNodesHandler().lines())
+      for (const NodeLine& line : grid->getSGNodeHandler().lines())
         distinct.insert(line.nodes(true).data());
     }
-    BOOST_CHECK_EQUAL(distinct.size(), sg.getSGNodesHandler().lines().size() +
-                                           dsg.getSGNodesHandler().lines().size() - 3);
+    BOOST_CHECK_EQUAL(distinct.size(), sg.getSGNodeHandler().lines().size() +
+                                           dsg.getSGNodeHandler().lines().size() - 3);
     BOOST_CHECK_EQUAL(storage.nLines(), distinct.size());
     checkNodesAndViews(sg, false);
     checkNodesAndViews(dsg, true);
@@ -404,7 +404,7 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
   std::set<std::pair<std::vector<LvlType>, CTCoeffType>> generated, stored;
   for (size_t idx = 0; idx < closure.size(); idx++) {
     if (closure.coefficient(idx) == 0) continue;
-    generated.emplace(std::vector<LvlType>(closure[idx].begin(), closure[idx].end()),
+    generated.emplace(std::vector<LvlType>(closure.mi(idx).begin(), closure.mi(idx).end()),
                       closure.coefficient(idx));
   }
   BOOST_REQUIRE_EQUAL(sg.nTG(), generated.size());

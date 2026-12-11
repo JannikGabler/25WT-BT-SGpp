@@ -16,13 +16,14 @@
  *   WP-119 its assignment);
  * - refine_steps10: the same set grown from the root in 10 refine calls of n/10 multi-indices
  *   each (a user loop; every call starts from the grid of the previous one);
- * - engine: the engine alone (tools::dim_adapt_ref::refine on a copy of the root grid's closure;
- *   until WP-119 on the grid, unchanged);
+ * - engine: the engine alone (tools::dim_adapt_ref::DimAdaptRefEngine on a copy of the root grid's
+ *   closure; until WP-119 on the grid, unchanged);
  * - reconstruct: a refine call that adds nothing on the final grid (state preparation, indicator
  *   over the active multi-indices; until WP-119 with the state reconstruction and without the
  *   grid's assignment, since WP-120 the whole SparseGrid::refine, which then leaves the grid as it
  *   is);
- * - assign_{unsorted,sorted}: the final grid's assignTensorGrids with the engine's output order /
+ * - assign_{unsorted,sorted}: the final grid's replacement of its closure (getClosure, then
+ *   updateClosureDependentData; until WP-125 assignTensorGrids) with the engine's output order /
  *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
  *   closure incl. its built index), assign_input_copy: copying the input;
  * - closure_insert: inserting the final set into a CTCoeffMIClosure in refinement order
@@ -50,7 +51,7 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -93,15 +94,18 @@ class SyntheticProfitIndicator : public DimAdaptRefIndicator {
   }
 };
 
-/// A SparseGrid that exposes its assignTensorGrids and the refinement engine on its own closure
-/// without the grid's update afterwards (nodes, order).
+/// A SparseGrid whose closure can be replaced (getClosure, then the update) and that runs the
+/// refinement engine on its own closure without the grid's update afterwards (nodes, order).
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
-  void assign(CTCoeffMIClosure closure) { assignTensorGrids(std::move(closure)); }
+  void assign(CTCoeffMIClosure closure) {
+    getClosure() = std::move(closure);
+    updateClosureDependentData();
+  }
   DimAdaptRefStatistics engineOnly(DimAdaptRefIndicator& indicator,
                                    const DimAdaptRefCriteria& criteria) {
-    return tools::dim_adapt_ref::refine(*this, getClosure(), indicator, criteria);
+    return tools::dim_adapt_ref::DimAdaptRefEngine(*this, getClosure(), indicator, criteria).run();
   }
 };
 
@@ -159,14 +163,16 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
     size_t nSet = 0;
     run.measure([&]() {
       CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();  // the root: one multi-index
-      nSet = tools::dim_adapt_ref::refine(grid, closure, indicator, criteria(nMI)).nMI;
+      nSet = tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI))
+                 .run()
+                 .nMI;
       doNotOptimize(closure.coefficients().data());
     });
     run.setItems(static_cast<double>(nSet));
   });
 }
 
-/// The grid's assignTensorGrids with the engine's output (unsorted) and canonical input (the
+/// The grid's closure replacement with the engine's output (unsorted) and canonical input (the
 /// closure of the final set, its index built).
 inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
   for (const std::string kind : {"assign_unsorted", "assign_sorted", "assign_input_copy"}) {
@@ -212,7 +218,7 @@ inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   const SparseGrid grid(rootInstr(nDim));
   SyntheticProfitIndicator indicator;
   CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
-  tools::dim_adapt_ref::refine(grid, closure, indicator, criteria(nMI));
+  tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI)).run();
   return closure.levels();
 }
 
@@ -240,7 +246,7 @@ inline void addClosureCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.measure([&]() {
       size_t found = 0;
       for (size_t idx = 0; idx < closure.size(); idx++) {
-        const LvlMIView lvls = closure[idx];
+        const LvlMIView lvls = closure.mi(idx);
         for (size_t k = 0; k < nDim; k++) {
           found += closure.forwardNeighbour(idx, k) != CTCoeffMIClosure::NOT_FOUND;
           if (lvls[k] != 0)

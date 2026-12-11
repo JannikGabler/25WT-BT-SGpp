@@ -69,19 +69,14 @@ class DeltasSparseGrid : public SparseGridBase {
 
  protected:
   /**
-   * @brief Constructs a deltas sparse grid without tensor grids.
+   * @brief Constructs a deltas sparse grid without tensor grids (delta nodes; see
+   * @c SparseGridBase, <b>Implementing a grid type</b>).
    * @param coreAttributes Grid-defining attributes (copied); the nodes must be nested in every
    *                       dimension.
    * @param nodeStorage    Storage of the node lines; must outlive the grid.
    * @throws std::invalid_argument if the nodes are not nested in some dimension.
    */
   DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
-
-  /**
-   * @brief Replaces the tensor grids by those of @p closure with their delta nodes (see
-   * @c SparseGridBase::assignTensorGrids).
-   */
-  void assignTensorGrids(CTCoeffMIClosure closure) override;
 };
 
 }  // namespace combigrid

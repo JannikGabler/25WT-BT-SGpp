@@ -59,7 +59,7 @@ LvlMIVec randomClosedSet(const size_t nDim, const size_t nMI, std::mt19937& rng)
 void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosure& reference) {
   BOOST_REQUIRE_EQUAL(closure.size(), reference.size());
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    const LvlMIView mi = closure[idx];
+    const LvlMIView mi = closure.mi(idx);
     BOOST_CHECK_EQUAL(closure.find(mi), idx);
     BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::misc::mi_hash::hashOf(mi));
     const size_t ref = reference.find(mi);
@@ -69,7 +69,7 @@ void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosu
       const size_t fwd = closure.forwardNeighbour(idx, k);
       const size_t refFwd = reference.forwardNeighbour(ref, k);
       BOOST_CHECK_EQUAL(fwd == NOT_FOUND, refFwd == NOT_FOUND);
-      if (fwd != NOT_FOUND) BOOST_CHECK(closure[fwd] == reference[refFwd]);
+      if (fwd != NOT_FOUND) BOOST_CHECK(closure.mi(fwd) == reference[refFwd]);
     }
   }
   for (size_t k = 0; k < closure.nDim(); k++) {
@@ -81,7 +81,7 @@ void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosu
 std::vector<std::pair<MI, CTCoeffType>> pairsOf(const CTCoeffMIClosure& closure) {
   std::vector<std::pair<MI, CTCoeffType>> pairs;
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    pairs.emplace_back(toMI(closure[idx]), closure.coefficient(idx));
+    pairs.emplace_back(toMI(closure.mi(idx)), closure.coefficient(idx));
   }
   std::ranges::sort(pairs);
   return pairs;
@@ -144,7 +144,7 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
         const CTCoeffMIClosure old = closure;
         closure.permute(order);
         for (size_t idx = 0; idx < closure.size(); idx++) {
-          BOOST_CHECK(closure[idx] == old[order[idx]]);
+          BOOST_CHECK(closure.mi(idx) == old.mi(order[idx]));
           BOOST_CHECK_EQUAL(closure.coefficient(idx), old.coefficient(order[idx]));
         }
         checkIndexMatches(closure, MIDownwardsClosure(set));

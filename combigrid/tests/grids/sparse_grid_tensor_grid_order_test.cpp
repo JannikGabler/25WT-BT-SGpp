@@ -86,30 +86,32 @@ MIsWithCoeffs generatedMIs(const SGGenInstr& genInstr, const bool nonZeroOnly) {
   MIsWithCoeffs out{LvlMIVec(closure.nDim(), 0), {}};
   for (size_t idx = 0; idx < closure.size(); idx++) {
     if (nonZeroOnly && closure.coefficient(idx) == 0) continue;
-    out.first.push_back(closure[idx]);
+    out.first.push_back(closure.mi(idx));
     out.second.push_back(closure.coefficient(idx));
   }
   return out;
 }
 
-/// A @c SparseGrid that exposes its @c assignTensorGrids.
+/// A @c SparseGrid whose closure can be replaced (through @c getClosure, then the update).
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
   void assign(const MIsWithCoeffs& mis) {
-    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first));  // Coefficients recomputed
+    getClosure() = sgpp::combigrid::CTCoeffMIClosure(mis.first);  // Coefficients recomputed
+    updateClosureDependentData();
   }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
     return generatedMIs(genInstr, /*nonZeroOnly=*/true);
   }
 };
 
-/// A @c DeltasSparseGrid that exposes its @c assignTensorGrids.
+/// A @c DeltasSparseGrid whose closure can be replaced (through @c getClosure, then the update).
 class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
   void assign(const MIsWithCoeffs& mis) {
-    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first));  // Coefficients recomputed
+    getClosure() = sgpp::combigrid::CTCoeffMIClosure(mis.first);  // Coefficients recomputed
+    updateClosureDependentData();
   }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
     return generatedMIs(genInstr, /*nonZeroOnly=*/false);

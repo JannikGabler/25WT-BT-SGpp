@@ -24,12 +24,12 @@ namespace combigrid {
 namespace misc {
 
 // Forward declaration
-class SGNodesHandler;
+class SGNodeHandler;
 
 /**
  * @brief Random-access proxy iterator over the tensor grids of a @c SparseGrid or
  * @c DeltasSparseGrid, with its domain or unit nodes (one of its two slot arrays, see
- * @c misc::SGNodesHandler, @c SparseGridBase::domainTensorGrids and
+ * @c misc::SGNodeHandler, @c SparseGridBase::domainTensorGrids and
  * @c SparseGridBase::unitTensorGrids).
  *
  * Dereferencing returns a @c TensorGridCTDataView by value, which refers to the storage of the
@@ -54,14 +54,14 @@ class TensorGridCTDataIterator {
    * @param lvls           Levels of all tensor grids (row-major, @p nDim per tensor grid).
    * @param coeffs         Coefficients of all tensor grids.
    * @param nDim           Dimensionality of the grid.
-   * @param firstSlotOfDim Per dimension: the slot of level 0 (see @c misc::SGNodesHandler).
+   * @param firstSlotOfDim Per dimension: the slot of level 0 (see @c misc::SGNodeHandler).
    * @param slots          Node slots of the grid (domain or unit nodes).
    * @param nodes          The nodes of the grid the slots belong to (see @c TensorGridView).
    * @param idx            Index of the tensor grid.
    */
   TensorGridCTDataIterator(const LvlType* lvls, const CTCoeffType* coeffs, const size_t nDim,
                            const size_t* firstSlotOfDim, const std::span<const double>* slots,
-                           const SGNodesHandler* nodes, const difference_type idx) noexcept
+                           const SGNodeHandler* nodes, const difference_type idx) noexcept
       : lvls_(lvls),
         coeffs_(coeffs),
         nDim_(nDim),
@@ -152,7 +152,7 @@ class TensorGridCTDataIterator {
   size_t nDim_ = 0;                                 ///< Dimensionality of the grid.
   const size_t* firstSlotOfDim_ = nullptr;          ///< Per dimension: the slot of level 0.
   const std::span<const double>* slots_ = nullptr;  ///< Node slots of the grid.
-  const SGNodesHandler* nodes_ = nullptr;           ///< Nodes of the grid (lines of the slots).
+  const SGNodeHandler* nodes_ = nullptr;            ///< Nodes of the grid (lines of the slots).
   difference_type idx_ = 0;                         ///< Index of the current tensor grid.
 };
 

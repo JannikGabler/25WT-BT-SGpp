@@ -15,7 +15,7 @@
 #include <limits>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -55,7 +55,7 @@ class DimAdaptRefContext {
    * @param active         Per multi-index: whether it is active (candidate for refinement).
    */
   DimAdaptRefContext(const SGCoreAttributes& coreAttributes, const CTCoeffMIClosure& closure,
-                     const misc::SGNodesHandler& nodeHandler,
+                     const misc::SGNodeHandler& nodeHandler,
                      const std::vector<uint8_t>& active) noexcept
       : coreAttributes_(coreAttributes),
         closure_(closure),
@@ -83,7 +83,7 @@ class DimAdaptRefContext {
   size_t nMI() const noexcept { return closure_.size(); }
 
   /// @brief Returns multi-index @p idx (dense view).
-  LvlMIView getMI(size_t idx) const noexcept { return closure_[idx]; }
+  LvlMIView getMI(size_t idx) const noexcept { return closure_.mi(idx); }
 
   /// @brief Returns the current combination coefficient of multi-index @p idx.
   CTCoeffType getCoefficient(size_t idx) const { return closure_.coefficient(idx); }
@@ -138,15 +138,15 @@ class DimAdaptRefContext {
   const CTCoeffMIClosure& getCTCoeffMIClosure() const noexcept { return closure_; }
 
   /// @brief Returns the nodes of the set's (dimension, level) pairs.
-  const misc::SGNodesHandler& getSGNodesHandler() const noexcept { return nodeHandler_; }
+  const misc::SGNodeHandler& getSGNodeHandler() const noexcept { return nodeHandler_; }
 
   /// @}
 
  private:
-  const SGCoreAttributes& coreAttributes_;   ///< Of the grid.
-  const CTCoeffMIClosure& closure_;          ///< The multi-index set with its coefficients.
-  const misc::SGNodesHandler& nodeHandler_;  ///< Nodes of the set.
-  const std::vector<uint8_t>& active_;       ///< Per multi-index: active.
+  const SGCoreAttributes& coreAttributes_;  ///< Of the grid.
+  const CTCoeffMIClosure& closure_;         ///< The multi-index set with its coefficients.
+  const misc::SGNodeHandler& nodeHandler_;  ///< Nodes of the set.
+  const std::vector<uint8_t>& active_;      ///< Per multi-index: active.
 };
 
 }  // namespace combigrid

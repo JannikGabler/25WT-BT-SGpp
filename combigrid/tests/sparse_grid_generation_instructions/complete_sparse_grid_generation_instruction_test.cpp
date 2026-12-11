@@ -56,7 +56,7 @@ LvlMIVec genNonZeroMIs(const CompleteSGGenInstr& instr) {
   const CTCoeffMIClosure closure = instr.genCTCoeffMIClosure();
   LvlMIVec result(closure.nDim(), 0);
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    if (closure.coefficient(idx) != 0) result.push_back(closure[idx]);
+    if (closure.coefficient(idx) != 0) result.push_back(closure.mi(idx));
   }
   return result;
 }

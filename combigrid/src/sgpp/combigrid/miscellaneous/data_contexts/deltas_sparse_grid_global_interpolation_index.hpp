@@ -13,7 +13,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -35,7 +35,7 @@ namespace misc {
  *
  * <b>Rows.</b> One row per (dimension j, level l), l = 0, ..., maxLvl(j) (the maximum level of
  * dimension j over the multi-indices of the grid), row(j, l) = the slot index of (j, l) in the
- * nodes of the grid (@c misc::SGNodesHandler::slotIdx). A row holds the
+ * nodes of the grid (@c misc::SGNodeHandler::slotIdx). A row holds the
  * nodes of the tensor grids of level l in dimension j (the regular nodes, as the
  * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
  * boundary level offset; copied from the regular unit lines of the grid's @c NodeStorage, as
@@ -118,7 +118,7 @@ class DSGGlobalInterpIndex {
   void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim,
                     const std::vector<NodeLine>& lines);
 
-  const SGNodesHandler& nodes_;                        ///< Nodes of the grid (rows = its slots).
+  const SGNodeHandler& nodes_;                         ///< Nodes of the grid (rows = its slots).
   CTCoeffTrie coeffTrie_;                              ///< See @ref coeffTrie.
   std::vector<size_t> rowDim_;                         ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                     ///< See @ref rowsBySize.

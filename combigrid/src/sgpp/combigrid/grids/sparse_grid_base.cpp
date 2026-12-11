@@ -11,7 +11,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -76,30 +76,27 @@ bool SparseGridBase::operator==(const SparseGridBase& other) const {
   return true;
 }
 
-SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage,
-                               const TGSelection defaultSelection)
+SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes,
+                               misc::SGNodeHandler nodeHandler, const TGSelection defaultSelection)
     : nDim_(coreAttributes.nDim()),
       coreAttributes_(coreAttributes),
       defaultSelection_(defaultSelection),
       closure_(nDim_, coreAttributes.getNewCTCoeffStrategyInstance()),
-      nodeHandler_(nodeStorage) {}
-
-void SparseGridBase::setTensorGrids(CTCoeffMIClosure closure, misc::SGNodesHandler nodeHandler) {
-  assert(closure.nDim() == nDim_);
-
-  closure_ = std::move(closure);
-  tensorGridsUpdated(std::move(nodeHandler));
+      nodeHandler_(std::move(nodeHandler)) {
+  assert(nodeHandler_.nDim() == 0);  // without levels
 }
 
-void SparseGridBase::tensorGridsUpdated(misc::SGNodesHandler nodeHandler) {
-  assert(nodeHandler.nDim() == nDim_ && &nodeHandler.storage() == &getNodeStorage());
+/// The cache first: its data may refer to the old nodes. The handler keeps the lines of kept
+/// (dimension, level) pairs and releases the others.
+void SparseGridBase::updateClosureDependentData() {
+  assert(closure_.nDim() == nDim_);
 
   crossCallOperatorDataCache_.clear();
-  nodeHandler_ = std::move(nodeHandler);  // Releases old unused node lines
+  nodeHandler_.update(coreAttributes_, closure_.maxLvls());
   computeMetaValues();
 }
 
-// TODO: Make virtual to allow sub classes to compute their own meta values?
+// TODO: Move to anonymous namespace?
 /**
  * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
  * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node
@@ -141,8 +138,7 @@ void SparseGridBase::computeMetaValues() {
 
   maxTGGPCnt_ = maxGPCnt;
   maxTGSumOverGPCntsPerDim_ = maxSum;
-  nNonZero_ = closure_.sortTensorGrids(nGP, lvlSums);
-  coefficients_ = closure_.coefficients();
+  closure_.sortTensorGrids(nGP, lvlSums);
 }
 
 }  // namespace combigrid

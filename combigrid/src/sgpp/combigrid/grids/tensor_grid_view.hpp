@@ -21,7 +21,8 @@ namespace sgpp {
 namespace combigrid {
 
 namespace misc {
-class SGNodesHandler;
+// Forward declaration
+class SGNodeHandler;
 }  // namespace misc
 
 /**
@@ -47,7 +48,7 @@ class TensorGridView {
    * @brief Constructs the view of the tensor grid of level @p lvls.
    * @param lvls           Level multi-index (the storage must outlive the view).
    * @param firstSlotOfDim Per dimension: the slot of level 0 in @p slots (see
-   *                       @c misc::SGNodesHandler; must outlive the view).
+   *                       @c misc::SGNodeHandler; must outlive the view).
    * @param slots          Node slots per (dimension, level) (must outlive the view, as the
    *                       nodes they point to): the unit or the domain slots of @p nodes.
    * @param nodes          The nodes of the sparse grid that @p firstSlotOfDim and @p slots
@@ -55,12 +56,12 @@ class TensorGridView {
    *                       which throws if it is null.
    */
   TensorGridView(const LvlMIView lvls, const size_t* firstSlotOfDim,
-                 const std::span<const double>* slots, const misc::SGNodesHandler* nodes) noexcept
+                 const std::span<const double>* slots, const misc::SGNodeHandler* nodes) noexcept
       : lvls_(lvls.data()),
         nDim_(lvls.size()),
         firstSlotOfDim_(firstSlotOfDim),
         slots_(slots),
-        nodes_(nodes) {}
+        nodeHandler_(nodes) {}
 
   /// @name Getters
   /// @{
@@ -144,11 +145,11 @@ class TensorGridView {
   // (the slot of level 0 of the dimension, then the slot itself).
   // Pointers, not spans or references: the view stays small (40 bytes, passed by value) and
   // assignable.
-  const LvlType* lvls_;                   ///< Level multi-index (nDim_ entries).
-  size_t nDim_;                           ///< Dimensionality.
-  const size_t* firstSlotOfDim_;          ///< Per dimension: the slot of level 0.
-  const std::span<const double>* slots_;  ///< Per (dimension, level): its nodes.
-  const misc::SGNodesHandler* nodes_;     ///< Lines of the slots (cold: @ref toTensorGrid only).
+  const LvlType* lvls_;                     ///< Level multi-index (nDim_ entries).
+  size_t nDim_;                             ///< Dimensionality.
+  const size_t* firstSlotOfDim_;            ///< Per dimension: the slot of level 0.
+  const std::span<const double>* slots_;    ///< Per (dimension, level): its nodes.
+  const misc::SGNodeHandler* nodeHandler_;  ///< Lines of the slots (cold: @ref toTensorGrid only).
 };
 
 }  // namespace combigrid

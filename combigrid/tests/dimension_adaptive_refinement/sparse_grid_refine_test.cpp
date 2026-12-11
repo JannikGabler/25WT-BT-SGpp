@@ -43,7 +43,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/refinement_engine.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <vector>
@@ -366,6 +366,46 @@ BOOST_AUTO_TEST_CASE(max_seconds_zero_adds_nothing) {
   BOOST_CHECK_EQUAL(grid.nTG(), 1U);
 }
 
+// Node lines never move: the spans of the (dimension, level) pairs the grid keeps stay valid
+// through a refinement, with new levels (unbounded) and without (maxLevel = the current maxima).
+BOOST_AUTO_TEST_CASE(node_spans_of_kept_levels_stay_valid) {
+  const Settings nonUnit{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  for (const bool newLevels : {true, false}) {
+    BOOST_TEST_CONTEXT("new levels " << newLevels) {
+      CompleteSGGenInstr genInstr(2, 3);
+      configure(genInstr, nonUnit);
+      SparseGrid grid(genInstr);
+      std::vector<const double*> unit, domain;
+      std::vector<sgpp::combigrid::LvlType> maxLvls;
+      for (size_t k = 0; k < 3; k++) {
+        maxLvls.push_back(grid.maxLvl(k));
+        for (sgpp::combigrid::LvlType l = 0; l <= grid.maxLvl(k); l++) {
+          unit.push_back(grid.getUnitNodes(k, l).data());
+          domain.push_back(grid.getDomainNodes(k, l).data());
+        }
+      }
+      SyntheticIndicator indicator;
+      DimAdaptRefCriteria criteria;
+      criteria.maxBulk = 4;
+      criteria.maxTensorGrids = 12;
+      if (!newLevels) criteria.maxLevel = {2};
+      const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
+      BOOST_CHECK_GT(stats.addedTensorGrids, 0U);
+      size_t pos = 0;
+      bool grown = false;
+      for (size_t k = 0; k < 3; k++) {
+        grown = grown || grid.maxLvl(k) > maxLvls[k];
+        for (sgpp::combigrid::LvlType l = 0; l <= maxLvls[k]; l++, pos++) {
+          BOOST_CHECK_EQUAL(grid.getUnitNodes(k, l).data(), unit[pos]);
+          BOOST_CHECK_EQUAL(grid.getDomainNodes(k, l).data(), domain[pos]);
+        }
+      }
+      BOOST_CHECK_EQUAL(grown, newLevels);
+      checkEqualsFreshGrid(grid, nonUnit);
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   CompleteSGGenInstr genInstr(2, 3);
   configure(genInstr, CC_B1);
@@ -376,7 +416,8 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   criteria.maxTensorGrids = 25;
   sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
   const DimAdaptRefStatistics stats =
-      sgpp::combigrid::tools::dim_adapt_ref::refine(grid, closure, indicator, criteria);
+      sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria)
+          .run();
   const LvlMIVec& mis = closure.levels();
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());

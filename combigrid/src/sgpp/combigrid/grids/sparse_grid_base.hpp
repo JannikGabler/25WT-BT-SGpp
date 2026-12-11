@@ -17,7 +17,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/cross_call_operator_data_cache/cross_call_operator_data_cache.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_ct_data_iterator.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
@@ -43,8 +43,8 @@ namespace combigrid {
  * selection, see <b>Selections</b>): @c SparseGrid combines the tensor grids with a non-zero
  * coefficient on their regular nodes, @c DeltasSparseGrid uses every multi-index of the closure
  * with its delta nodes. The base knows neither the kind of the nodes nor the default selection:
- * each grid type decides both (@ref assignTensorGrids and the constructor, see <b>Implementing a
- * grid type</b>). The public interface is read-only; grids are neither copyable nor movable.
+ * each grid type passes both to the base constructor (see <b>Implementing a grid type</b>). The
+ * public interface is read-only; grids are neither copyable nor movable.
  *
  * <b>Selections.</b> The accessors that cover several tensor grids (@ref nTG, the ranges
  * @ref domainTensorGrids / @ref unitTensorGrids, @ref getTensorGridMIs, @ref getCoefficients,
@@ -83,7 +83,7 @@ namespace combigrid {
  *   multi-indices, built at the first lookup by multi-index (or refinement);
  * - the 1D nodes of every (dimension, level) pair (see <b>Nodes</b>);
  * - values the operators derive from the tensor grids (@ref getMaxTGGPCnt,
- *   @ref getMaxTGSumOverGPCntsPerDim), computed whenever the tensor grids are assigned;
+ *   @ref getMaxTGSumOverGPCntsPerDim), recomputed whenever the tensor grids change;
  * - the cross-call operator data cache: data the operators build for this grid and reuse in later
  *   calls (@ref getCrossCallOperatorDataCacheEntries, @ref clearCrossCallOperatorDataCache).
  *
@@ -93,7 +93,7 @@ namespace combigrid {
  * interval (@ref getUnitNodes) and mapped onto the domain (@ref getDomainNodes), with the same
  * count (@ref nNodes). The operators evaluate the source function at the domain nodes and compute
  * their weights (quadrature weights, basis values, the interpolation cell) on @f$[0,1]^d@f$ from
- * the unit nodes. The nodes are held by a @c misc::SGNodesHandler (@ref getSGNodesHandler,
+ * the unit nodes. The nodes are held by a @c misc::SGNodeHandler (@ref getSGNodeHandler,
  * internal to the operators): per (dimension, level) and coordinate kind a slot, i.e. a span into
  * a shared 1D node line (@c NodeLine) with the boundary nodes of the level included or not
  * (boundary level offset). The lines come from a @c NodeStorage (@ref getNodeStorage; by default
@@ -115,8 +115,8 @@ namespace combigrid {
  * <b>Validity of views.</b> The tensor grid views, ranges and iterators, the spans returned by the
  * getters (also @ref getTensorGridMIs) and the closure (@ref getCTCoeffMIClosure) point into the
  * grid and its node lines: they are valid as long as the grid exists and its tensor grids are not
- * replaced. Replacing them (a non-const operation of a grid type: @ref assignTensorGrids,
- * refinement) invalidates all of them except the node spans (@ref getDomainNodes,
+ * changed. Changing them (a non-const operation of a grid type, e.g. refinement) invalidates
+ * all of them except the node spans (@ref getDomainNodes,
  * @ref getUnitNodes) of the (dimension, level) pairs the new tensor grids still have: node lines
  * never move, and the grid keeps holding them. The closure stays the same object. A
  * stand-alone copy (@c TensorGridCTDataView::toTensorGridCTData,
@@ -125,29 +125,28 @@ namespace combigrid {
  *
  * <b>Thread safety.</b> All const member functions may be called concurrently, also while
  * operators run on the grid (the cross-call operator data cache and the closure's lazily built
- * index are synchronized). Replacing the tensor grids requires exclusive access.
+ * index and coefficients are synchronized). Changing the tensor grids requires exclusive access.
  *
  * <b>Implementing a grid type</b> (derived classes).
- * - @ref assignTensorGrids is the only place where a grid type replaces its tensor grids: it
- *   checks the invariants of its type, builds the nodes of its kind for the closure from the
- *   grid's node storage (@c tools::sparse_grid_node_generation::genSGNodesHandler) and hands both
- *   to @ref setTensorGrids, which takes them over (sorted into the order above, so the closure may
- *   be in any order), recomputes the derived values and clears the cross-call operator data
- *   cache. An exception thrown before @ref setTensorGrids leaves the grid unchanged; one thrown
- *   later (only on allocation failure) leaves a grid that may only be destroyed or assigned again.
- *   An operation that grows the closure in place (refinement, through
- *   @ref getClosure) hands the new nodes to @ref tensorGridsUpdated instead.
  * - Every grid type has a protected constructor from <tt>(const SGCoreAttributes&,
- *   NodeStorage&)</tt> that leaves the grid without tensor grids and passes its default selection
- *   to the base. Its public constructors delegate to it and then call its own
- *   @ref assignTensorGrids (qualified).
- * - A grid type derived from another one overrides @ref assignTensorGrids, calls the parent's and
- *   then rebuilds its own state (if that throws, the grid may only be destroyed or assigned
- *   again). Its constructors must call the parent's protected constructor, i.e. pass the core
+ *   NodeStorage&)</tt> that leaves the grid without tensor grids: it passes a
+ *   @c misc::SGNodeHandler of its kind of nodes (regular or delta, from that storage) and its
+ *   default selection to the base. Its public constructors delegate to it, put the generated
+ *   tensor grids into the closure and update the grid: <tt>getClosure() =
+ *   genInstr.genCTCoeffMIClosure();</tt> then its own @ref updateClosureDependentData (qualified).
+ * - Every change of the tensor grids (the constructors, refinement) changes the closure through
+ *   @ref getClosure and then calls @ref updateClosureDependentData, the one place that brings the
+ *   data derived from the closure up to date (nodes, order, meta values, cache). If that throws
+ *   (only on node generation or allocation failure), the grid may only be destroyed or updated
+ *   again.
+ * - A grid type with its own closure-dependent state (e.g. one derived from another grid type)
+ *   overrides @ref updateClosureDependentData, calls the parent's and then rebuilds its own
+ *   state. Its constructors must call the parent's protected constructor, i.e. pass the core
  *   attributes as <tt>static_cast<const SGCoreAttributes&>(genInstr)</tt>: passing the generation
- *   instruction itself selects the parent's public constructor, which already assigns the tensor
- *   grids, so they would be assigned twice (correct, but twice the work, without a warning).
- * - A grid without tensor grids (after that constructor) may only be assigned, destroyed or asked
+ *   instruction itself selects the parent's public constructor, which already puts in and
+ *   updates the tensor grids, so that would happen twice (correct, but twice the work, without a
+ *   warning).
+ * - A grid without tensor grids (after that constructor) may only be updated, destroyed or asked
  *   for @ref nDim, @ref nTG (0), @ref getCoreAttributes and @ref getNodeStorage.
  * - Meta values (@ref getMaxTGGPCnt, ...) cover the default selection; the nodes cover the whole
  *   closure (with the regular combination technique its per-dimension maxima are those of the
@@ -187,7 +186,7 @@ class SparseGridBase {
 
   /// @brief Returns the number of tensor grids of @p selection.
   size_t nTG(const TGSelection selection) const noexcept {
-    return selection == TGSelection::All ? closure_.size() : nNonZero_;
+    return selection == TGSelection::All ? closure_.size() : closure_.nNonZeroPrefix();
   }
 
   /**
@@ -274,7 +273,7 @@ class SparseGridBase {
 
   /// @brief Returns the combination coefficients of the tensor grids of @p selection.
   std::span<const CTCoeffType> getCoefficients(const TGSelection selection) const noexcept {
-    return coefficients_.first(nTG(selection));
+    return closure_.currentCoefficients().first(nTG(selection));
   }
 
   /**
@@ -320,7 +319,7 @@ class SparseGridBase {
   NodeStorage& getNodeStorage() const noexcept { return nodeHandler_.storage(); }
 
   /// @brief Returns the nodes of the grid (lines and slots); internal to the operators.
-  const misc::SGNodesHandler& getSGNodesHandler() const noexcept { return nodeHandler_; }
+  const misc::SGNodeHandler& getSGNodeHandler() const noexcept { return nodeHandler_; }
 
   /// @brief Returns the maximum number of grid points of a tensor grid (of the default
   /// selection).
@@ -399,72 +398,47 @@ class SparseGridBase {
 
   /**
    * @brief Constructs a grid without tensor grids (see the class documentation): copies the core
-   * attributes; the grid type assigns its tensor grids afterwards (@ref assignTensorGrids).
+   * attributes; the grid type puts its tensor grids into the closure afterwards (@ref getClosure,
+   * then @ref updateClosureDependentData).
    *
    * @param coreAttributes   Grid-defining attributes, e.g. those of a generation instruction
    *                         (copied; their dimensionality is that of the grid).
-   * @param nodeStorage      Storage of the node lines; must outlive the grid.
+   * @param nodeHandler      Handler of the grid type's kind of nodes (regular or delta), without
+   *                         levels; its node storage must outlive the grid.
    * @param defaultSelection The tensor grids the grid type's operators use (see
    *                         @ref getDefaultTGSelection).
    */
-  SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage,
+  SparseGridBase(const SGCoreAttributes& coreAttributes, misc::SGNodeHandler nodeHandler,
                  TGSelection defaultSelection);
 
   /// @}
 
-  /// @name Tensor grid assignment
+  /// @name Changing the tensor grids
   /// @{
 
   /**
-   * @brief Replaces the tensor grids by those of @p closure (implemented by each grid type, see
-   * the class documentation): checks the invariants of the grid type, builds the nodes of all
-   * (dimension, level) pairs of @p closure from the grid's node storage and passes everything to
-   * @ref setTensorGrids, which sorts the tensor grids into the grid's order; a grid type with own
-   * state rebuilds it afterwards (in the sorted order).
+   * @brief Returns the closure for an operation that changes it (a constructor putting in the
+   * generated tensor grids, refinement growing it in place).
    *
-   * Invalidates views (see the class documentation). Not thread-safe: no operator may run on the
-   * grid meanwhile. If an exception is thrown (only on allocation failure), the grid may end up in
-   * an inconsistent state. Only destroy or re-assign.
-   *
-   * @param closure Downwards closure of the tensor grids (dimensionality @ref nDim, in any order)
-   *                with their combination coefficients (moved in).
-   */
-  virtual void assignTensorGrids(CTCoeffMIClosure closure) = 0;
-
-  // TODO: Rename to something like assignTensorGridsInternal (?)
-  /**
-   * @brief Takes over @p closure with its nodes @p nodeHandler (then as @ref tensorGridsUpdated).
-   * The common part of every @ref assignTensorGrids; independent of the kind of the nodes.
-   *
-   * If an exception is thrown (only on allocation failure), the grid may end up in an inconsistent
-   * state. Only destroy or re-assign.
-   *
-   * @param closure     Downwards closure with coefficients (dimensionality @ref nDim, in any
-   *                    order; moved in).
-   * @param nodeHandler Nodes of every (dimension, level) pair of @p closure, from the grid's node
-   *                    storage (moved in).
-   */
-  void setTensorGrids(CTCoeffMIClosure closure, misc::SGNodesHandler nodeHandler);
-
-  /**
-   * @brief Returns the closure for an operation that changes it in place (refinement); the
-   * operation then hands the nodes of the changed closure to @ref tensorGridsUpdated. Until then
-   * the other getters of the grid are outdated.
+   * Every change ends with @ref updateClosureDependentData; until then the other getters of the
+   * grid are outdated. The closure may be left in any order (the update sorts it).
    */
   CTCoeffMIClosure& getClosure() noexcept { return closure_; }
 
   /**
-   * @brief Takes over the nodes @p nodeHandler of the current closure: clears the cross-call
-   * operator data cache, sorts the tensor grids into the grid's order (see the class
-   * documentation; the nodes do not depend on it) and recomputes the cached maxima.
+   * @brief Recomputes everything that depends on the closure after a change of it: clears the
+   * cross-call operator data cache, updates the nodes to the closure's levels
+   * (@c misc::SGNodeHandler::update), sorts the tensor grids into the grid's order (see the
+   * class documentation) and recomputes the meta values.
    *
-   * If an exception is thrown (only on allocation failure), the grid may end up in an inconsistent
-   * state. Only destroy or re-assign.
+   * A grid type with its own closure-dependent state overrides it and calls the parent's first.
+   * Invalidates views (see the class documentation). Not thread-safe: no operator may run on the
+   * grid meanwhile.
    *
-   * @param nodeHandler Nodes of every (dimension, level) pair of the closure, from the grid's node
-   *                    storage (moved in).
+   * @warning If it throws (node generation, a level-to-grid-point-count function, allocation),
+   * the grid may only be destroyed or updated again.
    */
-  void tensorGridsUpdated(misc::SGNodesHandler nodeHandler);
+  virtual void updateClosureDependentData();
 
   /// @}
 
@@ -473,9 +447,9 @@ class SparseGridBase {
   /// arrays).
   TensorGridRange tensorGrids(const std::span<const std::span<const double>> slots,
                               const size_t nTG) const noexcept {
-    const const_iterator first(closure_.levels().data(), coefficients_.data(), nDim_,
-                               nodeHandler_.firstSlotOfDim().data(), slots.data(), &nodeHandler_,
-                               0);
+    const const_iterator first(closure_.levels().data(), closure_.currentCoefficients().data(),
+                               nDim_, nodeHandler_.firstSlotOfDim().data(), slots.data(),
+                               &nodeHandler_, 0);
     return {first, first + static_cast<std::ptrdiff_t>(nTG)};
   }
 
@@ -487,20 +461,38 @@ class SparseGridBase {
   /// @ref getMaxTGSumOverGPCntsPerDim from the current closure and nodes.
   void computeMetaValues();
 
-  const size_t nDim_;                          ///< Spatial dimensionality (fixed at construction).
-  const SGCoreAttributes coreAttributes_;      ///< See @ref getCoreAttributes.
-  const TGSelection defaultSelection_;         ///< See @ref getDefaultTGSelection.
-  CTCoeffMIClosure closure_;                   ///< The tensor grids (see @ref getCTCoeffMIClosure).
-  std::span<const CTCoeffType> coefficients_;  ///< All coefficients (of @ref closure_).
-  size_t nNonZero_ = 0;                        ///< Tensor grids with a non-zero coefficient.
-  misc::SGNodesHandler nodeHandler_;           ///< Nodes per (dimension, level), unit and domain.
+  /// @name Fixed at construction
+  /// @{
+  const size_t nDim_;                      ///< Spatial dimensionality.
+  const SGCoreAttributes coreAttributes_;  ///< See @ref getCoreAttributes.
+  const TGSelection defaultSelection_;     ///< See @ref getDefaultTGSelection.
+  /// @}
 
+  /// @name The tensor grids
+  /// The primary state: the multi-indices with their coefficients, sorted into the grid's order
+  /// (the length of the non-zero prefix: @c CTCoeffMIClosure::nNonZeroPrefix; the coefficients
+  /// are up to date after the update, the getters read them unchecked). Changed only through
+  /// @ref getClosure, followed by @ref updateClosureDependentData.
+  /// @{
+  CTCoeffMIClosure closure_;  ///< See @ref getCTCoeffMIClosure.
+  /// @}
+
+  /// @name Derived from the closure
+  /// Recomputed only by @ref updateClosureDependentData; outdated between a change of
+  /// @ref closure_ and that call.
+  /// @{
+  misc::SGNodeHandler nodeHandler_;      ///< Nodes per (dimension, level) of the closure.
   size_t maxTGGPCnt_ = 0;                ///< See @ref getMaxTGGPCnt.
   size_t maxTGSumOverGPCntsPerDim_ = 0;  ///< See @ref getMaxTGSumOverGPCntsPerDim.
+  /// @}
 
-  /// Operator data kept across calls (see @ref getCrossCallOperatorDataCacheEntries). Declared
-  /// last: destroyed first, its data may refer to the members above.
+  /// @name Operator data
+  /// Cleared by @ref updateClosureDependentData. Declared last: destroyed first, its data may
+  /// refer to the members above.
+  /// @{
+  /// Operator data kept across calls (see @ref getCrossCallOperatorDataCacheEntries).
   mutable misc::CrossCallOperatorDataCache crossCallOperatorDataCache_;
+  /// @}
 };
 
 }  // namespace combigrid

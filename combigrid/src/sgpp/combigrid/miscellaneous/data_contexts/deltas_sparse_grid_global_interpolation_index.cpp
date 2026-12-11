@@ -29,7 +29,7 @@ namespace combigrid {
 namespace misc {
 
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
-    : nodes_(deltasSparseGrid.getSGNodesHandler()),
+    : nodes_(deltasSparseGrid.getSGNodeHandler()),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(), deltasSparseGrid.getCoefficients()) {
   const std::vector<NodeLine> lines = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());

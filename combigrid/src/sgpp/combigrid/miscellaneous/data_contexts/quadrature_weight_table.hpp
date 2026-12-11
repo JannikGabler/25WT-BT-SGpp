@@ -33,7 +33,7 @@ namespace misc {
  * The weights of a tensor grid in dimension @f$k@f$ depend only on the quadrature rule of
  * dimension @f$k@f$ and the number of nodes of level @f$\ell_k@f$, i.e. on the unit node line of
  * @f$(k, \ell_k)@f$ and on whether its boundary nodes belong to the level (the line determines
- * the node family and the counts; @c misc::SGNodesHandler): (dimension, level) pairs with the same
+ * the node family and the counts; @c misc::SGNodeHandler): (dimension, level) pairs with the same
  * unit line and boundary choice, also of different dimensions, have the same weights. The table
  * therefore holds one weight list ("row") per distinct (unit line, boundary choice),
  * @c getQuadRule(n, includeBoundary)->genWeightsInplace for the @c n nodes of the row (bitwise the

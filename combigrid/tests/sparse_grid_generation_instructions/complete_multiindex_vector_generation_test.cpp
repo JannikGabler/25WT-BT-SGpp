@@ -154,7 +154,7 @@ void checkMIsWithCoeffs(const CTCoeffMIClosure& closure,
   std::map<MIKey, size_t> occurrences;
 
   for (size_t miIdx = 0; miIdx < closure.size(); miIdx++) {
-    const MIKey mi(closure[miIdx].begin(), closure[miIdx].end());
+    const MIKey mi(closure.mi(miIdx).begin(), closure.mi(miIdx).end());
     occurrences[mi]++;
 
     BOOST_TEST_CONTEXT("Multi-index " << toString(mi)) {

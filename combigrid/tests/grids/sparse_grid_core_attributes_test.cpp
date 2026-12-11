@@ -46,26 +46,21 @@ using namespace sgpp::combigrid;
 
 namespace {
 
-/// Test strategy: every multi-index gets the coefficient 1 (ignores known coefficients).
+/// Test strategy: every multi-index gets the coefficient 1.
 class AllOnesStrategy : public CTCoeffStrategy {
  public:
-  void initialize(const MIDownwardsClosure& closure, std::vector<CTCoeffType>) override {
-    compute(closure);
+  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override {
+    coefficients.assign(closure.size(), 1);
   }
-  void compute(const MIDownwardsClosure& closure) override { ones_.assign(closure.size(), 1); }
-  void inserted(const MIDownwardsClosure&, size_t) override { ones_.push_back(1); }
-  void permute(std::span<const size_t>) override {}
-  std::span<const CTCoeffType> coefficients(const MIDownwardsClosure&) override { return ones_; }
-  size_t memoryBytes() const noexcept override { return ones_.capacity() * sizeof(CTCoeffType); }
+  bool inserted(const MIDownwardsClosure&, size_t idx,
+                std::span<CTCoeffType> coefficients) override {
+    coefficients[idx] = 1;
+    return true;
+  }
+  size_t memoryBytes() const noexcept override { return 0; }
   std::unique_ptr<CTCoeffStrategy> clone() const override {
-    return std::make_unique<AllOnesStrategy>(*this);
-  }
-  std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const override {
     return std::make_unique<AllOnesStrategy>();
   }
-
- private:
-  std::vector<CTCoeffType> ones_;
 };
 
 /// The regular strategy, counting its batch computations (shared counter, also of clones).
@@ -73,14 +68,11 @@ class CountingRegularStrategy : public RegularCTCoeffStrategy {
  public:
   explicit CountingRegularStrategy(std::shared_ptr<size_t> nComputations)
       : nComputations_(std::move(nComputations)) {}
-  void compute(const MIDownwardsClosure& closure) override {
+  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override {
     ++*nComputations_;
-    RegularCTCoeffStrategy::compute(closure);
+    RegularCTCoeffStrategy::compute(closure, coefficients);
   }
   std::unique_ptr<CTCoeffStrategy> clone() const override {
-    return std::make_unique<CountingRegularStrategy>(*this);
-  }
-  std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const override {
     return std::make_unique<CountingRegularStrategy>(nComputations_);
   }
 
@@ -334,8 +326,9 @@ BOOST_AUTO_TEST_CASE(New_Strategies_Have_No_State_Of_The_Prototype) {
   // A prototype that has computed the coefficients of another set
   auto used = std::make_shared<RegularCTCoeffStrategy>();
   const MIDownwardsClosure other(LvlMIVec{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {2, 0}});
-  used->compute(other);
-  BOOST_REQUIRE_EQUAL(used->coefficients(other).size(), 5U);
+  std::vector<CTCoeffType> otherCoefficients;
+  used->compute(other, otherCoefficients);
+  BOOST_REQUIRE_EQUAL(otherCoefficients.size(), 5U);
   SGCoreAttributes attributes(2);
   attributes.setCTCoeffStrategy(used);
   // An empty closure with a new strategy grows with the right coefficients

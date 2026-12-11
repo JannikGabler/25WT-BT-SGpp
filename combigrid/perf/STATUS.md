@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-124 (2026-12-11; accepted, commit pending) · Next free WP number: 126 ·
+Last processed: WP-125 (2026-12-11; accepted, commit pending) · Next free WP number: 126 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -49,7 +49,10 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     **WP-120 accepted 12-10**: `getLevels()` → `getTensorGridMIs()` (`LvlMIVecView`, Python copy); `TGSelection
     {NonZeroCoeff, All}` on the accessors (defaults SG `NonZeroCoeff`, DSG `All`); layout A for both types (c ≠ 0 first,
     then c = 0); `operator==` = closure + coefficients + nodes; `SGGenInstr::genCTCoeffMIClosure()`; in-place refine (D4).
-    **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1)**: protected **virtual** `assignTensorGrids(mis)` per grid
+    **WP-125 accepted 12-11**: one protected virtual `updateClosureDependentData()` (replaces `assignTensorGrids` /
+    `setTensorGrids`; every closure change via `getClosure()` + update), `SGNodeHandler::update`, coefficients owned by
+    `CTCoeffMIClosure` (stateless strategies, lazy thread-safe), engine `DimAdaptRefEngine`; `addTensorGrids` per batch
+    rejected (cost). **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1; protected update: WP-125)**: protected **virtual** `assignTensorGrids(mis)` per grid
     type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
     exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
   - **TG order (owner 12-05, WP-116 → WP-117, implemented, accepted 12-08)**: storage = processing order = canonical largest first, sorted by the grid on
@@ -97,8 +100,8 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124; overlap check with WP-121 / 122 / hygiene backlog) (owner 12-11) | ready · prompt **on hold** (owner: wait) · **owner-placed** |
-| then | WP-121 → 122 → 106 → 107 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 follow-ups) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | 121 / 122 / 106 / 107 planned · **owner-placed** |
+| next | WP-121 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 / 124 / 125 follow-ups) | ready · prompt **on hold** (owner: wait) · **owner-placed** |
+| then | WP-122 → 106 → 107 | Final refinement cleanup (+ insert cost, nodes twice) → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | planned · **owner-placed** |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked) |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
@@ -134,9 +137,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-125** (pre-cleanup 2, owner's further points in-session) — ready, prompt **on hold** (owner 12-11: wait before the
-next prompt). WP-123 unranked (owner 12-11); WP-121's generation A/Bs measure 16 t also with `OPENBLAS_NUM_THREADS=1`.
-Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ (accepted 12-11) → **WP-125** → WP-121 → WP-122 → 106 (R3) →
+**WP-121** (code-base cleanup around the closure + test-suite runtime) — ready, prompt **on hold** (owner: wait). WP-123
+unranked (owner 12-11); WP-121's generation A/Bs measure 16 t also with `OPENBLAS_NUM_THREADS=1`.
+Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ (accepted 12-11) → **WP-121** → WP-122 → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -162,7 +165,9 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   case has b ≥ 2, WP-84 was judged by micro cases only).
 - CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15). New evidence
   (WP-104, Numerics backlog B): unrelated code changes move the CC-FFT's LTO codegen → n ≥ 257 weights ≤ 1.9e-13 rel.,
-  1 reference case 1 ulp; options `-ffp-contract=off` for `tools/fourier/` or FFT in its own TU. Revisit? (owner)
+  1 reference case 1 ulp; options `-ffp-contract=off` for `tools/fourier/` or FFT in its own TU. WP-125: again 9 CC
+  reference values 1–4 ulp in an intermediate build (untouched code); new option: local `-ffp-contract=off` (attribute /
+  pragma) on the weight generators only. Revisit? (owner)
 - WP-33 (on hold with WP-32 since 12-01; when revived): drop / restrict / align large allocations only / keep base's `operator new`
   (WP-23: memory −5 %, generation 1.1–1.4x; datadriven relies on it).
 - WP-04 `TrieNode` 24 → 16 B (optional; `results/WP-04/*.patch`): −3 MiB per b0 case for b0 0.982x.
@@ -186,19 +191,18 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 / 125 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x; WP-125 1.000x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-11 WP-124 **accepted** (owner; commit pending; refactoring, owner-placed; owner point 1 only): generation builds
-  the closure — one virtual `genCTCoeffMIClosure()` (`genFull / ReducedMIVec[WithCoeffs]` + pair typemap removed), complete
-  closed forms taken over only for the exact `RegularCTCoeffStrategy` (`typeid`), coefficient strategy in `SGCoreAttributes`
-  (`cloneWithoutState()`, C++ only), closure ctors `(LvlMIVec, bool assumeDownwardsClosed = false)` (5 → 3 in
-  `CTCoeffMIClosure`), src +291 −398. Results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.002 (0 flags);
-  `ct_coeffs_batch` d50 / d100 0.98x (lvalue closing ctor copies; no judged user). Owner: keep the unagreed Python
-  `getCoefficients([selection])` forwarder, note for R4. Owner: **more pre-cleanup points → new WP-125** before WP-121;
-  WP-123 **unranked**. PLAN: "From WP-124" in WP-121 / 122 / 107, hygiene O partly done, Documentation backlog O + Q.
-  LESSONS: 2 dropped lines. WP-120 log line → HISTORY. Owner: wait before the next prompt.
+- 2026-12-11 WP-125 **accepted** (owner; commit pending; refactoring, owner-placed; owner point 2): one protected
+  `updateClosureDependentData()` replaces `assignTensorGrids` / `setTensorGrids` / `tensorGridsUpdated`; `SGNodeHandler`
+  (renamed, hygiene U) with `update`; coefficients in `CTCoeffMIClosure` (once flag, `nNonZeroPrefix`, `operator[]` →
+  pair); `DimAdaptRefEngine` finished + ctor validation bug fixed. Results bitwise; suite 1.000x, `expensive/` 1.000x,
+  memory 1.003 (0 flags); single refine / engine calls tuned 0.97–0.98x (insert +≈ 100 instructions → WP-122),
+  `refine_steps10` neutral. PLAN: "From WP-125" in WP-121 / 122, hygiene U done, Numerics B + Docs K / O updated; LESSONS:
+  3 dropped lines + note. CC-weight LTO sensitivity seen again → open decision extended. Next: **WP-121** (ready; prompt
+  on hold, owner: wait). WP-124 log line → HISTORY.

@@ -89,6 +89,8 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   get other FMA contractions (7 → 1) → CC weights n ≥ 257: 0.2 % of the values ≤ 1.9e-13 relative off, 1 reference case
   1 ulp (`quad/dsg/cc/b0/d2/L10/uq-unit`). Diagnose a lone CC reference change with `results/WP-104/tools/ccw.cpp`
   (weight hash before / after) before suspecting the WP's code. Pinning options: Numerics backlog B.
+  WP-125: again — an intermediate build moved 9 CC quadrature reference values by 1–4 ulp with `genWeightsInplace` /
+  `forwardRealDFT` untouched; the final build was bitwise again. A refcheck diff can come from untouched code.
 - **Lambdas around hot loops** (WP-85): putting a hot loop's caller into a lambda (e.g. `ParallelExceptionCapture::run`)
   can change GCC's inlining (DSG interplin `evaluateBlock` out of line, +8 % instructions) and FMA contraction (forced
   inlining: 17 reference values 1 ulp off) → keep the body a named function, compare `perf_reference` bitwise. SG
@@ -339,3 +341,12 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   measuring) — a subclass of the regular strategy must not inherit the closed forms silently.
 - WP-124 strategy prototype in `SGCoreAttributes` copied with `clone()`: a prototype that has computed coefficients would pass its
   state on (stale coefficients break an empty grid closure's first insert) → `cloneWithoutState()` (owner).
+- WP-125 `grid.addTensorGrids(mis)` per refinement batch instead of the engine working on the grid's closure (owner's first
+  idea; d10 / 50 / 100 refine calls): re-sort + update per round, 45–58 rounds per call → estimated +12 / 150 / 420 ms on
+  7.8 / 38 / 68 ms calls (2.5–7x; quadratic for maxBulk = 1) → not implemented (owner agreed); closure passed to the engine.
+- WP-125 closure from a set computing its coefficients lazily at the first read (`gen/mivec_{sg,dsg}` d10): bitwise, tuned
+  1.011x, but default allocator 0.893x (the sweep's temporary freed at the heap top → trimmed every call: 35 k vs 1.2 k page
+  faults) → eager computation in the ctor kept.
+- WP-125 grid getters (`getDomainTensorGrid(i)` etc.) through the checked `coefficients()` (atomic load + branch + call per
+  access): e2e SG equi quadrature operator 0.981–0.993x (`b1/d20/L5` [0.976, 0.987]), suite 0.998x → unchecked
+  `currentCoefficients()` (asserted; the grid's update guarantees current coefficients).

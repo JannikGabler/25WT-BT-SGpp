@@ -24,7 +24,7 @@ algorithm from first-touch page faults of large vectors).
 | 11 | `misc::dim_adapt_ref::MISet` | #10 **+ a dense copy of every MI** + int coefficients + per-dim max | insert + Gray-code backward box 230–1 180 ns per MI | closed if inserts are | engine, context (`getMISet()`), micro indicator |
 | 12 | `misc::dim_adapt_ref::MIRecordMap<T>` | own #10 + records | O(nnz) per lookup | content-keyed (robust across calls / grids) | R3 indicators (planned; none yet) |
 | 13 | `tools::dim_adapt_ref::reconstructState` | — | closure of the grid's MIs + "maximal" per call | — | engine (every call) |
-| 14 | `RefinementEngine` candidate buffers + `TensorGridPointCounter` (lvl-0 product) + headroom `SGNodesHandler` | candidate keys / offsets / hashes / points, per-dim count tables, one extra node level | headroom lines regenerated every call | — | engine |
+| 14 | `DimAdaptRefEngine` candidate buffers + `TensorGridPointCounter` (lvl-0 product) + headroom `SGNodesHandler` | candidate keys / offsets / hashes / points, per-dim count tables, one extra node level | headroom lines regenerated every call | — | engine |
 
 Overlaps: #2/#10 (two hash indices over MIs, two hash functions); #11 stores every MI twice (sparse + dense);
 #13 rebuilds #11 each call; #3 and #11 compute the same coefficients two ways; #12 duplicates #10 per indicator.

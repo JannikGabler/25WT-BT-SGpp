@@ -21,68 +21,59 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Computes and holds the combination coefficients of the multi-indices of a downwards
- * closure (one per multi-index, by index); owned by a @c CTCoeffMIClosure, which calls it on every
- * change of the set and reads the coefficients only through @ref coefficients.
+ * @brief Computes the combination coefficients of the multi-indices of a downwards closure (one
+ * per multi-index, by index) into the coefficient vector a @c CTCoeffMIClosure owns; the closure
+ * calls it on every change of the set.
  *
- * Two kinds fit this interface:
- * - incremental strategies update the coefficients in @ref inserted (@c RegularCTCoeffStrategy:
- *   the standard combination technique, O(2^nnz) lookups per insertion);
- * - lazy strategies only mark themselves outdated in @ref inserted and recompute in
- *   @ref coefficients (e.g. coefficients that must be recomputed globally after every change, as
- *   in Opticom), so they compute once per burst of reads, not once per insertion.
+ * A strategy holds no data of a closure (at most scratch and parameters): the closure owns
+ * the coefficients, passes the set and the coefficients to every call and keeps them in step
+ * with its own changes (insertions, permutations, copies). Two kinds fit this interface:
+ * - incremental (eager) strategies update the coefficients in @ref inserted and return @c true
+ *   (@c RegularCTCoeffStrategy: the standard combination technique, O(2^nnz) lookups per
+ *   insertion);
+ * - lazy strategies return @c false from @ref inserted: the closure then computes all
+ *   coefficients with @ref compute at the next read (e.g. coefficients that must be recomputed
+ *   globally after every change, as in Opticom), once per burst of reads, not once per insertion.
+ *   A strategy may also decide per insertion.
  *
- * The closure is passed to every call (a strategy keeps no reference to it, so closures can be
- * moved). @ref coefficients is the only call that may compute; with a lazy strategy it must not
- * run concurrently (see @c CTCoeffMIClosure::coefficients).
+ * The closure serializes the calls (a lazy computation runs once, also when several threads read
+ * the coefficients concurrently), so a strategy needs no synchronization of its own.
  */
 class CTCoeffStrategy {
  public:
   virtual ~CTCoeffStrategy() = default;
 
   /**
-   * @brief Takes over known coefficients of all multi-indices of @p closure: those that
-   * @ref compute would compute (e.g. the closed forms of a complete sparse grid for the
-   * @c RegularCTCoeffStrategy). A strategy may recompute instead.
+   * @brief Computes the coefficients of all multi-indices of @p closure from scratch.
    * @param closure      The set.
-   * @param coefficients One coefficient per multi-index of @p closure, by index.
+   * @param coefficients Receives one coefficient per multi-index of @p closure, by index
+   *                     (resized by the strategy; its previous content is meaningless).
    */
-  virtual void initialize(const MIDownwardsClosure& closure,
-                          std::vector<CTCoeffType> coefficients) = 0;
+  virtual void compute(const MIDownwardsClosure& closure,
+                       std::vector<CTCoeffType>& coefficients) = 0;
 
-  /// @brief Computes the coefficients of all multi-indices of @p closure from scratch.
-  virtual void compute(const MIDownwardsClosure& closure) = 0;
-
-  /// @brief Called after multi-index @p idx (the last one) was inserted into @p closure.
-  virtual void inserted(const MIDownwardsClosure& closure, size_t idx) = 0;
-
-  /// @brief Called after the closure renumbered its multi-indices (@c
-  /// MIDownwardsClosure::permute): multi-index @c i is the old multi-index @c order[i].
-  virtual void permute(std::span<const size_t> order) = 0;
-
-  // TODO: Update documentation: @param tag, @return tag and warn about concurrent calls to @ref
-  // coefficients with a lazy strategy.
   /**
-   * @brief Returns the coefficients of all multi-indices of @p closure, by index (valid until
-   *the next change of the set); a lazy strategy computes them here if outdated.
+   * @brief Called after multi-index @p idx (the last one) was inserted into @p closure, while the
+   * coefficients of the other multi-indices are up to date.
+   * @param closure      The set (with @p idx).
+   * @param idx          The new multi-index.
+   * @param coefficients The coefficients of the set by index, @c coefficients[idx] = 0.
+   * @return @c true if the strategy updated @p coefficients to the new set, @c false if it left
+   *         them (lazy: the closure calls @ref compute before the next read).
    */
-  virtual std::span<const CTCoeffType> coefficients(const MIDownwardsClosure& closure) = 0;
+  virtual bool inserted(const MIDownwardsClosure& closure, size_t idx,
+                        std::span<CTCoeffType> coefficients) = 0;
 
-  /// @brief Returns the memory held in bytes.
+  /// @brief Returns the memory held in bytes (scratch).
   virtual size_t memoryBytes() const noexcept = 0;
 
-  /// @brief Returns a copy of this strategy with its current state (for copies of the closure).
-  virtual std::unique_ptr<CTCoeffStrategy> clone() const = 0;
-
   /**
-   * @brief Returns a new strategy of the same kind and parameters as this one, without its state
-   * (no coefficients, caches or flags of a closure): the strategy of a new closure (e.g.
-   * @c SGCoreAttributes::getNewCTCoeffStrategyInstance).
-   *
-   * @warning A subclass of a concrete strategy must override it (and @ref clone): otherwise the
-   * new strategy has the parent's type.
+   * @brief Returns a new strategy of the same kind and parameters (for a new or copied closure;
+   * scratch need not be copied).
+   * @warning A subclass of a concrete strategy must override it: otherwise the new strategy has
+   * the parent's type.
    */
-  virtual std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const = 0;
+  virtual std::unique_ptr<CTCoeffStrategy> clone() const = 0;
 };
 
 }  // namespace combigrid

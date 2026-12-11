@@ -13,7 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <sgpp/combigrid/miscellaneous/closure_trie/closure_trie.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -61,7 +61,7 @@ namespace misc {
  * fiber, so their number (@ref fiberShift) is the bit position of dimension k in the sub-index.
  *
  * <b>Rows.</b> The per-(dimension, level) data are stored in rows: row(j, l) is the slot index of
- * (j, l) in the nodes of the grid (@c misc::SGNodesHandler::slotIdx) for l = 0, ..., maxLvl(j).
+ * (j, l) in the nodes of the grid (@c misc::SGNodeHandler::slotIdx) for l = 0, ..., maxLvl(j).
  */
 class DSGLinInterpIndex {
  public:
@@ -162,7 +162,7 @@ class DSGLinInterpIndex {
   /// of @p mi.
   uint8_t nMultiDimsBelow(LvlMIView mi, size_t dim) const;
 
-  const SGNodesHandler& nodes_;          ///< Nodes of the deltas sparse grid (rows = its slots).
+  const SGNodeHandler& nodes_;           ///< Nodes of the deltas sparse grid (rows = its slots).
   LvlMIVecView levels_;                  ///< Level multi-indices of the deltas sparse grid.
   std::span<const CTCoeffType> coeffs_;  ///< Their combination coefficients.
   ClosureTrie trie_;                     ///< Trie over the multi-indices.

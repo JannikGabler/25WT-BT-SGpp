@@ -97,11 +97,11 @@ class SGCoreAttributes {
   Lvl2GPCntFunc getLvl2GPCntFuncForDim(size_t dim) const;
 
   /// @brief Returns the strategy of the combination coefficients (a prototype: never used to
-  /// compute, closures get stateless clones of it, see @ref getNewCTCoeffStrategyInstance).
+  /// compute, closures get clones of it, see @ref getNewCTCoeffStrategyInstance).
   const CTCoeffStrategy& getCTCoeffStrategy() const;
 
   /// @brief Returns a new strategy of the combination coefficients for a closure (a clone of
-  /// @ref getCTCoeffStrategy without its state, @c CTCoeffStrategy::cloneWithoutState).
+  /// @ref getCTCoeffStrategy, @c CTCoeffStrategy::clone).
   std::unique_ptr<CTCoeffStrategy> getNewCTCoeffStrategyInstance() const;
 
   /// @}
@@ -137,9 +137,8 @@ class SGCoreAttributes {
    * @brief Sets the strategy of the combination coefficients (default: @c RegularCTCoeffStrategy).
    *
    * The strategy is a prototype: it is never used to compute; every closure generated with these
-   * attributes gets a clone without its state (@c CTCoeffStrategy::cloneWithoutState), so a
-   * strategy that has computed before can be passed too. Copies of the attributes (e.g. a grid's)
-   * share it: do not change it while they are in use.
+   * attributes gets a clone (@c CTCoeffStrategy::clone; strategies hold no data of a closure).
+   * Copies of the attributes (e.g. a grid's) share it: do not change it while they are in use.
    *
    * @param strategy The strategy (not null).
    * @throws std::invalid_argument if @p strategy is null.

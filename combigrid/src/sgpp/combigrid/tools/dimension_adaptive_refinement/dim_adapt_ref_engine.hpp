@@ -4,9 +4,9 @@
 // sgpp.sparsegrids.org
 
 /**
- * @file refinement_engine.hpp
+ * @file dim_adapt_ref_engine.hpp
  * @brief The engine of one dimension-adaptive refinement call (Gerstner-Griebel with bulk
- * marking) and its entry point @c refine, shared by the grid types.
+ * marking), independent of the grid type.
  */
 #pragma once
 
@@ -20,7 +20,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -35,23 +35,13 @@ namespace tools {
 namespace dim_adapt_ref {
 
 /**
- * @brief Runs one refinement call: grows @p closure (in place; usually the grid's own closure,
- * @c SparseGridBase::getClosure) and returns the statistics.
+ * @brief One refinement call: lets the indicator rank the candidates and grows a closure (usually
+ * the grid's own, in place) until a criterion stops it.
  *
- * Independent of the grid type: @p grid provides the core attributes (regular nodes for the
- * indicator, point counts) and the node storage. The criteria are validated before @p closure is
- * changed; the caller updates the grid afterwards (nodes, order) if multi-indices were added.
- *
- * @throws std::invalid_argument for inconsistent criteria or an empty closure (nothing changed);
- * whatever the indicator or the node generation throws; @c std::runtime_error if the indicator
- * returns a negative or NaN value (then @p closure may have grown).
- */
-DimAdaptRefStatistics refine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
-                             DimAdaptRefIndicator& indicator, const DimAdaptRefCriteria& criteria);
-
-/**
- * @brief One refinement call (see @ref refine): lets the indicator rank the candidates and grows
- * the closure until a criterion stops it.
+ * Independent of the grid type: the grid provides the core attributes (regular nodes for the
+ * indicator, point counts) and the node storage. The criteria are validated before the closure
+ * is changed; the caller updates the grid afterwards (nodes, order) if multi-indices were added
+ * (@c DimAdaptRefStatistics::addedTensorGrids).
  *
  * <b>State.</b> The closure with its coefficients (@c CTCoeffMIClosure), split into old and
  * active multi-indices (active = candidates for refinement; at the start the maximal ones), the
@@ -71,17 +61,22 @@ DimAdaptRefStatistics refine(const SparseGridBase& grid, CTCoeffMIClosure& closu
  *
  * Serial; the indicator may parallelize its batches. Not reusable: one object per call.
  */
-class RefinementEngine {
+class DimAdaptRefEngine {
  public:
   /**
    * @brief Prepares a call on @p closure with the attributes of @p grid (@p grid, @p closure and
    * @p indicator must outlive the engine).
-   * @throws std::invalid_argument if @p criteria are inconsistent or @p closure is empty.
+   * @throws std::invalid_argument if @p criteria are inconsistent or @p closure is empty
+   *         (nothing changed).
    */
-  RefinementEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
-                   DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria);
+  DimAdaptRefEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                    DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria);
 
-  /// @brief Runs the call (grows the closure); returns the statistics.
+  /**
+   * @brief Runs the call (grows the closure); returns the statistics.
+   * @throws whatever the indicator or the node generation throws; @c std::runtime_error if the
+   *         indicator returns a negative or NaN value (then the closure may have grown).
+   */
   DimAdaptRefStatistics run();
 
  private:
@@ -166,7 +161,7 @@ class RefinementEngine {
   std::vector<double> errors_;                   ///< Per multi-index: nErr_ error contributions.
   std::vector<std::vector<size_t>> nodeCounts_;  ///< Per dimension and level: node count.
   size_t lvl0Product_ = 0;                       ///< See @ref lvl0Product.
-  misc::SGNodesHandler nodeHandler_;             ///< Nodes of the closure.
+  misc::SGNodeHandler nodeHandler_;              ///< Nodes of the closure.
   DimAdaptRefContext context_;                   ///< The indicator's view of the members above.
   ActiveQueue queue_;                            ///< Refinable active multi-indices.
   size_t root_ = 0;                              ///< Index of the root multi-index.

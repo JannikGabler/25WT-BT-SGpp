@@ -13,7 +13,7 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
@@ -31,8 +31,8 @@ namespace misc {
  * the operator must not see); the weights are computed later, on first use.
  */
 QuadWeightTable::QuadWeightTable(const SparseGrid& sparseGrid)
-    : firstSlotOfDim_(sparseGrid.getSGNodesHandler().firstSlotOfDim()),
-      rowOfSlot_(sparseGrid.getSGNodesHandler().nSlots()) {
+    : firstSlotOfDim_(sparseGrid.getSGNodeHandler().firstSlotOfDim()),
+      rowOfSlot_(sparseGrid.getSGNodeHandler().nSlots()) {
   addRows(sparseGrid);
 
   const size_t nRows = rowSizes_.size();
@@ -51,7 +51,7 @@ QuadWeightTable::QuadWeightTable(const SparseGrid& sparseGrid)
  * of a line tells whether the level includes the boundary nodes of the line.
  */
 void QuadWeightTable::addRows(const SparseGrid& sparseGrid) {
-  const misc::SGNodesHandler& nodes = sparseGrid.getSGNodesHandler();
+  const misc::SGNodeHandler& nodes = sparseGrid.getSGNodeHandler();
   const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
   const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
   std::unordered_map<uint64_t, uint32_t> rowOfKey;

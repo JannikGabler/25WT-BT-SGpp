@@ -32,31 +32,26 @@ namespace combigrid {
  *   so every hash is O(1) from the previous one).
  * - Batch (@ref compute): d sweeps over the set, one forward lookup per multi-index and sweep
  *   (dimensions in which every level is 0 are skipped).
- * - Initialization from known coefficients (@ref initialize): taken over as they are.
  */
 class RegularCTCoeffStrategy : public CTCoeffStrategy {
  public:
-  void initialize(const MIDownwardsClosure& closure,
-                  std::vector<CTCoeffType> coefficients) override;
-  void compute(const MIDownwardsClosure& closure) override;
-  void inserted(const MIDownwardsClosure& closure, size_t idx) override;
-  void permute(std::span<const size_t> order) override;
-  std::span<const CTCoeffType> coefficients(const MIDownwardsClosure& closure) override;
+  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override;
+  bool inserted(const MIDownwardsClosure& closure, size_t idx,
+                std::span<CTCoeffType> coefficients) override;
   size_t memoryBytes() const noexcept override;
   std::unique_ptr<CTCoeffStrategy> clone() const override;
-  std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const override;
 
  private:
   /// @brief Writes the dimensions of the non-zero components of @p mi into @ref support_.
   void collectSupport(LvlMIView mi);
 
-  /// @brief Adds @f$(-1)^{|\vec{z}|_1}@f$ to the coefficients of the backward box of @p idx
+  /// @brief Adds @f$(-1)^{|\vec{z}|_1}@f$ to @p coefficients of the backward box of @p idx
   /// without @p idx itself (needs @ref support_ of @p idx).
-  void addToBackwardBox(const MIDownwardsClosure& closure, size_t idx);
+  void addToBackwardBox(const MIDownwardsClosure& closure, size_t idx,
+                        std::span<CTCoeffType> coefficients);
 
-  std::vector<CTCoeffType> coefficients_;  ///< Per multi-index: its coefficient.
-  std::vector<LvlType> probe_;             ///< Scratch: a member of the backward box.
-  std::vector<size_t> support_;            ///< Scratch: the non-zero dimensions.
+  std::vector<LvlType> probe_;   ///< Scratch: a member of the backward box.
+  std::vector<size_t> support_;  ///< Scratch: the non-zero dimensions.
 };
 
 }  // namespace combigrid

@@ -73,7 +73,7 @@ Lvl2GPCntFunc SGCoreAttributes::getLvl2GPCntFuncForDim(const size_t dim) const {
 const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return *ctCoeffStrategy; }
 
 std::unique_ptr<CTCoeffStrategy> SGCoreAttributes::getNewCTCoeffStrategyInstance() const {
-  return ctCoeffStrategy->cloneWithoutState();
+  return ctCoeffStrategy->clone();
 }
 
 /******

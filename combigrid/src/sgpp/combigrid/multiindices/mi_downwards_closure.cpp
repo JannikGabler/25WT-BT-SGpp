@@ -70,11 +70,11 @@ size_t MIDownwardsClosure::findNeighbour(const size_t idx, const size_t dim,
 }
 
 size_t MIDownwardsClosure::forwardNeighbour(const size_t idx, const size_t dim) const {
-  return findNeighbour(idx, dim, (*this)[idx][dim] + 1);
+  return findNeighbour(idx, dim, mi(idx)[dim] + 1);
 }
 
 size_t MIDownwardsClosure::backwardNeighbour(const size_t idx, const size_t dim) const {
-  const LvlType lvl = (*this)[idx][dim];
+  const LvlType lvl = mi(idx)[dim];
   return lvl == 0 ? NOT_FOUND : findNeighbour(idx, dim, lvl - 1);
 }
 
@@ -106,7 +106,7 @@ size_t MIDownwardsClosure::insert(const std::span<const LvlType> mi) {
 }
 
 size_t MIDownwardsClosure::insertNeighbour(const size_t idx, const size_t dim, const LvlType lvl) {
-  const uint64_t h = misc::mi_hash::changedHash(hash(idx), dim, (*this)[idx][dim], lvl);
+  const uint64_t h = misc::mi_hash::changedHash(hash(idx), dim, mi(idx)[dim], lvl);
   return insert(neighbourOf(idx, dim, lvl), h);
 }
 
@@ -142,14 +142,14 @@ void MIDownwardsClosure::buildIndex() const {
   const size_t n = size();
   index_.clear();
   index_.reserve(n);
-  for (size_t idx = 0; idx < n; idx++) index_.append(misc::mi_hash::hashOf((*this)[idx]));
+  for (size_t idx = 0; idx < n; idx++) index_.append(misc::mi_hash::hashOf(mi(idx)));
 
   maximal_.assign(n, 1);
   for (size_t idx = 0; idx < n; idx++) {
-    const LvlMIView mi = (*this)[idx];
+    const LvlMIView lvls = mi(idx);
     for (size_t dim = 0; dim < nDim_; dim++) {
-      if (mi[dim] == 0) continue;
-      const size_t back = lookupNeighbour(idx, dim, mi[dim] - 1);
+      if (lvls[dim] == 0) continue;
+      const size_t back = lookupNeighbour(idx, dim, lvls[dim] - 1);
       assert(back != NOT_FOUND);  // downwards closed
       maximal_[back] = 0;
     }
@@ -159,9 +159,11 @@ void MIDownwardsClosure::buildIndex() const {
 void MIDownwardsClosure::hashAll() {
   index_.reserve(size());
   for (size_t idx = 0; idx < size(); idx++) {
-    const LvlMIView mi = (*this)[idx];
-    const uint64_t h = misc::mi_hash::hashOf(mi);
-    assert(lookup(mi, h) == NOT_FOUND);  // no duplicates
+    const LvlMIView lvls = mi(idx);
+    const uint64_t h = misc::mi_hash::hashOf(lvls);
+
+    assert(lookup(lvls, h) == NOT_FOUND);  // no duplicates
+
     index_.append(h);
   }
 }
@@ -204,7 +206,7 @@ size_t MIDownwardsClosure::append(const std::span<const LvlType> mi, const uint6
 
 std::span<const LvlType> MIDownwardsClosure::neighbourOf(const size_t idx, const size_t dim,
                                                          const LvlType lvl) {
-  const LvlMIView base = (*this)[idx];
+  const LvlMIView base = mi(idx);
 
   std::copy(base.begin(), base.end(), neighbour_.begin());
   neighbour_[dim] = lvl;

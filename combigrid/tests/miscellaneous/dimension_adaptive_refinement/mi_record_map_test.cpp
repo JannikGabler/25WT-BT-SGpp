@@ -20,7 +20,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -31,7 +31,7 @@ using sgpp::combigrid::DimAdaptRefContext;
 using sgpp::combigrid::LvlMIView;
 using sgpp::combigrid::LvlType;
 using sgpp::combigrid::SGCoreAttributes;
-using sgpp::combigrid::misc::SGNodesHandler;
+using sgpp::combigrid::misc::SGNodeHandler;
 using sgpp::combigrid::misc::dim_adapt_ref::MIRecordMap;
 
 namespace {
@@ -55,11 +55,11 @@ std::vector<MI> boxOrder() {
 struct ContextOf {
   explicit ContextOf(const CTCoeffMIClosure& closure)
       : attributes(closure.nDim()),
-        nodes(sgpp::combigrid::getGlobalNodeStorage()),
+        nodes(sgpp::combigrid::getGlobalNodeStorage(), /*deltaNodes=*/false),
         active(closure.size(), 0),
         context(attributes, closure, nodes, active) {}
   SGCoreAttributes attributes;
-  SGNodesHandler nodes;
+  SGNodeHandler nodes;
   std::vector<uint8_t> active;
   DimAdaptRefContext context;
 };
@@ -84,7 +84,7 @@ BOOST_AUTO_TEST_CASE(record_map) {
     const double* record = map.find(set.context, idx);
     BOOST_CHECK_EQUAL(record != nullptr, idx % 2 == 0);
     if (record != nullptr) BOOST_CHECK_EQUAL(*record, 1.5 * static_cast<double>(idx));
-    BOOST_CHECK_EQUAL(map.find(closure[idx]), record);
+    BOOST_CHECK_EQUAL(map.find(closure.mi(idx)), record);
   }
   // The same multi-indices in another closure (other numbering) find the same records
   std::vector<MI> sorted = order;
@@ -95,7 +95,7 @@ BOOST_AUTO_TEST_CASE(record_map) {
   for (const MI& mi : sorted) reordered.insert(viewOf(mi));
   const ContextOf other(reordered);
   for (size_t idx = 0; idx < reordered.size(); idx++) {
-    BOOST_CHECK_EQUAL(map.find(other.context, idx), map.find(reordered[idx]));
+    BOOST_CHECK_EQUAL(map.find(other.context, idx), map.find(reordered.mi(idx)));
   }
   // Overwrite; multi-indices of another dimensionality are absent
   map.insert(set.context, 0, -1.0);

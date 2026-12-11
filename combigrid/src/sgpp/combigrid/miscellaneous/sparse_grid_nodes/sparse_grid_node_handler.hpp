@@ -4,7 +4,7 @@
 // sgpp.sparsegrids.org
 
 /**
- * @file sparse_grid_nodes_handler.hpp
+ * @file sparse_grid_node_handler.hpp
  * @brief The 1D nodes of a sparse grid: the node lines it holds and, per (dimension, level), a
  * slot into them, on the unit interval and on the domain.
  */
@@ -21,56 +21,66 @@
 namespace sgpp {
 namespace combigrid {
 
-// Forward declaration
 class NodeStorage;
+class SGCoreAttributes;
 
 namespace misc {
 
 /**
  * @brief The 1D nodes of a @c SparseGrid or @c DeltasSparseGrid (internal storage of
- * @c SparseGridBase).
+ * @c SparseGridBase) or of the regular nodes of a refinement call, of one kind (regular or delta
+ * nodes) from one @c NodeStorage, kept up to date with @ref update.
+ *
+ * - Constructed without levels; @ref update gives it the levels @f$0, \ldots,@f$ @c maxLvls[k] of
+ *   every dimension @f$k@f$ (e.g. the maxima of a downwards closure) and keeps them until the
+ *   next update that changes them. Pass the same core attributes to every update.
+ * - The lines are obtained from the @c NodeStorage and shared with every other user of the same
+ *   lines (other grids, other dimensions of the same grid); on the unit interval @f$[0, 1]@f$ the
+ *   domain slots point into the unit lines. Nodes never move: the spans of the (dimension, level)
+ *   pairs an update keeps stay valid, also after a move of the object. The storage must outlive
+ *   the object.
  *
  * The nodes of a tensor grid of level @f$\vec{\ell}@f$ in dimension @f$k@f$ depend only on
- * @f$k@f$ and @f$\ell_k@f$. Every dimension has the levels @f$0, \ldots,@f$
- * @ref maxLvl "maxLvl(k)", and every (dimension, level) a slot on the unit interval and one on the
- * domain: a span of nodes (ascending) into one of the node lines of the grid (@ref lines), with
- * the boundary choice of the level applied (the whole line or its inner nodes). The slots are
- * stored dimension-major: the slot of (k, l) is @ref slotIdx "slotIdx(k, l)" =
- * @c firstSlotOfDim()[k] + l, in @ref unitSlots and @ref domainSlots alike; @ref unitLineIdx /
- * @ref domainLineIdx give the line a slot points into.
- *
- * The lines are obtained from a @c NodeStorage and shared with every other user of the same lines
- * (other grids, other dimensions of the same grid); on the unit interval @f$[0, 1]@f$ the domain
- * slots point into the unit lines. The slots point into lines held by the same object, so they
- * are valid as long as it exists (also after a move: the nodes of a line never move). The storage
- * must outlive the object only for later queries through @ref storage.
+ * @f$k@f$ and @f$\ell_k@f$. Every (dimension, level) has a slot on the unit interval and one on
+ * the domain: a span of nodes (ascending) into one of the held lines (@ref lines), with the
+ * boundary choice of the level applied (the whole line or its inner nodes). The slots are stored
+ * dimension-major: the slot of (k, l) is @ref slotIdx "slotIdx(k, l)" = @c firstSlotOfDim()[k] +
+ * l, in @ref unitSlots and @ref domainSlots alike; @ref unitLineIdx / @ref domainLineIdx give the
+ * line a slot points into.
  */
-class SGNodesHandler {
+class SGNodeHandler {
  public:
   /**
-   * @brief Constructs an empty handler (no dimensions, no slots) on @p storage, e.g. for a grid
-   * whose tensor grids are assigned after the construction of its members.
-   * @param storage Storage later lines come from (kept as a pointer).
+   * @brief Constructs a handler without levels (no dimensions, no slots).
+   * @param storage    Storage the lines come from (kept as a pointer; must outlive the object).
+   * @param deltaNodes Whether the slots hold the delta nodes of their levels
+   *                   (@c DeltasSparseGrid) or the regular nodes (@c SparseGrid).
    */
-  explicit SGNodesHandler(NodeStorage& storage) noexcept : storage_(&storage) {}
+  SGNodeHandler(NodeStorage& storage, bool deltaNodes) noexcept
+      : storage_(&storage), deltaNodes_(deltaNodes) {}
 
   /**
-   * @brief Constructs the nodes from the lines and, per slot, the lines and the boundary choice
-   * (see @c tools::sparse_grid_node_generation::genSGNodesHandler).
+   * @brief Holds exactly the levels 0, ..., @p maxLvls[k] of every dimension @c k afterwards.
    *
-   * @param storage               Storage the lines come from (kept as a pointer).
-   * @param lines                 The distinct lines of the slots (each sorted ascending).
-   * @param maxLvlOfDim           Per dimension: the maximum level.
-   * @param unitLineOfSlot        Per slot (dimension-major): index of its unit line in @p lines.
-   * @param domainLineOfSlot      The same for the domain line.
-   * @param includeBoundaryOfSlot Per slot: whether it holds the boundary nodes of its lines.
+   * No-op if these are the levels it holds. Otherwise the slots are rebuilt: per (dimension,
+   * level) the unit line @c tools::sparse_grid_node_generation::unitLineKey, its boundary nodes
+   * included iff @c tools::sparse_grid_node_generation::includesBoundary; the domain line is the
+   * same key on the domain interval of the dimension (on [0, 1]: the unit line itself). All
+   * distinct keys are queried from the storage in one batch; lines it holds already are the same
+   * lines again, lines no longer needed are released.
+   *
+   * @param coreAttributes Core attributes (nodes, counts, domain, boundary level offset; the same
+   *                       in every call).
+   * @param maxLvls        Per dimension the maximum level (@c coreAttributes.nDim() entries).
+   * @throws whatever the node generation or a level-to-grid-point-count function throws; the
+   *         object is unchanged then.
    */
-  SGNodesHandler(NodeStorage& storage, std::vector<NodeLine> lines,
-                 std::vector<LvlType> maxLvlOfDim, std::vector<uint32_t> unitLineOfSlot,
-                 std::vector<uint32_t> domainLineOfSlot,
-                 const std::vector<bool>& includeBoundaryOfSlot);
+  void update(const SGCoreAttributes& coreAttributes, std::span<const LvlType> maxLvls);
 
-  /// @brief Returns the number of dimensions.
+  /// @brief Returns whether the slots hold delta nodes (see the constructor).
+  bool deltaNodes() const noexcept { return deltaNodes_; }
+
+  /// @brief Returns the number of dimensions (0 before the first @ref update).
   size_t nDim() const noexcept { return maxLvlOfDim_.size(); }
 
   /// @brief Returns the maximum level of dimension @p dim.
@@ -129,11 +139,18 @@ class SGNodesHandler {
   NodeStorage& storage() const noexcept { return *storage_; }
 
  private:
+  /// @brief Builds the slots of the levels 0, ..., @p maxLvls[k] into this (empty) object.
+  void build(const SGCoreAttributes& coreAttributes, std::span<const LvlType> maxLvls);
+
+  /// @brief Sets the slots from @ref lines_ and the per-slot line indices and boundary choices.
+  void setSlots(const std::vector<bool>& includeBoundaryOfSlot);
+
   /// @brief Sets @ref firstSlotOfDim_ and returns the number of slots.
   size_t computeFirstSlots();
 
   NodeStorage* storage_;                    ///< See @ref storage (never null; a pointer keeps the
                                             ///< object movable).
+  bool deltaNodes_;                         ///< See @ref deltaNodes.
   std::vector<NodeLine> lines_;             ///< See @ref lines.
   std::vector<LvlType> maxLvlOfDim_;        ///< Per dimension: maximum level.
   std::vector<size_t> firstSlotOfDim_;      ///< Per dimension: slot of level 0.

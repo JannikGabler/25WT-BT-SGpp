@@ -10,45 +10,53 @@
  */
 #pragma once
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <sgpp/combigrid/miscellaneous/concurrency/copyable_once_flag.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief A @c MIDownwardsClosure that owns the combination coefficients of its multi-indices.
+ * @brief A @c MIDownwardsClosure with the combination coefficients of its multi-indices.
  *
- * - The coefficients are computed by its @c CTCoeffStrategy (default:
- *   @c RegularCTCoeffStrategy, the standard combination technique, updated incrementally).
- * - Every insertion informs the strategy, also one through a reference to the base class (the
- *   insertion primitive is virtual), so the coefficients always belong to the current set.
- * - Coefficients are read only through this class (@ref coefficients, @ref coefficient). A lazy
- *   strategy computes them at the first read after a change.
+ * - The closure owns the coefficients (one per multi-index, by index); its @c CTCoeffStrategy
+ *   (default: @c RegularCTCoeffStrategy, the standard combination technique, updated
+ *   incrementally) computes them. Every insertion informs the strategy, also one through a
+ *   reference to the base class (the insertion primitive is virtual).
+ * - <b>Lazy coefficients.</b> After an insertion the strategy did not handle incrementally (a
+ *   lazy strategy), the coefficients are computed at the next read (@ref coefficients, @ref
+ * coefficient, @ref operator[]), once, thread-safe like the lazy index of the base class
+ * (concurrent readers wait for it).
+ * - <b>Elements.</b> @ref operator[] returns a multi-index with its coefficient, @ref mi only the
+ *   multi-index (it never computes coefficients: use it where the coefficient is not needed,
+ *   e.g. while the set grows).
  * - The storage of the sparse grids (@c SparseGridBase): @ref sortTensorGrids puts the
- *   multi-indices with a non-zero coefficient first, each part in the canonical order.
+ *   multi-indices with a non-zero coefficient first (@ref nNonZeroPrefix of them), each part in
+ *   the canonical order.
  *
  * @warning After an exception from an insertion (e.g. @c std::length_error of the regular
  * strategy for a multi-index with 63 or more non-zero components) the object may only be
  * destroyed or re-assigned.
  *
- * Copies are deep: the strategy is cloned (@c CTCoeffStrategy::clone).
+ * Copies are deep (the coefficients are copied, the strategy is cloned).
  *
  * @code
  * CTCoeffMIClosure closure(LvlMIVec{{2, 0}, {0, 1}});        // closure of a set: 5 MIs
- * closure.insertNeighbour(idx, dim, closure[idx][dim] + 1);  // coefficients updated
- * const CTCoeffType c = closure.coefficient(idx);
+ * closure.insertNeighbour(idx, dim, closure.mi(idx)[dim] + 1);  // coefficients updated
+ * const auto [mi, coeff] = closure[idx];
  * @endcode
  */
-// TODO: Add operator[](idx) that returns std::pair<LvlMIView, CTCoeffType> similar to
-// MIDownwardsClosure::operator[](idx)?
 class CTCoeffMIClosure : public MIDownwardsClosure {
  public:
   /// @brief Constructs an empty set of @p nDim -dimensional multi-indices.
@@ -72,31 +80,58 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
    * unbuilt (see @c MIDownwardsClosure).
    * @param closedMIs    A downwards-closed set without duplicates (asserted; its storage is taken).
    * @param coefficients One coefficient per multi-index of @p closedMIs, by index: those the
-   *                     strategy would compute (@c CTCoeffStrategy::initialize).
-   * @param strategy     The strategy (initialized with these coefficients).
+   *                     strategy would compute (taken as they are).
+   * @param strategy     The strategy (for later insertions).
    */
   CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
                    std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
 
   // TODO: Add two constructors that take a MIDownwardsClosure instead of a MIVec
 
-  /// @brief Copies the set and a clone of the strategy.
+  /// @brief Copies the set, the coefficients and a clone of the strategy.
   CTCoeffMIClosure(const CTCoeffMIClosure& other);
   CTCoeffMIClosure(CTCoeffMIClosure&&) noexcept = default;
-  /// @brief Copies the set and a clone of the strategy.
+  /// @brief Copies the set, the coefficients and a clone of the strategy.
   CTCoeffMIClosure& operator=(const CTCoeffMIClosure& other);
   CTCoeffMIClosure& operator=(CTCoeffMIClosure&&) noexcept = default;
   ~CTCoeffMIClosure() override = default;
 
-  /// @name Coefficients
+  /// @name Elements and coefficients
   /// @{
 
-  /// @brief Returns the coefficients of all multi-indices, by index (valid until the next
-  /// insertion; a lazy strategy computes them here if outdated).
-  std::span<const CTCoeffType> coefficients() const { return strategy_->coefficients(*this); }
+  /**
+   * @brief Returns multi-index @p idx with its coefficient (the view is valid until the next
+   * insertion or permutation). Use @ref mi for the multi-index alone.
+   */
+  std::pair<LvlMIView, CTCoeffType> operator[](const size_t idx) const {
+    return {mi(idx), coefficient(idx)};
+  }
 
-  /// @brief Returns the coefficient of multi-index @p idx.
+  /**
+   * @brief Returns the coefficients of all multi-indices, by index (valid until the next
+   * insertion or permutation).
+   *
+   * Computes them first if they are outdated (see <b>Lazy coefficients</b>): thread-safe, and a
+   * no-op apart from one atomic load otherwise.
+   * @throws whatever the strategy's computation throws (then they stay outdated).
+   */
+  std::span<const CTCoeffType> coefficients() const {
+    if (!coefficientsCurrent_.isSet()) computeCoefficients();
+    return coefficients_;
+  }
+
+  /// @brief Returns the coefficient of multi-index @p idx (see @ref coefficients).
   CTCoeffType coefficient(const size_t idx) const { return coefficients()[idx]; }
+
+  /**
+   * @brief Returns the coefficients without the check of @ref coefficients: only while they are
+   * up to date (asserted), e.g. in a sparse grid after its update (hot paths: no atomic load, no
+   * branch).
+   */
+  std::span<const CTCoeffType> currentCoefficients() const noexcept {
+    assert(coefficientsCurrent_.isSet());
+    return coefficients_;
+  }
 
   /**
    * @brief Sorts the multi-indices into the storage order of the sparse grids: those with a
@@ -106,9 +141,19 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
    * sequence.
    * @param nGP     Grid points of the tensor grid of every multi-index, by index.
    * @param lvlSums @f$|\vec{\ell}|_1@f$ of every multi-index, by index.
-   * @return The number of multi-indices with a non-zero coefficient (the length of the prefix).
+   * @return The number of multi-indices with a non-zero coefficient (@ref nNonZeroPrefix).
    */
   size_t sortTensorGrids(std::span<const size_t> nGP, std::span<const size_t> lvlSums);
+
+  /**
+   * @brief Returns the number of multi-indices with a non-zero coefficient, which come first
+   * since the last @ref sortTensorGrids; valid until the next insertion or permutation
+   * (asserted).
+   */
+  size_t nNonZeroPrefix() const noexcept {
+    assert(nNonZeroPrefix_ != UNSORTED);
+    return nNonZeroPrefix_;
+  }
 
   /// @}
 
@@ -116,14 +161,14 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   size_t insert(std::span<const LvlType> mi, uint64_t hash) override;
   using MIDownwardsClosure::insert;
 
-  /// @brief Permutes as @c MIDownwardsClosure::permute, then the strategy's coefficients.
+  /// @brief Permutes as @c MIDownwardsClosure::permute, and the coefficients with it.
   void permute(std::span<const size_t> order) override;
 
   /// @brief Equality of the sequences of multi-indices and their coefficients (see
   /// @c MIDownwardsClosure::operator==).
   bool operator==(const CTCoeffMIClosure& other) const;
 
-  /// @brief Returns the memory held in bytes (incl. the strategy's).
+  /// @brief Returns the memory held in bytes (incl. the coefficients and the strategy's).
   size_t memoryBytes() const noexcept override;
 
   /// @brief Returns a new @c RegularCTCoeffStrategy (the default strategy).
@@ -132,7 +177,18 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   }
 
  private:
-  std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes and holds the coefficients.
+  /// Value of @ref nNonZeroPrefix_ while the order is not that of @ref sortTensorGrids.
+  static constexpr size_t UNSORTED = std::numeric_limits<size_t>::max();
+
+  /// @brief Computes the coefficients with the strategy, once (see <b>Lazy coefficients</b>).
+  void computeCoefficients() const;
+
+  std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes the coefficients.
+  /// Per multi-index: its coefficient (lazy: valid iff @ref coefficientsCurrent_ is set).
+  mutable std::vector<CTCoeffType> coefficients_;
+  /// Whether @ref coefficients_ belong to the current set.
+  mutable misc::CopyableOnceFlag coefficientsCurrent_;
+  size_t nNonZeroPrefix_ = UNSORTED;  ///< See @ref nNonZeroPrefix.
 };
 
 }  // namespace combigrid

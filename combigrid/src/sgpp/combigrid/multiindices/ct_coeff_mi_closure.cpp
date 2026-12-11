@@ -11,6 +11,7 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+#include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -21,33 +22,48 @@ namespace sgpp {
 namespace combigrid {
 
 CTCoeffMIClosure::CTCoeffMIClosure(const size_t nDim, std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(nDim), strategy_(std::move(strategy)) {}
+    : MIDownwardsClosure(nDim),
+      strategy_(std::move(strategy)),
+      coefficientsCurrent_(true),
+      nNonZeroPrefix_(0) {}  // the empty set is sorted
 
 CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec mis, const bool assumeDownwardsClosed,
                                    std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(std::move(mis), assumeDownwardsClosed), strategy_(std::move(strategy)) {
-  strategy_->compute(*this);
+    : MIDownwardsClosure(std::move(mis), assumeDownwardsClosed),
+      strategy_(std::move(strategy)),
+      coefficientsCurrent_(false) {
+  computeCoefficients();
 }
 
 CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
                                    std::unique_ptr<CTCoeffStrategy> strategy)
     : MIDownwardsClosure(std::move(closedMIs), /*assumeDownwardsClosed=*/true),
-      strategy_(std::move(strategy)) {
-  assert(coefficients.size() == size());
-  strategy_->initialize(*this, std::move(coefficients));
+      strategy_(std::move(strategy)),
+      coefficients_(std::move(coefficients)),
+      coefficientsCurrent_(true) {
+  assert(coefficients_.size() == size());
 }
 
 CTCoeffMIClosure::CTCoeffMIClosure(const CTCoeffMIClosure& other)
-    : MIDownwardsClosure(other), strategy_(other.strategy_->clone()) {}
+    : MIDownwardsClosure(other),
+      strategy_(other.strategy_->clone()),
+      coefficients_(other.coefficients_),
+      coefficientsCurrent_(other.coefficientsCurrent_),
+      nNonZeroPrefix_(other.nNonZeroPrefix_) {}
 
-/// Clones first, so an exception from the clone leaves this object unchanged.
+/// Copies into temporaries first, so an exception leaves this object unchanged.
 CTCoeffMIClosure& CTCoeffMIClosure::operator=(const CTCoeffMIClosure& other) {
   if (this == &other) return *this;
 
-  std::unique_ptr<CTCoeffStrategy> strategy = other.strategy_->clone();
-  MIDownwardsClosure::operator=(other);
-  strategy_ = std::move(strategy);
+  CTCoeffMIClosure copy(other);
+  *this = std::move(copy);
   return *this;
+}
+
+/// Runs under the closure's once flag: concurrent readers wait, a throwing computation leaves
+/// the coefficients outdated.
+void CTCoeffMIClosure::computeCoefficients() const {
+  coefficientsCurrent_.callOnce([this]() { strategy_->compute(*this, coefficients_); });
 }
 
 /// The two parts are sorted separately and concatenated; one permutation reorders everything.
@@ -73,18 +89,26 @@ size_t CTCoeffMIClosure::sortTensorGrids(const std::span<const size_t> nGP,
   bool identity = true;
   for (size_t idx = 0; identity && idx < order.size(); idx++) identity = order[idx] == idx;
   if (!identity) permute(order);
+  nNonZeroPrefix_ = nNonZero;
   return nNonZero;
 }
 
+/// An outdated set stays outdated (the strategy is not asked; the next read computes everything);
+/// the new entry keeps the coefficients in step with the set either way.
 size_t CTCoeffMIClosure::insert(const std::span<const LvlType> mi, const uint64_t hash) {
   const size_t idx = MIDownwardsClosure::insert(mi, hash);
-  strategy_->inserted(*this, idx);
+  nNonZeroPrefix_ = UNSORTED;
+  coefficients_.push_back(0);
+  if (coefficientsCurrent_.isSet() && !strategy_->inserted(*this, idx, coefficients_)) {
+    coefficientsCurrent_.reset(false);
+  }
   return idx;
 }
 
 void CTCoeffMIClosure::permute(const std::span<const size_t> order) {
   MIDownwardsClosure::permute(order);
-  strategy_->permute(order);
+  if (coefficientsCurrent_.isSet()) tools::permuteEntries(coefficients_, order);
+  nNonZeroPrefix_ = UNSORTED;
 }
 
 bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {
@@ -93,7 +117,8 @@ bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {
 }
 
 size_t CTCoeffMIClosure::memoryBytes() const noexcept {
-  return MIDownwardsClosure::memoryBytes() + strategy_->memoryBytes();
+  return MIDownwardsClosure::memoryBytes() + coefficients_.capacity() * sizeof(CTCoeffType) +
+         strategy_->memoryBytes();
 }
 
 }  // namespace combigrid

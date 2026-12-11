@@ -12,21 +12,13 @@
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
-
-void RegularCTCoeffStrategy::initialize(const MIDownwardsClosure& closure,
-                                        std::vector<CTCoeffType> coefficients) {
-  assert(coefficients.size() == closure.size());
-  coefficients_ = std::move(coefficients);
-}
 
 /**
  * After sweep k the coefficients are the alternating sums over the unit box of the first k
@@ -34,37 +26,41 @@ void RegularCTCoeffStrategy::initialize(const MIDownwardsClosure& closure,
  * parallel above a threshold (as @c tools::computeCTCoeffs); the index is built before, so the
  * lookups in the region cannot throw.
  */
-void RegularCTCoeffStrategy::compute(const MIDownwardsClosure& closure) {
+void RegularCTCoeffStrategy::compute(const MIDownwardsClosure& closure,
+                                     std::vector<CTCoeffType>& coefficients) {
   const size_t nMI = closure.size();
 
   const bool parallel = nMI >= constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY;
   closure.ensureIndexed();
-  coefficients_.assign(nMI, 1);
+  coefficients.assign(nMI, 1);
   std::vector<CTCoeffType> next(nMI);
 
   for (size_t dim = 0; dim < closure.nDim(); dim++) {
     if (closure.maxLvl(dim) == 0) continue;  // no forward neighbours in this dimension
 
+    const CTCoeffType* const cur = coefficients.data();
+    CTCoeffType* const nxt = next.data();
 #pragma omp parallel for schedule(static) if (parallel)
     for (size_t idx = 0; idx < nMI; idx++) {
       const size_t fwd = closure.forwardNeighbour(idx, dim);
-      next[idx] = coefficients_[idx] -
-                  (fwd == MIDownwardsClosure::NOT_FOUND ? CTCoeffType{0} : coefficients_[fwd]);
+      nxt[idx] = cur[idx] - (fwd == MIDownwardsClosure::NOT_FOUND ? CTCoeffType{0} : cur[fwd]);
     }
-    coefficients_.swap(next);
+    coefficients.swap(next);
   }
 }
 
 /// A new multi-index starts with coefficient 1; its backward box gets the alternating updates.
-void RegularCTCoeffStrategy::inserted(const MIDownwardsClosure& closure, const size_t idx) {
-  assert(idx == coefficients_.size() && idx + 1 == closure.size());
+bool RegularCTCoeffStrategy::inserted(const MIDownwardsClosure& closure, const size_t idx,
+                                      const std::span<CTCoeffType> coefficients) {
+  assert(idx + 1 == closure.size() && coefficients.size() == closure.size());
 
-  collectSupport(closure[idx]);
+  collectSupport(closure.mi(idx));
 
   if (support_.size() >= 63) throw std::length_error("multi-index with too many components");
 
-  coefficients_.push_back(1);
-  addToBackwardBox(closure, idx);
+  coefficients[idx] = 1;
+  addToBackwardBox(closure, idx, coefficients);
+  return true;
 }
 
 void RegularCTCoeffStrategy::collectSupport(const LvlMIView mi) {
@@ -79,8 +75,9 @@ void RegularCTCoeffStrategy::collectSupport(const LvlMIView mi) {
  * goes down by one when the bit turns on, up when it turns off), the parity alternates, and the
  * probe's hash follows from the previous one.
  */
-void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure, const size_t idx) {
-  const LvlMIView mi = closure[idx];
+void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure, const size_t idx,
+                                              const std::span<CTCoeffType> coefficients) {
+  const LvlMIView mi = closure.mi(idx);
   const uint64_t nSubsets = uint64_t{1} << support_.size();
 
   probe_.assign(mi.begin(), mi.end());
@@ -98,30 +95,16 @@ void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure,
     parity = -parity;
     const size_t j = closure.find(probe_, h);
     assert(j != MIDownwardsClosure::NOT_FOUND);  // downwards closed
-    coefficients_[j] += parity;
+    coefficients[j] += parity;
   }
 }
 
-void RegularCTCoeffStrategy::permute(const std::span<const size_t> order) {
-  tools::permuteEntries(coefficients_, order);
-}
-
-std::span<const CTCoeffType> RegularCTCoeffStrategy::coefficients(
-    const MIDownwardsClosure& closure) {
-  assert(coefficients_.size() == closure.size());
-  return coefficients_;
-}
-
 size_t RegularCTCoeffStrategy::memoryBytes() const noexcept {
-  return coefficients_.capacity() * sizeof(CTCoeffType) + probe_.capacity() * sizeof(LvlType) +
-         support_.capacity() * sizeof(size_t);
+  return probe_.capacity() * sizeof(LvlType) + support_.capacity() * sizeof(size_t);
 }
 
+/// No parameters; the scratch is not copied.
 std::unique_ptr<CTCoeffStrategy> RegularCTCoeffStrategy::clone() const {
-  return std::make_unique<RegularCTCoeffStrategy>(*this);
-}
-
-std::unique_ptr<CTCoeffStrategy> RegularCTCoeffStrategy::cloneWithoutState() const {
   return std::make_unique<RegularCTCoeffStrategy>();
 }
 

@@ -743,7 +743,7 @@ BOOST_AUTO_TEST_CASE(Consistent_With_Gen_Instr) {
           std::vector<CTCoeffType> coeffs;
           for (size_t idx = 0; idx < closure.size(); idx++) {
             if (closure.coefficient(idx) == 0) continue;
-            miVec.push_back(closure[idx]);
+            miVec.push_back(closure.mi(idx));
             coeffs.push_back(closure.coefficient(idx));
           }
 

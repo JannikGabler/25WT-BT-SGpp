@@ -111,7 +111,7 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> generated(const SGGenInstr& instr,
   std::vector<CTCoeffType> kept;
   for (size_t i = 0; i < closure.size(); ++i) {
     if (includeZeros || closure.coefficient(i) != 0) {
-      mis.push_back(closure[i]);
+      mis.push_back(closure.mi(i));
       kept.push_back(closure.coefficient(i));
     }
   }

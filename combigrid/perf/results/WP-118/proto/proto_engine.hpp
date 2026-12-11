@@ -6,7 +6,7 @@
 /**
  * @file proto_engine.hpp
  * @brief WP-118 prototype of the refinement engine on DenseClosure (dense keys only), same
- * algorithm as tools::dim_adapt_ref::RefinementEngine for the budget / maxLevel / bulk criteria
+ * algorithm as tools::dim_adapt_ref::DimAdaptRefEngine for the budget / maxLevel / bulk criteria
  * (no tolerance, no time limit; the synthetic indicator is inlined, no virtual hooks).
  *
  * Differences that are the point of the prototype:
@@ -61,7 +61,11 @@ struct ProtoTimes {
 class ProtoEngine {
  public:
   ProtoEngine(const SparseGridBase& grid, const ProtoCriteria& c, bool checkForward)
-      : grid_(grid), c_(c), d_(grid.nDim()), checkForward_(checkForward), st_(grid.nDim()),
+      : grid_(grid),
+        c_(c),
+        d_(grid.nDim()),
+        checkForward_(checkForward),
+        st_(grid.nDim()),
         nodes_(grid.getNodeStorage()) {}
 
   /// Reconstructs the state from the grid's (non-zero) tensor grids.

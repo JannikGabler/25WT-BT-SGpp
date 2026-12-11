@@ -38,7 +38,7 @@ grids/
                          slots; 32 B)
   sparse_grid_base       common base, struct of arrays: the downwards closure with coefficients
                          (CTCoeffMIClosure, c ≠ 0 first; WP-120), default TGSelection,
-                         misc::SGNodesHandler (node lines + unit / domain slots, WP-92 / 99), cached maxima,
+                         misc::SGNodeHandler (node lines + unit / domain slots, WP-92 / 99), cached maxima,
                          cross-call operator data cache (public clear / entries / bytes); proxy
                          iterator (not SWIG-wrapped)
   cross_call_operator_data_info  CrossCallOperatorDataInfo {operatorName, description, key, bytes}:
@@ -53,7 +53,7 @@ miscellaneous/         (namespace misc)
   dimension_adaptive_refinement/  (misc::dim_adapt_ref) MIRecordMap<T> (per-MI records by content
                          for indicators: dense keys on MIHashIndex, lookups by (context, index) /
                          dense MI)
-  sparse_grid_nodes/     SGNodesHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
+  sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
                          (as a pointer); WP-92, WP-99)
@@ -126,7 +126,7 @@ miscellaneous/         (namespace misc)
 multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references, iterators, hashes,
                        lexicographic less
   mi_downwards_closure   MIDownwardsClosure (WP-119; public C++, not Python-bound yet): growing
-                         downwards-closed MI set, dense levels, operator[](idx) → LvlMIView, find /
+                         downwards-closed MI set, dense levels, mi(idx) / operator[](idx) → LvlMIView, find /
                          findNeighbour / forward- / backwardNeighbour (O(1) hash), maxLvl per dim,
                          maximal flags as a meta-value, one virtual insertion primitive insert(mi,
                          hash) + non-virtual wrappers (parameters std::span<const LvlType>),
@@ -135,15 +135,18 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references,
                          pass (index built), or with true takes a closed set over (asserted; O(n d)
                          maxima, index lazy). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
-  ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients through a
-                         CTCoeffStrategy (ct_coeff_strategy; clone() for deep copies, cloneWithoutState()
-                         for new closures (WP-124)): coefficients(),
-                         coefficient(idx) (WP-124: tensorGrids(nonZeroOnly) removed; ctors =
-                         the base's + strategy, plus (closedMIs, known coefficients, strategy) →
-                         CTCoeffStrategy::initialize); regular_ct_coeff_strategy:
+  ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients (WP-125: its
+                         own vector; computed by a CTCoeffStrategy (ct_coeff_strategy) that holds no
+                         closure data: compute(closure, coeffs&), inserted(closure, idx, coeffs) →
+                         bool (false = lazy: recomputed at the next read, under a CopyableOnceFlag,
+                         thread-safe), memoryBytes, clone()): coefficients(), coefficient(idx),
+                         operator[](idx) → pair (MI, coefficient), mi(idx) (MI only, never computes),
+                         nNonZeroPrefix() (length of the c ≠ 0 prefix after sortTensorGrids, valid
+                         until the next insertion / permutation); ctors = the base's + strategy (a
+                         set: all coefficients computed), plus (closedMIs, known coefficients,
+                         strategy) taken over as they are; regular_ct_coeff_strategy:
                          RegularCTCoeffStrategy = incremental Gray-code backward-box update, batch d
-                         sweeps, initialization from known coefficients; lazy strategies (Opticom)
-                         fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
+                         sweeps; lazy strategies (Opticom) fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
                          hash, misc::MIHashIndex open addressing, shared with MIRecordMap)
 operators/
   global_interpolation/  interpolate() for SparseGrid (global_interpolation.cpp) and
@@ -226,9 +229,12 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   default selection, node slots the whole closure; `getDomainNodes(dim, lvl)` / `getUnitNodes(dim, lvl)` (spans; per (dim,
   level) the nodes on the domain / on [0,1], levels 0 … `maxLvl(dim)` (0 for an empty MI set),
   `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes), `getNodeStorage()` (WP-92). The nodes
-  are slots (`misc::SGNodesHandler`, `getSGNodesHandler()`, internal) into shared `NodeLine`s of a
+  are slots (`misc::SGNodeHandler`, `getSGNodeHandler()`, internal; WP-125: renamed from
+  `SGNodesHandler`, one node kind fixed at construction, `update(coreAttributes, maxLvls)` = no-op
+  if the levels are unchanged, else rebuilt aside and moved in) into shared `NodeLine`s of a
   `NodeStorage` (constructor argument, default `getGlobalNodeStorage()`; a custom one must outlive
-  the grid): grid generation (`tools::sparse_grid_node_generation::genSGNodesHandler`) collects per (dim,
+  the grid): the update (keys / boundary choices from `tools::sparse_grid_node_generation::
+  unitLineKey` / `includesBoundary`) collects per (dim,
   level) the unit key — regular `(f, func(l), 0, [0,1])`, boundary view iff `l ≥ offset`; delta
   `(f, func(l), l > 0 ? func(l − 1) : 0, [0,1])`, boundary view iff `l == offset` — and the same key
   on the domain interval, de-duplicates them and queries them in one `getLines` batch; on [0, 1]
@@ -252,7 +258,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   significant); ties sum-lex. Depends only on the MI set and the node counts: complete, MIVec and
   refined grids of the same set are the same sequence (`operator==` compares the closures as
   sequences, O(n·d) + nodes per (dim, level) slot unless the lines are shared); indices are not
-  stable across assignments. Sorted in `setTensorGrids` / `tensorGridsUpdated` →
+  stable across changes. Sorted in `updateClosureDependentData` →
   `computeMetaValues` → `CTCoeffMIClosure::sortTensorGrids` (split by coefficient, one
   `tools::sparse_grid::canonicalOrder` per part, one `permute` (virtual, cycle walk; levels, built
   hashes / table remap / maximal flags, coefficients) for all)
@@ -264,26 +270,27 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   (WP-116, 22 e2e-like cases, `results/WP-116/`): largest first balances the dynamic schedules; the
   floor + sum-lex tail keep the many tiny delta TGs of high-d DSGs with their neighbours (shared
   node rows / coefficient paths): colex tail +3.5 %, all sorted by size +1.8 % on DSG b1 d20 L6.
-  Grid-type structure (WP-104): `SparseGridBase` knows nothing about
-  node kinds or MI-set structure. Each grid type overrides the protected virtual
-  `assignTensorGrids(CTCoeffMIClosure)` (SG: regular-node slots; DSG: delta-node slots; nested
-  check in the DSG constructor), which builds its `SGNodesHandler` (from the closure's maxima) from
-  the grid's own `NodeStorage` and calls the base's non-virtual `setTensorGrids(closure,
-  nodeHandler)` (→ `tensorGridsUpdated(nodes)`: cache clear → nodes → `computeMetaValues()` (incl.
-  the sort); MIs may come in any order; owner
-  2026-12-05: simple code over exception guarantees — checks and node generation throw before
-  anything changes, a later exception (only `bad_alloc`) leaves a grid that may only be destroyed
-  or assigned again). Every
-  type has a protected `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids
-  (passes its default `TGSelection` to the base);
-  public constructors delegate to it and call their own `assignTensorGrids` (qualified). Derived
-  types chain to the parent's override and rebuild their own state afterwards (if that throws, the
-  grid may only be destroyed or assigned again); pitfall: double assignment if they
-  pass the instruction instead of `static_cast<const SGCoreAttributes&>` (CLAUDE.md §6). A grid
-  without tensor grids allows only assignment, destruction, `nDim`, `nTG`, `getCoreAttributes`,
-  `getNodeStorage`. In-place changes (refine) use `getClosure()` and end with
-  `tensorGridsUpdated(nodes)`. An assignment invalidates tensor-grid views / ranges / iterators and the coefficient
-  span; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
+  Grid-type structure (WP-104; WP-125 unified update, owner 2026-12-11): `SparseGridBase` knows
+  nothing about node kinds or MI-set structure. Every type has a protected
+  `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids that passes a
+  `misc::SGNodeHandler(storage, deltaNodes)` of its kind (SG regular, DSG delta; nested check in
+  the DSG constructor) and its default `TGSelection` to the base. Every change of the tensor grids
+  (public constructors: `getClosure() = genInstr.genCTCoeffMIClosure()`; `refine`: the engine on
+  `getClosure()` in place) ends with the protected virtual `updateClosureDependentData()` (cache
+  clear → `nodeHandler_.update(attributes, closure maxima)` → `computeMetaValues()` incl. the sort;
+  MIs may be in any order); the constructors call it qualified. Members are grouped (fixed at
+  construction / the closure / derived from the closure / operator data); the closure holds the
+  coefficients and the c ≠ 0 prefix length (the grid caches neither). Owner 2026-12-05: simple
+  code over exception guarantees — an exception from the update (node generation, count
+  function, `bad_alloc`) leaves a grid that may only be destroyed or updated again (the node
+  handler itself is unchanged then). Types with own closure-dependent state override the update,
+  call the parent's first and rebuild their state; pitfall: double construction work if they pass
+  the instruction instead of `static_cast<const SGCoreAttributes&>` (CLAUDE.md §6). A grid without
+  tensor grids allows only the update, destruction, `nDim`, `nTG`, `getCoreAttributes`,
+  `getNodeStorage`. A change invalidates tensor-grid views / ranges / iterators and coefficient
+  spans; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
+  WP-125 removed `assignTensorGrids`, `setTensorGrids`, `tensorGridsUpdated` (replacing all tensor
+  grids = building a new grid, owner).
 - `DeltasSparseGrid` ([grids/deltas_sparse_grid.hpp](../src/sgpp/combigrid/grids/deltas_sparse_grid.hpp)):
   constructed from an `SGGenInstr`; `quadrature(const SourceFunc&, const DeltasSparseGrid&)`
   ([deltas_sparse_grid_quadrature.hpp](../src/sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp))
@@ -365,7 +372,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `gridPointsMutable()`) read a per-dim pointer array (`const double* const*`; the const iterator
   caches dim 0's pointer). Copies share the lines (no node copy). Not stored in sparse grids:
   `TensorGridView::toTensorGrid()` takes the lines of the view's slots from the grid's
-  `misc::SGNodesHandler` (the view holds a cold `const SGNodesHandler*`, 40 B; unit vs. domain
+  `misc::SGNodeHandler` (the view holds a cold `const SGNodeHandler*`, 40 B; unit vs. domain
   slots by comparing `slots_` with `unitSlots().data()`; boundary choice = slot size == stored
   nodes), so the copy has the view's node addresses and outlives the grid and its storage; a view
   without a handler (`nullptr`, synthetic test views) throws `std::logic_error` there.
@@ -379,8 +386,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `areNodesOfAllDimsNested`, `operator==` (node families by singleton identity, domains with `==`,
   strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
   `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
-  `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `cloneWithoutState()`
-  (a prototype that has computed before leaks no state into new closures; owner 2026-12-10); C++ only;
+  `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `clone()`
+  (WP-125: strategies hold no closure data, so a prototype that has computed leaks nothing; WP-124's
+  `cloneWithoutState()` removed); C++ only;
   copies share the prototype; the grids' empty closure and generated closures use it);
   copyable, virtual destructor. Base class of `SGGenInstr`; the grids
   store a copy (`getCoreAttributes()`); the node-table generation and the operator kernels take it.
@@ -614,12 +622,14 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - `tools::computeCTCoeffs(miVec)`: CT coefficients of a downwards-closed MI set.
 - **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
   DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
-  `DimAdaptRefStatistics` = `tools::dim_adapt_ref::refine(grid, closure, indicator, criteria)` on
-  the grid's own closure in place (WP-120; `getClosure()`), then, if MIs were
-  added, regular nodes of the closure + `tensorGridsUpdated` (sort + meta values once; a call that
-  adds nothing leaves the grid as it is). Engine
+  `DimAdaptRefStatistics` = `DimAdaptRefEngine(grid, getClosure(), indicator, criteria).run()` on
+  the grid's own closure in place (WP-120; WP-125: the one-line `tools::dim_adapt_ref::refine`
+  wrapper removed, owner), then, if MIs were added, `updateClosureDependentData()` (nodes, sort,
+  meta values once; a call that adds nothing leaves the grid as it is). Engine
   ([tools/dimension_adaptive_refinement/](../src/sgpp/combigrid/tools/dimension_adaptive_refinement/),
-  `RefinementEngine`, one object per call, serial; WP-119 rebuilt it on the closure types): no
+  `DimAdaptRefEngine` in `dim_adapt_ref_engine.{hpp,cpp}` (WP-125 renamed from `RefinementEngine`),
+  one object per call, serial, its regular nodes in its own `SGNodeHandler` updated per round; WP-119
+  rebuilt it on the closure types): no
   per-call reconstruction (WP-120): active = the closure's maximal MIs (index built at a grid's
   first refinement, then kept and remapped by the sorts), Gerstner–Griebel with bulk marking (queue by ranking value, ties
   lexicographic; θ, maxBulk = 4 × threads by default), admissibility (all backward neighbours old;
@@ -630,7 +640,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
   = error estimate (Σ of the active MIs' error contributions per output ≤ max(rel · root's, abs);
   owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds. Nodes for the
-  indicator: own `SGNodesHandler` of the closure's levels (regular nodes, grid's storage; extended
+  indicator: own `SGNodeHandler` of the closure's levels (regular nodes, grid's storage; extended
   after a round that raised a maximum level; no headroom), point counts from the count functions +
   boundary rule (no nodes needed). Context = core attributes + closure + nodes + active flags
   (`getMI(idx)`, `nGP` O(d) from the nodes; internal `getCTCoeffMIClosure()`; turning it into a struct is a

@@ -4,19 +4,19 @@
 // sgpp.sparsegrids.org
 
 /**
- * @file sparse_grid_assign_tensor_grids_test.cpp
- * @brief Boost.Test cases for replacing the tensor grids of a grid (the protected
- * @c assignTensorGrids of @c SparseGrid and @c DeltasSparseGrid, through test subclasses that
- * expose it): after an assignment the grid equals a fresh grid of the same tensor grids
- * (structure incl. the order of the tensor grids, node lines, meta values, operator results
- * bitwise) for growing and shrinking sets,
- * coefficients that turn zero or non-zero, all built-in node families, boundary level offsets
- * 0 / 1 / 2, unit and non-unit domains and a custom @c NodeStorage; node spans of kept
- * (dimension, level) pairs stay valid; the cross-call operator data cache is empty afterwards; an
- * exception during the node generation leaves the grid unchanged (at one and at all threads).
- * A grid type derived from @c SparseGrid with its own state (the pattern for new grid types)
- * assigns through its own override at construction, rebuilds its state with every assignment and
- * can be assigned again after that fails.
+ * @file sparse_grid_closure_update_test.cpp
+ * @brief Boost.Test cases for changing the tensor grids of a grid (the protected
+ * @c SparseGridBase::getClosure and @c SparseGridBase::updateClosureDependentData, through test
+ * subclasses that replace the closure with it): after the update the grid equals a fresh grid of
+ * the same tensor grids (structure incl. the order of the tensor grids, node lines, meta values,
+ * operator results bitwise) for growing and shrinking sets, coefficients that turn zero or
+ * non-zero, all built-in node families, boundary level offsets 0 / 1 / 2, unit and non-unit
+ * domains and a custom @c NodeStorage; node spans of kept (dimension, level) pairs stay valid;
+ * the cross-call operator data cache is empty afterwards; after an exception during the node
+ * generation the nodes are unchanged and the grid can be updated again (at one and at all
+ * threads). A grid type derived from @c SparseGrid with its own state (the pattern for new grid
+ * types) updates through its own override at construction, rebuilds its state with every update
+ * and can be updated again after that fails.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -83,51 +83,59 @@ using sgpp::combigrid::tools::cross_operator_call::nOperatorDataBuilds;
 
 namespace {
 
-/// A @c SparseGrid that exposes its @c assignTensorGrids.
+/// A @c SparseGrid whose closure can be replaced (through @c getClosure, then the update).
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
 
-  /// Assigns the tensor grids of @p genInstr (as a @c SparseGrid of it has
-  /// them).
-  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
+  /// Replaces the tensor grids by those of @p genInstr (as a @c SparseGrid of it has them).
+  void assign(const SGGenInstr& genInstr) {
+    getClosure() = genInstr.genCTCoeffMIClosure();
+    updateClosureDependentData();
+  }
 };
 
-/// A @c DeltasSparseGrid that exposes its @c assignTensorGrids.
+/// A @c DeltasSparseGrid whose closure can be replaced (through @c getClosure, then the update).
 class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
 
-  /// Assigns the tensor grids of @p genInstr (as a @c DeltasSparseGrid of it
-  /// has them).
-  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
+  /// Replaces the tensor grids by those of @p genInstr (as a @c DeltasSparseGrid of it has them).
+  void assign(const SGGenInstr& genInstr) {
+    getClosure() = genInstr.genCTCoeffMIClosure();
+    updateClosureDependentData();
+  }
 };
 
 /**
  * A grid type derived from @c SparseGrid with its own state (the number of grid points of every
  * tensor grid, read from the new node slots), built as @c SparseGridBase prescribes: protected
- * parent constructor without tensor grids, then its own @c assignTensorGrids, which calls the
- * parent's and rebuilds the own state.
+ * parent constructor without tensor grids, the generated closure, then its own
+ * @c updateClosureDependentData, which calls the parent's and rebuilds the own state.
  */
 class OwnStateSG : public SparseGrid {
  public:
   explicit OwnStateSG(const SGGenInstr& genInstr)
       : SparseGrid(static_cast<const SGCoreAttributes&>(genInstr),
                    sgpp::combigrid::getGlobalNodeStorage()) {
-    OwnStateSG::assignTensorGrids(genInstr.genCTCoeffMIClosure());
+    getClosure() = genInstr.genCTCoeffMIClosure();
+    OwnStateSG::updateClosureDependentData();
   }
 
-  void assign(const SGGenInstr& genInstr) { assignTensorGrids(genInstr.genCTCoeffMIClosure()); }
+  void assign(const SGGenInstr& genInstr) {
+    getClosure() = genInstr.genCTCoeffMIClosure();
+    updateClosureDependentData();
+  }
 
   std::vector<size_t> tgPointCounts;  ///< Own state: grid points per tensor grid.
-  size_t nAssignments = 0;            ///< Calls of the own assignTensorGrids.
+  size_t nUpdates = 0;                ///< Calls of the own updateClosureDependentData.
   bool failOwnState = false;          ///< Makes the rebuild of the own state throw.
 
  protected:
-  void assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure closure) override {
-    nAssignments++;
-    SparseGrid::assignTensorGrids(std::move(closure));
-    rebuildOwnState();  // If it throws, the grid may only be destroyed or assigned again
+  void updateClosureDependentData() override {
+    nUpdates++;
+    SparseGrid::updateClosureDependentData();
+    rebuildOwnState();  // If it throws, the grid may only be destroyed or updated again
   }
 
  private:
@@ -354,6 +362,19 @@ GridState stateOf(const Grid& grid) {
   return state;
 }
 
+/// Checks that the node spans of @p grid are those recorded in @p before.
+void checkNodesEqual(const SparseGridBase& grid, const GridState& before) {
+  std::vector<const double*> domainNodes, unitNodes;
+  for (size_t dim = 0; dim < grid.nDim(); dim++) {
+    for (LvlType lvl = 0; lvl <= grid.maxLvl(dim); lvl++) {
+      domainNodes.push_back(grid.getDomainNodes(dim, lvl).data());
+      unitNodes.push_back(grid.getUnitNodes(dim, lvl).data());
+    }
+  }
+  BOOST_CHECK(domainNodes == before.domainNodes);
+  BOOST_CHECK(unitNodes == before.unitNodes);
+}
+
 void checkStatesEqual(const GridState& after, const GridState& before) {
   BOOST_CHECK(after.levels == before.levels);
   BOOST_CHECK(after.coefficients == before.coefficients);
@@ -365,10 +386,10 @@ void checkStatesEqual(const GridState& after, const GridState& before) {
   BOOST_CHECK(after.results == before.results);
 }
 
-/// A failing assignment (node generation throws) leaves @p grid unchanged; it
-/// stays usable.
+/// A failing update (node generation throws) leaves the nodes of @p grid unchanged (the closure
+/// is already the new one); the grid can be updated again.
 template <typename Assignable, typename Grid>
-void checkStrongGuarantee(const Settings& settings) {
+void checkUpdateAgainAfterFailure(const Settings& settings) {
   NodeStorage storage;
   Assignable grid(completeInstr(2, 3, settings), storage);
   operatorResults(grid);  // Fills the cross-call cache (DSG defaults)
@@ -377,7 +398,7 @@ void checkStrongGuarantee(const Settings& settings) {
   throwingNodes.throwAbove = 7;  // Level 2 has 7 inner nodes: level 3 throws
   BOOST_CHECK_THROW(grid.assign(completeInstr(4, 3, settings)), std::runtime_error);
   throwingNodes.throwAbove = 0;
-  checkStatesEqual(stateOf(grid), before);
+  checkNodesEqual(grid, before);
 
   assignAndCompare<Assignable, Grid>(grid, completeInstr(4, 3, settings));
 }
@@ -391,9 +412,9 @@ const std::vector<NodeFamily*>& allFamilies() {
 
 }  // namespace
 
-BOOST_AUTO_TEST_SUITE(SparseGridBase_assignTensorGrids)
+BOOST_AUTO_TEST_SUITE(SparseGridBase_updateClosureDependentData)
 
-BOOST_AUTO_TEST_CASE(Assignment_Equals_Fresh_Grid) {
+BOOST_AUTO_TEST_CASE(Update_Equals_Fresh_Grid) {
   for (NodeFamily* family : allFamilies()) {
     const bool nested = family->isNested(sgpp::combigrid::doublingLvl2GPCntFunction);
     for (LvlType offset = 0; offset <= 2; offset++) {
@@ -513,18 +534,18 @@ BOOST_AUTO_TEST_CASE(Cross_Call_Operator_Data_Cache_Is_Cleared) {
   BOOST_CHECK(sg.getCrossCallOperatorDataCacheEntries().empty());
 }
 
-BOOST_AUTO_TEST_CASE(Failed_Node_Generation_Leaves_Grid_Unchanged) {
+BOOST_AUTO_TEST_CASE(Failed_Node_Generation_Keeps_Nodes_And_Allows_Update) {
   const Settings settings{&throwingNodes, 1, false};
   for (const int nThreads : {1, omp_get_max_threads()}) {
     BOOST_TEST_CONTEXT("threads " << nThreads) {
       const ThreadCount threads(nThreads);
-      checkStrongGuarantee<AssignableSG, SparseGrid>(settings);
-      checkStrongGuarantee<AssignableDSG, DeltasSparseGrid>(settings);
+      checkUpdateAgainAfterFailure<AssignableSG, SparseGrid>(settings);
+      checkUpdateAgainAfterFailure<AssignableDSG, DeltasSparseGrid>(settings);
     }
   }
 }
 
-BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Leaves_Grid_Unchanged) {
+BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Keeps_Nodes_And_Allows_Update) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
   CompleteSGGenInstr oldInstr = completeInstr(2, 2, settings);
   CompleteSGGenInstr newInstr = completeInstr(3, 2, settings);
@@ -533,23 +554,25 @@ BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Leaves_Grid_Unchanged) {
   AssignableSG grid(oldInstr);
   const GridState before = stateOf(grid);
   BOOST_CHECK_THROW(grid.assign(newInstr), std::runtime_error);
+  checkNodesEqual(grid, before);
+  assignAndCompare<AssignableSG, SparseGrid>(grid, oldInstr);
   checkStatesEqual(stateOf(grid), before);
 }
 
-BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Rebuilds_Its_State_With_Every_Assignment) {
+BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Rebuilds_Its_State_With_Every_Update) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
   OwnStateSG grid(completeInstr(2, 3, settings));
-  BOOST_CHECK_EQUAL(grid.nAssignments, 1u);  // Its own override ran at construction
+  BOOST_CHECK_EQUAL(grid.nUpdates, 1u);  // Its own override ran at construction
   BOOST_CHECK(grid.tgPointCounts == pointCountsOf(grid));
   checkStructureEqual(grid, SparseGrid(completeInstr(2, 3, settings)));
 
   grid.assign(completeInstr(4, 3, settings));
-  BOOST_CHECK_EQUAL(grid.nAssignments, 2u);
+  BOOST_CHECK_EQUAL(grid.nUpdates, 2u);
   BOOST_CHECK(grid.tgPointCounts == pointCountsOf(grid));
   checkStructureEqual(grid, SparseGrid(completeInstr(4, 3, settings)));
 }
 
-BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Can_Be_Assigned_Again_After_Failure) {
+BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Can_Be_Updated_Again_After_Failure) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
   OwnStateSG grid(completeInstr(2, 3, settings));
   grid.failOwnState = true;

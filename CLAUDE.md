@@ -39,12 +39,12 @@ for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGrid
 downwards closure with coefficients as a `CTCoeffMIClosure` (`getCTCoeffMIClosure()`, c ≠ 0 first;
 `getTensorGridMIs()` → `LvlMIVecView`, `getCoefficients()`; accessors take an optional
 `TGSelection {NonZeroCoeff, All}`, default = the grid type's: SG `NonZeroCoeff`, DSG `All`),
-`misc::SGNodesHandler` = per (dim, level) a slot (span) into a shared 1D node line of
+`misc::SGNodeHandler` (one node kind, `update(attributes, maxLvls)`) = per (dim, level) a slot (span) into a shared 1D node line of
 a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
 `SGCoreAttributes` (its base class: domain, node families,
 count functions, boundary offset, coefficient strategy (C++ only, default regular CT, closures
 get clones); `getCoreAttributes()`); TGs in a canonical largest-first order
-(sorted on every assignment, §6); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
+(sorted on every change, §6); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
 `unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies, sharing the node lines)
 → operators `interpolate`, `interpolateLinear`, `quadrature`. A `DeltasSparseGrid` (nested nodes
@@ -203,26 +203,30 @@ covered by tests.
   nodes (regular / delta) and the default `TGSelection` (what `nTG()`, the ranges,
   `getTensorGridMIs()`, `getCoefficients()` and the operators cover: SG c ≠ 0, DSG all). The
   closure's hash index (lookups by MI, maximal flags) is built lazily (thread-safe) at the first
-  lookup or refinement, then kept.
-- Tensor-grid order: every assignment sorts the TGs into one canonical order
+  lookup or refinement, then kept. The closure owns the coefficients (a strategy only computes
+  them; lazy ones at the next read, thread-safe) and the length of the c ≠ 0 prefix
+  (`nNonZeroPrefix()`); `closure[i]` = (MI, coefficient), `closure.mi(i)` = the MI alone (never
+  computes coefficients).
+- Tensor-grid order: every change of the TGs sorts them into one canonical order
   (`CTCoeffMIClosure::sortTensorGrids`), which is also the operators' processing order — c ≠ 0
   first, then c = 0, each part: TGs with ≥ part total/4096 grid points first by decreasing point
   count, the rest by |ℓ|₁, then lexicographically (dim 0 most significant). Index i is a position
   in that order (the same TG in both selections), not in the generator's / caller's MI order, and
-  is not stable across assignments (refinement). Same MI set → same sequence from any source;
+  is not stable across changes (refinement). Same MI set → same sequence from any source;
   `operator==` compares the closures as sequences (O(n·d)). Results do not depend on the input
   order (DSG `interpolate`: round-off-level differences until it gets the compensated combination).
-- New grid types (derived from `SparseGridBase`, `SparseGrid`, …): each type overrides the
-  protected virtual `assignTensorGrids(CTCoeffMIClosure)` (checks its invariants, builds its node
-  slots, calls the parent's / `setTensorGrids`; own state afterwards; after an exception the grid
-  may only be destroyed or assigned again) and has a protected `(const SGCoreAttributes&,
-  NodeStorage&)` constructor without tensor grids (passes its default `TGSelection` to the base);
-  in-place changes of the closure (refine: `getClosure()`) end with
-  `tensorGridsUpdated(nodes)`; public constructors = that one + its own `assignTensorGrids`
-  (qualified call). **Pitfall**:
-  a derived type must pass `static_cast<const SGCoreAttributes&>(genInstr)` to its parent — passing
-  the instruction itself selects the parent's public constructor, which already assigns, so the
-  tensor grids are assigned twice (correct results, double construction work, no warning).
+- New grid types (derived from `SparseGridBase`, `SparseGrid`, …): a protected
+  `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids passes a
+  `misc::SGNodeHandler(storage, deltaNodes)` of its node kind and its default `TGSelection` to the
+  base; public constructors = that one + `getClosure() = genInstr.genCTCoeffMIClosure();` + its
+  own `updateClosureDependentData()` (qualified call). Every change of the closure (constructors,
+  refine) goes through the protected `getClosure()` and ends with the protected virtual
+  `updateClosureDependentData()` (cache cleared, `SGNodeHandler::update`, sort, meta values; a type
+  with own closure-dependent state overrides it and calls the parent's first; after an exception
+  the grid may only be destroyed or updated again). **Pitfall**: a derived type must pass
+  `static_cast<const SGCoreAttributes&>(genInstr)` to its parent — passing the instruction itself
+  selects the parent's public constructor, which already fills and updates the grid, so that
+  happens twice (correct results, double construction work, no warning).
 - A custom `NodeStorage` passed to a grid must outlive the grid (it is queried later, e.g. by
   operator data; Python keeps it alive). Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes`
   spans) point into the grid's node lines and are valid while the grid lives; a `TensorGrid` copy

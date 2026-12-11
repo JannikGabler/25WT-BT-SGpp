@@ -38,7 +38,7 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -459,7 +459,7 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);
     const misc::DSGGlobalInterpIndex& index = *tools::dsg_global_interpolation::getIndex(dsg, true);
-    const misc::SGNodesHandler& nodes = dsg.getSGNodesHandler();
+    const misc::SGNodeHandler& nodes = dsg.getSGNodeHandler();
 
     BOOST_TEST_CONTEXT("b" << boundary) {
       BOOST_CHECK_EQUAL(index.nDim(), 3u);

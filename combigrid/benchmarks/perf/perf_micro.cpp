@@ -1313,7 +1313,7 @@ void addMIVecGridConstruction(Suite& suite, const std::string& gridName, const s
                  });
 }
 
-/// A DeltasSparseGrid that exposes its (protected) assignTensorGrids.
+/// A DeltasSparseGrid whose closure can be replaced (protected getClosure, then the update).
 class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
@@ -1321,7 +1321,8 @@ class AssignableDSG : public DeltasSparseGrid {
   /// Assigns the closed set @p mis (copied: the copy is timed) with its coefficients; the
   /// closure's index stays unbuilt, as for a generated grid.
   void assign(const std::pair<LvlMIVec, std::vector<CTCoeffType>>& mis) {
-    assignTensorGrids(cg::CTCoeffMIClosure(mis.first, mis.second));
+    getClosure() = cg::CTCoeffMIClosure(mis.first, mis.second);
+    updateClosureDependentData();
   }
 };
 
@@ -1343,7 +1344,7 @@ void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boun
                    std::pair<LvlMIVec, std::vector<CTCoeffType>> input{
                        LvlMIVec(nDim, nTG), std::vector<CTCoeffType>(nTG)};
                    for (size_t i = 0; i < nTG; i++) {
-                     for (size_t k = 0; k < nDim; k++) input.first(i, k) = generated[perm[i]][k];
+                     for (size_t k = 0; k < nDim; k++) input.first(i, k) = generated.mi(perm[i])[k];
                      input.second[i] = generated.coefficient(perm[i]);
                    }
                    AssignableDSG grid(genInstr);

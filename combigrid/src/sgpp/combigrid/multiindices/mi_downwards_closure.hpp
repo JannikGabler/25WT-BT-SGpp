@@ -32,9 +32,9 @@ namespace combigrid {
  *   @c virtual) reorders it.
  * - Constructing from any multi-index set adds its downwards closure in one pass; a set that is
  *   closed already is taken over as it is (<tt>assumeDownwardsClosed</tt>, no lookups).
- * - Views (@ref operator[], @ref levels) are valid until the next insertion or permutation. Const
- *   member functions may be called concurrently; insertions and permutations need exclusive
- *   access.
+ * - Views (@ref mi, @ref operator[], @ref levels) are valid until the next insertion or
+ * permutation. Const member functions may be called concurrently; insertions and permutations need
+ * exclusive access.
  *
  * Lookups hash the multi-index additively (@c misc::mi_hash): the hash of a neighbour (one
  * component changed) is O(1) from the stored hash of its multi-index, so @ref findNeighbour costs
@@ -92,9 +92,13 @@ class MIDownwardsClosure {
   size_t size() const noexcept { return levels_.size(); }
 
   /// @brief Returns multi-index @p idx (valid until the next insertion or permutation).
-  LvlMIView operator[](const size_t idx) const noexcept {
+  LvlMIView mi(const size_t idx) const noexcept {
     return LvlMIView(levels_.data() + idx * nDim_, nDim_);
   }
+
+  /// @brief Returns multi-index @p idx, as @ref mi (the element of this set; a
+  /// @c CTCoeffMIClosure returns the multi-index with its coefficient).
+  LvlMIView operator[](const size_t idx) const noexcept { return mi(idx); }
 
   /// @brief Returns all multi-indices, by index (valid until the next insertion or permutation).
   const LvlMIVec& levels() const noexcept { return levels_; }

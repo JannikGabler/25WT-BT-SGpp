@@ -73,7 +73,7 @@ Pairs generatedPairs(const SGGenInstr& genInstr, const bool nonZeroOnly) {
   Pairs pairs;
   for (size_t i = 0; i < closure.size(); i++) {
     if (nonZeroOnly && closure.coefficient(i) == 0) continue;
-    pairs.emplace(MI(closure[i].begin(), closure[i].end()), closure.coefficient(i));
+    pairs.emplace(MI(closure.mi(i).begin(), closure.mi(i).end()), closure.coefficient(i));
   }
   return pairs;
 }

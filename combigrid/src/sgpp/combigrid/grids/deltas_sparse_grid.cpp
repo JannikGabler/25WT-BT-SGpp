@@ -7,14 +7,12 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
-#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
-#include <utility>
 
 namespace sgpp {
 namespace combigrid {
@@ -38,18 +36,14 @@ void checkedNested(const SGCoreAttributes& coreAttributes) {
 
 DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeStorage& nodeStorage)
     : DeltasSparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeStorage) {
-  DeltasSparseGrid::assignTensorGrids(genInstr.genCTCoeffMIClosure());
+  getClosure() = genInstr.genCTCoeffMIClosure();
+  DeltasSparseGrid::updateClosureDependentData();
 }
 
 DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage)
-    : SparseGridBase(coreAttributes, nodeStorage, TGSelection::All) {
+    : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeStorage, /*deltaNodes=*/true),
+                     TGSelection::All) {
   checkedNested(coreAttributes);
-}
-
-void DeltasSparseGrid::assignTensorGrids(CTCoeffMIClosure closure) {
-  misc::SGNodesHandler nodeHandler = tools::sparse_grid_node_generation::genSGNodesHandler(
-      getCoreAttributes(), closure.maxLvls(), /*deltaNodes=*/true, getNodeStorage());
-  setTensorGrids(std::move(closure), std::move(nodeHandler));
 }
 
 }  // namespace combigrid
