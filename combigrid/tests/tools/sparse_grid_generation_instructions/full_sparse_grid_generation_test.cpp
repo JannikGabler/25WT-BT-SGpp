@@ -16,6 +16,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/unit_test_suite.hpp>
 
+#include <algorithm>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
@@ -84,7 +85,8 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
     const LvlType maxLvl = (LvlType)randGen.getUniformIndexRN(10);
     const size_t nDim = 2 + randGen.getUniformIndexRN(3);  // nDim has to be at least 2
 
-    const LvlType minSum = tools::complete_sg_gen::getMinComponentSum(maxLvl, nDim);
+    // The sums of the non-zero coefficients: [max(0, maxLvl - (nDim - 1)), maxLvl]
+    const LvlType minSum = maxLvl - std::min(maxLvl, static_cast<LvlType>(nDim - 1));
     const std::vector<size_t>& nMIs = tools::complete_sg_gen::getMICnts(minSum, maxLvl, nDim);
 
     size_t miIdx = 0;
@@ -116,10 +118,11 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
     const LvlType maxLvl = (LvlType)randGen.getUniformIndexRN(14);
-    const size_t nDim = randGen.getUniformIndexRN(4);  // nDim has to be at least 2
+    const size_t nDim = randGen.getUniformIndexRN(4);
 
-    const LvlMIVec miVec = tools::genReducedMIVecForCompleteSG(maxLvl, nDim);
-    const std::vector<CTCoeffType> coeff = tools::genReducedCoeffForCompleteSG(maxLvl, nDim);
+    // All multi-indices with |l|_1 <= maxLvl (a downwards-closed set), incl. coefficient 0
+    const LvlMIVec miVec = tools::genCompleteSGMIs(maxLvl, nDim);
+    const std::vector<CTCoeffType> coeff = tools::genCompleteSGCoeffs(maxLvl, nDim);
     const std::vector<CTCoeffType> expectedCoeff1 = tools::computeCTCoeffs(miVec);
 
     BOOST_CHECK_MESSAGE(miVec.nMI() == coeff.size(), "The number of mis differs between '"

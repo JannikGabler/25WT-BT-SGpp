@@ -40,6 +40,7 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_nodes_handler.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
@@ -397,14 +398,18 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
   const HyperCubeArea domain{{-1.0, 2.0}, {0.5, 0.75}, {3.0, 4.0}};
   const CompleteSGGenInstr genInstr = makeGenInstr(4, "cec", domain, 1);
   const SparseGrid sg(genInstr);
-  const auto [miVec, coeffs] = genInstr.genReducedMIVecWithCoeffs();
+  const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
 
-  // The levels and coefficients are those of the generation, in the grid's order
-  BOOST_REQUIRE_EQUAL(sg.nTG(), miVec.size());
-  BOOST_REQUIRE_EQUAL(sg.getTensorGridMIs().size(), miVec.size());
+  // The levels and non-zero coefficients are those of the generation, in the grid's order
   std::set<std::pair<std::vector<LvlType>, CTCoeffType>> generated, stored;
+  for (size_t idx = 0; idx < closure.size(); idx++) {
+    if (closure.coefficient(idx) == 0) continue;
+    generated.emplace(std::vector<LvlType>(closure[idx].begin(), closure[idx].end()),
+                      closure.coefficient(idx));
+  }
+  BOOST_REQUIRE_EQUAL(sg.nTG(), generated.size());
+  BOOST_REQUIRE_EQUAL(sg.getTensorGridMIs().size(), generated.size());
   for (size_t idx = 0; idx < sg.nTG(); idx++) {
-    generated.emplace(std::vector<LvlType>(miVec[idx].begin(), miVec[idx].end()), coeffs[idx]);
     stored.emplace(
         std::vector<LvlType>(sg.getTensorGridMIs()[idx].begin(), sg.getTensorGridMIs()[idx].end()),
         sg.getCoefficients()[idx]);
@@ -512,7 +517,7 @@ BOOST_AUTO_TEST_CASE(Equality) {
   BOOST_CHECK(!(sg == SparseGrid(makeGenInstr(4, "ce", unit, 1))));
 
   // The same multi-indices in another order: equal (order-insensitive)
-  const auto [miVec, coeffs] = genInstr.genFullMIVecWithCoeffs();
+  const LvlMIVec miVec = genInstr.genCTCoeffMIClosure().levels();
   LvlMIVec reversed(2, 0);
   for (size_t i = miVec.size(); i-- > 0;) reversed.push_back(miVec[i]);
   MIVecSGGenInstr reversedInstr(reversed);

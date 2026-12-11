@@ -121,5 +121,9 @@ std::unique_ptr<CTCoeffStrategy> RegularCTCoeffStrategy::clone() const {
   return std::make_unique<RegularCTCoeffStrategy>(*this);
 }
 
+std::unique_ptr<CTCoeffStrategy> RegularCTCoeffStrategy::cloneWithoutState() const {
+  return std::make_unique<RegularCTCoeffStrategy>();
+}
+
 }  // namespace combigrid
 }  // namespace sgpp

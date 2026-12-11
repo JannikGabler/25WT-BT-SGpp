@@ -5,8 +5,8 @@
 
 /**
  * @file complete_sparse_grid_generation_team_size_test.cpp
- * @brief Boost.Test cases checking that the multi-indices of a @c CompleteSGGenInstr (full and
- * reduced, with coefficients) and the @c SparseGrid / @c DeltasSparseGrid built from it do not
+ * @brief Boost.Test cases checking that the closure of a @c CompleteSGGenInstr (multi-indices with
+ * coefficients) and the @c SparseGrid / @c DeltasSparseGrid built from it do not
  * depend on the OpenMP team that generates them: inside a caller's parallel region (nested
  * parallelism off or on), with inactive parallel regions (team of one thread, but the maximum
  * thread count unchanged) and at fewer threads. The reference is the generation outside any
@@ -30,6 +30,7 @@
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -44,8 +45,7 @@ namespace {
 
 /// Everything a complete sparse grid generation produces, in the produced order.
 struct Generated {
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> full;
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> reduced;
+  CTCoeffMIClosure closure;
   LvlMIVec gridLevels;
   std::vector<CTCoeffType> gridCoeffs;
   LvlMIVec deltasGridLevels;
@@ -73,9 +73,8 @@ Generated generate(const Config& config) {
   const SparseGrid sparseGrid(genInstr);
   const DeltasSparseGrid deltasSparseGrid(genInstr);
 
-  return {genInstr.genFullMIVecWithCoeffs(), genInstr.genReducedMIVecWithCoeffs(),
-          LvlMIVec(sparseGrid.getTensorGridMIs()), toVector(sparseGrid.getCoefficients()),
-          LvlMIVec(deltasSparseGrid.getTensorGridMIs())};
+  return {genInstr.genCTCoeffMIClosure(), LvlMIVec(sparseGrid.getTensorGridMIs()),
+          toVector(sparseGrid.getCoefficients()), LvlMIVec(deltasSparseGrid.getTensorGridMIs())};
 }
 
 /// The (multi-index, coefficient) pairs of @p levels / @p coeffs, sorted (set comparison).
@@ -103,10 +102,7 @@ bool sameMIVec(const LvlMIVec& a, const LvlMIVec& b) {
 }
 
 void checkSame(const Generated& actual, const Generated& expected) {
-  BOOST_CHECK(sameMIVec(actual.full.first, expected.full.first));
-  BOOST_CHECK(actual.full.second == expected.full.second);
-  BOOST_CHECK(sameMIVec(actual.reduced.first, expected.reduced.first));
-  BOOST_CHECK(actual.reduced.second == expected.reduced.second);
+  BOOST_CHECK(actual.closure == expected.closure);  // Sequence of multi-indices and coefficients
   BOOST_CHECK(sameMIVec(actual.gridLevels, expected.gridLevels));
   BOOST_CHECK(actual.gridCoeffs == expected.gridCoeffs);
   BOOST_CHECK(sameMIVec(actual.deltasGridLevels, expected.deltasGridLevels));
@@ -154,11 +150,19 @@ BOOST_AUTO_TEST_CASE(Grids_Hold_The_Generated_Sets) {
   for (const Config& config : CONFIGS) {
     BOOST_TEST_CONTEXT("Max. level " << config.maxLvl << ", nDim " << config.nDim) {
       const Generated generated = generate(config);
+      const CTCoeffMIClosure& closure = generated.closure;
+      LvlMIVec nonZero(config.nDim, 0);
+      std::vector<CTCoeffType> nonZeroCoeffs;
+      for (size_t idx = 0; idx < closure.size(); idx++) {
+        if (closure.coefficient(idx) == 0) continue;
+        nonZero.push_back(closure[idx]);
+        nonZeroCoeffs.push_back(closure.coefficient(idx));
+      }
       BOOST_CHECK(sortedPairs(generated.gridLevels, generated.gridCoeffs) ==
-                  sortedPairs(generated.reduced.first, generated.reduced.second));
-      const std::vector<CTCoeffType> noCoeffs(generated.full.second.size(), 0);  // Levels only
+                  sortedPairs(nonZero, nonZeroCoeffs));
+      const std::vector<CTCoeffType> noCoeffs(closure.size(), 0);  // Levels only
       BOOST_CHECK(sortedPairs(generated.deltasGridLevels, noCoeffs) ==
-                  sortedPairs(generated.full.first, noCoeffs));
+                  sortedPairs(closure.levels(), noCoeffs));
     }
   }
 }

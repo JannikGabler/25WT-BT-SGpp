@@ -4,9 +4,9 @@
 // sgpp.sparsegrids.org
 
 /**
- * @file full_sparse_grid_generation_instruction_test.cpp
- * @brief Boost.Test cases verifying that @c CompleteSGGenInstr produces
- * the expected level multi-indices and combination coefficients.
+ * @file complete_sparse_grid_generation_instruction_test.cpp
+ * @brief Boost.Test cases verifying that @c CompleteSGGenInstr produces the expected level
+ * multi-indices with a non-zero combination coefficient (count, uniqueness, level sums).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -19,6 +19,7 @@
 #include <cassert>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
 #include <sgpp/combigrid/constants.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
@@ -48,6 +49,16 @@ size_t requiredNumberOfMIs(const size_t nDim, const LvlType maxLvl) {
   }
 
   return totalNumber;
+}
+
+/// The multi-indices of the generated closure of @p instr with a non-zero coefficient, in order.
+LvlMIVec genNonZeroMIs(const CompleteSGGenInstr& instr) {
+  const CTCoeffMIClosure closure = instr.genCTCoeffMIClosure();
+  LvlMIVec result(closure.nDim(), 0);
+  for (size_t idx = 0; idx < closure.size(); idx++) {
+    if (closure.coefficient(idx) != 0) result.push_back(closure[idx]);
+  }
+  return result;
 }
 
 bool checkForDuplicates(const LvlMIVec& miVec) {
@@ -95,7 +106,7 @@ BOOST_AUTO_TEST_CASE(Random1D) {
     const LvlType maxLvl = static_cast<LvlType>(randGen.getUniformIndexRN(100));
 
     const CompleteSGGenInstr instr(maxLvl, 1);
-    const LvlMIVec result = instr.genReducedMIVec();
+    const LvlMIVec result = genNonZeroMIs(instr);
 
     BOOST_CHECK_MESSAGE(result.nDim() == 1, "Seed: " << randGen.getSeed());
     BOOST_CHECK_MESSAGE(result.nMI() == 1, "Seed: " << randGen.getSeed());
@@ -110,7 +121,7 @@ BOOST_AUTO_TEST_CASE(RandomSerial) {
     const size_t nDim = randGen.getUniformIndexRN(6);
 
     const CompleteSGGenInstr instr(maxLvl, nDim);
-    const LvlMIVec result = instr.genReducedMIVec();
+    const LvlMIVec result = genNonZeroMIs(instr);
 
     const size_t expectedMICnt = requiredNumberOfMIs(nDim, maxLvl);
 
@@ -139,7 +150,7 @@ BOOST_AUTO_TEST_CASE(RandomParallel) {
     const size_t nDim = 4 + randGen.getUniformIndexRN(3);
 
     const CompleteSGGenInstr instr(maxLvl, nDim);
-    const LvlMIVec result = instr.genReducedMIVec();
+    const LvlMIVec result = genNonZeroMIs(instr);
 
     const size_t expectedMICnt = requiredNumberOfMIs(nDim, maxLvl);
 

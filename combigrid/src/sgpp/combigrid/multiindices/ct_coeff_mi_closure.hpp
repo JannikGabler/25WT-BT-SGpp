@@ -18,7 +18,6 @@
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace sgpp {
@@ -31,8 +30,8 @@ namespace combigrid {
  *   @c RegularCTCoeffStrategy, the standard combination technique, updated incrementally).
  * - Every insertion informs the strategy, also one through a reference to the base class (the
  *   insertion primitive is virtual), so the coefficients always belong to the current set.
- * - Coefficients are read only through this class (@ref coefficients, @ref coefficient,
- *   @ref tensorGrids). A lazy strategy computes them at the first read after a change.
+ * - Coefficients are read only through this class (@ref coefficients, @ref coefficient). A lazy
+ *   strategy computes them at the first read after a change.
  * - The storage of the sparse grids (@c SparseGridBase): @ref sortTensorGrids puts the
  *   multi-indices with a non-zero coefficient first, each part in the canonical order.
  *
@@ -43,9 +42,9 @@ namespace combigrid {
  * Copies are deep: the strategy is cloned (@c CTCoeffStrategy::clone).
  *
  * @code
- * CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();  // a copy of a grid's closure
+ * CTCoeffMIClosure closure(LvlMIVec{{2, 0}, {0, 1}});        // closure of a set: 5 MIs
  * closure.insertNeighbour(idx, dim, closure[idx][dim] + 1);  // coefficients updated
- * const auto [mis, coefficients] = closure.tensorGrids(true);           // the non-zero ones
+ * const CTCoeffType c = closure.coefficient(idx);
  * @endcode
  */
 // TODO: Add operator[](idx) that returns std::pair<LvlMIView, CTCoeffType> similar to
@@ -56,35 +55,30 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   explicit CTCoeffMIClosure(size_t nDim,
                             std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
 
-  /// @brief Constructs the downwards closure of @p mis and computes all coefficients
-  /// (@c CTCoeffStrategy::compute).
-  explicit CTCoeffMIClosure(const LvlMIVec& mis,
+  /**
+   * @brief Constructs the downwards closure of @p mis (see
+   * @c MIDownwardsClosure::MIDownwardsClosure(LvlMIVec, bool)) and computes all coefficients
+   * (@c CTCoeffStrategy::compute).
+   * @param mis                   Any multi-index set without duplicates (its storage is taken).
+   * @param assumeDownwardsClosed Whether @p mis is downwards closed already (asserted).
+   * @param strategy              The strategy.
+   */
+  explicit CTCoeffMIClosure(LvlMIVec mis, bool assumeDownwardsClosed = false,
                             std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
 
   /**
-   * @brief Constructs the downwards closure of @p mis (see @c MIDownwardsClosure) with known
-   * coefficients: those of @p mis for its multi-indices, 0 for the ones the closure adds (e.g. a
-   * @c SparseGrid, which stores exactly its multi-indices with a non-zero coefficient).
-   * @param mis          Any multi-index set (no duplicates).
-   * @param coefficients One coefficient per multi-index of @p mis.
+   * @brief Takes over the downwards-closed set @p closedMIs with known coefficients of all its
+   * multi-indices (e.g. the closed forms of a complete sparse grid): no lookups, the index stays
+   * unbuilt (see @c MIDownwardsClosure).
+   * @param closedMIs    A downwards-closed set without duplicates (asserted; its storage is taken).
+   * @param coefficients One coefficient per multi-index of @p closedMIs, by index: those the
+   *                     strategy would compute (@c CTCoeffStrategy::initialize).
    * @param strategy     The strategy (initialized with these coefficients).
    */
-  CTCoeffMIClosure(const LvlMIVec& mis, std::span<const CTCoeffType> coefficients,
+  CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
                    std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
 
-  /// @brief Takes over @p closure and computes all coefficients (@c CTCoeffStrategy::compute).
-  explicit CTCoeffMIClosure(MIDownwardsClosure closure,
-                            std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
-
-  /**
-   * @brief Takes over @p closure with known coefficients of all its multi-indices (e.g. the
-   * closed forms of a complete sparse grid).
-   * @param closure      The set.
-   * @param coefficients One coefficient per multi-index of @p closure, by index.
-   * @param strategy     The strategy (initialized with these coefficients).
-   */
-  CTCoeffMIClosure(MIDownwardsClosure closure, std::vector<CTCoeffType> coefficients,
-                   std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+  // TODO: Add two constructors that take a MIDownwardsClosure instead of a MIVec
 
   /// @brief Copies the set and a clone of the strategy.
   CTCoeffMIClosure(const CTCoeffMIClosure& other);
@@ -103,11 +97,6 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
 
   /// @brief Returns the coefficient of multi-index @p idx.
   CTCoeffType coefficient(const size_t idx) const { return coefficients()[idx]; }
-
-  // TODO: Rename tensorGrids() to misWithCoefficients() or similar?
-  /// @brief Returns the multi-indices with their coefficients, by index: all, or only those with
-  /// a non-zero coefficient (the tensor grids of a @c SparseGrid).
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> tensorGrids(bool nonZeroOnly) const;
 
   /**
    * @brief Sorts the multi-indices into the storage order of the sparse grids: those with a

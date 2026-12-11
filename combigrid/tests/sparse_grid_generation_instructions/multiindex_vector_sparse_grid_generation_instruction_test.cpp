@@ -1,3 +1,8 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file multiindex_vector_sparse_grid_generation_instruction_test.cpp
  * @brief Boost.Test cases for @c MIVecSGGenInstr (sparse-grid generation
@@ -15,10 +20,12 @@
 #include <map>
 #include <set>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
@@ -32,12 +39,12 @@ static sgpp::base::RandomNumberGenerator& randGen =
 
 namespace {
 
-// Hilfs: konvertiert MI -> std::vector<LvlType>
+// Converts an MI into a std::vector<LvlType>
 std::vector<LvlType> toStdVec(const LvlMI& mi) {
   return std::vector<LvlType>(mi.begin(), mi.end());
 }
 
-// Prüft, ob ein MIVec Duplikate enthält
+// Checks whether an MIVec contains duplicates
 bool hasDuplicates(const LvlMIVec& v) {
   std::set<std::vector<LvlType>> s;
   for (size_t i = 0; i < v.nMI(); ++i) {
@@ -46,7 +53,7 @@ bool hasDuplicates(const LvlMIVec& v) {
   return (s.size() != v.nMI());
 }
 
-// Vergleicht zwei MIVecs als Mengen (Reihenfolge ignoriert)
+// Compares two MIVecs as sets (order ignored)
 bool equalAsSets(const LvlMIVec& a, const LvlMIVec& b) {
   if (a.nDim() != b.nDim() || a.nMI() != b.nMI()) return false;
   std::multiset<std::vector<LvlType>> sa, sb;
@@ -95,8 +102,24 @@ bool colexLess(const std::vector<LvlType>& a, const std::vector<LvlType>& b) {
   return std::lexicographical_compare(a.rbegin(), a.rend(), b.rbegin(), b.rend());
 }
 
-// Expected output of genFull/ReducedMIVecWithCoeffs: the closure in colexicographic order, its
-// coefficients, optionally without zero coefficients (in the same order).
+// The generated closure of @p instr as (multi-indices, coefficients) in its order, optionally
+// without the zero coefficients (in the same order).
+std::pair<LvlMIVec, std::vector<CTCoeffType>> generated(const SGGenInstr& instr,
+                                                        const bool includeZeros) {
+  const CTCoeffMIClosure closure = instr.genCTCoeffMIClosure();
+  LvlMIVec mis(closure.nDim(), 0);
+  std::vector<CTCoeffType> kept;
+  for (size_t i = 0; i < closure.size(); ++i) {
+    if (includeZeros || closure.coefficient(i) != 0) {
+      mis.push_back(closure[i]);
+      kept.push_back(closure.coefficient(i));
+    }
+  }
+  return {std::move(mis), std::move(kept)};
+}
+
+// Expected generated closure: the closure in colexicographic order, its coefficients, optionally
+// without zero coefficients (in the same order).
 std::pair<LvlMIVec, std::vector<CTCoeffType>> expectedGeneratorOutput(const LvlMIVec& input,
                                                                       const bool includeZeros) {
   const LvlMIVec setClosure = computeDownwardClosure(input);
@@ -152,8 +175,8 @@ BOOST_AUTO_TEST_CASE(OutputOrderIsColexClosureOrder) {
 
       BOOST_TEST_CONTEXT("nDim = " << nDim << ", nInput = " << nInput) {
         const MIVecSGGenInstr instr(input);
-        checkSameSequence(instr.genFullMIVecWithCoeffs(), expectedGeneratorOutput(input, true));
-        checkSameSequence(instr.genReducedMIVecWithCoeffs(), expectedGeneratorOutput(input, false));
+        checkSameSequence(generated(instr, true), expectedGeneratorOutput(input, true));
+        checkSameSequence(generated(instr, false), expectedGeneratorOutput(input, false));
       }
     }
   }
@@ -166,10 +189,10 @@ BOOST_AUTO_TEST_CASE(FullInputIsFixedPoint) {
     const size_t nDim = 1 + randGen.getUniformIndexRN(5);
 
     const CompleteSGGenInstr fsg(maxLvl, nDim);
-    const LvlMIVec input = fsg.genReducedMIVec();
+    const LvlMIVec input = generated(fsg, false).first;
 
     MIVecSGGenInstr instr(input);
-    const LvlMIVec result = instr.genReducedMIVec();
+    const LvlMIVec result = generated(instr, false).first;
 
     BOOST_CHECK(result.nDim() == input.nDim());
     BOOST_CHECK(result.nMI() == input.nMI());
@@ -197,7 +220,7 @@ BOOST_AUTO_TEST_CASE(RandomInputMatchesBruteforceFiltered) {
 
     const MIVecSGGenInstr instr(inputMIVec);
 
-    const auto pairWithCoeff = instr.genReducedMIVecWithCoeffs();
+    const auto pairWithCoeff = generated(instr, false);
     const LvlMIVec resultMiVec = pairWithCoeff.first;
     const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 
@@ -240,7 +263,7 @@ BOOST_AUTO_TEST_CASE(Deterministic1D_singleMI) {
   const LvlMIVec input({{3}});
 
   const MIVecSGGenInstr instr(input);
-  const auto pairWithCoeff = instr.genReducedMIVecWithCoeffs();
+  const auto pairWithCoeff = generated(instr, false);
   const LvlMIVec resultMiVec = pairWithCoeff.first;
   const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 
@@ -276,7 +299,7 @@ BOOST_AUTO_TEST_CASE(Deterministic2D_twoMIs) {
   const LvlMIVec input({{1, 1}, {2, 0}});
 
   const MIVecSGGenInstr instr(input);
-  const auto pairWithCoeff = instr.genReducedMIVecWithCoeffs();
+  const auto pairWithCoeff = generated(instr, false);
   const LvlMIVec resultMiVec = pairWithCoeff.first;
   const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 
@@ -311,7 +334,7 @@ BOOST_AUTO_TEST_CASE(Deterministic3D_smallExample) {
   const LvlMIVec input({{1, 0, 1}, {0, 2, 0}});
 
   const MIVecSGGenInstr instr(input);
-  const auto pairWithCoeff = instr.genReducedMIVecWithCoeffs();
+  const auto pairWithCoeff = generated(instr, false);
   const LvlMIVec resultMiVec = pairWithCoeff.first;
   const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 

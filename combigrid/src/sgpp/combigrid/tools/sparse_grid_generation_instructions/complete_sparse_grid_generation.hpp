@@ -1,58 +1,52 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file complete_sparse_grid_generation.hpp
- * @brief Helpers that build the level-multi-index set and the combination
- * coefficients for a "complete" combination-technique sparse grid.
+ * @brief Helpers that build the level multi-indices and the combination coefficients of a
+ * complete combination-technique sparse grid.
  *
- * A complete combination-technique sparse grid in @f$d@f$ dimensions with
- * level @f$L@f$ contains all level multi-indices @f$\vec\ell@f$ with
- * @f$\|\vec\ell\|_1 \le L@f$. The combination coefficients are the
- * standard
- * @f$c_{\vec\ell} = (-1)^{L - \|\vec\ell\|_1}\,\binom{d-1}{L - \|\vec\ell\|_1}@f$.
+ * A complete combination-technique sparse grid in @f$d@f$ dimensions with level @f$L@f$ is the
+ * downwards-closed set of the level multi-indices @f$\vec\ell@f$ with
+ * @f$\|\vec\ell\|_1 \le L@f$. The combination coefficients are the standard
+ * @f$c_{\vec\ell} = (-1)^{L - \|\vec\ell\|_1}\,\binom{d-1}{L - \|\vec\ell\|_1}@f$ (0 for
+ * @f$\|\vec\ell\|_1 < L - d + 1@f$).
  */
 #pragma once
 
+#include <cstddef>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 namespace tools {
 
 /**
- * TODO: Document
+ * @brief Generates the level multi-indices of the complete sparse grid of level @p maxLvl: every
+ * @f$\vec\ell\in\mathbb{N}^d@f$ with @f$\|\vec\ell\|_1 \le \mathrm{maxLvl}@f$ (a
+ * downwards-closed set), by increasing @f$\|\vec\ell\|_1@f$.
+ *
+ * Parallel above @c constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY multi-indices; the result
+ * does not depend on the number of threads.
+ *
+ * @param maxLvl Largest @f$\ell_1@f$ norm of any included multi-index.
+ * @param nDim   Spatial dimensionality (0: no multi-index).
+ * @return The multi-indices.
  */
-LvlMIVec genFullMIVecForCompleteSG(LvlType maxLvl, size_t nDim);
+LvlMIVec genCompleteSGMIs(LvlType maxLvl, size_t nDim);
 
 /**
- * TODO: Document (update documentation to match new function name)
- * @brief Generates the level multi-indices for a complete sparse grid.
- *
- * Contains every multi-index @f$\vec\ell\in\mathbb{N}^d@f$ with
- * @f$\|\vec\ell\|_1 \le \mathrm{maxLvl}@f$ (those that contribute a
- * non-zero combination coefficient).
+ * @brief Generates the combination coefficients of the multi-indices of @ref genCompleteSGMIs
+ * (same @p maxLvl and @p nDim; coefficient @c i belongs to multi-index @c i) in closed form.
  *
  * @param maxLvl Largest @f$\ell_1@f$ norm of any included multi-index.
  * @param nDim   Spatial dimensionality.
- * @return Level-multi-index vector.
+ * @return The coefficients.
  */
-LvlMIVec genReducedMIVecForCompleteSG(LvlType maxLvl, size_t nDim);
-
-/**
- TODO: Document
- */
-std::vector<CTCoeffType> genFullCoeffForCompleteSG(LvlType maxLvl, size_t nDim);
-
-/**
- * TODO: Document (update to match the new name of the function)
- * @brief Generates the combination coefficients matching @ref genReducedMIVecForCompleteSG.
- *
- * Coefficient @c i corresponds to the multi-index returned at position
- * @c i by @ref genReducedMIVecForCompleteSG (same @p maxLvl and @p nDim).
- *
- * @param maxLvl Largest @f$\ell_1@f$ norm of any included multi-index.
- * @param nDim   Spatial dimensionality.
- * @return Vector of integer combination coefficients.
- */
-std::vector<CTCoeffType> genReducedCoeffForCompleteSG(LvlType maxLvl, size_t nDim);
+std::vector<CTCoeffType> genCompleteSGCoeffs(LvlType maxLvl, size_t nDim);
 
 /******************
 Internal operations
@@ -71,23 +65,11 @@ Internal operations
 namespace complete_sg_gen {
 
 /**
- * @brief Smallest @f$\ell_1@f$ norm whose multi-indices have a non-zero
- * combination coefficient.
+ * @brief Cumulative numbers of the multi-indices by @f$\ell_1@f$ norm in the range
+ * @c [minSum, maxSum].
  *
- * Equals @f$\max(0, \mathrm{maxSum} - (d-1))@f$ where @f$d@f$ is @p nDim.
- *
- * @param maxSum Maximum considered @f$\ell_1@f$ norm.
- * @param nDim   Spatial dimensionality.
- */
-LvlType getMinComponentSum(LvlType maxSum, size_t nDim);
-
-/**
- * TODO: Document (update to be more precise -> Accumulation of counts)
- * @brief Number of multi-indices with each fixed @f$\ell_1@f$ norm in
- * the range @c [minSum, maxSum].
- *
- * Entry @c k of the returned vector contains the count for sum
- * @c minSum + k.
+ * Entry @c k of the returned vector is the number of multi-indices with an @f$\ell_1@f$ norm in
+ * @c [minSum, minSum + k].
  *
  * @param minSum Smallest considered sum.
  * @param maxSum Largest considered sum.
@@ -156,7 +138,7 @@ std::vector<size_t> getBarPosOfMIIdx(size_t miIdx, const std::vector<size_t>& nM
  * @param miVec  Output vector (sized appropriately by the caller).
  * @param minSum Smallest considered sum.
  * @param maxSum Largest considered sum.
- * @param nMIs   Per-sum count helper from @ref nMICntPerComponentSum.
+ * @param nMIs   Cumulative counts from @ref getMICnts.
  */
 void populateMIVec(LvlMIVec& miVec, LvlType minSum, LvlType maxSum,
                    const std::vector<size_t>& nMIs);
@@ -165,18 +147,14 @@ void populateMIVecSerial(LvlMIVec& miVec, const size_t startIdx, const size_t en
                          const LvlType minSum, const std::vector<size_t>& nMIs);
 
 /**
- * TODO: Document
+ * @brief Generates the closed-form coefficients of the complete sparse grid of level @p maxSum for
+ * the multi-indices with an @f$\ell_1@f$ norm in @c [minSum, maxSum], in the order of
+ * @ref populateMIVec.
+ * @param minSum Smallest considered sum.
+ * @param maxSum Largest considered sum (the level of the grid).
+ * @param nDim   Spatial dimensionality.
  */
-std::vector<CTCoeffType> internalGenCoeffsForForCompleteSG(const LvlType minSum,
-                                                           const LvlType maxSum, const size_t nDim);
-
-/**
- * TODO: Document
- */
-// void fillNonZeroCoeffsForCompleteSG(const LvlType minSum, const LvlType maxSum, const size_t
-// nDim,
-//                                     const std::vector<size_t>& miCntPerComponentSum,
-//                                     CTCoeffType* writeBuffer);
+std::vector<CTCoeffType> genCoeffsOfSumRange(LvlType minSum, LvlType maxSum, size_t nDim);
 
 /**
  * @brief Precomputes the binomials needed for complete SG combination coefficients.

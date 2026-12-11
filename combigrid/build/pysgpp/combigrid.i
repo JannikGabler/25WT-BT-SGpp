@@ -106,6 +106,18 @@ namespace std {
 // resolve there.
 %{
 namespace constants = sgpp::combigrid::constants;
+
+// The combination coefficients of a grid (C++: a std::span into the grid) as a tuple of ints. The
+// wrappers release the GIL around the C++ call (SWIG thread support): take it for the Python API.
+static PyObject* combigridCoefficientTuple(std::span<const sgpp::combigrid::CTCoeffType> coeffs) {
+  const PyGILState_STATE gil = PyGILState_Ensure();
+  PyObject* result = PyTuple_New(static_cast<Py_ssize_t>(coeffs.size()));
+  for (size_t i = 0; i < coeffs.size(); i++) {
+    PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(i), PyLong_FromLong(coeffs[i]));
+  }
+  PyGILState_Release(gil);
+  return result;
+}
 %}
 // NodeStorage: NodeStorage(keepThreshold=4096, releaseThreshold=2**20) with keywords; getLines
 // takes a sequence of keys (C++: std::span) and returns a tuple of handles. getGlobalNodeStorage()
@@ -126,25 +138,6 @@ namespace constants = sgpp::combigrid::constants;
 // Sparse grid generation instructions
 // ---------------------------------------------------------------------------
 
-// genReducedMIVecWithCoeffs returns std::pair<LvlMIVec, std::vector<CTCoeffType>>. std_pair.i
-// cannot be instantiated for it: MIVec is not copy-assignable (const member), which the
-// generated 'first' / 'second' setters of a pair proxy require. The pair is returned as the
-// Python tuple (LvlMIVec, tuple of ints) instead, which is also what std_pair.i returns for a
-// pair.
-%typemap(out) std::pair<sgpp::combigrid::LvlMIVec, std::vector<sgpp::combigrid::CTCoeffType> > {
-  const std::pair<sgpp::combigrid::LvlMIVec, std::vector<sgpp::combigrid::CTCoeffType> >& pairRef = $1;
-  PyObject* coeffs = PyTuple_New(static_cast<Py_ssize_t>(pairRef.second.size()));
-  for (size_t i = 0; i < pairRef.second.size(); i++) {
-    PyTuple_SET_ITEM(coeffs, static_cast<Py_ssize_t>(i), PyLong_FromLong(pairRef.second[i]));
-  }
-  $result = PyTuple_New(2);
-  PyTuple_SET_ITEM($result, 0,
-                   SWIG_NewPointerObj(new sgpp::combigrid::LvlMIVec(pairRef.first),
-                                      $descriptor(sgpp::combigrid::MIVec<unsigned int>*),
-                                      SWIG_POINTER_OWN));
-  PyTuple_SET_ITEM($result, 1, coeffs);
-}
-
 // MIVecSGGenInstr stores a *reference* to the LvlMIVec passed to its constructor. The Python
 // LvlMIVec is therefore kept alive by the instruction (_miVec). Sparse grids built from the
 // instruction copy only its core attributes (SGCoreAttributes) and depend neither on the
@@ -158,9 +151,17 @@ namespace constants = sgpp::combigrid::constants;
 // instruction); the move constructor and the assignment operators are not wrapped.
 %ignore sgpp::combigrid::SGCoreAttributes::SGCoreAttributes(SGCoreAttributes&&);
 %ignore sgpp::combigrid::SGCoreAttributes::operator=;
+// The strategy of the combination coefficients (CTCoeffStrategy) is C++ only (the default regular
+// strategy applies in Python).
+%ignore sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategy;
+%ignore sgpp::combigrid::SGCoreAttributes::getNewCTCoeffStrategyInstance;
+%ignore sgpp::combigrid::SGCoreAttributes::setCTCoeffStrategy;
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp"
-// genCTCoeffMIClosure returns a CTCoeffMIClosure (C++ only until the refinement bindings).
+// genCTCoeffMIClosure returns a CTCoeffMIClosure (C++ only until the refinement bindings): Python
+// reads the generated multi-indices and coefficients from a grid (getTensorGridMIs /
+// getCoefficients).
 %ignore sgpp::combigrid::SGGenInstr::genCTCoeffMIClosure;
+%ignore sgpp::combigrid::CompleteSGGenInstr::genCTCoeffMIClosure;
 %ignore sgpp::combigrid::MIVecSGGenInstr::genCTCoeffMIClosure;
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp"
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp"
@@ -268,7 +269,8 @@ namespace std {
 //  - getDomainTensorGrids / getUnitTensorGrids: the tensor grids of the selection as a tuple of
 //    owned copies (TensorGridCTDataVector), in place of the C++ ranges.
 //  - getTensorGridMIs: a copy (LvlMIVec) of the level multi-indices of the tensor grids of the
-//    selection (C++: an LvlMIVecView into the grid).
+//    selection (C++: an LvlMIVecView into the grid); getCoefficients: their combination
+//    coefficients as a tuple of ints (C++: a std::span into the grid).
 //  - getCoreAttributes: an owned copy of the grid's core attributes (SGCoreAttributes; C++ returns
 //    a const reference). A copy, because SWIG drops the const of a returned reference: setters
 //    called on it would change the attributes stored in the grid without regenerating its nodes.
@@ -385,6 +387,14 @@ namespace std {
 
   sgpp::combigrid::LvlMIVec getTensorGridMIs() const {
     return sgpp::combigrid::LvlMIVec($self->getTensorGridMIs());
+  }
+
+  PyObject* getCoefficients(sgpp::combigrid::TGSelection selection) const {
+    return combigridCoefficientTuple($self->getCoefficients(selection));
+  }
+
+  PyObject* getCoefficients() const {
+    return combigridCoefficientTuple($self->getCoefficients());
   }
 
   sgpp::combigrid::SGCoreAttributes getCoreAttributes() const {

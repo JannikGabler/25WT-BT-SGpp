@@ -36,6 +36,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
@@ -736,9 +737,15 @@ BOOST_AUTO_TEST_CASE(Consistent_With_Gen_Instr) {
         BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim
                                    << (genInstr == &completeGenInstr ? ", complete" : ", MIVec")) {
           const SparseGrid result(*genInstr);
-          const auto miVecWithCoeffs = genInstr->genReducedMIVecWithCoeffs();
-          const LvlMIVec& miVec = miVecWithCoeffs.first;
-          const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
+          // The generated multi-indices with a non-zero coefficient
+          const CTCoeffMIClosure closure = genInstr->genCTCoeffMIClosure();
+          LvlMIVec miVec(closure.nDim(), 0);
+          std::vector<CTCoeffType> coeffs;
+          for (size_t idx = 0; idx < closure.size(); idx++) {
+            if (closure.coefficient(idx) == 0) continue;
+            miVec.push_back(closure[idx]);
+            coeffs.push_back(closure.coefficient(idx));
+          }
 
           BOOST_REQUIRE_EQUAL(result.nTG(), miVec.nMI());
 

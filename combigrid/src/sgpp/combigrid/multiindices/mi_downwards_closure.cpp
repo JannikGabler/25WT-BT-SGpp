@@ -23,35 +23,27 @@ namespace combigrid {
 MIDownwardsClosure::MIDownwardsClosure(const size_t nDim)
     : nDim_(nDim), levels_(nDim, 0), maxLvl_(nDim, 0), neighbour_(nDim, 0), indexed_(true) {}
 
-MIDownwardsClosure::MIDownwardsClosure(const LvlMIVec& mis) : MIDownwardsClosure(mis.nDim()) {
-  reserve(mis.size());
-
-  for (size_t i = 0; i < mis.size(); i++) {
-    const LvlMIView mi = mis[i];
-    assert(lookup(mi, misc::mi_hash::hashOf(mi)) == NOT_FOUND);  // no duplicates
-    append(mi, misc::mi_hash::hashOf(mi));
-  }
-
-  closeDownwards();
-}
-
-MIDownwardsClosure::MIDownwardsClosure(const size_t nDim, LvlMIVec&& closedMIs)
-    : nDim_(nDim),
-      levels_(std::move(closedMIs)),
-      maxLvl_(nDim, 0),
-      neighbour_(nDim, 0),
-      indexed_(false) {
+/// A set taken over as closed keeps its index unbuilt (lazy); otherwise the index is built here
+/// while the missing backward neighbours are appended.
+MIDownwardsClosure::MIDownwardsClosure(LvlMIVec mis, const bool assumeDownwardsClosed)
+    : nDim_(mis.nDim()),
+      levels_(std::move(mis)),
+      maxLvl_(nDim_, 0),
+      neighbour_(nDim_, 0),
+      indexed_(!assumeDownwardsClosed) {
   const LvlType* const lvls = levels_.data();
   for (size_t idx = 0; idx < size(); idx++) {
     for (size_t dim = 0; dim < nDim_; dim++) {
       maxLvl_[dim] = std::max(maxLvl_[dim], lvls[idx * nDim_ + dim]);
     }
   }
-}
 
-MIDownwardsClosure MIDownwardsClosure::ofDownwardsClosedSet(LvlMIVec closedMIs) {
-  const size_t nDim = closedMIs.nDim();
-  return MIDownwardsClosure(nDim, std::move(closedMIs));
+  if (!assumeDownwardsClosed) {
+    hashAll();
+    closeDownwards();
+  } else {
+    assert(isDownwardsClosed());
+  }
 }
 
 size_t MIDownwardsClosure::memoryBytes() const noexcept {
@@ -162,6 +154,20 @@ void MIDownwardsClosure::buildIndex() const {
       maximal_[back] = 0;
     }
   }
+}
+
+void MIDownwardsClosure::hashAll() {
+  index_.reserve(size());
+  for (size_t idx = 0; idx < size(); idx++) {
+    const LvlMIView mi = (*this)[idx];
+    const uint64_t h = misc::mi_hash::hashOf(mi);
+    assert(lookup(mi, h) == NOT_FOUND);  // no duplicates
+    index_.append(h);
+  }
+}
+
+bool MIDownwardsClosure::isDownwardsClosed() const {
+  return MIDownwardsClosure(levels_).size() == size();
 }
 
 size_t MIDownwardsClosure::lookup(const std::span<const LvlType> mi,

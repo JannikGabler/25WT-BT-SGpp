@@ -6,10 +6,11 @@
 /**
  * @file mi_closure_order_test.cpp
  * @brief Boost.Test cases for the order and the lazy index of the downwards closures (the storage
- * of the sparse grids): a set taken over as closed (@c MIDownwardsClosure::ofDownwardsClosedSet)
- * builds its index at the first use and then equals a closure constructed with lookups (find,
- * hashes, maximal flags), also under concurrent first lookups; @c permute keeps levels, hashes,
- * the table, the maximal flags and the coefficients together (built and unbuilt index);
+ * of the sparse grids): a set taken over as closed (@c MIDownwardsClosure with @c
+ * assumeDownwardsClosed) builds its index at the first use and then equals a closure constructed
+ * with lookups (find, hashes, maximal flags), also under concurrent first lookups; @c permute keeps
+ * levels, hashes, the table, the maximal flags and the coefficients together (built and unbuilt
+ * index);
  * @c CTCoeffMIClosure::sortTensorGrids puts the non-zero coefficients first, each part in the
  * canonical order, independent of the input order; equality of sequences; insertion after a
  * permutation.
@@ -107,11 +108,11 @@ BOOST_AUTO_TEST_CASE(closed_set_builds_its_index_lazily) {
     BOOST_TEST_CONTEXT("d = " << nDim) {
       const LvlMIVec set = randomClosedSet(nDim, 200, rng);
       const MIDownwardsClosure reference(set);
-      const MIDownwardsClosure lazy = MIDownwardsClosure::ofDownwardsClosedSet(set);
+      const MIDownwardsClosure lazy(set, /*assumeDownwardsClosed=*/true);
       BOOST_CHECK(lazy.levels() == set);  // taken over in its order
       checkIndexMatches(lazy, reference);
       // A copy of an unbuilt closure builds its own index
-      const MIDownwardsClosure unbuilt = MIDownwardsClosure::ofDownwardsClosedSet(set);
+      const MIDownwardsClosure unbuilt(set, /*assumeDownwardsClosed=*/true);
       const MIDownwardsClosure copy = unbuilt;
       checkIndexMatches(copy, reference);
       checkIndexMatches(unbuilt, reference);
@@ -122,7 +123,7 @@ BOOST_AUTO_TEST_CASE(closed_set_builds_its_index_lazily) {
 BOOST_AUTO_TEST_CASE(concurrent_first_lookups) {
   std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
   const LvlMIVec set = randomClosedSet(8, 3000, rng);
-  const MIDownwardsClosure lazy = MIDownwardsClosure::ofDownwardsClosedSet(set);
+  const MIDownwardsClosure lazy(set, /*assumeDownwardsClosed=*/true);
   std::vector<size_t> found(set.size(), NOT_FOUND);
 #pragma omp parallel for schedule(dynamic, 1) num_threads(16)
   for (size_t i = 0; i < set.size(); i++) found[i] = lazy.find(set[i]);
@@ -135,9 +136,7 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
     for (const size_t nDim : {1, 3, 10}) {
       BOOST_TEST_CONTEXT("d = " << nDim << ", index built " << indexBuilt) {
         const LvlMIVec set = randomClosedSet(nDim, 300, rng);
-        CTCoeffMIClosure closure =
-            indexBuilt ? CTCoeffMIClosure(set)
-                       : CTCoeffMIClosure(MIDownwardsClosure::ofDownwardsClosedSet(set));
+        CTCoeffMIClosure closure(set, /*assumeDownwardsClosed=*/!indexBuilt);
         const auto before = pairsOf(CTCoeffMIClosure(set));
         std::vector<size_t> order(closure.size());
         std::iota(order.begin(), order.end(), size_t{0});
@@ -155,8 +154,8 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
         MI next(nDim, 0);
         next[0] = closure.maxLvl(0) + 1;
         closure.insert(next);
-        const auto [all, coefficients] = closure.tensorGrids(false);
-        BOOST_CHECK(coefficients == sgpp::combigrid::tools::computeCTCoeffs(all));
+        BOOST_CHECK(std::ranges::equal(closure.coefficients(),
+                                       sgpp::combigrid::tools::computeCTCoeffs(closure.levels())));
       }
     }
   }
@@ -182,7 +181,7 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
       std::ranges::shuffle(order, rng);
       LvlMIVec other(nDim, 0);
       for (const size_t i : order) other.push_back(shuffled[i]);
-      CTCoeffMIClosure second(MIDownwardsClosure::ofDownwardsClosedSet(other));
+      CTCoeffMIClosure second(other, /*assumeDownwardsClosed=*/true);
       const auto [nGP2, sums2] = pointsAndSums(second);
       BOOST_CHECK_EQUAL(second.sortTensorGrids(nGP2, sums2), nNonZero);
       BOOST_CHECK(second == closure);
@@ -197,7 +196,7 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
 
 BOOST_AUTO_TEST_CASE(equality_of_sequences) {
   const LvlMIVec set{{0, 0}, {1, 0}, {0, 1}, {1, 1}};
-  const CTCoeffMIClosure a(set), b(MIDownwardsClosure::ofDownwardsClosedSet(set));
+  const CTCoeffMIClosure a(set), b(set, /*assumeDownwardsClosed=*/true);
   BOOST_CHECK(a == b);
   CTCoeffMIClosure c = a;
   c.permute(std::vector<size_t>{0, 2, 1, 3});

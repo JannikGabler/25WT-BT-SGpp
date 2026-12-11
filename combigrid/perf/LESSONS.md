@@ -334,3 +334,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-120 `permuteRows` variants (closure sort, grid generation): element-wise row copies instead of `copy_n` no change
   (0.98–1.01); gather with run detection into a temporary + copy back SG d10 L7 1.17x tuned but SG d5 L10 0.77x default,
   DSG unchanged, + n·d temporary → cycle-walk permute kept.
+- WP-124 `CTCoeffStrategy::computesRegularCoefficients()` (virtual property deciding whether complete grids hand their closed-form
+  coefficients to the strategy): replaced by the owner's `typeid(strategy) == RegularCTCoeffStrategy` check (in-session, before
+  measuring) — a subclass of the regular strategy must not inherit the closed forms silently.
+- WP-124 strategy prototype in `SGCoreAttributes` copied with `clone()`: a prototype that has computed coefficients would pass its
+  state on (stale coefficients break an empty grid closure's first insert) → `cloneWithoutState()` (owner).

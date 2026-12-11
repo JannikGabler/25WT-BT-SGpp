@@ -1,11 +1,19 @@
-#include <sgpp/base/exception/not_implemented_exception.hpp>
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
+#include <cstddef>
+#include <memory>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <typeinfo>
 #include <utility>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -15,25 +23,17 @@ CompleteSGGenInstr::CompleteSGGenInstr(const LvlType maxLvl, const size_t nDim)
 
 void CompleteSGGenInstr::setMaxLvl(const LvlType maxLvl) { this->maxLvl = maxLvl; }
 
-LvlMIVec CompleteSGGenInstr::genFullMIVec() const {
-  return tools::genFullMIVecForCompleteSG(maxLvl, nDim());
-}
+/// The closed forms are the coefficients of the standard combination technique: handed over only
+/// to its strategy (exact type), any other strategy computes its own.
+CTCoeffMIClosure CompleteSGGenInstr::genCTCoeffMIClosure() const {
+  LvlMIVec mis = tools::genCompleteSGMIs(maxLvl, nDim());
+  std::unique_ptr<CTCoeffStrategy> strategy = getNewCTCoeffStrategyInstance();
+  if (typeid(*strategy) != typeid(RegularCTCoeffStrategy)) {
+    return CTCoeffMIClosure(std::move(mis), /*assumeDownwardsClosed=*/true, std::move(strategy));
+  }
 
-LvlMIVec CompleteSGGenInstr::genReducedMIVec() const {
-  return tools::genReducedMIVecForCompleteSG(maxLvl, nDim());
-}
-
-std::pair<LvlMIVec, std::vector<CTCoeffType>> CompleteSGGenInstr::genFullMIVecWithCoeffs() const {
-  LvlMIVec miVec = genFullMIVec();
-  std::vector<CTCoeffType> coeff = tools::genFullCoeffForCompleteSG(maxLvl, nDim());
-  return {std::move(miVec), std::move(coeff)};
-}
-
-std::pair<LvlMIVec, std::vector<CTCoeffType>> CompleteSGGenInstr::genReducedMIVecWithCoeffs()
-    const {
-  const LvlMIVec miVec = genReducedMIVec();
-  const std::vector<CTCoeffType> coeff = tools::genReducedCoeffForCompleteSG(maxLvl, nDim());
-  return {miVec, coeff};
+  return CTCoeffMIClosure(std::move(mis), tools::genCompleteSGCoeffs(maxLvl, nDim()),
+                          std::move(strategy));
 }
 
 bool CompleteSGGenInstr::operator==(const SGGenInstr& other) const {

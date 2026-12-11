@@ -488,15 +488,14 @@ BOOST_AUTO_TEST_CASE(copy_does_not_share_lookup) {
 }
 
 BOOST_AUTO_TEST_CASE(generated_mivec_has_valid_lookup) {
-  // Regression test: without compaction, genMIVecWithCoeff used to return a copy of a local
-  // MIVec whose cached lookup referred to the destroyed local.
+  // Regression test: without compaction, the generation used to return a copy of a local MIVec
+  // whose cached lookup referred to the destroyed local.
   const LvlMIVec input{{0, 0}};
   const MIVecSGGenInstr genInstr(input);
-  const std::pair<LvlMIVec, std::vector<CTCoeffType>> generated =
-      genInstr.genReducedMIVecWithCoeffs();
+  const LvlMIVec generated = genInstr.genCTCoeffMIClosure().levels();
 
-  BOOST_TEST(generated.first.nMI() == 1u);
-  BOOST_TEST(generated.first.isDownwardsClosed());
+  BOOST_TEST(generated.nMI() == 1u);
+  BOOST_TEST(generated.isDownwardsClosed());
 }
 
 BOOST_AUTO_TEST_CASE(mutable_access_clears_cache) {

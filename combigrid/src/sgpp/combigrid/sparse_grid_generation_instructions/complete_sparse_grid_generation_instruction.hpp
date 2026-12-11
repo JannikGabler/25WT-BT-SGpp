@@ -1,11 +1,17 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file complete_sparse_grid_generation_instruction.hpp
- * @brief Generation instruction for the standard "complete" combination
- * sparse grid up to a given maximum @f$\ell_1@f$ level.
+ * @brief Generation instruction of the complete (regular) combination-technique sparse grid of a
+ * maximum level.
  */
-#ifndef COMBIGRID_FULL_SPARSE_GRID_GENERATION_INSTRUCTION_HPP
-#define COMBIGRID_FULL_SPARSE_GRID_GENERATION_INSTRUCTION_HPP
+#pragma once
 
+#include <cstddef>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -13,20 +19,20 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Standard combination-technique sparse-grid generator.
+ * @brief Generation instruction of the complete sparse grid of maximum level @f$L@f$: the level
+ * multi-indices @f$\vec\ell@f$ with @f$\|\vec\ell\|_1 \le L@f$.
  *
- * Generates the full set of level multi-indices @f$\vec\ell@f$ with
- * @f$\|\vec\ell\|_1 \le L@f$ together with the standard combination
- * coefficients
- * @f$c_{\vec\ell} = (-1)^{L-\|\vec\ell\|_1}\,
- * \binom{d-1}{L-\|\vec\ell\|_1}@f$.
+ * The coefficients of the standard combination technique are known in closed form,
+ * @f$c_{\vec\ell} = (-1)^{L-\|\vec\ell\|_1}\,\binom{d-1}{L-\|\vec\ell\|_1}@f$ (0 for
+ * @f$\|\vec\ell\|_1 < L-d+1@f$): with the @c RegularCTCoeffStrategy (the default; exact type)
+ * the generation hands them to the closure, which takes them over without lookups; any other
+ * strategy computes its own.
  */
 class CompleteSGGenInstr : public SGGenInstr {
  public:
   /**
    * @brief Constructs the generator.
-   * @param maxLvl Maximum @f$\ell_1@f$ norm of the generated level
-   * multi-indices.
+   * @param maxLvl Maximum @f$\ell_1@f$ norm of the generated level multi-indices.
    * @param nDim   Spatial dimensionality.
    */
   CompleteSGGenInstr(LvlType maxLvl, size_t nDim);
@@ -34,17 +40,12 @@ class CompleteSGGenInstr : public SGGenInstr {
   /// @brief Updates the maximum @f$\ell_1@f$ level.
   void setMaxLvl(LvlType maxLvl);
 
-  /// @copydoc SGGenInstr::genFullMIVec
-  LvlMIVec genFullMIVec() const override;
-
-  /// @copydoc SGGenInstr::genReducedMIVec
-  LvlMIVec genReducedMIVec() const override;
-
-  /// @copydoc SGGenInstr::genFullMIVecWithCoeffs
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genFullMIVecWithCoeffs() const override;
-
-  /// @copydoc SGGenInstr::genReducedMIVecWithCoeffs
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override;
+  /**
+   * @brief Returns the multi-indices with @f$\|\vec\ell\|_1 \le L@f$ (by increasing
+   * @f$\|\vec\ell\|_1@f$) with their coefficients: the closed forms for a strategy of the
+   * standard combination technique (see @c SGGenInstr).
+   */
+  CTCoeffMIClosure genCTCoeffMIClosure() const override;
 
   /**
    * @brief Equal if @p other is a @c CompleteSGGenInstr with equal core attributes and the same
@@ -58,5 +59,3 @@ class CompleteSGGenInstr : public SGGenInstr {
 
 }  // namespace combigrid
 }  // namespace sgpp
-
-#endif

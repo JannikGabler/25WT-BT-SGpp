@@ -377,10 +377,11 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
   const DimAdaptRefStatistics stats =
       sgpp::combigrid::tools::dim_adapt_ref::refine(grid, closure, indicator, criteria);
-  const auto [mis, coefficients] = closure.tensorGrids(/*nonZeroOnly=*/false);
+  const LvlMIVec& mis = closure.levels();
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());
-  BOOST_CHECK(coefficients == sgpp::combigrid::tools::computeCTCoeffs(mis));
+  BOOST_CHECK(
+      std::ranges::equal(closure.coefficients(), sgpp::combigrid::tools::computeCTCoeffs(mis)));
   // The same set as for a SparseGrid of the same start
   SparseGrid sg(genInstr);
   SyntheticIndicator sgIndicator;

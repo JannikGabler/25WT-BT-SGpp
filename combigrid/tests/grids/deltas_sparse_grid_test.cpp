@@ -940,7 +940,7 @@ BOOST_AUTO_TEST_CASE(MIVec_Matches_Complete) {
         completeGenInstr.setNodeFamily(clenshawCurtisNodes);
         completeGenInstr.setBoundaryLevelOffset(1);
 
-        const LvlMIVec mis = completeGenInstr.genReducedMIVec();
+        const LvlMIVec mis(SparseGrid(completeGenInstr).getTensorGridMIs());  // c != 0
         MIVecSGGenInstr miVecGenInstr(mis);
         miVecGenInstr.setNodeFamily(clenshawCurtisNodes);
         miVecGenInstr.setBoundaryLevelOffset(1);

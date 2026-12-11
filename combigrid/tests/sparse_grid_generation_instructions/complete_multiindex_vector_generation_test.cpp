@@ -4,11 +4,10 @@
 // sgpp.sparsegrids.org
 
 /**
- * @file full_multiindex_vector_generation_test.cpp
- * @brief Boost.Test cases for @c SGGenInstr::genFullMIVec and @c genFullMIVecWithCoeffs of
- * @c CompleteSGGenInstr and @c MIVecSGGenInstr, which return all multi-indices of the downwards
- * closed set including those with combination coefficient 0 (as needed by @c DeltasSparseGrid),
- * and their consistency with the reduced variants.
+ * @file complete_multiindex_vector_generation_test.cpp
+ * @brief Boost.Test cases for @c SGGenInstr::genCTCoeffMIClosure of @c CompleteSGGenInstr and
+ * @c MIVecSGGenInstr: the whole downwards-closed set, including the multi-indices with
+ * combination coefficient 0 (as needed by @c DeltasSparseGrid), with its coefficients.
  *
  * Expected multi-indices and coefficients are computed by closed formulas or brute force.
  */
@@ -22,6 +21,7 @@
 #include <functional>
 #include <map>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -142,30 +142,19 @@ std::map<MIKey, CTCoeffType> expectedMIVecMIs(const std::vector<LvlMI>& inputMIs
   return expected;
 }
 
-/// Only the entries of @p mis with a non-zero coefficient.
-std::map<MIKey, CTCoeffType> withoutZeroCoeffs(const std::map<MIKey, CTCoeffType>& mis) {
-  std::map<MIKey, CTCoeffType> result;
-
-  for (const auto& [mi, coeff] : mis) {
-    if (coeff != 0) result[mi] = coeff;
-  }
-
-  return result;
-}
-
 /**
- * Checks that @p miVec and @p coeffs contain every entry of @p expected exactly once (in any
- * order) with the expected coefficient, and nothing else.
+ * Checks that @p closure contains every entry of @p expected exactly once (in any order) with the
+ * expected coefficient, and nothing else.
  */
-void checkMIsWithCoeffs(const LvlMIVec& miVec, const std::vector<CTCoeffType>& coeffs,
+void checkMIsWithCoeffs(const CTCoeffMIClosure& closure,
                         const std::map<MIKey, CTCoeffType>& expected) {
-  BOOST_REQUIRE_EQUAL(miVec.nMI(), coeffs.size());
-  BOOST_CHECK_EQUAL(miVec.nMI(), expected.size());
+  BOOST_REQUIRE_EQUAL(closure.coefficients().size(), closure.size());
+  BOOST_CHECK_EQUAL(closure.size(), expected.size());
 
   std::map<MIKey, size_t> occurrences;
 
-  for (size_t miIdx = 0; miIdx < miVec.nMI(); miIdx++) {
-    const MIKey mi = toKey(miVec[miIdx]);
+  for (size_t miIdx = 0; miIdx < closure.size(); miIdx++) {
+    const MIKey mi(closure[miIdx].begin(), closure[miIdx].end());
     occurrences[mi]++;
 
     BOOST_TEST_CONTEXT("Multi-index " << toString(mi)) {
@@ -174,23 +163,13 @@ void checkMIsWithCoeffs(const LvlMIVec& miVec, const std::vector<CTCoeffType>& c
       if (iter == expected.end()) {
         BOOST_ERROR("Unexpected multi-index");
       } else {
-        BOOST_CHECK_EQUAL(coeffs[miIdx], iter->second);
+        BOOST_CHECK_EQUAL(closure.coefficient(miIdx), iter->second);
       }
     }
   }
 
   for (const auto& [mi, count] : occurrences) {
     BOOST_TEST_CONTEXT("Multi-index " << toString(mi)) { BOOST_CHECK_EQUAL(count, size_t{1}); }
-  }
-}
-
-/// Checks that @p a and @p b contain the same multi-indices in the same order.
-void checkSameMIVec(const LvlMIVec& a, const LvlMIVec& b) {
-  BOOST_REQUIRE_EQUAL(a.nMI(), b.nMI());
-  BOOST_REQUIRE_EQUAL(a.nDim(), b.nDim());
-
-  for (size_t miIdx = 0; miIdx < a.nMI(); miIdx++) {
-    BOOST_TEST_CONTEXT("Index " << miIdx) { BOOST_CHECK(toKey(a[miIdx]) == toKey(b[miIdx])); }
   }
 }
 
@@ -223,48 +202,18 @@ std::vector<LvlMI> randomInputMIs(const size_t nDim) {
 CompleteSGGenInstr
 *********************/
 
-BOOST_AUTO_TEST_SUITE(CompleteSGGenInstr_full_multiindex_vector)
+BOOST_AUTO_TEST_SUITE(CompleteSGGenInstr_generated_closure)
 
-BOOST_AUTO_TEST_CASE(Full_MIVec_With_Coeffs) {
+BOOST_AUTO_TEST_CASE(Closure_With_Coeffs) {
   for (size_t nDim = 2; nDim <= 5; nDim++) {
     for (LvlType maxLvl = 0; maxLvl <= 6; maxLvl++) {
       BOOST_TEST_CONTEXT("nDim " << nDim << ", max. level " << maxLvl) {
         const CompleteSGGenInstr genInstr(maxLvl, nDim);
-        const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-        const LvlMIVec& miVec = miVecWithCoeffs.first;
-        const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
+        const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
 
-        BOOST_CHECK_EQUAL(miVec.nDim(), nDim);
-        BOOST_CHECK_EQUAL(miVec.nMI(), tools::binomial(maxLvl + nDim, nDim));
-        checkMIsWithCoeffs(miVec, coeffs, expectedCompleteMIs(maxLvl, nDim));
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Full_MIVec_Matches_Full_MIVec_With_Coeffs) {
-  for (size_t nDim = 2; nDim <= 5; nDim++) {
-    for (LvlType maxLvl = 0; maxLvl <= 6; maxLvl++) {
-      BOOST_TEST_CONTEXT("nDim " << nDim << ", max. level " << maxLvl) {
-        const CompleteSGGenInstr genInstr(maxLvl, nDim);
-
-        checkSameMIVec(genInstr.genFullMIVec(), genInstr.genFullMIVecWithCoeffs().first);
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Reduced_Is_Full_Without_Zero_Coefficients) {
-  for (size_t nDim = 2; nDim <= 5; nDim++) {
-    for (LvlType maxLvl = 0; maxLvl <= 6; maxLvl++) {
-      BOOST_TEST_CONTEXT("nDim " << nDim << ", max. level " << maxLvl) {
-        const CompleteSGGenInstr genInstr(maxLvl, nDim);
-        const auto miVecWithCoeffs = genInstr.genReducedMIVecWithCoeffs();
-        const LvlMIVec& reducedMIVec = miVecWithCoeffs.first;
-        const std::vector<CTCoeffType>& reducedCoeffs = miVecWithCoeffs.second;
-
-        checkMIsWithCoeffs(reducedMIVec, reducedCoeffs,
-                           withoutZeroCoeffs(expectedCompleteMIs(maxLvl, nDim)));
+        BOOST_CHECK_EQUAL(closure.nDim(), nDim);
+        BOOST_CHECK_EQUAL(closure.size(), tools::binomial(maxLvl + nDim, nDim));
+        checkMIsWithCoeffs(closure, expectedCompleteMIs(maxLvl, nDim));
       }
     }
   }
@@ -273,23 +222,18 @@ BOOST_AUTO_TEST_CASE(Reduced_Is_Full_Without_Zero_Coefficients) {
 BOOST_AUTO_TEST_CASE(Large_Grid_Uses_Parallel_Generation) {
   // More multi-indices than constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY
   const CompleteSGGenInstr genInstr(8, 6);
-  const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-  const LvlMIVec& miVec = miVecWithCoeffs.first;
-  const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
+  const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
 
-  BOOST_CHECK_EQUAL(miVec.nMI(), size_t{3003});  // binom(8 + 6, 6)
-  checkMIsWithCoeffs(miVec, coeffs, expectedCompleteMIs(8, 6));
+  BOOST_CHECK_EQUAL(closure.size(), size_t{3003});  // binom(8 + 6, 6)
+  checkMIsWithCoeffs(closure, expectedCompleteMIs(8, 6));
 }
 
 BOOST_AUTO_TEST_CASE(Zero_Dims) {
   const CompleteSGGenInstr genInstr(3, 0);
+  const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
 
-  const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-  const LvlMIVec& fullMIVec = miVecWithCoeffs.first;
-  const std::vector<CTCoeffType>& fullCoeffs = miVecWithCoeffs.second;
-  BOOST_CHECK_EQUAL(fullMIVec.nMI(), size_t{0});
-  BOOST_CHECK(fullCoeffs.empty());
-  BOOST_CHECK_EQUAL(genInstr.genFullMIVec().nMI(), size_t{0});
+  BOOST_CHECK_EQUAL(closure.size(), size_t{0});
+  BOOST_CHECK(closure.coefficients().empty());
 }
 
 BOOST_AUTO_TEST_CASE(One_Dimension) {
@@ -298,11 +242,7 @@ BOOST_AUTO_TEST_CASE(One_Dimension) {
       const CompleteSGGenInstr genInstr(maxLvl, 1);
 
       // The levels 0, ..., maxLvl; only maxLvl has a non-zero coefficient
-      const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-      const LvlMIVec& miVec = miVecWithCoeffs.first;
-      const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
-      checkMIsWithCoeffs(miVec, coeffs, expectedCompleteMIs(maxLvl, 1));
-      checkSameMIVec(genInstr.genFullMIVec(), miVec);
+      checkMIsWithCoeffs(genInstr.genCTCoeffMIClosure(), expectedCompleteMIs(maxLvl, 1));
     }
   }
 }
@@ -313,23 +253,19 @@ BOOST_AUTO_TEST_SUITE_END()
 MIVecSGGenInstr
 ******************/
 
-BOOST_AUTO_TEST_SUITE(MIVecSGGenInstr_full_multiindex_vector)
+BOOST_AUTO_TEST_SUITE(MIVecSGGenInstr_generated_closure)
 
 BOOST_AUTO_TEST_CASE(Handwritten_2D) {
   // Downwards closure of {(2, 0), (0, 3)}: 6 multi-indices, three of them with coefficient 0
   const LvlMIVec input{{2, 0}, {0, 3}};
   const MIVecSGGenInstr genInstr(input);
 
-  const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-  const LvlMIVec& miVec = miVecWithCoeffs.first;
-  const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
-
   checkMIsWithCoeffs(
-      miVec, coeffs,
+      genInstr.genCTCoeffMIClosure(),
       {{{0, 0}, -1}, {{1, 0}, 0}, {{2, 0}, 1}, {{0, 1}, 0}, {{0, 2}, 0}, {{0, 3}, 1}});
 }
 
-BOOST_AUTO_TEST_CASE(Full_MIVec_With_Coeffs) {
+BOOST_AUTO_TEST_CASE(Closure_With_Coeffs) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
     for (size_t run = 0; run < 30; run++) {
@@ -340,47 +276,7 @@ BOOST_AUTO_TEST_CASE(Full_MIVec_With_Coeffs) {
         const LvlMIVec input(inputMIs);
         const MIVecSGGenInstr genInstr(input);
 
-        const auto miVecWithCoeffs = genInstr.genFullMIVecWithCoeffs();
-        const LvlMIVec& miVec = miVecWithCoeffs.first;
-        const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
-        checkMIsWithCoeffs(miVec, coeffs, expectedMIVecMIs(inputMIs, nDim));
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Full_MIVec_Matches_Full_MIVec_With_Coeffs) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t run = 0; run < 30; run++) {
-      const size_t nDim = 1 + randGen.getUniformIndexRN(4);
-
-      BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim) {
-        const LvlMIVec input(randomInputMIs(nDim));
-        const MIVecSGGenInstr genInstr(input);
-
-        checkSameMIVec(genInstr.genFullMIVec(), genInstr.genFullMIVecWithCoeffs().first);
-        checkSameMIVec(genInstr.genReducedMIVec(), genInstr.genReducedMIVecWithCoeffs().first);
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Reduced_Is_Full_Without_Zero_Coefficients) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t run = 0; run < 30; run++) {
-      const size_t nDim = 1 + randGen.getUniformIndexRN(4);
-      const std::vector<LvlMI> inputMIs = randomInputMIs(nDim);
-
-      BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim) {
-        const LvlMIVec input(inputMIs);
-        const MIVecSGGenInstr genInstr(input);
-
-        const auto miVecWithCoeffs = genInstr.genReducedMIVecWithCoeffs();
-        const LvlMIVec& miVec = miVecWithCoeffs.first;
-        const std::vector<CTCoeffType>& coeffs = miVecWithCoeffs.second;
-        checkMIsWithCoeffs(miVec, coeffs, withoutZeroCoeffs(expectedMIVecMIs(inputMIs, nDim)));
+        checkMIsWithCoeffs(genInstr.genCTCoeffMIClosure(), expectedMIVecMIs(inputMIs, nDim));
       }
     }
   }

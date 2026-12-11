@@ -81,7 +81,12 @@ BOOST_AUTO_TEST_CASE(RandomParallelExample) {
         constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY + (LvlType)randGen.getUniformIndexRN(5);
     const size_t nDim = 2 + randGen.getUniformIndexRN(1);
 
-    const LvlMIVec miVec = tools::genReducedMIVecForCompleteSG(maxLvl, nDim);
+    // The multi-indices with a non-zero coefficient: |l|_1 >= maxLvl - (nDim - 1)
+    const LvlMIVec all = tools::genCompleteSGMIs(maxLvl, nDim);
+    LvlMIVec miVec(nDim, 0);
+    for (size_t i = 0; i < all.nMI(); i++) {
+      if (all[i].sumOfElems() + (nDim - 1) >= maxLvl) miVec.push_back(all[i]);
+    }
 
     const std::vector<int> result1 = tools::computeCTCoeffsNaive(miVec);
     const std::vector<int> result2 = tools::computeCTCoeffs(miVec);

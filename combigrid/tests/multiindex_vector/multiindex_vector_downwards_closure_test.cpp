@@ -298,7 +298,7 @@ BOOST_AUTO_TEST_CASE(AlreadyClosedInputIsReordered) {
   checkClosureEquals(LvlMIVec{{1, 1}, {0, 1}, {1, 0}, {0, 0}}, {{0, 0}, {1, 0}, {0, 1}, {1, 1}});
 
   for (size_t nDim = 1; nDim <= 4; nDim++) {
-    const LvlMIVec complete = CompleteSGGenInstr(5, nDim).genFullMIVec();
+    const LvlMIVec complete = CompleteSGGenInstr(5, nDim).genCTCoeffMIClosure().levels();
     BOOST_TEST_CONTEXT("Complete set, nDim = " << nDim) {
       checkClosureMatchesReference(complete);
       BOOST_TEST(complete.downwardsClosure().nMI() == complete.nMI());

@@ -23,34 +23,18 @@ namespace combigrid {
 CTCoeffMIClosure::CTCoeffMIClosure(const size_t nDim, std::unique_ptr<CTCoeffStrategy> strategy)
     : MIDownwardsClosure(nDim), strategy_(std::move(strategy)) {}
 
-/// The closure's own multi-indices come after those of @p mis: their coefficients stay 0.
-CTCoeffMIClosure::CTCoeffMIClosure(const LvlMIVec& mis,
-                                   const std::span<const CTCoeffType> coefficients,
+CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec mis, const bool assumeDownwardsClosed,
                                    std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(mis), strategy_(std::move(strategy)) {
-  assert(coefficients.size() == mis.size());
-
-  std::vector<CTCoeffType> all(size(), 0);
-  std::ranges::copy(coefficients, all.begin());
-  strategy_->initialize(*this, std::move(all));
-}
-
-CTCoeffMIClosure::CTCoeffMIClosure(const LvlMIVec& mis, std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(mis), strategy_(std::move(strategy)) {
+    : MIDownwardsClosure(std::move(mis), assumeDownwardsClosed), strategy_(std::move(strategy)) {
   strategy_->compute(*this);
 }
 
-CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
-                                   std::vector<CTCoeffType> coefficients,
+CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
                                    std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(std::move(closure)), strategy_(std::move(strategy)) {
+    : MIDownwardsClosure(std::move(closedMIs), /*assumeDownwardsClosed=*/true),
+      strategy_(std::move(strategy)) {
+  assert(coefficients.size() == size());
   strategy_->initialize(*this, std::move(coefficients));
-}
-
-CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
-                                   std::unique_ptr<CTCoeffStrategy> strategy)
-    : MIDownwardsClosure(std::move(closure)), strategy_(std::move(strategy)) {
-  strategy_->compute(*this);
 }
 
 CTCoeffMIClosure::CTCoeffMIClosure(const CTCoeffMIClosure& other)
@@ -59,30 +43,11 @@ CTCoeffMIClosure::CTCoeffMIClosure(const CTCoeffMIClosure& other)
 /// Clones first, so an exception from the clone leaves this object unchanged.
 CTCoeffMIClosure& CTCoeffMIClosure::operator=(const CTCoeffMIClosure& other) {
   if (this == &other) return *this;
+
   std::unique_ptr<CTCoeffStrategy> strategy = other.strategy_->clone();
   MIDownwardsClosure::operator=(other);
   strategy_ = std::move(strategy);
   return *this;
-}
-
-std::pair<LvlMIVec, std::vector<CTCoeffType>> CTCoeffMIClosure::tensorGrids(
-    const bool nonZeroOnly) const {
-  const std::span<const CTCoeffType> all = coefficients();
-  const size_t nTG = nonZeroOnly
-                         ? all.size() - static_cast<size_t>(std::ranges::count(all, CTCoeffType{0}))
-                         : all.size();
-
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> result{LvlMIVec(nDim(), nTG), {}};
-  result.second.reserve(nTG);
-  LvlType* out = result.first.data();
-
-  for (size_t idx = 0; idx < all.size(); idx++) {
-    if (nonZeroOnly && all[idx] == 0) continue;
-    out = std::ranges::copy((*this)[idx], out).out;
-    result.second.push_back(all[idx]);
-  }
-
-  return result;
 }
 
 /// The two parts are sorted separately and concatenated; one permutation reorders everything.

@@ -41,8 +41,9 @@ class CTCoeffStrategy {
   virtual ~CTCoeffStrategy() = default;
 
   /**
-   * @brief Takes over known coefficients of all multi-indices of @p closure (e.g. of a grid; a
-   * strategy that cannot use them may recompute instead).
+   * @brief Takes over known coefficients of all multi-indices of @p closure: those that
+   * @ref compute would compute (e.g. the closed forms of a complete sparse grid for the
+   * @c RegularCTCoeffStrategy). A strategy may recompute instead.
    * @param closure      The set.
    * @param coefficients One coefficient per multi-index of @p closure, by index.
    */
@@ -72,6 +73,16 @@ class CTCoeffStrategy {
 
   /// @brief Returns a copy of this strategy with its current state (for copies of the closure).
   virtual std::unique_ptr<CTCoeffStrategy> clone() const = 0;
+
+  /**
+   * @brief Returns a new strategy of the same kind and parameters as this one, without its state
+   * (no coefficients, caches or flags of a closure): the strategy of a new closure (e.g.
+   * @c SGCoreAttributes::getNewCTCoeffStrategyInstance).
+   *
+   * @warning A subclass of a concrete strategy must override it (and @ref clone): otherwise the
+   * new strategy has the parent's type.
+   */
+  virtual std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const = 0;
 };
 
 }  // namespace combigrid

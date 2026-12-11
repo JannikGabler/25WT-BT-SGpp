@@ -37,14 +37,7 @@ namespace {
 class InstrWithoutEquality : public SGGenInstr {
  public:
   InstrWithoutEquality() : SGGenInstr(1) {}
-  LvlMIVec genFullMIVec() const override { return LvlMIVec(1, 0); }
-  LvlMIVec genReducedMIVec() const override { return LvlMIVec(1, 0); }
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genFullMIVecWithCoeffs() const override {
-    return {LvlMIVec(1, 0), {}};
-  }
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override {
-    return {LvlMIVec(1, 0), {}};
-  }
+  CTCoeffMIClosure genCTCoeffMIClosure() const override { return CTCoeffMIClosure(1); }
 };
 
 /// A further subclass of a concrete instruction (inherits its operator==).

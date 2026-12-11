@@ -1,33 +1,33 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file multiindex_vector_sparse_grid_generation_instruction.hpp
- * @brief Generation instruction that uses an externally supplied set of
- * level multi-indices.
+ * @brief Generation instruction of a sparse grid with an externally supplied set of level
+ * multi-indices.
  */
-#ifndef COMBIGRID_MISETSGGENINSTR_HPP
-#define COMBIGRID_MISETSGGENINSTR_HPP
+#pragma once
 
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <utility>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Generation instruction backed by a user-supplied multi-index set.
+ * @brief Generation instruction of the sparse grid of a user-supplied multi-index set: its
+ * downwards closure with the coefficients computed by the closure's strategy.
  *
- * Useful when the level multi-indices come from an external algorithm
- * (e.g. an adaptive refinement loop). Combination coefficients are
- * computed on demand (@ref genCTCoeffMIClosure). The generated multi-indices are the
- * downwards closure of the set in colexicographic order (the reduced variants without the zero
- * coefficients); a grid built from the instruction stores its tensor grids in its own order (see
- * @c SparseGridBase).
+ * Useful when the level multi-indices come from an external algorithm (e.g. an adaptive
+ * refinement loop). The input may contain dominated multi-indices and duplicates; only its
+ * downwards closure matters.
  *
- * @note The instruction stores a reference to @c miVec. The caller must
- * keep that vector alive for as long as this instruction is in use. A sparse
- * grid built from the instruction does not depend on either of them after
- * its construction (it copies only the @c SGCoreAttributes).
+ * @warning The instruction stores a reference to @c miVec. The caller must keep that vector alive
+ * for as long as this instruction is in use. A sparse grid built from the instruction does not
+ * depend on either of them after its construction (it copies only the @c SGCoreAttributes).
  */
 class MIVecSGGenInstr : public SGGenInstr {
  public:
@@ -37,22 +37,10 @@ class MIVecSGGenInstr : public SGGenInstr {
    */
   MIVecSGGenInstr(const LvlMIVec& miVec);
 
-  /// @copydoc SGGenInstr::genFullMIVec
-  LvlMIVec genFullMIVec() const override;
-
-  /// @copydoc SGGenInstr::genReducedMIVec
-  LvlMIVec genReducedMIVec() const override;
-
-  /// @copydoc SGGenInstr::genFullMIVecWithCoeffs
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genFullMIVecWithCoeffs() const override;
-
-  /// @copydoc SGGenInstr::genReducedMIVecWithCoeffs
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> genReducedMIVecWithCoeffs() const override;
-
   /**
    * @brief Returns the downwards closure of the multi-indices (@c MIVec::downwardsClosure, in its
-   * order) with the coefficients of the regular combination technique (the closure's batch
-   * computation, @c RegularCTCoeffStrategy::compute).
+   * colexicographic order) with the coefficients computed by the strategy (for the default
+   * @c RegularCTCoeffStrategy: its batch computation).
    */
   CTCoeffMIClosure genCTCoeffMIClosure() const override;
 
@@ -71,13 +59,8 @@ class MIVecSGGenInstr : public SGGenInstr {
   bool operator==(const SGGenInstr& other) const override;
 
  private:
-  std::pair<LvlMIVec, std::vector<CTCoeffType>> internalGenMIVecWithCoeffs(
-      bool includeMIsWithZeroCoeff) const;
-
   const LvlMIVec& miVecRef;  ///< Externally owned level multi-indices.
 };
 
 }  // namespace combigrid
 }  // namespace sgpp
-
-#endif

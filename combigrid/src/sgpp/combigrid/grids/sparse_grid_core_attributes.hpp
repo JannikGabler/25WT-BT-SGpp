@@ -6,12 +6,14 @@
 /**
  * @file sparse_grid_core_attributes.hpp
  * @brief The grid-defining attributes of a combination-technique sparse grid besides its level
- * multi-indices: domain, node families, level-to-grid-point-count functions and boundary level
- * offset.
+ * multi-indices: domain, node families, level-to-grid-point-count functions, boundary level
+ * offset and the strategy of the combination coefficients.
  */
 #pragma once
 
 #include <cstddef>
+#include <memory>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
@@ -26,8 +28,10 @@ namespace combigrid {
  * Together they define the tensor grid of every level multi-index @f$\vec{\ell}@f$: per dimension
  * @f$k@f$ the domain interval, the node family, the level-to-grid-point-count function (number of
  * nodes of level @f$\ell_k@f$) and whether level @f$\ell_k@f$ uses the boundary nodes (boundary
- * level offset). The set of level multi-indices and their combination coefficients are not part
- * of it.
+ * level offset). The strategy of the combination coefficients (@c CTCoeffStrategy, default
+ * @c RegularCTCoeffStrategy) is part of it too: it decides the coefficients of the closure of
+ * the level multi-indices (@c CTCoeffMIClosure). The set of level multi-indices and the
+ * coefficients themselves are not part of it.
  *
  * Base class of the generation instructions (@c SGGenInstr), which add the recipe for the level
  * multi-indices. A sparse grid (@c SparseGrid, @c DeltasSparseGrid) stores a copy of the core
@@ -92,6 +96,14 @@ class SGCoreAttributes {
   /// @brief Returns the level-to-count growth function for dimension @p dim.
   Lvl2GPCntFunc getLvl2GPCntFuncForDim(size_t dim) const;
 
+  /// @brief Returns the strategy of the combination coefficients (a prototype: never used to
+  /// compute, closures get stateless clones of it, see @ref getNewCTCoeffStrategyInstance).
+  const CTCoeffStrategy& getCTCoeffStrategy() const;
+
+  /// @brief Returns a new strategy of the combination coefficients for a closure (a clone of
+  /// @ref getCTCoeffStrategy without its state, @c CTCoeffStrategy::cloneWithoutState).
+  std::unique_ptr<CTCoeffStrategy> getNewCTCoeffStrategyInstance() const;
+
   /// @}
 
   /// @name Setters
@@ -120,6 +132,19 @@ class SGCoreAttributes {
   void setLvl2GPCntFunc(Lvl2GPCntFunc lvl2GPCntFunc);
   /// @brief Replaces the per-dimension growth functions.
   void setLvl2GPCntFuncs(const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs);
+
+  /**
+   * @brief Sets the strategy of the combination coefficients (default: @c RegularCTCoeffStrategy).
+   *
+   * The strategy is a prototype: it is never used to compute; every closure generated with these
+   * attributes gets a clone without its state (@c CTCoeffStrategy::cloneWithoutState), so a
+   * strategy that has computed before can be passed too. Copies of the attributes (e.g. a grid's)
+   * share it: do not change it while they are in use.
+   *
+   * @param strategy The strategy (not null).
+   * @throws std::invalid_argument if @p strategy is null.
+   */
+  void setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy);
 
   /// @}
 
@@ -157,10 +182,14 @@ class SGCoreAttributes {
   /// @name Operators
   /// @{
 
+  // TODO: Change strategy comparison to use CTCoeffStrategy::operator==
   /**
    * @brief Returns whether both describe the same discretization: the same dimensionality,
    * boundary level offset, domain intervals (compared with @c ==), node families and
-   * level-to-grid-point-count functions in every dimension.
+   * level-to-grid-point-count functions in every dimension, and strategies of the same type.
+   *
+   * Strategies are compared by their dynamic type (<tt>typeid</tt>): every strategy so far has
+   * no parameters.
    *
    * Node families are compared by identity: every node family is a global singleton (the
    * @c get*Nodes() getters), so equal pointers mean equal families (e.g. Clenshaw-Curtis and
@@ -184,6 +213,7 @@ class SGCoreAttributes {
   HyperCubeArea domain;                       ///< Per-dimension @c (min, max) intervals.
   std::vector<NodeFamily*> nodeFamilies;      ///< Per-dimension node generators (non-owning).
   std::vector<Lvl2GPCntFunc> lvl2GPCntFuncs;  ///< Per-dimension growth functions.
+  std::shared_ptr<const CTCoeffStrategy> ctCoeffStrategy;  ///< Prototype (shared by copies).
 };
 
 }  // namespace combigrid

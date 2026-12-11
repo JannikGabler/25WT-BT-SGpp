@@ -21,7 +21,7 @@ namespace sgpp {
 namespace combigrid {
 namespace tools {
 
-LvlMIVec genFullMIVecForCompleteSG(const LvlType maxLvl, const size_t nDim) {
+LvlMIVec genCompleteSGMIs(const LvlType maxLvl, const size_t nDim) {
   if (nDim == 0) {
     return {0, 0};
   } else if (nDim == 1) {  // Stars and bars needs at least one bar; the levels are 0, ..., maxLvl
@@ -42,55 +42,18 @@ LvlMIVec genFullMIVecForCompleteSG(const LvlType maxLvl, const size_t nDim) {
   return miVec;
 }
 
-LvlMIVec genReducedMIVecForCompleteSG(const LvlType maxLvl, const size_t nDim) {
-  if (nDim == 0) {
-    return {0, 0};
-  } else if (nDim == 1) {
-    return {{maxLvl}};
-  }
-
-  const LvlType minSum = complete_sg_gen::getMinComponentSum(maxLvl, nDim);
-  const std::vector<size_t> nMIs = complete_sg_gen::getMICnts(minSum, maxLvl, nDim);
-
-  LvlMIVec miVec(nDim, nMIs[nMIs.size() - 1]);
-  complete_sg_gen::populateMIVec(miVec, minSum, maxLvl, nMIs);
-  return miVec;
-}
-
-std::vector<CTCoeffType> genFullCoeffForCompleteSG(const LvlType maxLvl, const size_t nDim) {
+std::vector<CTCoeffType> genCompleteSGCoeffs(const LvlType maxLvl, const size_t nDim) {
   if (nDim == 0) {
     return {};
   }
 
-  return complete_sg_gen::internalGenCoeffsForForCompleteSG(0, maxLvl, nDim);
-}
-
-std::vector<CTCoeffType> genReducedCoeffForCompleteSG(const LvlType maxLvl, const size_t nDim) {
-  if (nDim == 0) {
-    return {};
-  } else if (nDim == 1) {
-    return {1};
-  }
-
-  const LvlType minSum = tools::complete_sg_gen::getMinComponentSum(maxLvl, nDim);
-  return complete_sg_gen::internalGenCoeffsForForCompleteSG(minSum, maxLvl, nDim);
+  return complete_sg_gen::genCoeffsOfSumRange(0, maxLvl, nDim);
 }
 
 /******************
 Internal operations
 ******************/
 namespace complete_sg_gen {
-
-LvlType getMinComponentSum(const LvlType maxSum, const size_t nDim) {
-  assert(nDim >= 1);
-
-  if (nDim > maxSum) {
-    return 0;
-  }
-
-  // return maxSum - static_cast<LvlType>(nDim + 1);
-  return maxSum - static_cast<LvlType>(nDim - 1);
-}
 
 std::vector<size_t> getMICnts(const LvlType minSum, const LvlType maxSum, const size_t nDim) {
   assert(maxSum >= minSum);
@@ -234,9 +197,8 @@ void populateMIVecSerial(LvlMIVec& miVec, const size_t startIdx, const size_t en
   }
 }
 
-std::vector<CTCoeffType> internalGenCoeffsForForCompleteSG(const LvlType minSum,
-                                                           const LvlType maxSum,
-                                                           const size_t nDim) {
+std::vector<CTCoeffType> genCoeffsOfSumRange(const LvlType minSum, const LvlType maxSum,
+                                             const size_t nDim) {
   const std::vector<size_t> miCnts = tools::complete_sg_gen::getMICnts(minSum, maxSum, nDim);
   const std::vector<CTCoeffType> binomials =
       complete_sg_gen::getBinomialsForCTCoeffs(minSum, maxSum, nDim);

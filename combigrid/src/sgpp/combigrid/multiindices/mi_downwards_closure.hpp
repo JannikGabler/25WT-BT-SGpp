@@ -30,8 +30,8 @@ namespace combigrid {
  *   there), and its non-virtual wrappers; the multi-index must be absent and all its backward
  *   neighbours present (asserted), so the set stays downwards closed. @ref permute (also
  *   @c virtual) reorders it.
- * - Constructing from any multi-index set adds its downwards closure in one pass;
- *   @ref ofDownwardsClosedSet takes over a set that is closed already (no lookups).
+ * - Constructing from any multi-index set adds its downwards closure in one pass; a set that is
+ *   closed already is taken over as it is (<tt>assumeDownwardsClosed</tt>, no lookups).
  * - Views (@ref operator[], @ref levels) are valid until the next insertion or permutation. Const
  *   member functions may be called concurrently; insertions and permutations need exclusive
  *   access.
@@ -44,7 +44,7 @@ namespace combigrid {
  * new multi-index, which stop being maximal).
  *
  * <b>Lazy index.</b> The hashes, the lookup table and the maximal flags (the "index") of a set
- * from @ref ofDownwardsClosedSet are built at their first use (lookup, @ref hash, @ref isMaximal,
+ * taken over as closed are built at their first use (lookup, @ref hash, @ref isMaximal,
  * insertion): O(n d) hashing plus O(nnz) lookups per multi-index, once; thread-safe (concurrent
  * first lookups wait for one build). A set that is never searched (e.g. the tensor grids of a
  * sparse grid that is never refined) never pays for it. @ref permute keeps a built index (remaps
@@ -56,26 +56,25 @@ class MIDownwardsClosure {
   /// Returned by the lookups if the multi-index is absent.
   static constexpr size_t NOT_FOUND = misc::MIHashIndex::NOT_FOUND;
 
-  // TODO: Simplify construction (why is there static factory method?)
   /// @brief Constructs an empty set of @p nDim -dimensional multi-indices.
   explicit MIDownwardsClosure(size_t nDim);
 
   /**
    * @brief Constructs the downwards closure of @p mis: its multi-indices first (indices
-   * 0 ... @c mis.size() - 1, in the order of @p mis), then the missing backward neighbours, found
-   * in one pass over the growing set.
-   * @param mis Any multi-index set (no duplicates).
-   */
-  explicit MIDownwardsClosure(const LvlMIVec& mis);
-
-  /**
-   * @brief Takes over @p closedMIs, a downwards-closed set without duplicates (checked by an
-   * assertion when the index is built), in its order; the index is built at its first use.
+   * 0 ... @c mis.size() - 1, in the order of @p mis), then the missing backward neighbours.
    *
-   * O(n d) (the per-dimension maxima): for sets that are closed by construction, such as the
-   * multi-indices of a complete sparse grid or the output of @c MIVec::downwardsClosure.
+   * The storage of @p mis becomes the storage of the set (pass an rvalue to avoid a copy).
+   * - @p assumeDownwardsClosed @c false: the missing backward neighbours are found in one pass over
+   *   the growing set (O(n d) hashing + O(nnz) lookups per multi-index; the index is built here).
+   * - @p assumeDownwardsClosed @c true: @p mis must be downwards closed already (checked by an
+   *   assertion) and is taken over as it is: O(n d) for the per-dimension maxima, the index is
+   *   built at its first use (see <b>Lazy index</b>). For sets that are closed by construction,
+   *   such as the multi-indices of a complete sparse grid or @c MIVec::downwardsClosure.
+   *
+   * @param mis                   Any multi-index set without duplicates.
+   * @param assumeDownwardsClosed Whether @p mis is downwards closed already.
    */
-  static MIDownwardsClosure ofDownwardsClosedSet(LvlMIVec closedMIs);
+  explicit MIDownwardsClosure(LvlMIVec mis, bool assumeDownwardsClosed = false);
 
   virtual ~MIDownwardsClosure() = default;
   MIDownwardsClosure(const MIDownwardsClosure&) = default;
@@ -194,9 +193,6 @@ class MIDownwardsClosure {
   bool operator==(const MIDownwardsClosure& other) const noexcept;
 
  private:
-  /// @brief Takes over @p closedMIs (see @ref ofDownwardsClosedSet).
-  MIDownwardsClosure(size_t nDim, LvlMIVec&& closedMIs);
-
   /// @brief Builds the hashes, the lookup table and the maximal flags of all multi-indices.
   void buildIndex() const;
 
@@ -213,9 +209,16 @@ class MIDownwardsClosure {
   /// @brief Copies multi-index @p idx with component @p dim set to @p lvl into @ref neighbour_.
   std::span<const LvlType> neighbourOf(size_t idx, size_t dim, LvlType lvl);
 
+  /// @brief Hashes the multi-indices of @ref levels_ into the (empty) index.
+  void hashAll();
+
   /// @brief Adds the missing backward neighbours of every multi-index (the set grows during the
   /// pass) and computes the maximal flags.
   void closeDownwards();
+
+  /// @brief Returns whether the set is downwards closed, without touching the index (for
+  /// assertions: builds the closure of a copy).
+  bool isDownwardsClosed() const;
 
   size_t nDim_;                             ///< Dimensionality.
   LvlMIVec levels_;                         ///< The multi-indices, by index.

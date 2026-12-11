@@ -44,6 +44,7 @@ class RegularCTCoeffStrategy : public CTCoeffStrategy {
   std::span<const CTCoeffType> coefficients(const MIDownwardsClosure& closure) override;
   size_t memoryBytes() const noexcept override;
   std::unique_ptr<CTCoeffStrategy> clone() const override;
+  std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const override;
 
  private:
   /// @brief Writes the dimensions of the non-zero components of @p mi into @ref support_.

@@ -108,7 +108,7 @@ void checkQuadResult(const double result, const double expected, const double to
 double combinationTol(const SGGenInstr& genInstr) {
   double sumOfAbsCoeffs = 0.0;
 
-  for (const CTCoeffType coeff : genInstr.genFullMIVecWithCoeffs().second) {
+  for (const CTCoeffType coeff : genInstr.genCTCoeffMIClosure().coefficients()) {
     sumOfAbsCoeffs += std::abs(static_cast<double>(coeff));
   }
 

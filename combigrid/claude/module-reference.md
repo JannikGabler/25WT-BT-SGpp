@@ -45,7 +45,7 @@ grids/
                          read-only description of one cache entry (WP-73)
   sparse_grid            CT sparse grid
   sparse_grid_core_attributes  SGCoreAttributes: domain, node families, Lvl2GPCntFuncs, boundary
-                         level offset (base class of SGGenInstr; copy stored in SparseGridBase, WP-89)
+                         level offset, CT-coefficient strategy (WP-124) (base class of SGGenInstr; copy stored in SparseGridBase, WP-89)
   deltas_sparse_grid     delta representation for the DSG quadrature, global and linear interpolation
                          (every grid point in exactly one delta tensor grid; public, Python-bound
                          since WP-50)
@@ -130,11 +130,17 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references,
                          findNeighbour / forward- / backwardNeighbour (O(1) hash), maxLvl per dim,
                          maximal flags as a meta-value, one virtual insertion primitive insert(mi,
                          hash) + non-virtual wrappers (parameters std::span<const LvlType>),
-                         construction = one-pass closure of any set. Possible extension: inserting
+                         construction (WP-124): (nDim) empty; (LvlMIVec mis, assumeDownwardsClosed =
+                         false) takes the buffer, appends the missing backward neighbours in one
+                         pass (index built), or with true takes a closed set over (asserted; O(n d)
+                         maxima, index lazy). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients through a
-                         CTCoeffStrategy (ct_coeff_strategy; clone() for deep copies): coefficients(),
-                         coefficient(idx), tensorGrids(nonZeroOnly); regular_ct_coeff_strategy:
+                         CTCoeffStrategy (ct_coeff_strategy; clone() for deep copies, cloneWithoutState()
+                         for new closures (WP-124)): coefficients(),
+                         coefficient(idx) (WP-124: tensorGrids(nonZeroOnly) removed; ctors =
+                         the base's + strategy, plus (closedMIs, known coefficients, strategy) →
+                         CTCoeffStrategy::initialize); regular_ct_coeff_strategy:
                          RegularCTCoeffStrategy = incremental Gray-code backward-box update, batch d
                          sweeps, initialization from known coefficients; lazy strategies (Opticom)
                          fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
@@ -205,8 +211,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `SGCoreAttributes`, not the instruction; the grid does not depend on the instruction or the
   `LvlMIVec` of an `MIVecSGGenInstr` afterwards; `nDim_` is kept beside it for the inline `nDim()`),
   the whole downwards closure with coefficients (WP-120: `CTCoeffMIClosure`, `getCTCoeffMIClosure()`;
-  generation hands it over: `SGGenInstr::genCTCoeffMIClosure()`, default = `genFullMIVecWithCoeffs`
-  taken over as closed (`MIDownwardsClosure::ofDownwardsClosedSet`, no lookups, index lazy), MIVec =
+  generation hands it over: `SGGenInstr::genCTCoeffMIClosure()` (WP-124: the one generation
+  virtual; strategy = clone of the core attributes' prototype), complete = closed-form MIs +
+  coefficients taken over as closed (no lookups, index lazy; only for the exact
+  `RegularCTCoeffStrategy` type, any other strategy computes), MIVec =
   `MIVec::downwardsClosure()` + batch d sweeps of `RegularCTCoeffStrategy` instead of
   `computeCTCoeffs`; each sweep parallel above `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY`
   like `computeCTCoeffs`, index built serially before: a serial sweep cost +2 ms generation at 16 t
@@ -368,13 +376,19 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   ([grids/sparse_grid_core_attributes.hpp](../src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp),
   WP-89): domain, per-dim `NodeFamily*`, per-dim `Lvl2GPCntFunc`, boundary level offset with their
   getters / setters, `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
-  `areNodesOfAllDimsNested`, `operator==` (node families by singleton identity, domains with `==`);
+  `areNodesOfAllDimsNested`, `operator==` (node families by singleton identity, domains with `==`,
+  strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
+  `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
+  `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `cloneWithoutState()`
+  (a prototype that has computed before leaks no state into new closures; owner 2026-12-10); C++ only;
+  copies share the prototype; the grids' empty closure and generated closures use it);
   copyable, virtual destructor. Base class of `SGGenInstr`; the grids
   store a copy (`getCoreAttributes()`); the node-table generation and the operator kernels take it.
 - `SGGenInstr`
   ([sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp](../src/sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp)):
-  abstract generator = `SGCoreAttributes` + the MI recipe; subclasses implement `genFullMIVec()` /
-  `genReducedMIVec()` (+ `…WithCoeffs()`) and the **pure virtual** `operator==(const SGGenInstr&)`
+  abstract generator = `SGCoreAttributes` + the MI recipe; subclasses implement the pure virtual
+  `genCTCoeffMIClosure()` (WP-124 replaced `genFullMIVec` / `genReducedMIVec` (+ `…WithCoeffs`) and
+  the pair-based helpers) and the **pure virtual** `operator==(const SGGenInstr&)`
   (an instruction class without it stays abstract; implementations check the exact dynamic type with
   `typeid`, call `SGCoreAttributes::operator==` and compare their own members: `CompleteSGGenInstr` the
   max. level, `MIVecSGGenInstr` the downwards closure of the referenced `LvlMIVec`: equal ⇔ same grid,
@@ -384,15 +398,15 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `SGCoreAttributes::operator==`; mixed `attributes == instr` compares the attributes. No `clone()` (removed in WP-89: grids no longer copy
   the instruction). A grid rebuilt from stored attributes: assign them to the base-class part of a
   new instruction (`static_cast<SGCoreAttributes&>(instr) = grid.getCoreAttributes()`).
-  - `CompleteSGGenInstr(maxLvl, nDim)`: `|ℓ|₁ ≤ maxLvl`; closed-form coefficient `(−1)^q · C(d−1, q)`
-    with `q = maxLvl − |ℓ|₁`, so zero-coefficient MIs are never materialized.
+  - `CompleteSGGenInstr(maxLvl, nDim)`: `|ℓ|₁ ≤ maxLvl` (`tools::genCompleteSGMIs`, by increasing
+    `|ℓ|₁`); closed-form coefficient `(−1)^q · C(d−1, q)` with `q = maxLvl − |ℓ|₁`
+    (`tools::genCompleteSGCoeffs`; 0 for `q ≥ d`).
   - `MIVecSGGenInstr(const LvlMIVec&)`: external MI set (entry point for adaptive schemes). Stores a
     **reference** to the input (caller keeps it alive while the instruction is used; grids built
-    from it do not reference it). On construction: (1) downwards closure by
-    recursive enumeration over the dimensions (colexicographic order; since WP-03), (2)
-    `tools::computeCTCoeffs()` (dimension-separated O(|I|·d)), (3) drops zero-coefficient MIs
-    (reduced variants). Output = the colex closure (WP-117 dropped the old "c = 0 first" partition
-    of the full variant, a leftover of the removed extensive sparse grid); grids re-sort it.
+    from it do not reference it). Generation: (1) downwards closure by recursive enumeration over
+    the dimensions (`MIVec::downwardsClosure`, colexicographic order; since WP-03), taken over as
+    closed, (2) the strategy computes the coefficients (regular: batch d sweeps, since WP-120).
+    Output = the colex closure; grids re-sort it.
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
   wraps `std::function<double(const base::DataVector&)>`; maps `[0,1]^d → domain` before calling it
   (`tools::mapToDomain`). End-of-operator hook: every operator calls the virtual

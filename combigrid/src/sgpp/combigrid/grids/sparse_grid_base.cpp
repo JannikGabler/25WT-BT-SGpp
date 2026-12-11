@@ -81,7 +81,7 @@ SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes, NodeStora
     : nDim_(coreAttributes.nDim()),
       coreAttributes_(coreAttributes),
       defaultSelection_(defaultSelection),
-      closure_(nDim_),
+      closure_(nDim_, coreAttributes.getNewCTCoeffStrategyInstance()),
       nodeHandler_(nodeStorage) {}
 
 void SparseGridBase::setTensorGrids(CTCoeffMIClosure closure, misc::SGNodesHandler nodeHandler) {

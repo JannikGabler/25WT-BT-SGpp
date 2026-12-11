@@ -79,15 +79,28 @@ namespace {
 
 using MIsWithCoeffs = std::pair<LvlMIVec, std::vector<CTCoeffType>>;
 
+/// The multi-indices of the generated closure of @p genInstr with their coefficients, in its
+/// order: all or only those with a non-zero coefficient.
+MIsWithCoeffs generatedMIs(const SGGenInstr& genInstr, const bool nonZeroOnly) {
+  const sgpp::combigrid::CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
+  MIsWithCoeffs out{LvlMIVec(closure.nDim(), 0), {}};
+  for (size_t idx = 0; idx < closure.size(); idx++) {
+    if (nonZeroOnly && closure.coefficient(idx) == 0) continue;
+    out.first.push_back(closure[idx]);
+    out.second.push_back(closure.coefficient(idx));
+  }
+  return out;
+}
+
 /// A @c SparseGrid that exposes its @c assignTensorGrids.
 class AssignableSG : public SparseGrid {
  public:
   using SparseGrid::SparseGrid;
   void assign(const MIsWithCoeffs& mis) {
-    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first, mis.second));
+    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first));  // Coefficients recomputed
   }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
-    return genInstr.genReducedMIVecWithCoeffs();
+    return generatedMIs(genInstr, /*nonZeroOnly=*/true);
   }
 };
 
@@ -96,10 +109,10 @@ class AssignableDSG : public DeltasSparseGrid {
  public:
   using DeltasSparseGrid::DeltasSparseGrid;
   void assign(const MIsWithCoeffs& mis) {
-    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first, mis.second));
+    assignTensorGrids(sgpp::combigrid::CTCoeffMIClosure(mis.first));  // Coefficients recomputed
   }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
-    return genInstr.genFullMIVecWithCoeffs();
+    return generatedMIs(genInstr, /*nonZeroOnly=*/false);
   }
 };
 
@@ -371,7 +384,7 @@ BOOST_AUTO_TEST_CASE(Large_Grids_Have_Head_And_Tail) {
 BOOST_AUTO_TEST_CASE(Complete_And_Multi_Index_Vector_Grids_Of_The_Same_Set_Are_Equal) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
   const CompleteSGGenInstr complete = completeInstr(4, 4, settings);
-  const LvlMIVec maxima = complete.genReducedMIVec();
+  const LvlMIVec maxima = generatedMIs(complete, /*nonZeroOnly=*/true).first;
   MIVecSGGenInstr mivec(maxima);
   configure(mivec, settings);
   checkSameGrid<SparseGrid>(SparseGrid(mivec), SparseGrid(complete), true);

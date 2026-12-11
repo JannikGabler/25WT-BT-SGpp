@@ -97,6 +97,9 @@ class LazyCountingStrategy : public CTCoeffStrategy {
   std::unique_ptr<CTCoeffStrategy> clone() const override {
     return std::make_unique<LazyCountingStrategy>(*this);
   }
+  std::unique_ptr<CTCoeffStrategy> cloneWithoutState() const override {
+    return std::make_unique<LazyCountingStrategy>(nComputations_);
+  }
 
  private:
   RegularCTCoeffStrategy regular_;
@@ -146,10 +149,10 @@ BOOST_AUTO_TEST_CASE(batch_and_known_coefficients_equal_incremental) {
         BOOST_CHECK_EQUAL(batch.coefficient(idx),
                           incremental.coefficient(incremental.find(batch[idx])));
       }
-      // Known coefficients: the non-zero tensor grids (a SparseGrid's), 0 for the rest
-      const auto [nonZero, coefficients] = batch.tensorGrids(/*nonZeroOnly=*/true);
-      CTCoeffMIClosure known(nonZero, coefficients);
-      BOOST_CHECK_EQUAL(known.size(), batch.size());
+      // Known coefficients of a closed set (as of a complete sparse grid): taken over
+      CTCoeffMIClosure known(batch.levels(), std::vector<CTCoeffType>(batch.coefficients().begin(),
+                                                                      batch.coefficients().end()));
+      BOOST_CHECK(known == batch);
       checkAgainstComputeCTCoeffs(known);
       growByOne(known);  // ... kept in sync as it grows
       checkAgainstComputeCTCoeffs(known);
@@ -178,19 +181,24 @@ BOOST_AUTO_TEST_CASE(insertion_through_the_base_class_keeps_coefficients) {
   BOOST_CHECK_GT(closure.memoryBytes(), base.MIDownwardsClosure::memoryBytes());
 }
 
-BOOST_AUTO_TEST_CASE(tensor_grids) {
-  const LvlMIVec mis{{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}};
-  const CTCoeffMIClosure closure(mis);
-  const auto [all, allCoefficients] = closure.tensorGrids(false);
-  BOOST_CHECK(all == mis);
-  BOOST_CHECK(allCoefficients == computeCTCoeffs(mis));
-  const auto [nonZero, coefficients] = closure.tensorGrids(true);
-  BOOST_CHECK(std::ranges::none_of(coefficients, [](CTCoeffType c) { return c == 0; }));
-  BOOST_CHECK_EQUAL(nonZero.size(), static_cast<size_t>(std::ranges::count_if(
-                                        allCoefficients, [](CTCoeffType c) { return c != 0; })));
-  for (size_t i = 0; i < nonZero.size(); i++) {
-    BOOST_CHECK_EQUAL(coefficients[i], closure.coefficient(closure.find(nonZero[i])));
-  }
+BOOST_AUTO_TEST_CASE(constructors) {
+  // Any set: its multi-indices first, in its order, then the missing backward neighbours
+  const LvlMIVec mis{{2, 0}, {0, 1}};
+  const CTCoeffMIClosure closed(mis);
+  BOOST_REQUIRE_EQUAL(closed.size(), 4U);
+  BOOST_CHECK(closed[0] == mis[0] && closed[1] == mis[1]);
+  checkAgainstComputeCTCoeffs(closed);
+  // A closed set taken over as it is: the same sequence and coefficients
+  const CTCoeffMIClosure assumed(closed.levels(), /*assumeDownwardsClosed=*/true);
+  BOOST_CHECK(assumed == closed);
+  BOOST_CHECK(CTCoeffMIClosure(closed.levels()) == closed);  // closing adds nothing
+  // Known coefficients: taken over as they are (the regular strategy does not recompute)
+  const CTCoeffMIClosure known(closed.levels(), std::vector<CTCoeffType>{5, 6, 7, 8});
+  BOOST_CHECK(known.levels() == closed.levels());
+  BOOST_CHECK(std::ranges::equal(known.coefficients(), std::vector<CTCoeffType>{5, 6, 7, 8}));
+  // Empty sets
+  BOOST_CHECK_EQUAL(CTCoeffMIClosure(LvlMIVec(3, 0)).size(), 0U);
+  BOOST_CHECK_EQUAL(CTCoeffMIClosure(LvlMIVec(3, 0), std::vector<CTCoeffType>{}).size(), 0U);
 }
 
 BOOST_AUTO_TEST_CASE(lazy_strategy_computes_once_per_burst) {

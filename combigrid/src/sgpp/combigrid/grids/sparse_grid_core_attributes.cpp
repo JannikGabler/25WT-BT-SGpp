@@ -4,16 +4,32 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
+#include <memory>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <stdexcept>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
+
+namespace {
+
+/// The default strategy, one prototype for all attributes (immutable; cloning is const).
+const std::shared_ptr<const CTCoeffStrategy>& regularStrategy() {
+  static const std::shared_ptr<const CTCoeffStrategy> prototype =
+      std::make_shared<const RegularCTCoeffStrategy>();
+  return prototype;
+}
+
+}  // namespace
 
 /***********
 Constructors
@@ -23,7 +39,8 @@ SGCoreAttributes::SGCoreAttributes(const size_t nDim)
     : boundaryLevelOffset(0),
       domain(nDim, {0, 1}),
       nodeFamilies(nDim, getEquidistantNodes()),
-      lvl2GPCntFuncs(nDim, doublingLvl2GPCntFunction) {}
+      lvl2GPCntFuncs(nDim, doublingLvl2GPCntFunction),
+      ctCoeffStrategy(regularStrategy()) {}
 
 /******
 Getters
@@ -51,6 +68,12 @@ const std::vector<Lvl2GPCntFunc>& SGCoreAttributes::getLvl2GPCntFuncs() const {
 
 Lvl2GPCntFunc SGCoreAttributes::getLvl2GPCntFuncForDim(const size_t dim) const {
   return lvl2GPCntFuncs[dim];
+}
+
+const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return *ctCoeffStrategy; }
+
+std::unique_ptr<CTCoeffStrategy> SGCoreAttributes::getNewCTCoeffStrategyInstance() const {
+  return ctCoeffStrategy->cloneWithoutState();
 }
 
 /******
@@ -98,6 +121,13 @@ void SGCoreAttributes::setLvl2GPCntFunc(const Lvl2GPCntFunc lvl2GPCntFunc) {
 void SGCoreAttributes::setLvl2GPCntFuncs(const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs) {
   const size_t nElemsToCopy = std::min(this->lvl2GPCntFuncs.size(), lvl2GPCntFuncs.size());
   std::copy_n(lvl2GPCntFuncs.begin(), nElemsToCopy, this->lvl2GPCntFuncs.begin());
+}
+
+void SGCoreAttributes::setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy) {
+  if (strategy == nullptr) {
+    throw std::invalid_argument("The strategy of the combination coefficients must not be null.");
+  }
+  ctCoeffStrategy = std::move(strategy);
 }
 
 /****************
@@ -161,7 +191,8 @@ Operators
 bool SGCoreAttributes::operator==(const SGCoreAttributes& other) const {
   // NodeFamily* and Lvl2GPCntFunc are compared by address (node families are singletons)
   return boundaryLevelOffset == other.boundaryLevelOffset && domain == other.domain &&
-         nodeFamilies == other.nodeFamilies && lvl2GPCntFuncs == other.lvl2GPCntFuncs;
+         nodeFamilies == other.nodeFamilies && lvl2GPCntFuncs == other.lvl2GPCntFuncs &&
+         typeid(*ctCoeffStrategy) == typeid(*other.ctCoeffStrategy);
 }
 
 }  // namespace combigrid

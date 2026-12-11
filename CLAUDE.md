@@ -12,7 +12,7 @@ Read on demand:
 | SCons internals, flag sources, optional deps (Eigen/Armadillo/Dakota), test options, CI matrix, other pointers | [combigrid/claude/build-and-ci.md](combigrid/claude/build-and-ci.md) |
 | Python bindings (pysgpp) | [combigrid/claude/python-bindings.md](combigrid/claude/python-bindings.md) |
 | Thesis (math, proofs, algorithms, benchmarks) | [combigrid/claude/bachelor-thesis/README.md](combigrid/claude/bachelor-thesis/README.md) |
-| Performance optimization phase | §8 |
+| Development phase (optimizations, clean-ups, features; `combigrid/perf/`) | §8 |
 
 ---
 
@@ -42,7 +42,8 @@ downwards closure with coefficients as a `CTCoeffMIClosure` (`getCTCoeffMIClosur
 `misc::SGNodesHandler` = per (dim, level) a slot (span) into a shared 1D node line of
 a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
 `SGCoreAttributes` (its base class: domain, node families,
-count functions, boundary offset; `getCoreAttributes()`); TGs in a canonical largest-first order
+count functions, boundary offset, coefficient strategy (C++ only, default regular CT, closures
+get clones); `getCoreAttributes()`); TGs in a canonical largest-first order
 (sorted on every assignment, §6); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
 nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
 `unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies, sharing the node lines)
@@ -192,7 +193,7 @@ covered by tests.
 
 - `MIVecSGGenInstr` stores a **reference** to its `LvlMIVec`: keep the vector alive as long as the
   instruction is used. Grids copy only the instruction's `SGCoreAttributes` (domain, node families,
-  `Lvl2GPCntFunc`s, boundary level offset; `getCoreAttributes()`) and depend on neither afterwards.
+  `Lvl2GPCntFunc`s, boundary level offset, coefficient strategy; `getCoreAttributes()`) and depend on neither afterwards.
   Python keeps the vector alive for the instruction.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same**

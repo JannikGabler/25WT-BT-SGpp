@@ -1229,18 +1229,19 @@ void addVectorLinearTG(Suite& suite, const size_t nDim, const LvlType maxLvl, co
 Generation
 *******************************************************************************/
 
-/// Level multi-indices and coefficients of a complete sparse grid.
+/// The generated closure of a complete sparse grid: all level multi-indices with |l|_1 <= L and
+/// their closed-form coefficients (taken over by the closure; its index stays unbuilt).
 void addCompleteMIs(Suite& suite, const size_t nDim, const LvlType maxLvl) {
   suite.addMicro(
-      "micro/gen/complete_mis_with_coeffs/d" + std::to_string(nDim) + "/L" + std::to_string(maxLvl),
+      "micro/gen/complete_closure/d" + std::to_string(nDim) + "/L" + std::to_string(maxLvl),
       [=](MicroRun& run) {
         const CompleteSGGenInstr genInstr(maxLvl, nDim);
-        size_t nMI = genInstr.genReducedMIVecWithCoeffs().first.nMI();
+        const size_t nMI = genInstr.genCTCoeffMIClosure().size();
 
         run.setItems(static_cast<double>(nMI));
         run.measure([&]() {
-          const auto misWithCoeffs = genInstr.genReducedMIVecWithCoeffs();
-          doNotOptimize(misWithCoeffs.second.data());
+          const cg::CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
+          doNotOptimize(closure.coefficients().data());
         });
       });
 }
@@ -1320,8 +1321,7 @@ class AssignableDSG : public DeltasSparseGrid {
   /// Assigns the closed set @p mis (copied: the copy is timed) with its coefficients; the
   /// closure's index stays unbuilt, as for a generated grid.
   void assign(const std::pair<LvlMIVec, std::vector<CTCoeffType>>& mis) {
-    assignTensorGrids(
-        cg::CTCoeffMIClosure(cg::MIDownwardsClosure::ofDownwardsClosedSet(mis.first), mis.second));
+    assignTensorGrids(cg::CTCoeffMIClosure(mis.first, mis.second));
   }
 };
 
@@ -1335,17 +1335,16 @@ void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boun
                  [=](MicroRun& run) {
                    CompleteSGGenInstr genInstr(maxLvl, nDim);
                    perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
-                   const auto generated = genInstr.genFullMIVecWithCoeffs();
-                   const size_t nTG = generated.second.size();
+                   const cg::CTCoeffMIClosure generated = genInstr.genCTCoeffMIClosure();
+                   const size_t nTG = generated.size();
                    std::vector<size_t> perm(nTG);
                    for (size_t i = 0; i < nTG; i++) perm[i] = i;
                    if (shuffled) std::shuffle(perm.begin(), perm.end(), std::mt19937_64(7));
                    std::pair<LvlMIVec, std::vector<CTCoeffType>> input{
                        LvlMIVec(nDim, nTG), std::vector<CTCoeffType>(nTG)};
                    for (size_t i = 0; i < nTG; i++) {
-                     for (size_t k = 0; k < nDim; k++)
-                       input.first(i, k) = generated.first(perm[i], k);
-                     input.second[i] = generated.second[perm[i]];
+                     for (size_t k = 0; k < nDim; k++) input.first(i, k) = generated[perm[i]][k];
+                     input.second[i] = generated.coefficient(perm[i]);
                    }
                    AssignableDSG grid(genInstr);
                    run.setItems(static_cast<double>(nTG));

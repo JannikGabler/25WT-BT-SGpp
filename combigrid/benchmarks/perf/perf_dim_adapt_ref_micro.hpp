@@ -21,8 +21,7 @@
  * - reconstruct: a refine call that adds nothing on the final grid (state preparation, indicator
  *   over the active multi-indices; until WP-119 with the state reconstruction and without the
  *   grid's assignment, since WP-120 the whole SparseGrid::refine, which then leaves the grid as it
- *   is); reconstruct_state: the closure of the grid's tensor grids with their coefficients built
- *   from its non-zero multi-indices (the per-call reconstruction until WP-119);
+ *   is);
  * - assign_{unsorted,sorted}: the final grid's assignTensorGrids with the engine's output order /
  *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
  *   closure incl. its built index), assign_input_copy: copying the input;
@@ -205,21 +204,6 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.setCounter("reconstruction_ms", 1e3 * stats.reconstructionSeconds);
     run.setCounter("initial_batch", static_cast<double>(stats.initialBatchSize));
   });
-  suite.addMicro(name("reconstruct_state", nDim, nMI), [=](MicroRun& run) {
-    SparseGrid grid(rootInstr(nDim));
-    SyntheticProfitIndicator indicator;
-    grid.refine(indicator, criteria(nMI));
-    size_t nSet = 0;
-    const LvlMIVecView tgs = grid.getTensorGridMIs();
-    LvlMIVec mis(nDim, tgs.size());
-    std::copy_n(tgs.data(), tgs.size() * nDim, mis.data());
-    run.measure([&]() {
-      const CTCoeffMIClosure closure(mis, grid.getCoefficients());
-      nSet = closure.size();
-      doNotOptimize(closure.isMaximal(0));
-    });
-    run.setItems(static_cast<double>(nSet));
-  });
   addAssignCases(suite, nDim, nMI);
 }
 
@@ -229,7 +213,7 @@ inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   SyntheticProfitIndicator indicator;
   CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
   tools::dim_adapt_ref::refine(grid, closure, indicator, criteria(nMI));
-  return closure.tensorGrids(/*nonZeroOnly=*/false).first;
+  return closure.levels();
 }
 
 /// Closure insertion (incremental coefficients, maximal flags) and neighbour lookups.

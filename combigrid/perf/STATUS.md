@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-120 (2026-12-10; accepted, b460559e9) · Next free WP number: 125 ·
+Last processed: WP-124 (2026-12-11; accepted, commit pending) · Next free WP number: 126 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -97,9 +97,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-124 | Pre-cleanup: the owner's biggest clean-up points (stated in-session; checks overlap with WP-121 / 122 / hygiene backlog) (owner 12-10) | **in progress** (prompt 12-10) · **owner-placed** |
+| next | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124; overlap check with WP-121 / 122 / hygiene backlog) (owner 12-11) | ready · prompt **on hold** (owner: wait) · **owner-placed** |
 | then | WP-121 → 122 → 106 → 107 | Code-base cleanup around the closure (+ test runtime 346 s, + WP-120 follow-ups) → final refinement cleanup → R3 quadrature indicators + feature benchmarks → R4 Python + docs = **first usable release** | 121 / 122 / 106 / 107 planned · **owner-placed** |
-| – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **placement open** (master: before WP-121) |
+| – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked) |
 | then | WP-108, 95, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **on hold** (owner 12-01 rule: only the simplifying "drop" variant qualifies) · unranked |
@@ -134,9 +134,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-124** (pre-cleanup, owner's points in-session) — **in progress** (prompt issued 12-10). Open: placement of **WP-123**
-(owner 12-10: ranking open for decision; master's input: before WP-121, whose generation A/Bs the OpenBLAS window distorts).
-Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ (accepted 12-10) → **WP-124** → WP-121 → WP-122 → 106 (R3) →
+**WP-125** (pre-cleanup 2, owner's further points in-session) — ready, prompt **on hold** (owner 12-11: wait before the
+next prompt). WP-123 unranked (owner 12-11); WP-121's generation A/Bs measure 16 t also with `OPENBLAS_NUM_THREADS=1`.
+Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ (accepted 12-11) → **WP-125** → WP-121 → WP-122 → 106 (R3) →
 107 (R4, first usable release) → 108 (R5) → WP-95 → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115 wait for the owner; WP-114 on hold. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
@@ -145,17 +145,18 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 ## Open decisions for the owner
 
 - Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103, R2 in WP-105): R7 / WP-110 D9; R8 / WP-111
-  needs a 256-core machine (owner). **WP-123** placement (master: before WP-121). **WP-121** (in-session, options from WP-120):
-  retire or forward `computeCTCoeffs` / `MIVecLookup` / `MIVec::lookup()` (public), `SGGenInstr::genFull / ReducedMIVec[WithCoeffs]`
-  → non-virtual helpers, read-only MI utilities taking `LvlMIVecView`. **Opticom**
-  (WP-118 §5): lazy strategy + `double` coefficients in grids (operators multiply by `int`) → own design WP; placement?
+  needs a 256-core machine (owner). **WP-121** (in-session, options from WP-120 / 124): retire or forward `computeCTCoeffs` /
+  `MIVecLookup` / `MIVec::lookup()` (public), read-only MI utilities (`genMIVecDownwardsClosure`, `isDownwardsClosed`) taking
+  `LvlMIVecView` (`genFull / ReducedMIVec[WithCoeffs]` removed by WP-124). **Opticom** (WP-118 §5): lazy strategy + `double`
+  coefficients in grids (operators multiply by `int`; WP-124: `SGCoreAttributes::operator==` compares strategies by type
+  → a parameterised strategy needs a virtual equality) → own design WP; placement?
 - Refinement follow-ups (WP-103): public `grid.addTensorGrids(mis)` on the same primitive (owner's WP-102 idea; not
   planned) — want a WP? Related (WP-119): closure insert of several MIs at once (their closure by increasing |ℓ|₁
   through the primitive) — possible extension, not planned. WP-115 (parallel `DSGQuadIndex`) placement (master: before / with WP-109).
 - Documentation concept (12-05): structure of the AI-agent docs (later); header-doc structure retroactively for existing
   code (hygiene A3 / WP-55 → clean-up WP, or new docs only)? Manual / wiki: no WP yet (owner places them).
 - WP-09 (after its summary): adopt the proposed interface or not.
-- Placement: WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
+- Placement: WP-123 (OpenBLAS exploration; unranked, owner 12-11), WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
   Optional: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
   case has b ≥ 2, WP-84 was judged by micro cases only).
@@ -185,20 +186,19 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-10 WP-120 **accepted** (owner; b460559e9; refactoring / API, owner-placed): grids store the
-  `CTCoeffMIClosure` (layout A), `TGSelection`, `getTensorGridMIs()`, lazy index, generation through the strategy, in-place
-  refine. Realistic refine calls 1.30–1.57x (default; tuned 1.30–1.38x), MIVec generation 1.42–2.50x, suite 1.011x
-  (−387 ms), `expensive/` 1.000x, memory 1.002 (3 MEM+ ≤ +5.5 %, 4 MEM− ≤ −12.3 %); complete-grid generation 0.92–0.95x
-  (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (neutral with `OPENBLAS_NUM_THREADS=1`). No rule-7
-  count. Owner: new exploration **WP-123** (OpenBLAS pool; placement open). PLAN: "From WP-120" in WP-121 / 122, WP-10
-  note, Documentation backlog O + P. LESSONS: 1 note, 3 dropped lines. WP-119 committed ac20f488b, log line → HISTORY.
-  Owner: wait before the next prompt. Owner 12-10: new **WP-124** (pre-cleanup of the owner's points) before WP-121 → prompt issued.
-  Owner 12-10: WP-123 ranking open; **phase renamed "development phase"** + WP types with success criteria (owner's
-  scope wording) in both skills, CLAUDE.md §8, README, summary TEMPLATE, the four master files; WP-124 already running → type as addendum. WP-120 committed b460559e9.
+- 2026-12-11 WP-124 **accepted** (owner; commit pending; refactoring, owner-placed; owner point 1 only): generation builds
+  the closure — one virtual `genCTCoeffMIClosure()` (`genFull / ReducedMIVec[WithCoeffs]` + pair typemap removed), complete
+  closed forms taken over only for the exact `RegularCTCoeffStrategy` (`typeid`), coefficient strategy in `SGCoreAttributes`
+  (`cloneWithoutState()`, C++ only), closure ctors `(LvlMIVec, bool assumeDownwardsClosed = false)` (5 → 3 in
+  `CTCoeffMIClosure`), src +291 −398. Results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.002 (0 flags);
+  `ct_coeffs_batch` d50 / d100 0.98x (lvalue closing ctor copies; no judged user). Owner: keep the unagreed Python
+  `getCoefficients([selection])` forwarder, note for R4. Owner: **more pre-cleanup points → new WP-125** before WP-121;
+  WP-123 **unranked**. PLAN: "From WP-124" in WP-121 / 122 / 107, hygiene O partly done, Documentation backlog O + Q.
+  LESSONS: 2 dropped lines. WP-120 log line → HISTORY. Owner: wait before the next prompt.
