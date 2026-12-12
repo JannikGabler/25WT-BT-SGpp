@@ -11,7 +11,7 @@
  * with lookups (find, hashes, maximal flags), also under concurrent first lookups; @c permute keeps
  * levels, hashes, the table, the maximal flags and the coefficients together (built and unbuilt
  * index);
- * @c CTCoeffMIClosure::sortTensorGrids puts the non-zero coefficients first, each part in the
+ * @c CTCoeffMIClosure::sortLargestFirst puts the non-zero coefficients first, each part in the
  * canonical order, independent of the input order; equality of sequences; insertion after a
  * permutation.
  */
@@ -28,9 +28,9 @@
 #include <numeric>
 #include <random>
 #include <set>
-#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+#include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
 #include <vector>
@@ -62,7 +62,7 @@ void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosu
   for (size_t idx = 0; idx < closure.size(); idx++) {
     const LvlMIView mi = closure.getMI(idx);
     BOOST_CHECK_EQUAL(closure.find(mi), idx);
-    BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::misc::mi_hash::hashOf(mi));
+    BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::tools::mi::hashOf(mi));
     const size_t ref = reference.find(mi);
     BOOST_REQUIRE(ref != NOT_FOUND);
     BOOST_CHECK_EQUAL(closure.isMaximal(idx), reference.isMaximal(ref));
@@ -88,15 +88,14 @@ std::vector<std::pair<MI, CTCoeffType>> pairsOf(const CTCoeffMIClosure& closure)
   return pairs;
 }
 
-/// Point counts (2^{|l|_1}, ties frequent) and level sums of @p closure, by index.
-std::pair<std::vector<size_t>, std::vector<size_t>> pointsAndSums(const MIDownwardsClosure& c) {
-  std::vector<size_t> nGP(c.size()), sums(c.size());
+/// Point counts (2^{|l|_1}, ties frequent) of @p closure, by index.
+std::vector<size_t> pointsOf(const MIDownwardsClosure& c) {
+  std::vector<size_t> nGP(c.size());
   for (size_t idx = 0; idx < c.size(); idx++) {
     const LvlMIView mi = c[idx];
-    sums[idx] = std::accumulate(mi.begin(), mi.end(), size_t{0});
-    nGP[idx] = size_t{1} << sums[idx];
+    nGP[idx] = size_t{1} << std::accumulate(mi.begin(), mi.end(), size_t{0});
   }
-  return {nGP, sums};
+  return nGP;
 }
 
 }  // namespace
@@ -110,7 +109,7 @@ BOOST_AUTO_TEST_CASE(closed_set_builds_its_index_lazily) {
       const LvlMIVec set = randomClosedSet(nDim, 200, rng);
       const MIDownwardsClosure reference(set);
       const MIDownwardsClosure lazy(set, /*assumeDownwardsClosed=*/true);
-      BOOST_CHECK(lazy.levels() == set);  // taken over in its order
+      BOOST_CHECK(lazy.getMIs() == set.getView());  // taken over in its order
       checkIndexMatches(lazy, reference);
       // A copy of an unbuilt closure builds its own index
       const MIDownwardsClosure unbuilt(set, /*assumeDownwardsClosed=*/true);
@@ -156,7 +155,7 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
         next[0] = closure.maxLvl(0) + 1;
         closure.insert(next);
         BOOST_CHECK(std::ranges::equal(closure.getCoefficients(),
-                                       ct_coeff_test_oracle::ctCoeffsOf(closure.levels())));
+                                       ct_coeff_test_oracle::ctCoeffsOf(closure.getMIs())));
       }
     }
   }
@@ -169,27 +168,27 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
       const LvlMIVec set = randomClosedSet(nDim, 400, rng);
       CTCoeffMIClosure closure(set);
       const auto before = pairsOf(closure);
-      auto [nGP, sums] = pointsAndSums(closure);
-      const size_t nNonZero = closure.sortTensorGrids(nGP, sums);
+      std::vector<size_t> nGP = pointsOf(closure);
+      const size_t nNonZero = closure.sortLargestFirst(nGP);
       BOOST_CHECK(pairsOf(closure) == before);
       for (size_t idx = 0; idx < closure.size(); idx++) {
         BOOST_CHECK_EQUAL(closure.getCoefficient(idx) != 0, idx < nNonZero);
       }
       // Independent of the input order: the same sequence from another order
-      LvlMIVec shuffled = closure.levels();
+      const LvlMIVec shuffled(closure.getMIs());
       std::vector<size_t> order(shuffled.size());
       std::iota(order.begin(), order.end(), size_t{0});
       std::ranges::shuffle(order, rng);
       LvlMIVec other(nDim, 0);
       for (const size_t i : order) other.push_back(shuffled[i]);
       CTCoeffMIClosure second(other, /*assumeDownwardsClosed=*/true);
-      auto [nGP2, sums2] = pointsAndSums(second);
-      BOOST_CHECK_EQUAL(second.sortTensorGrids(nGP2, sums2), nNonZero);
+      std::vector<size_t> nGP2 = pointsOf(second);
+      BOOST_CHECK_EQUAL(second.sortLargestFirst(nGP2), nNonZero);
       BOOST_CHECK(second == closure);
       // Sorting a sorted closure keeps it
       const CTCoeffMIClosure sorted = closure;
-      auto [nGP3, sums3] = pointsAndSums(closure);
-      closure.sortTensorGrids(nGP3, sums3);
+      std::vector<size_t> nGP3 = pointsOf(closure);
+      closure.sortLargestFirst(nGP3);
       BOOST_CHECK(closure == sorted);
     }
   }

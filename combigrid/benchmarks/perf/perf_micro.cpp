@@ -1417,30 +1417,18 @@ void addNodeStorageCold(Suite& suite, const std::string& nodes) {
   });
 }
 
-/// Downwards closure of an anisotropic multi-index set (fresh copy per call: no cached data).
-void addClosure(Suite& suite, const size_t nDim, const LvlType maxSum, const size_t nMI) {
-  suite.addMicro("micro/mivec/downwards_closure/d" + std::to_string(nDim) + "/S" +
+/// Closing constructor of MIDownwardsClosure on an anisotropic, not downwards-closed set: drops
+/// duplicates, appends the missing backward neighbours, builds the index, the per-dimension maxima
+/// and per-multi-index data (fresh copy of the input per call).
+void addClosingCtor(Suite& suite, const size_t nDim, const LvlType maxSum, const size_t nMI) {
+  suite.addMicro("micro/mivec/closing_ctor/d" + std::to_string(nDim) + "/S" +
                      std::to_string(maxSum) + "/n" + std::to_string(nMI),
                  [=](MicroRun& run) {
                    const LvlMIVec pristine = perf::anisotropicMIs(nDim, nMI, maxSum, 2000 + nDim);
-                   run.setItems(static_cast<double>(LvlMIVec(pristine).downwardsClosure().nMI()));
+                   run.setItems(static_cast<double>(cg::MIDownwardsClosure(pristine).size()));
                    run.measure([&]() {
-                     const LvlMIVec copy(pristine);
-                     doNotOptimize(copy.downwardsClosure().nMI());
-                   });
-                 });
-}
-
-/// Pareto maxima of a not downwards-closed anisotropic set (fresh copy per call: no cached data).
-void addParetoMaxima(Suite& suite, const size_t nDim, const LvlType maxSum, const size_t nMI) {
-  suite.addMicro("micro/mivec/pareto_maxima/d" + std::to_string(nDim) + "/S" +
-                     std::to_string(maxSum) + "/n" + std::to_string(nMI),
-                 [=](MicroRun& run) {
-                   const LvlMIVec pristine = perf::anisotropicMIs(nDim, nMI, maxSum, 2000 + nDim);
-                   run.setItems(static_cast<double>(nMI));
-                   run.measure([&]() {
-                     const LvlMIVec copy(pristine);
-                     doNotOptimize(copy.paretoMaxima()->size());
+                     const cg::MIDownwardsClosure closure{LvlMIVec(pristine)};
+                     doNotOptimize(closure.size());
                    });
                  });
 }
@@ -1865,14 +1853,15 @@ int main(int argc, char** argv) {
   addNodeStorageLookupHit(suite, "d2L20", 20, false);
   addNodeStorageCold(suite, "cc");
   addNodeStorageCold(suite, "equi");
-  addClosure(suite, 10, 10, 300);
-  addClosure(suite, 20, 6, 100);
-  addClosure(suite, 5, 16, 1000);  // WP-03: the MI sets of the mivec e2e cases
-  addClosure(suite, 10, 12, 1000);
-  addClosure(suite, 15, 10, 300);
-  addClosure(suite, 20, 7, 300);
-  addParetoMaxima(suite, 10, 12, 1000);
-  addParetoMaxima(suite, 20, 7, 300);
+  // The closing constructor of MIDownwardsClosure (WP-126; replaces the retired cases
+  // micro/mivec/downwards_closure (MIVec::downwardsClosure) and micro/mivec/pareto_maxima of the
+  // same multi-index sets)
+  addClosingCtor(suite, 10, 10, 300);
+  addClosingCtor(suite, 20, 6, 100);
+  addClosingCtor(suite, 5, 16, 1000);  // the MI sets of the mivec e2e cases
+  addClosingCtor(suite, 10, 12, 1000);
+  addClosingCtor(suite, 15, 10, 300);
+  addClosingCtor(suite, 20, 7, 300);
 
   // WP-29a: vector-valued SG quadrature, production kernels (the WP-24 configurations)
   for (const size_t m : {1, 2, 4, 8, 32}) {

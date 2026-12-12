@@ -102,37 +102,34 @@ void SparseGridBase::updateClosureDependentData() {
  * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
  * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node
  * slots; the maxima cover the default selection (the coefficients decide membership before the
- * sort). The grid-point counts and level sums of the pass then drive the sort into the canonical
- * order.
+ * sort). The grid-point counts of the pass and the closure's level sums then drive the sort into
+ * the canonical order.
  */
 void SparseGridBase::computeMetaValues() {
   const size_t nDim = nDim_;
   const size_t nMI = closure_.size();
-  const LvlType* const lvls = closure_.levels().data();
+  const LvlType* const lvls = closure_.getMIs().data();
   const CTCoeffType* const coeffs = closure_.getCoefficients().data();
   const bool all = defaultSelection_ == TGSelection::All;
   const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
   const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
   // Written completely by the pass: no zero-initialization
   const std::unique_ptr<size_t[]> nGP = std::make_unique_for_overwrite<size_t[]>(nMI);
-  const std::unique_ptr<size_t[]> lvlSums = std::make_unique_for_overwrite<size_t[]>(nMI);
   size_t maxGPCnt = 0, maxSum = 0;
   const bool parallel = nMI >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
 
 #pragma omp parallel for schedule(static) if (parallel) reduction(max : maxGPCnt, maxSum)
   for (size_t tg = 0; tg < nMI; tg++) {
     size_t product = (nDim == 0) ? 0 : 1;
-    size_t sum = 0, lvlSum = 0;
+    size_t sum = 0;
     for (size_t dim = 0; dim < nDim; dim++) {
       const LvlType lvl = lvls[tg * nDim + dim];
       assert(lvl <= nodeHandler_.maxLvl(dim));
       const size_t nNodes = slots[firstSlotOfDim[dim] + lvl].size();
       product *= nNodes;
       sum += nNodes;
-      lvlSum += lvl;
     }
     nGP[tg] = product;
-    lvlSums[tg] = lvlSum;
     const size_t inSelection = (all || coeffs[tg] != 0) ? 1 : 0;  // branchless
     maxGPCnt = std::max(maxGPCnt, inSelection * product);
     maxSum = std::max(maxSum, inSelection * sum);
@@ -140,7 +137,7 @@ void SparseGridBase::computeMetaValues() {
 
   maxTGGPCnt_ = maxGPCnt;
   maxTGSumOverGPCntsPerDim_ = maxSum;
-  closure_.sortTensorGrids(std::span(nGP.get(), nMI), std::span(lvlSums.get(), nMI));
+  closure_.sortLargestFirst(std::span(nGP.get(), nMI));
 }
 
 }  // namespace combigrid

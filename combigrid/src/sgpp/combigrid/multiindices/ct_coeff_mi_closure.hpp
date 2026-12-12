@@ -41,7 +41,7 @@ namespace combigrid {
  * - <b>Elements.</b> @ref operator[] returns a multi-index with its coefficient, @ref getMI only
  * the multi-index (it never computes coefficients: use it where the coefficient is not needed, e.g.
  * while the set grows).
- * - The storage of the sparse grids (@c SparseGridBase): @ref sortTensorGrids puts the
+ * - The storage of the sparse grids (@c SparseGridBase): @ref sortLargestFirst puts the
  *   multi-indices with a non-zero coefficient first (@ref nNonZeroPrefix of them), each part in
  *   the canonical order.
  *
@@ -151,22 +151,21 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
     return coefficients_;
   }
 
-  // TODO: Rename to sortLargestFirst(...)
   /**
    * @brief Sorts the multi-indices into the storage order of the sparse grids: those with a
    * non-zero coefficient first, then those with coefficient 0, each part in largest-first order
-   * (@c tools::sparse_grid::largestFirstOrder, with the part's own total of grid points). Equal
-   * sets with equal coefficients and point counts get the same sequence.
-   * @param nGP     Grid points of the tensor grid of every multi-index, by index (reordered with
-   *                the set).
-   * @param lvlSums @f$|\vec{\ell}|_1@f$ of every multi-index, by index (reordered with the set).
+   * (@c tools::sparse_grid::largestFirstOrder, with the part's own total of grid points and the
+   * level sums of the set). Equal sets with equal coefficients and point counts get the same
+   * sequence.
+   * @param nGP Grid points of the tensor grid of every multi-index, by index (reordered with the
+   *            set).
    * @return The number of multi-indices with a non-zero coefficient (@ref nNonZeroPrefix).
    */
-  size_t sortTensorGrids(std::span<size_t> nGP, std::span<size_t> lvlSums);
+  size_t sortLargestFirst(std::span<size_t> nGP);
 
   /**
    * @brief Returns the number of multi-indices with a non-zero coefficient, which come first
-   * since the last @ref sortTensorGrids; valid until the next insertion or permutation
+   * since the last @ref sortLargestFirst; valid until the next insertion or permutation
    * (asserted).
    */
   size_t nNonZeroPrefix() const noexcept {
@@ -196,15 +195,15 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   }
 
  private:
-  /// Value of @ref nNonZeroPrefix_ while the order is not that of @ref sortTensorGrids.
+  /// Value of @ref nNonZeroPrefix_ while the order is not that of @ref sortLargestFirst.
   static constexpr size_t UNSORTED = std::numeric_limits<size_t>::max();
 
   /// @brief Computes the coefficients with the strategy, once (see <b>Lazy coefficients</b>).
   void computeCoefficients() const;
 
   /// @brief Moves the multi-indices with a non-zero coefficient (stably) before those with
-  /// coefficient 0 unless they are, and @p nGP / @p lvlSums with them; returns their number.
-  size_t partitionByCoefficient(std::span<size_t> nGP, std::span<size_t> lvlSums);
+  /// coefficient 0 unless they are, and @p nGP with them; returns their number.
+  size_t partitionByCoefficient(std::span<size_t> nGP);
 
   std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes the coefficients.
   /// Per multi-index: its coefficient (lazy: valid iff @ref coefficientsCurrent_ is set).

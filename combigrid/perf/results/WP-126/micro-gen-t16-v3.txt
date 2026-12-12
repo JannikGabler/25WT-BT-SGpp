@@ -1,0 +1,12 @@
+A/B micro at 16 threads, OPENBLAS_NUM_THREADS=1, A = WP-126-before, B = WP-126-v3 (= final code; WP-126-after only adds
+braces to one loop), 5 rounds, no foreign-load WARN (session output, not saved by perf.py):
+| micro/gen/complete_closure/d20/L6 | call | 2.36ms | 2.40ms | 1.055 | [0.865, 1.287] | ~ (noise) |
+| micro/gen/complete_closure/d6/L12 | call | 103.41us | 100.19us | 1.014 | [0.986, 1.042] | ~ (noise) |
+| micro/gen/sg/cc/b1/d20/L5 | call | 946.51us | 863.13us | 1.126 | [1.033, 1.229] | faster |
+| micro/gen/sg/equi/b0/d5/L10 | call | 219.20us | 225.09us | 0.977 | [0.971, 0.983] | SLOWER |
+| micro/gen/dsg/equi/b1/d20/L6 | call | 4.03ms | 3.83ms | 1.089 | [1.000, 1.186] | faster |
+| micro/gen/dsg/equi/b1/d15/L7 | call | 2.12ms | 1.94ms | 1.112 | [1.059, 1.168] | faster |
+| micro/gen/dsg/equi/b0/d3/L16 | call | 139.34us | 141.02us | 0.994 | [0.912, 1.083] | ~ (noise) |
+| micro/gen/sg/equi/b1/d10/L7 | call | 1.72ms | 676.45us | 2.477 | [2.273, 2.698] | faster |
+v2 (per-partition maxima side by side, false sharing) for comparison: gen/dsg/equi/b1/d15/L7 2.09 -> 2.75 ms (0.765x),
+complete_closure/d20/L6 2.40 -> 2.62 ms (0.905x).

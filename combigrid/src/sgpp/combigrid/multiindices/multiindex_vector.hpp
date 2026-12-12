@@ -1,3 +1,8 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file multiindex_vector.hpp
  * @brief Defines the @c MIVec container template that stores a sequence of
@@ -8,11 +13,9 @@
 #include <algorithm>
 #include <cassert>
 #include <concepts>
-#include <cstring>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
-#include <memory>
 #include <ranges>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_lexicographic_less.hpp>
@@ -20,10 +23,7 @@
 #include <sgpp/combigrid/multiindices/multiindex_vector_iterator.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_view.hpp>
-#include <sgpp/combigrid/tools/downwards_closedness.hpp>
-#include <sgpp/combigrid/tools/multiindex_vector/multiindex_vector_component_wise_max.hpp>
 #include <sgpp/combigrid/tools/multiindex_view/multiindex_view_utilities.hpp>
-#include <sgpp/combigrid/tools/paretoMaxima.hpp>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -68,16 +68,12 @@ namespace combigrid {
  * them; @ref erase and @ref pop_back invalidate those at or after the point
  * of erasure.
  *
- * <b>Cached values.</b> @c MIVec lazily caches a few derived properties
- * (component-wise maximum, Pareto maxima). Every non-const
- * operation that gives write access or modifies the container drops the
- * cache, including non-const @ref operator[], @ref begin, @ref end and
- * @ref data (use a const @c MIVec or @ref cbegin for read-only access that
- * keeps the cache). Consequently, writing through a mutable proxy or iterator
- * that was obtained @em before a cached value was computed invalidates that
- * value without the container noticing; obtain write access again (or call
- * @ref clearCachedValues) after computing cached values. Computing cached
- * values is not thread-safe.
+ * TODO: Rephrase this paragraph to make it easier to understand
+ * <b>Sets.</b> @c MIVec is a plain container (a list: order and duplicates
+ * are kept); of the set properties it only checks @ref isDownwardsClosed.
+ * The multi-index set itself, i.e. its downwards closure, lookups, the
+ * per-dimension maxima and the maximal (Pareto-maximal) multi-indices, is
+ * @c MIDownwardsClosure, e.g. @c MIDownwardsClosure(vec).
  *
  * @tparam T Integral element type of the stored multi-indices.
  */
@@ -109,8 +105,7 @@ class MIVec {
    * @param nDim Number of dimensions of every stored multi-index.
    * @param nMI  Number of multi-indices to store.
    */
-  MIVec(const size_t nDim, const size_t nMI)
-      : nDim_(nDim), nMI_(nMI), data_(nMI * nDim), cacheCleared(true) {}
+  MIVec(const size_t nDim, const size_t nMI) : nDim_(nDim), nMI_(nMI), data_(nMI * nDim) {}
 
   /**
    * @brief Constructs an @c MIVec by copying a sequence of multi-indices.
@@ -121,10 +116,7 @@ class MIVec {
    * @param mi Source vector of multi-indices.
    */
   MIVec(const std::vector<MI<T>>& mi)
-      : nDim_(mi.size() == 0 ? 0 : mi[0].nDim()),
-        nMI_(mi.size()),
-        data_(nMI_ * nDim_),
-        cacheCleared(true) {
+      : nDim_(mi.size() == 0 ? 0 : mi[0].nDim()), nMI_(mi.size()), data_(nMI_ * nDim_) {
     for (size_t i = 0; i < mi.size(); i++) {
       setMI(i, mi[i]);
     }
@@ -139,10 +131,7 @@ class MIVec {
    * @param mi Source vector of raw multi-indices.
    */
   MIVec(const std::vector<std::vector<T>>& mi)
-      : nDim_(mi.size() == 0 ? 0 : mi[0].size()),
-        nMI_(mi.size()),
-        data_(nMI_ * nDim_),
-        cacheCleared(true) {
+      : nDim_(mi.size() == 0 ? 0 : mi[0].size()), nMI_(mi.size()), data_(nMI_ * nDim_) {
     for (size_t i = 0; i < mi.size(); i++) {
       setMI(i, mi[i]);
     }
@@ -155,8 +144,7 @@ class MIVec {
   MIVec(const std::initializer_list<MI<T>> initList)
       : nDim_(initList.size() == 0 ? 0 : initList.begin()->nDim()),
         nMI_(initList.size()),
-        data_(nMI_ * nDim_),
-        cacheCleared(true) {
+        data_(nMI_ * nDim_) {
     size_t idx = 0;
     for (const MI<T>& mi : initList) {
       setMI(idx++, mi);
@@ -171,52 +159,23 @@ class MIVec {
   explicit MIVec(const MIVecView<T> view)
       : nDim_(view.nDim()),
         nMI_(view.nMI()),
-        data_(view.data(), view.data() + view.nMI() * view.nDim()),
-        cacheCleared(true) {}
+        data_(view.data(), view.data() + view.nMI() * view.nDim()) {}
 
 #ifndef SWIG
-  /**
-   * @brief Copy constructor.
-   *
-   * Copies the multi-indices and the cached component-wise maximum and Pareto
-   * maxima.
-   */
-  MIVec(const MIVec& other)
-      : nDim_(other.nDim_),
-        nMI_(other.nMI_),
-        data_(other.data_),
-        cacheCleared(true),
-        componentWiseMax_(other.componentWiseMax_),
-        paretoMaxima_(other.paretoMaxima_) {
-    updateCacheCleared();
-  }
+  /// @brief Copy constructor.
+  MIVec(const MIVec& other) = default;
 
   /**
-   * @brief Move constructor.
-   *
-   * Takes over the multi-indices and the cached component-wise maximum and
-   * Pareto maxima; @p other is left empty (same dimensionality, no
-   * multi-indices, no cached values).
+   * @brief Move constructor: takes over the multi-indices; @p other is left empty (same
+   * dimensionality, no multi-indices).
    */
   MIVec(MIVec&& other) noexcept
-      : nDim_(other.nDim_),
-        nMI_(other.nMI_),
-        data_(std::move(other.data_)),
-        cacheCleared(true),
-        componentWiseMax_(std::move(other.componentWiseMax_)),
-        paretoMaxima_(std::move(other.paretoMaxima_)) {
-    updateCacheCleared();
+      : nDim_(other.nDim_), nMI_(other.nMI_), data_(std::move(other.data_)) {
     other.resetAfterMove();
   }
 
-  /// @brief Copy assignment; same semantics as the copy constructor.
-  MIVec& operator=(const MIVec& other) {
-    if (this != &other) {
-      MIVec copy(other);
-      *this = std::move(copy);
-    }
-    return *this;
-  }
+  /// @brief Copy assignment.
+  MIVec& operator=(const MIVec& other) = default;
 
   /// @brief Move assignment; same semantics as the move constructor.
   MIVec& operator=(MIVec&& other) noexcept {
@@ -224,9 +183,6 @@ class MIVec {
       nDim_ = other.nDim_;
       nMI_ = other.nMI_;
       data_ = std::move(other.data_);
-      componentWiseMax_ = std::move(other.componentWiseMax_);
-      paretoMaxima_ = std::move(other.paretoMaxima_);
-      updateCacheCleared();
       other.resetAfterMove();
     }
     return *this;
@@ -258,14 +214,13 @@ class MIVec {
   }
 
   /**
-   * @brief Mutable access to a single component. Drops the cached values.
+   * @brief Mutable access to a single component.
    * @param miIdx Index of the multi-index.
    * @param dim   Dimension within that multi-index.
    * @return Reference to the addressed component.
    */
   T& operator()(size_t miIdx, size_t dim) noexcept {
     assert(miIdx < nMI_ && dim < nDim_);
-    clearCachedValues();
     return data_[miIdx * nDim_ + dim];
   }
 
@@ -275,11 +230,8 @@ class MIVec {
   /// @brief Returns @c true iff no multi-index is stored.
   bool empty() const noexcept { return nMI_ == 0; }
 
-  /// @brief Mutable pointer to the underlying flat AoS storage. Drops the cached values.
-  T* data() noexcept {
-    clearCachedValues();
-    return data_.data();
-  }
+  /// @brief Mutable pointer to the underlying flat AoS storage.
+  T* data() noexcept { return data_.data(); }
 
   /**
    * @brief Read-only view of the @p miIdx -th stored multi-index.
@@ -292,24 +244,23 @@ class MIVec {
   }
 
   /**
-   * @brief Mutable proxy to the @p miIdx -th stored multi-index. Drops the
-   * cached values.
+   * @brief Mutable proxy to the @p miIdx -th stored multi-index.
    * @param miIdx Index of the multi-index.
-   * @return Proxy; assigning to it overwrites the stored multi-index.
+   * @return Proxy; assigning to it overwrites the stored multi-index (e.g. @c vec[dest] =
+   * @c vec[src] copies one stored multi-index onto another).
    */
   MIRef<T> operator[](const size_t miIdx) noexcept {
     assert(miIdx < nMI_);
-    clearCachedValues();
     return MIRef<T>(data_.data() + miIdx * nDim_, nDim_);
   }
 
   /// @brief Read-only view of the first multi-index.
   MIView<T> front() const noexcept { return (*this)[0]; }
-  /// @brief Mutable proxy to the first multi-index. Drops the cached values.
+  /// @brief Mutable proxy to the first multi-index.
   MIRef<T> front() noexcept { return (*this)[0]; }
   /// @brief Read-only view of the last multi-index.
   MIView<T> back() const noexcept { return (*this)[nMI_ - 1]; }
-  /// @brief Mutable proxy to the last multi-index. Drops the cached values.
+  /// @brief Mutable proxy to the last multi-index.
   MIRef<T> back() noexcept { return (*this)[nMI_ - 1]; }
 
   /**
@@ -317,7 +268,7 @@ class MIVec {
    *
    * Views of sub-ranges are obtained from it in constant time, e.g.
    * @c getView().first(n) for the first @c n multi-indices. Creating a view
-   * neither allocates nor copies multi-indices and keeps the cached values.
+   * neither allocates nor copies multi-indices.
    *
    * @return View of the stored multi-indices. It is invalidated like an
    * iterator and must not outlive this container.
@@ -327,14 +278,10 @@ class MIVec {
   /*******
   Iterator
   *******/
-  /// @brief Mutable iterator to the first multi-index. Drops the cached values.
-  iterator begin() noexcept {
-    clearCachedValues();
-    return iterator(data_.data(), nDim_, 0);
-  }
-  /// @brief Mutable iterator past the last multi-index. Drops the cached values.
+  /// @brief Mutable iterator to the first multi-index.
+  iterator begin() noexcept { return iterator(data_.data(), nDim_, 0); }
+  /// @brief Mutable iterator past the last multi-index.
   iterator end() noexcept {
-    clearCachedValues();
     return iterator(data_.data(), nDim_, static_cast<difference_type>(nMI_));
   }
   /// @brief Const iterator to the first multi-index.
@@ -348,9 +295,9 @@ class MIVec {
   /// @brief Const iterator past the last multi-index.
   const_iterator cend() const noexcept { return end(); }
 
-  /// @brief Mutable reverse iterator to the last multi-index. Drops the cached values.
+  /// @brief Mutable reverse iterator to the last multi-index.
   reverse_iterator rbegin() noexcept { return reverse_iterator(end()); }
-  /// @brief Mutable reverse iterator before the first multi-index. Drops the cached values.
+  /// @brief Mutable reverse iterator before the first multi-index.
   reverse_iterator rend() noexcept { return reverse_iterator(begin()); }
   /// @brief Const reverse iterator to the last multi-index.
   const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator(end()); }
@@ -368,8 +315,6 @@ class MIVec {
   /**
    * @brief Overwrites the @p idx -th stored multi-index with @p mi.
    *
-   * Clears the lazily cached derived properties.
-   *
    * @param idx Index of the multi-index slot to overwrite.
    * @param mi  New multi-index. Must have @c nDim_ entries.
    */
@@ -377,8 +322,6 @@ class MIVec {
 
   /**
    * @brief Overwrites the @p idx -th stored multi-index with a raw vector.
-   *
-   * Clears the lazily cached derived properties.
    *
    * @param idx Index of the multi-index slot to overwrite.
    * @param mi  New multi-index. Must have @c nDim_ entries.
@@ -389,8 +332,6 @@ class MIVec {
   /**
    * @brief Overwrites the @p idx -th stored multi-index with the entries of a
    * view (@c MIView or @c MIRef), e.g. an element of another @c MIVec.
-   *
-   * Clears the lazily cached derived properties.
    *
    * @param idx Index of the multi-index slot to overwrite.
    * @param mi  View of the new multi-index. Must have @c nDim_ entries.
@@ -403,42 +344,16 @@ class MIVec {
   }
 #endif
 
-  /**
-   * @brief Moves the multi-index from slot @p src to slot @p dest.
-   *
-   * After the call the contents of slot @p src are unspecified. Clears the
-   * lazily cached derived properties.
-   *
-   * @param dest Destination slot index.
-   * @param src  Source slot index.
-   */
-  void moveMI(const size_t dest, const size_t src) {
-    assert(dest < nMI_ && src < nMI_);
-
-    if (src == dest) {
-      return;
-    }
-    clearCachedValues();
-
-    T* basePtr = data_.data();
-    T* destPtr = basePtr + dest * nDim_;
-    T* srcPtr = basePtr + src * nDim_;
-
-    moveMIImpl(destPtr, srcPtr, std::is_trivially_copyable<T>());
-  }
-
 #ifndef SWIG
   /**
    * @brief Appends a copy of @p mi (an @c MI, @c MIView or @c MIRef).
    *
-   * @p mi may refer to an element of this container. Clears the lazily
-   * cached derived properties.
+   * @p mi may refer to an element of this container.
    *
    * @param mi Multi-index to append. Must have @c nDim_ entries.
    */
   void push_back(const MIView<T> mi) {
     assert(mi.size() == nDim_);
-    clearCachedValues();
 
     const size_t oldSize = data_.size();
     const T* const storage = data_.data();
@@ -455,18 +370,15 @@ class MIVec {
     nMI_++;
   }
 
-  /// @brief Removes the last multi-index. Clears the lazily cached derived properties.
+  /// @brief Removes the last multi-index.
   void pop_back() {
     assert(nMI_ > 0);
-    clearCachedValues();
     nMI_--;
     data_.resize(nMI_ * nDim_);
   }
 
   /**
    * @brief Removes the multi-indices in @c [first,last).
-   *
-   * Clears the lazily cached derived properties.
    *
    * @param first Iterator to the first multi-index to remove.
    * @param last  Iterator past the last multi-index to remove.
@@ -476,7 +388,6 @@ class MIVec {
     assert(first.base() == data_.data() && last.base() == data_.data());
     assert(0 <= first.index() && first.index() <= last.index() &&
            static_cast<size_t>(last.index()) <= nMI_);
-    clearCachedValues();
 
     const size_t firstIdx = static_cast<size_t>(first.index());
     const size_t lastIdx = static_cast<size_t>(last.index());
@@ -490,8 +401,6 @@ class MIVec {
   /**
    * @brief Removes the multi-index at @p pos.
    *
-   * Clears the lazily cached derived properties.
-   *
    * @param pos Iterator to the multi-index to remove.
    * @return Iterator to the multi-index that followed the removed one.
    */
@@ -499,23 +408,15 @@ class MIVec {
 
   /// @brief Removes all multi-indices; the dimensionality is kept.
   void clear() noexcept {
-    clearCachedValues();
     nMI_ = 0;
     data_.clear();
   }
 
-  /**
-   * @brief Swaps the contents of this container and @p other.
-   *
-   * The cached values are swapped with the contents.
-   */
+  /// @brief Swaps the contents of this container and @p other.
   void swap(MIVec& other) noexcept {
     std::swap(nDim_, other.nDim_);
     std::swap(nMI_, other.nMI_);
     data_.swap(other.data_);
-    componentWiseMax_.swap(other.componentWiseMax_);
-    paretoMaxima_.swap(other.paretoMaxima_);
-    std::swap(cacheCleared, other.cacheCleared);
   }
 
   /// @brief Swaps the contents of @p a and @p b (see @ref swap(MIVec&)).
@@ -523,12 +424,12 @@ class MIVec {
 
   /**
    * @brief Sequence equality: the same dimensionality, the same number of multi-indices and the
-   * same multi-indices in the same order (like @c std::vector; the cached values are ignored).
+   * same multi-indices in the same order (like @c std::vector).
    *
    * Unlike the comparisons of @c MI, different dimensionalities compare unequal instead of
-   * throwing. Set semantics (order, duplicates) are not considered; compare
-   * @ref downwardsClosure results for "the same downwards closure" (they are in a canonical order).
-   * @c operator!= is its C++20 rewrite.
+   * throwing. Set semantics (order, duplicates) are not considered; for "the same downwards
+   * closure" compare the closures: @c MIDownwardsClosure::sameSet. @c operator!= is its C++20
+   * rewrite.
    */
   friend bool operator==(const MIVec& a, const MIVec& b) noexcept {
     return a.nDim_ == b.nDim_ && a.nMI_ == b.nMI_ && a.data_ == b.data_;
@@ -542,12 +443,11 @@ class MIVec {
    * @brief Resizes the container to hold @p nMI multi-indices.
    *
    * Existing entries with index @c <nMI are preserved. Newly added slots
-   * are default-initialized. Clears the lazily cached derived properties.
+   * are default-initialized.
    *
    * @param nMI New number of multi-indices.
    */
   void resize(const size_t nMI) {
-    clearCachedValues();
     nMI_ = nMI;
     data_.resize(nMI * nDim_);
   }
@@ -563,75 +463,11 @@ class MIVec {
   /// @brief Releases unused capacity from the underlying storage.
   void shrink_to_fit() { data_.shrink_to_fit(); }
 
-  /*****
-  Helper
-  *****/
   /**
-   * @brief Tests whether the stored set of multi-indices is downwards closed.
-   *
-   * A set @f$I@f$ is downwards closed if for every @f$\vec{\ell} \in I@f$
-   * all multi-indices @f$\vec{\ell}'\le\vec{\ell}@f$ (component-wise) are
-   * also in @f$I@f$. This property is required by the standard combination
-   * technique.
-   *
-   * @return @c true if downwards closed, @c false otherwise.
+   * @brief Returns whether the stored multi-indices are downwards closed (see
+   * @c MIVecView::isDownwardsClosed; duplicates allowed).
    */
-  bool isDownwardsClosed() const { return tools::isMIVecDownwardsClosed(*this); }
-
-  /**
-   * @brief Returns the downwards closure of the stored set, i.e. the
-   * smallest downwards-closed superset.
-   * @return New @c MIVec containing the downwards closure.
-   */
-  MIVec<T> downwardsClosure() const { return tools::genMIVecDownwardsClosure(*this); }
-
-  /**
-   * @brief Returns the lazily cached component-wise maximum across all
-   * stored multi-indices.
-   *
-   * @return Shared pointer to the @c MI holding the per-dimension maxima.
-   */
-  const std::shared_ptr<MI<T>> componentWiseMax() const {
-    if (componentWiseMax_ == nullptr) {
-      const MI<T> result = tools::computeComponentWiseMax<T>(*this);
-      componentWiseMax_ = std::make_shared<MI<T>>(std::move(result));
-      cacheCleared = false;
-    }
-    return componentWiseMax_;
-  }
-
-  /**
-   * @brief Returns the indices of the Pareto-maximal stored multi-indices.
-   *
-   * A multi-index is Pareto-maximal if no other stored multi-index
-   * dominates it component-wise. The result is cached.
-   *
-   * @param isDownwardsClosed Hint that the stored set is already downwards
-   * closed, which enables a faster algorithm.
-   * @return Shared pointer to a vector with the indices of Pareto maxima.
-   */
-  const std::shared_ptr<std::vector<size_t>> paretoMaxima(
-      const bool isDownwardsClosed = false) const {
-    if (paretoMaxima_ == nullptr) {
-      const std::vector<size_t> result = tools::computeParetoMaxima<T>(*this, isDownwardsClosed);
-      paretoMaxima_ = std::make_shared<std::vector<size_t>>(std::move(result));
-      cacheCleared = false;
-    }
-    return paretoMaxima_;
-  }
-
-  /**
-   * @brief Drops all lazily cached derived properties.
-   *
-   * Idempotent. Called automatically by all modifying member functions.
-   */
-  void clearCachedValues() const noexcept {
-    if (!cacheCleared) {
-      componentWiseMax_.reset();
-      paretoMaxima_.reset();
-      cacheCleared = true;
-    }
-  }
+  bool isDownwardsClosed() const { return getView().isDownwardsClosed(); }
 
  private:
   size_t nDim_;  ///< Dimensionality of every stored multi-index.
@@ -643,42 +479,16 @@ class MIVec {
    */
   std::vector<T> data_;  // AoS: [idx][dim]
 
-  mutable bool cacheCleared;  ///< @c true iff all cached pointers are currently null.
-  mutable std::shared_ptr<MI<T>> componentWiseMax_;  ///< Cache for @ref componentWiseMax().
-  mutable std::shared_ptr<std::vector<size_t>> paretoMaxima_;  ///< Cache for @ref paretoMaxima().
-
-  /// @brief Recomputes @ref cacheCleared from the cached pointers.
-  void updateCacheCleared() const noexcept {
-    cacheCleared = componentWiseMax_ == nullptr && paretoMaxima_ == nullptr;
-  }
-
-  /// @brief Leaves a moved-from object empty and without cached values.
+  /// @brief Leaves a moved-from object empty.
   void resetAfterMove() noexcept {
     nMI_ = 0;
     data_.clear();
-    componentWiseMax_.reset();
-    paretoMaxima_.reset();
-    cacheCleared = true;
   }
 
   /// @brief Copies @p size entries from @p src into slot @p idx (see @ref setMI).
   void setMIImpl(const size_t idx, const T* const src, const size_t size) {
     assert(idx < nMI_ && size == nDim_);
-    clearCachedValues();
     std::copy_n(src, std::min(size, nDim_), data_.data() + idx * nDim_);
-  }
-
-  /// @brief Trivially-copyable fast path for @ref moveMI() using @c std::memmove.
-  void moveMIImpl(T* dest, T* src, std::true_type) { std::memmove(dest, src, nDim_ * sizeof(T)); }
-
-  /// @brief Generic fallback for @ref moveMI() that uses @c std::move /
-  /// @c std::move_backward depending on overlap direction.
-  void moveMIImpl(T* dest, T* src, std::false_type) {
-    if (dest < src) {
-      std::move(src, src + nDim_, dest);
-    } else {
-      std::move_backward(src, src + nDim_, dest + nDim_);
-    }
   }
 };
 

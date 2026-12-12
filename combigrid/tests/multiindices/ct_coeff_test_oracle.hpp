@@ -33,7 +33,8 @@ struct MIKeyHash {
  * index: after sweep k, c(l) = c(l) - c(l + e_k) (0 if absent), starting from 1, i.e.
  * c(l) = sum over e in {0,1}^d with l + e in the set of (-1)^|e|_1.
  */
-inline std::vector<sgpp::combigrid::CTCoeffType> ctCoeffsOf(const sgpp::combigrid::LvlMIVec& mis) {
+inline std::vector<sgpp::combigrid::CTCoeffType> ctCoeffsOf(
+    const sgpp::combigrid::LvlMIVecView mis) {
   using Key = std::vector<sgpp::combigrid::LvlType>;
   const size_t nMI = mis.nMI(), nDim = mis.nDim();
   std::unordered_map<Key, size_t, MIKeyHash> index;
@@ -50,6 +51,11 @@ inline std::vector<sgpp::combigrid::CTCoeffType> ctCoeffsOf(const sgpp::combigri
     cur.swap(next);
   }
   return cur;
+}
+
+/// @copydoc ctCoeffsOf(sgpp::combigrid::LvlMIVecView)
+inline std::vector<sgpp::combigrid::CTCoeffType> ctCoeffsOf(const sgpp::combigrid::LvlMIVec& mis) {
+  return ctCoeffsOf(mis.getView());
 }
 
 }  // namespace ct_coeff_test_oracle

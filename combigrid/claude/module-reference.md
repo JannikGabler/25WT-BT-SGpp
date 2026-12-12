@@ -126,21 +126,32 @@ miscellaneous/         (namespace misc)
                          its message)
   concurrency/           ConcurrentTaskQueue (node-lookup pipeline, commented out), SpinLock
   vector_map/            VectorMap (tiny linear-search map)
-  hashing/mi_vec_neighbour_index   MIVecNeighbourIndex: read-only MIHashIndex over an
-                         LvlMIVecView (duplicates allowed), neighbour membership in O(1) hash (WP-121:
-                         replaced the std::unordered_map MIVecLookup + MIVec::lookup(); users:
-                         isMIVecDownwardsClosed (d backward lookups per MI), closed-set Pareto maxima)
-multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references, iterators, hashes,
-                       lexicographic less
+multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain container of MI
+                       lists — no set operations, no cached values, no moveMI (vec[d] = vec[s]);
+                       only the read-only check isDownwardsClosed() on MIVec / MIVecView (MIVec
+                       forwards to its view; implemented in tools/multiindex_vector/
+                       downwards_closedness.cpp, explicitly instantiated for unsigned int, so the
+                       list headers stay free of hashing / OpenMP)), views, references,
+                       iterators, lexicographic less. WP-126 (owner): every other set question
+                       (closure, maxima, Pareto maxima, lookups, set equality) is answered by
+                       MIDownwardsClosure (composition: it stores an LvlMIVec; inheriting MIVec's
+                       write interface would break its invariants)
   mi_downwards_closure   MIDownwardsClosure (WP-119; public C++, not Python-bound yet): growing
-                         downwards-closed MI set, dense levels, getMI(idx) / operator[](idx) → LvlMIView, find /
-                         findNeighbour / forward- / backwardNeighbour (O(1) hash), maxLvl per dim,
-                         maximal flags as a meta-value, one virtual insertion primitive insert(mi,
+                         downwards-closed MI set, dense levels, getMI(idx) / operator[](idx) → LvlMIView,
+                         getMIs() → LvlMIVecView (WP-126; was levels() → const LvlMIVec&), find /
+                         findNeighbour / forward- / backwardNeighbour (O(1) hash;
+                         misc::findNeighbourRow in miscellaneous/hashing/mi_neighbour_lookup.hpp,
+                         shared with the closedness check of lists), maxLvl per dim, level
+                         sums getLvlSum(idx) / getLvlSums() (WP-126, LvlType; were computed by the
+                         grid's meta pass), maximal flags as a meta-value (= Pareto maxima; of a
+                         closure of any list = that list's Pareto maxima), sameSet(other) (order-free
+                         equality; MIVecSGGenInstr::operator==), one virtual insertion primitive insert(mi,
                          hash) + non-virtual wrappers (parameters std::span<const LvlType>),
                          construction (WP-124): (nDim) empty; (LvlMIVec mis, assumeDownwardsClosed =
                          false) takes the buffer, drops duplicates (WP-121), appends the missing backward neighbours in one
-                         pass (index built), or with true takes a closed set over (asserted; O(n d)
-                         maxima (parallel, tools::computeComponentWiseMax), index lazy). Possible extension: inserting
+                         pass (index built), or with true takes a closed set over (asserted; index
+                         lazy); either way one O(n d) pass over the final set for the maxima and level
+                         sums (parallel from MIN_TG_FOR_CONCURRENCY MIs, exact max reduction). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients (WP-125: its
                          own vector; computed by a CTCoeffStrategy (ct_coeff_strategy) that holds no
@@ -149,7 +160,7 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references,
                          thread-safe), memoryBytes, clone()): getCoefficients(), getCoefficient(idx),
                          operator[](idx) → pair (MI, coefficient), getMI(idx) (MI only, never computes)
                          (renamed from coefficients / coefficient / mi in WP-121),
-                         nNonZeroPrefix() (length of the c ≠ 0 prefix after sortTensorGrids, valid
+                         nNonZeroPrefix() (length of the c ≠ 0 prefix after sortLargestFirst, valid
                          until the next insertion / permutation); ctors = the base's + strategy (a
                          set: all coefficients computed), plus (closedMIs, known coefficients,
                          strategy) taken over as they are; WP-121: the same two from an
@@ -197,8 +208,12 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          linear_interpolation/ (linear_interpolation_tools, namespace
                          tools::lin_interpolation; dsg_linear_interpolation_tools, namespace
                          tools::dsg_lin_interpolation)
-  downwards_closedness, paretoMaxima, multiindex_bounding_box_generation, multiindex_domination
-  multiindex/, multiindex_view/, multiindex_vector/ (component-wise max)   MI helpers
+  multiindex/, multiindex_view/   MI helpers; multiindex_vector/downwards_closedness (the check
+  behind MIVecView::isDownwardsClosed: temporary MIHashIndex + misc::findNeighbourRow, d lookups
+  per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY). WP-126 deleted the colex
+  closure generator genMIVecDownwardsClosure, paretoMaxima (incl. the pairwise algorithm for
+  non-closed lists), the component-wise max helpers, the dead multiindex_bounding_box_generation /
+  multiindex_domination and misc::MIVecNeighbourIndex
   fourier/ (namespace tools::fourier: the only user of the FFT backends (Eigen / Armadillo):
   forwardRealDFT (CC weights), convolveCyclicallyConjugated (Bluestein of Fejér-1), exactly
   reduced reducedAngle / unitRoot, requireFFTBackend (throws base::dependency_exception without
@@ -268,12 +283,16 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   refined grids of the same set are the same sequence (`operator==` compares the closures as
   sequences, O(n·d) + nodes per (dim, level) slot unless the lines are shared); indices are not
   stable across changes. Sorted in `updateClosureDependentData` →
-  `computeMetaValues` → `CTCoeffMIClosure::sortTensorGrids` (WP-121, owner: a stable partition
+  `computeMetaValues` → `CTCoeffMIClosure::sortLargestFirst(nGP)` (WP-126: renamed from
+  `sortTensorGrids`; the level sums come from the closure) (WP-121, owner: a stable partition
   c ≠ 0 / c = 0 by `permute` only if a c = 0 MI precedes a c ≠ 0 one (complete grids are
   partitioned by their generator; MIVec closures, refinements are not), then
   `tools::sparse_grid::largestFirstOrder` per part on its contiguous rows (empty = in order
   already), combined into one `permute` (virtual, cycle walk; levels, built hashes / table remap /
-  maximal flags, coefficients))
+  maximal flags, coefficients; WP-126: `tools::permuteRows(order, visited, arrays...)` moves several
+  arrays in one walk — the closure's levels, level sums and maximal flags together, which made
+  the extra level-sum array cheap: shuffled DSG assignment d20 tuned 0.875x with a separate walk
+  → 0.961x))
   ([tools/sparse_grid/tensor_grid_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp)):
   parallel check (on the stored rows of the part) whether the tail (TGs below the floor) is already sum-lex (complete grids are:
   their generator emits sum-lex), else an LSD radix sort (digits = levels of dims d−1 … 0, then
@@ -425,10 +444,11 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     MIVecSGGenInstr(LvlMIVec)` (by value, owner) moves the input into the closing
     `MIDownwardsClosure` ctor (duplicates dropped, then the missing backward neighbours appended in
     one hashed pass; order = distinct inputs, then the appended ones; before: `MIVec::downwardsClosure`,
-    colex, and a reference to the input that Python kept alive); `explicit MIVecSGGenInstr(MIDownwardsClosure)`
+    colex (deleted in WP-126), and a reference to the input that Python kept alive); `explicit MIVecSGGenInstr(MIDownwardsClosure)`
     (C++ only). Generation copies the closure (with its index) into a `CTCoeffMIClosure`, the
     strategy computes the coefficients (regular: batch d sweeps, since WP-120); grids re-sort it.
-    `operator==`: set equality of the closures (sizes + one hash lookup per MI). The closing cost
+    `operator==`: set equality of the closures (`MIDownwardsClosure::sameSet`: sizes + one hash
+    lookup per MI). The closing cost
     moved from the grid construction into the instruction's ctor (e2e `mivec`: `setup` phase).
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
   wraps `std::function<double(const base::DataVector&)>`; maps `[0,1]^d → domain` before calling it
@@ -758,8 +778,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 |---|---|---|
 | level multi-index | `LvlMI` = `MI<LvlType>` | 0-based; `|ℓ|₁` = 1-norm |
 | grid-point multi-index | `GPMI` = `MI<GPCntType>` | position within a tensor grid |
-| downwards-closed set | `LvlMIVec` | all component-wise predecessors present |
-| Pareto maximum | `tools::paretoMaxima()` | no other MI ≥ it component-wise |
+| downwards-closed set | `MIDownwardsClosure` (any list: `LvlMIVec`, check `LvlMIVec::isDownwardsClosed`) | all component-wise predecessors present |
+| Pareto maximum | `MIDownwardsClosure::isMaximal(idx)` (of the closure of a list) | no other MI ≥ it component-wise |
 | CT coefficient | `CTCoeffType` = `int` | can be negative; `TensorGridCTData::coefficient` |
 | boundary level offset | `setBoundaryLevelOffset(k)` | boundary nodes in dim j only if ℓ[j] ≥ k; 0 = always |
 

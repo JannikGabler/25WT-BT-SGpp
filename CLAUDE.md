@@ -144,16 +144,19 @@ covered by tests.
 - **New files**: under the matching subdirectory of
   [combigrid/src/sgpp/combigrid/](combigrid/src/sgpp/combigrid/) (picked up automatically). Public
   API headers go into the umbrella header (required for Python exposure).
-- **Operator internals**: internal methods used by end-user operations go into their own files
-  under [combigrid/src/sgpp/combigrid/tools/](combigrid/src/sgpp/combigrid/tools/) (e.g.
+- **Internal helpers** (style guideline, not a hard rule): a helper
+  with a single caller that is not worth exposing, stays small and can be defined TU-locally goes
+  into an anonymous namespace in the caller's `.cpp`. Otherwise (several callers, larger, hardly 
+  templated or worth exposing) it goes where it fits best: its own files under
+  [tools/](combigrid/src/sgpp/combigrid/tools/) (operator internals per operator, e.g.
   [tools/operators/quadrature/](combigrid/src/sgpp/combigrid/tools/operators/quadrature/) for
-  `quadrature`), not into the operator's own file.
+  `quadrature`) or `miscellaneous/`, or a class member of suitable visibility.
 - **C++23** (combigrid need not compile with older standards). `#pragma once`.
 - **Namespaces**: `sgpp::combigrid` (public), `::tools` (under `tools/`), `::misc` (under
   `miscellaneous/`), `::constants`, per-operator namespaces for internals (e.g.
   `tools::quadrature`), topic sub-namespaces under `tools/` where a directory groups related
   helpers (e.g. `tools::numerics` in `tools/numerics/`), anonymous namespaces for TU-local
-  helpers. No `using namespace` in headers.
+  helpers (placement: "Internal helpers" above). No `using namespace` in headers.
 - **Copyright banner** — every `.cpp`/`.hpp` starts with exactly:
   ```
   // Copyright (C) 2008-today The SG++ project
@@ -210,7 +213,7 @@ covered by tests.
   (`nNonZeroPrefix()`); `closure[i]` = (MI, coefficient), `closure.getMI(i)` = the MI alone (never
   computes coefficients), `getCoefficients()` / `getCoefficient(i)`.
 - Tensor-grid order: every change of the TGs sorts them into one canonical order
-  (`CTCoeffMIClosure::sortTensorGrids`), which is also the operators' processing order — c ≠ 0
+  (`CTCoeffMIClosure::sortLargestFirst`), which is also the operators' processing order — c ≠ 0
   first, then c = 0, each part: TGs with ≥ part total/4096 grid points first by decreasing point
   count, the rest by |ℓ|₁, then lexicographically (dim 0 most significant). Index i is a position
   in that order (the same TG in both selections), not in the generator's / caller's MI order, and
@@ -244,7 +247,8 @@ covered by tests.
 - Never map work to `omp_get_thread_num()` assuming the team has the requested size
   (`num_threads` / `omp_get_max_threads()` are only requests; inside a caller's parallel region
   with nested parallelism off the team has one thread): distribute partitions with a worksharing
-  loop and store per-partition results by partition index (e.g. `paretoMaxima.hpp`).
+  loop and store per-partition results by partition index (e.g. `populateMIVec` in
+  `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
 - An exception that leaves an OpenMP region (or a worksharing construct in it) calls
   `std::terminate`: run every work item of a parallel region through
   `tools::parallel::ParallelExceptionCapture` — `run(body)` per tensor grid / row / chunk (never

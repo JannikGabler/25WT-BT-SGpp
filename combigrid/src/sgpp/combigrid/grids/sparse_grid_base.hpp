@@ -62,7 +62,7 @@ namespace combigrid {
  * @endcode
  *
  * <b>Order of the tensor grids.</b> The tensor grids with a non-zero coefficient come first, then
- * those with coefficient 0 (@c CTCoeffMIClosure::sortTensorGrids). Each part is stored and
+ * those with coefficient 0 (@c CTCoeffMIClosure::sortLargestFirst). Each part is stored and
  * processed largest first: first those with at least 1/4096 of the part's grid points, by
  * decreasing number of grid points (@c
  * constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR). Then the others in increasing
@@ -262,7 +262,7 @@ class SparseGridBase {
 
   /// @brief Returns the level multi-indices of the tensor grids of @p selection.
   LvlMIVecView getTensorGridMIs(const TGSelection selection) const noexcept {
-    return closure_.levels().getView().first(nTG(selection));
+    return closure_.getMIs().first(nTG(selection));
   }
 
   /// @brief Returns the combination coefficients of the tensor grids of the default selection, in
@@ -447,7 +447,7 @@ class SparseGridBase {
   /// arrays).
   TensorGridRange tensorGrids(const std::span<const std::span<const double>> slots,
                               const size_t nTG) const noexcept {
-    const const_iterator first(closure_.levels().data(), closure_.currentCoefficients().data(),
+    const const_iterator first(closure_.getMIs().data(), closure_.currentCoefficients().data(),
                                nDim_, nodeHandler_.firstSlotOfDim().data(), slots.data(),
                                &nodeHandler_, 0);
     return {first, first + static_cast<std::ptrdiff_t>(nTG)};

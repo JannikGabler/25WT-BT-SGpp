@@ -120,6 +120,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   i-cache misses equal); a pre-review build of the same code was 0.997–1.000x → check `perf stat` instructions before
   attributing an operator change to a WP that did not touch it. Test-suite wall times after WP-121: debug ≈ 177 s, normal
   ≈ 48 s (one time-seeded draw of `Sub_Trie_Of_Delta_Tensor_Grids_High_Dimensions` varies by ≈ 8 s in debug).
+- WP-126 (12-12): **false sharing of small per-partition results**: per-partition maxima (60-byte rows) side by side in one
+  array made the closure's 16-thread maxima pass 3x slower (profile 17.6 % vs. 5.7 %; `gen/dsg/equi/b1/d15/L7` 0.765x) →
+  private per-thread copies (array-section reduction) or pad to cache lines. An extra per-element array costs one more
+  cycle walk per permutation unless it rides in the same walk (multi-array `permuteRows`).
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -363,3 +367,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-121 closure ctor maxima in parallel from 10 000 entries: +1.2–2 ms generation of small grids (OpenBLAS window) →
   parallel only from `MIN_TG_FOR_CONCURRENCY` MIs.
 - WP-121 closure sort always building an order vector: +0.37 G instructions → empty order when already canonical.
+- WP-126 closure level sums permuted in a separate walk + array-section max reduction also on the serial path
+  (`dsg_assign_shuffled` d15 / d20, small-grid generation): tuned 0.861 / 0.875x, small grids 0.95–0.97x → one
+  multi-array `permuteRows` walk + serial path below `MIN_TG_FOR_CONCURRENCY` (`results/WP-126/micro-summary-v1.txt`).
+- WP-126 per-partition maxima side by side in one shared array (16 t generation, b1 d15 / d20): `gen/dsg/equi/b1/d15/L7`
+  0.765x, e2e generation 0.79–0.97x = false sharing of 60-byte rows → private per-thread copies (`*-v2` reports).

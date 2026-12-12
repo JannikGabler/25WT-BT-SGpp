@@ -243,9 +243,10 @@ CaseFunc mivecCase(const std::string& name, const std::string& nodes, const LvlT
     record.info.emplace_back("nEvals", static_cast<double>(counting.count->load()));
 
     // Coefficients of the full downwards closure (including zero coefficients)
-    const LvlMIVec closure = LvlMIVec(mis).downwardsClosure();
-    const sgpp::combigrid::CTCoeffMIClosure withCoeffs(closure, /*assumeDownwardsClosed=*/true);
+    // (the hash below is a sum over the multi-indices: independent of the closure's order)
+    const sgpp::combigrid::CTCoeffMIClosure withCoeffs{LvlMIVec(mis)};
     const auto coeffs = withCoeffs.getCoefficients();
+    const sgpp::combigrid::LvlMIVecView closure = withCoeffs.getMIs();
     uint64_t closureHash = 0;
     for (size_t i = 0; i < closure.nMI(); i++) {
       uint64_t h = 0x13198a2e03707344ULL;

@@ -5,10 +5,11 @@
 
 /**
  * @file mi_downwards_closure_test.cpp
- * @brief Boost.Test cases for @c MIDownwardsClosure: lookups (find, neighbours) and the
- * per-dimension maxima against a brute-force search, the maximal-multi-index meta-value against
- * brute force while the set grows (d = 1 ... 50), construction from arbitrary sets against
- * @c genMIVecDownwardsClosure, the empty set, and the shared hash index (@c misc::MIHashIndex).
+ * @brief Boost.Test cases for @c MIDownwardsClosure: lookups (find, neighbours), the
+ * per-dimension maxima and level sums against a brute-force search, the maximal-multi-index
+ * meta-value against brute force while the set grows (d = 1 ... 50), construction from arbitrary
+ * sets against a brute-force closure, permutation, set equality, the empty set, and the shared
+ * hash index (@c misc::MIHashIndex).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -20,11 +21,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
+#include <numeric>
 #include <random>
 #include <set>
-#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+#include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
 
@@ -44,13 +46,17 @@ size_t indexIn(const std::vector<MI>& order, const MI& mi) {
   return it == order.end() ? NOT_FOUND : static_cast<size_t>(it - order.begin());
 }
 
-/// Checks the maximal flags and the per-dimension maxima of @p closure against brute force.
+/// Checks the maximal flags, the level sums and the per-dimension maxima of @p closure against
+/// brute force.
 void checkMetaValues(const MIDownwardsClosure& closure) {
   std::set<MI> set;
   for (size_t idx = 0; idx < closure.size(); idx++) set.insert(toMI(closure[idx]));
   BOOST_REQUIRE_EQUAL(set.size(), closure.size());
+  BOOST_REQUIRE_EQUAL(closure.getLvlSums().size(), closure.size());
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    BOOST_CHECK_EQUAL(closure.isMaximal(idx), maximal(set, toMI(closure[idx])));
+    const MI mi = toMI(closure[idx]);
+    BOOST_CHECK_EQUAL(closure.isMaximal(idx), maximal(set, mi));
+    BOOST_CHECK_EQUAL(closure.getLvlSum(idx), std::accumulate(mi.begin(), mi.end(), LvlType{0}));
   }
   for (size_t k = 0; k < closure.nDim(); k++) {
     LvlType maxLvl = 0;
@@ -73,7 +79,7 @@ BOOST_AUTO_TEST_CASE(lookups_match_brute_force) {
   for (size_t idx = 0; idx < order.size(); idx++) {
     const MI& mi = order[idx];
     BOOST_CHECK(closure[idx] == viewOf(mi));
-    BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::misc::mi_hash::hashOf(viewOf(mi)));
+    BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::tools::mi::hashOf(viewOf(mi)));
     BOOST_CHECK_EQUAL(closure.find(viewOf(mi)), idx);
     for (size_t k = 0; k < nDim; k++) {
       for (const LvlType lvl : {LvlType{0}, mi[k] + 1, mi[k] > 0 ? mi[k] - 1 : 0u, mi[k] + 3}) {
@@ -121,7 +127,7 @@ BOOST_AUTO_TEST_CASE(maximal_meta_value_matches_brute_force) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(construction_equals_genMIVecDownwardsClosure) {
+BOOST_AUTO_TEST_CASE(construction_equals_brute_force_closure) {
   std::mt19937 rng(4242);
   for (const size_t nDim : {1, 2, 4, 9, 30}) {
     for (const size_t nnz : {size_t{1}, size_t{3}}) {
@@ -131,7 +137,8 @@ BOOST_AUTO_TEST_CASE(construction_equals_genMIVecDownwardsClosure) {
         for (size_t i = 0; i < mis.size(); i++) BOOST_CHECK(closure[i] == mis[i]);
         std::set<MI> set;
         for (size_t idx = 0; idx < closure.size(); idx++) set.insert(toMI(closure[idx]));
-        BOOST_CHECK(set == toSet(mis.downwardsClosure()));
+        BOOST_CHECK(set == bruteForceClosure(mis.getView()));
+        BOOST_CHECK(closure.getMIs().isDownwardsClosed());
         checkMetaValues(closure);
         for (size_t idx = 0; idx < closure.size(); idx++) {
           BOOST_CHECK_EQUAL(closure.find(closure[idx]), idx);
@@ -151,6 +158,37 @@ BOOST_AUTO_TEST_CASE(construction_equals_genMIVecDownwardsClosure) {
       }
     }
   }
+}
+
+/// A permutation renumbers the multi-indices with their level sums and flags (built index and
+/// lazy index); the set and the lookups stay.
+BOOST_AUTO_TEST_CASE(permute_and_same_set) {
+  std::mt19937 rng(777);
+  const std::vector<MI> order = randomAdmissibleSequence(5, 120, rng);
+  const LvlMIVec mis = prefixOf(order, order.size());
+  for (const bool assumeClosed : {false, true}) {
+    BOOST_TEST_CONTEXT("assumeDownwardsClosed " << assumeClosed) {
+      const MIDownwardsClosure original(mis, assumeClosed);
+      MIDownwardsClosure permuted = original;
+      std::vector<size_t> perm(original.size());
+      std::iota(perm.begin(), perm.end(), size_t{0});
+      std::shuffle(perm.begin(), perm.end(), rng);
+      permuted.permute(perm);
+      for (size_t i = 0; i < perm.size(); i++) {
+        BOOST_CHECK(permuted[i] == original[perm[i]]);
+        BOOST_CHECK_EQUAL(permuted.getLvlSum(i), original.getLvlSum(perm[i]));
+        BOOST_CHECK_EQUAL(permuted.find(permuted[i]), i);
+      }
+      checkMetaValues(permuted);
+      BOOST_CHECK(permuted.sameSet(original) && original.sameSet(permuted));
+      BOOST_CHECK(!(permuted == original));
+      BOOST_CHECK(!MIDownwardsClosure(prefixOf(order, order.size() - 1)).sameSet(original));
+    }
+  }
+  // Same size, different sets; different dimensionalities
+  BOOST_CHECK(!MIDownwardsClosure(LvlMIVec{{1, 0}}).sameSet(MIDownwardsClosure(LvlMIVec{{0, 1}})));
+  BOOST_CHECK(!MIDownwardsClosure(3).sameSet(MIDownwardsClosure(4)));
+  BOOST_CHECK(MIDownwardsClosure(3).sameSet(MIDownwardsClosure(3)));
 }
 
 BOOST_AUTO_TEST_CASE(empty_and_root_only) {

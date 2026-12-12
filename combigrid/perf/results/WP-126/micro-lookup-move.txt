@@ -1,0 +1,11 @@
+A/B micro, A = WP-126-v3final (TU-local neighbour lookup in the closure .cpp), B = WP-126-after (misc::findNeighbourRow in mi_neighbour_lookup.hpp, isDownwardsClosed on MIVecView); one case per process, default allocator
+| micro/mivec/closing_ctor/d5/S16/n1000 | call | 1.46ms | 1.50ms | 0.975 | [0.970, 0.981] | SLOWER |
+| micro/mivec/closing_ctor/d10/S12/n1000 | call | 5.44ms | 5.57ms | 0.975 | [0.963, 0.987] | SLOWER |
+| micro/mivec/closing_ctor/d20/S7/n300 | call | 216.53us | 218.78us | 0.985 | [0.967, 1.003] | ~ (noise) |
+| micro/dim_adapt_ref/closure_insert/cc/b1/d100/n22033 | call | 38.83ms | 38.71ms | 1.001 | [0.988, 1.013] | ~ (noise) |
+| micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d50/n17794 | call | 30.10ms | 30.53ms | 0.984 | [0.936, 1.036] | ~ (noise) |
+| micro/gen/mivec_sg/cc/b1/d10/S12/n1000 | call | 10.42ms | 10.50ms | 0.993 | [0.989, 0.997] | SLOWER |
+^micro/mivec/closing_ctor/d10/S12/n1000$ WP-126-v3final instr/cycles/icache-miss: 18028922200 12701278843 119476 
+^micro/mivec/closing_ctor/d10/S12/n1000$ WP-126-after instr/cycles/icache-miss: 17714337618 12664571535 410791 
+^micro/mivec/closing_ctor/d5/S16/n1000$ WP-126-v3final instr/cycles/icache-miss: 19339539816 11596732429 196595 
+^micro/mivec/closing_ctor/d5/S16/n1000$ WP-126-after instr/cycles/icache-miss: 19279693968 11733433368 315183 

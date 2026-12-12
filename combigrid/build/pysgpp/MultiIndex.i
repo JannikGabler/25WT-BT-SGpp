@@ -138,26 +138,7 @@ namespace std {
 // the const overload, which SWIG exposes as __call__ returning a plain int: miVec(miIdx, dim).
 // Element writes go through setMI().
 %ignore sgpp::combigrid::MIVec::operator()(size_t, size_t);
-// These return std::shared_ptr to internal caches. componentWiseMax and paretoMaxima are
-// re-exposed under the same Python name by the copy-returning helpers in the %extend below;
-// cache invalidation is internal.
-%ignore sgpp::combigrid::MIVec::componentWiseMax;
-%ignore sgpp::combigrid::MIVec::paretoMaxima;
-%ignore sgpp::combigrid::MIVec::clearCachedValues;
-%rename(componentWiseMax) sgpp::combigrid::MIVec<unsigned int>::componentWiseMaxCopy;
-%rename(paretoMaxima) sgpp::combigrid::MIVec<unsigned int>::paretoMaximaCopy;
-
 %extend sgpp::combigrid::MIVec<unsigned int> {
-  // Same semantics as the C++ methods (including caching), but returning copies instead of
-  // std::shared_ptr. Avoids %shared_ptr on MI and, in particular, on std::vector<size_t>, which
-  // would change how base's SizeVector is wrapped.
-  sgpp::combigrid::MI<unsigned int> componentWiseMaxCopy() const {
-    return *($self->componentWiseMax());
-  }
-  std::vector<size_t> paretoMaximaCopy(const bool isDownwardsClosed = false) const {
-    return *($self->paretoMaxima(isDownwardsClosed));
-  }
-
   // Helper for __getitem__ below (C++ operator[] is not wrapped by SWIG, warning 389).
   sgpp::combigrid::MI<unsigned int> __getMI(size_t miIdx) const { return (*$self)[miIdx]; }
 

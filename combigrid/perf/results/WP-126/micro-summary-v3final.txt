@@ -1,0 +1,88 @@
+default | micro/dsg/prepare/equi/b1/d20/L6 | call | 95.62ms | 95.48ms | 1.003 | [0.995, 1.012] | ~ (noise) |
+tuned | micro/dsg/prepare/equi/b1/d20/L6 | call | 49.18ms | 49.07ms | 1.003 | [0.994, 1.012] | ~ (noise) |
+default | micro/gen/complete_closure/d20/L6 | call | 8.83ms | 7.24ms | 1.215 | [1.204, 1.227] | faster |
+tuned | micro/gen/complete_closure/d20/L6 | call | 8.74ms | 7.27ms | 1.205 | [1.187, 1.223] | faster |
+default | micro/gen/complete_closure/d6/L12 | call | 356.09us | 377.72us | 0.942 | [0.934, 0.951] | SLOWER |
+tuned | micro/gen/complete_closure/d6/L12 | call | 355.36us | 376.58us | 0.927 | [0.877, 0.980] | SLOWER |
+default | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 4.21ms | 3.65ms | 1.151 | [1.140, 1.162] | faster |
+tuned | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 4.21ms | 3.65ms | 1.153 | [1.142, 1.164] | faster |
+default | micro/gen/sg/cc/b1/d20/L5 | call | 4.20ms | 3.65ms | 1.152 | [1.147, 1.156] | faster |
+tuned | micro/gen/sg/cc/b1/d20/L5 | call | 4.22ms | 3.67ms | 1.146 | [1.141, 1.151] | faster |
+default | micro/gen/sg/cc/b0/d2/L20 | call | 68.33ms | 68.38ms | 1.000 | [0.996, 1.004] | ~ (noise) |
+tuned | micro/gen/sg/cc/b0/d2/L20 | call | 68.21ms | 68.15ms | 1.001 | [0.997, 1.004] | ~ (noise) |
+default | micro/gen/sg/equi/b0/d5/L10 | call | 190.07us | 188.34us | 1.007 | [0.993, 1.021] | ~ (noise) |
+tuned | micro/gen/sg/equi/b0/d5/L10 | call | 189.19us | 188.92us | 1.000 | [0.994, 1.005] | ~ (noise) |
+default | micro/gen/dsg/equi/b1/d20/L6 | call | 18.98ms | 16.50ms | 1.151 | [1.146, 1.155] | faster |
+tuned | micro/gen/dsg/equi/b1/d20/L6 | call | 18.96ms | 16.50ms | 1.149 | [1.144, 1.154] | faster |
+default | micro/gen/dsg/equi/b1/d15/L7 | call | 11.26ms | 9.80ms | 1.152 | [1.129, 1.175] | faster |
+tuned | micro/gen/dsg/equi/b1/d15/L7 | call | 11.33ms | 9.78ms | 1.154 | [1.143, 1.165] | faster |
+default | micro/gen/dsg/equi/b0/d3/L16 | call | 147.03us | 146.52us | 1.003 | [0.988, 1.017] | ~ (noise) |
+tuned | micro/gen/dsg/equi/b0/d3/L16 | call | 146.87us | 146.24us | 1.004 | [0.996, 1.012] | ~ (noise) |
+default | micro/gen/sg/equi/b1/d10/L7 | call | 2.59ms | 1.39ms | 1.863 | [1.839, 1.887] | faster |
+tuned | micro/gen/sg/equi/b1/d10/L7 | call | 1.40ms | 1.39ms | 0.969 | [0.873, 1.075] | ~ (noise) |
+default | micro/gen/sg/equi/b0/d2/L20 | call | 2.81ms | 2.81ms | 1.005 | [0.989, 1.022] | ~ (noise) |
+tuned | micro/gen/sg/equi/b0/d2/L20 | call | 2.83ms | 2.82ms | 1.003 | [0.996, 1.011] | ~ (noise) |
+default | micro/gen/sg/cc/b0/d2/L20/shifted | call | 170.09ms | 169.08ms | 1.005 | [1.001, 1.009] | faster |
+tuned | micro/gen/sg/cc/b0/d2/L20/shifted | call | 79.77ms | 79.58ms | 1.003 | [0.995, 1.011] | ~ (noise) |
+default | micro/gen/mivec_sg/cc/b1/d10/S12/n1000 | call | 10.70ms | 10.49ms | 1.020 | [1.010, 1.029] | faster |
+tuned | micro/gen/mivec_sg/cc/b1/d10/S12/n1000 | call | 9.35ms | 9.17ms | 1.010 | [0.983, 1.038] | ~ (noise) |
+default | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 10.65ms | 10.47ms | 1.020 | [1.010, 1.030] | faster |
+tuned | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 9.34ms | 9.19ms | 1.018 | [1.010, 1.026] | faster |
+default | micro/gen/mivec_dsg/cc/b1/d20/S10/n300 | call | 4.21ms | 4.17ms | 1.009 | [1.000, 1.019] | faster |
+tuned | micro/gen/mivec_dsg/cc/b1/d20/S10/n300 | call | 3.63ms | 3.58ms | 1.013 | [1.006, 1.020] | faster |
+default | micro/gen/dsg_assign_generated/equi/b1/d15/L7 | call | 12.14ms | 10.43ms | 1.166 | [1.144, 1.188] | faster |
+tuned | micro/gen/dsg_assign_generated/equi/b1/d15/L7 | call | 8.65ms | 8.37ms | 1.036 | [1.012, 1.061] | faster |
+default | micro/gen/dsg_assign_generated/equi/b1/d20/L6 | call | 13.42ms | 12.36ms | 1.086 | [1.078, 1.094] | faster |
+tuned | micro/gen/dsg_assign_generated/equi/b1/d20/L6 | call | 13.19ms | 12.44ms | 1.060 | [1.055, 1.065] | faster |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 31.83ms | 28.82ms | 1.095 | [1.072, 1.118] | faster |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 27.56ms | 28.73ms | 0.955 | [0.947, 0.963] | SLOWER |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 47.50ms | 52.50ms | 0.904 | [0.896, 0.911] | SLOWER |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 44.59ms | 46.40ms | 0.958 | [0.952, 0.965] | SLOWER |
+default | micro/mivec/closing_ctor/d10/S10/n300 | call | 1.10ms | 1.07ms | 1.027 | [1.021, 1.033] | faster |
+tuned | micro/mivec/closing_ctor/d10/S10/n300 | call | 863.61us | 832.97us | 1.037 | [1.031, 1.043] | faster |
+default | micro/mivec/closing_ctor/d20/S6/n100 | call | 36.81us | 33.29us | 1.102 | [1.086, 1.118] | faster |
+tuned | micro/mivec/closing_ctor/d20/S6/n100 | call | 36.96us | 33.38us | 1.108 | [1.097, 1.119] | faster |
+default | micro/mivec/closing_ctor/d5/S16/n1000 | call | 1.45ms | 1.47ms | 0.991 | [0.987, 0.996] | SLOWER |
+tuned | micro/mivec/closing_ctor/d5/S16/n1000 | call | 1.16ms | 1.15ms | 1.013 | [1.010, 1.017] | faster |
+default | micro/mivec/closing_ctor/d10/S12/n1000 | call | 5.54ms | 5.45ms | 1.016 | [1.010, 1.023] | faster |
+tuned | micro/mivec/closing_ctor/d10/S12/n1000 | call | 4.32ms | 4.22ms | 1.024 | [1.018, 1.030] | faster |
+default | micro/mivec/closing_ctor/d15/S10/n300 | call | 1.47ms | 1.42ms | 1.035 | [1.028, 1.042] | faster |
+tuned | micro/mivec/closing_ctor/d15/S10/n300 | call | 1.03ms | 987.01us | 1.044 | [1.037, 1.051] | faster |
+default | micro/mivec/closing_ctor/d20/S7/n300 | call | 242.58us | 215.45us | 1.126 | [1.110, 1.143] | faster |
+tuned | micro/mivec/closing_ctor/d20/S7/n300 | call | 204.60us | 172.46us | 1.189 | [1.172, 1.206] | faster |
+default | micro/dim_adapt_ref/refine/cc/b1/d10/n4892 | call | 8.15ms | 8.03ms | 1.016 | [0.996, 1.036] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine/cc/b1/d10/n4892 | call | 7.30ms | 7.38ms | 1.004 | [0.975, 1.034] | ~ (noise) |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d10/n4892 | call | 15.93ms | 15.99ms | 1.003 | [0.990, 1.017] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine_steps10/cc/b1/d10/n4892 | call | 15.33ms | 15.08ms | 1.013 | [0.989, 1.038] | ~ (noise) |
+default | micro/dim_adapt_ref/engine/cc/b1/d10/n4892 | call | 7.04ms | 7.02ms | 1.004 | [0.997, 1.011] | ~ (noise) |
+tuned | micro/dim_adapt_ref/engine/cc/b1/d10/n4892 | call | 6.31ms | 6.25ms | 1.007 | [1.001, 1.012] | faster |
+default | micro/dim_adapt_ref/closure_insert/cc/b1/d10/n4892 | call | 2.75ms | 2.38ms | 1.157 | [1.153, 1.161] | faster |
+tuned | micro/dim_adapt_ref/closure_insert/cc/b1/d10/n4892 | call | 2.33ms | 2.38ms | 0.979 | [0.965, 0.994] | SLOWER |
+default | micro/dim_adapt_ref/assign_unsorted/cc/b1/d10/n4892 | call | 723.20us | 692.88us | 1.045 | [1.034, 1.057] | faster |
+tuned | micro/dim_adapt_ref/assign_unsorted/cc/b1/d10/n4892 | call | 723.74us | 690.04us | 1.048 | [1.040, 1.056] | faster |
+default | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d10/n4892 | call | 2.38ms | 2.35ms | 1.013 | [0.999, 1.028] | ~ (noise) |
+tuned | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d10/n4892 | call | 2.38ms | 2.36ms | 1.010 | [0.994, 1.026] | ~ (noise) |
+default | micro/dim_adapt_ref/refine/cc/b1/d50/n17794 | call | 38.89ms | 34.37ms | 1.134 | [1.124, 1.143] | faster |
+tuned | micro/dim_adapt_ref/refine/cc/b1/d50/n17794 | call | 29.33ms | 29.81ms | 0.991 | [0.981, 1.001] | ~ (noise) |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794 | call | 81.45ms | 81.99ms | 0.992 | [0.983, 1.001] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794 | call | 81.45ms | 81.52ms | 0.996 | [0.989, 1.002] | ~ (noise) |
+default | micro/dim_adapt_ref/engine/cc/b1/d50/n17794 | call | 32.33ms | 32.20ms | 1.003 | [0.994, 1.011] | ~ (noise) |
+tuned | micro/dim_adapt_ref/engine/cc/b1/d50/n17794 | call | 22.98ms | 23.18ms | 0.996 | [0.982, 1.010] | ~ (noise) |
+default | micro/dim_adapt_ref/closure_insert/cc/b1/d50/n17794 | call | 19.24ms | 19.39ms | 0.990 | [0.977, 1.002] | ~ (noise) |
+tuned | micro/dim_adapt_ref/closure_insert/cc/b1/d50/n17794 | call | 10.15ms | 10.26ms | 0.992 | [0.984, 1.000] | SLOWER |
+default | micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794 | call | 6.77ms | 6.77ms | 1.000 | [0.993, 1.007] | ~ (noise) |
+tuned | micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794 | call | 6.66ms | 6.83ms | 0.972 | [0.955, 0.990] | SLOWER |
+default | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d50/n17794 | call | 30.69ms | 29.99ms | 1.016 | [1.003, 1.028] | faster |
+tuned | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d50/n17794 | call | 30.72ms | 30.16ms | 1.017 | [0.984, 1.051] | ~ (noise) |
+default | micro/dim_adapt_ref/refine/cc/b1/d100/n22033 | call | 77.96ms | 78.17ms | 1.000 | [0.986, 1.014] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine/cc/b1/d100/n22033 | call | 57.12ms | 57.31ms | 0.997 | [0.991, 1.004] | ~ (noise) |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033 | call | 154.44ms | 155.68ms | 0.989 | [0.977, 1.001] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033 | call | 154.81ms | 155.16ms | 0.996 | [0.985, 1.007] | ~ (noise) |
+default | micro/dim_adapt_ref/engine/cc/b1/d100/n22033 | call | 43.88ms | 64.65ms | 0.680 | [0.670, 0.690] | SLOWER |
+tuned | micro/dim_adapt_ref/engine/cc/b1/d100/n22033 | call | 44.14ms | 44.31ms | 0.994 | [0.988, 0.999] | SLOWER |
+default | micro/dim_adapt_ref/closure_insert/cc/b1/d100/n22033 | call | 38.44ms | 38.76ms | 0.993 | [0.983, 1.003] | ~ (noise) |
+tuned | micro/dim_adapt_ref/closure_insert/cc/b1/d100/n22033 | call | 17.87ms | 18.08ms | 0.988 | [0.983, 0.992] | SLOWER |
+default | micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033 | call | 14.93ms | 15.95ms | 0.943 | [0.934, 0.952] | SLOWER |
+tuned | micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033 | call | 14.78ms | 15.34ms | 0.971 | [0.961, 0.981] | SLOWER |
+default | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d100/n22033 | call | 80.31ms | 78.86ms | 1.023 | [1.009, 1.037] | faster |
+tuned | micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d100/n22033 | call | 80.43ms | 79.07ms | 1.017 | [1.012, 1.022] | faster |

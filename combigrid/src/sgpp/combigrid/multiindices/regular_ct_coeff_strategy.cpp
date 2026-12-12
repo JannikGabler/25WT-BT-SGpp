@@ -9,9 +9,9 @@
 #include <cstdint>
 #include <memory>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -90,7 +90,7 @@ void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure,
     const size_t dim = support_[bit];
     const LvlType newLvl = on ? probe_[dim] - 1 : probe_[dim] + 1;
 
-    h = misc::mi_hash::changedHash(h, dim, probe_[dim], newLvl);
+    h = tools::mi::changedHash(h, dim, probe_[dim], newLvl);
     probe_[dim] = newLvl;
     parity = -parity;
     const size_t j = closure.find(probe_, h);

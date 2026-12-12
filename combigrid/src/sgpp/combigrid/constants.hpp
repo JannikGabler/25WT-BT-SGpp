@@ -95,21 +95,8 @@ constexpr double ADAPTIVE_TIMER_BUDGET_NS = 2.0;
  */
 namespace mi_vec {
 
-// Component wise max
-/// Minimum number of multi-indices in a vector for parallel component-wise
-/// maximum computation to be used.
-constexpr size_t CWM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY = 10000;
-
-// Pareto maxima
-/// Minimum number of multi-indices for parallel Pareto-maxima computation.
-constexpr size_t PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY = 10000;
-/// Minimum batch size assigned to a single thread during parallel
-/// Pareto-maxima computation.
-constexpr size_t PM_MIN_MIVEC_BATCH_LENGTH_PER_THREAD = 5000;
-
-// Downwards closedness
-/// Minimum number of multi-indices for parallel downwards-closedness
-/// computation.
+/// Minimum number of multi-indices for the parallel downwards-closedness check
+/// (@c MIVecView::isDownwardsClosed).
 constexpr size_t DWC_MIN_MI_FOR_CONCURRENCY = 10000;
 
 }  // namespace mi_vec

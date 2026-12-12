@@ -32,6 +32,7 @@
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -161,24 +162,18 @@ int main(int argc, char** argv) {
       const auto coeffs = closure.getCoefficients();
       return static_cast<size_t>(std::count(coeffs.begin(), coeffs.end(), 0));
     });
-    // Copies of an MIVec that never computed its lookup, so that every repetition builds it.
-    const LvlMIVec simplexWithoutCache = simplexSet(5, 16);
-    run("isDownwardsClosed incl. lookup (simplex)", reps, [&simplexWithoutCache]() {
-      const LvlMIVec copy(simplexWithoutCache);
-      return static_cast<size_t>(copy.isDownwardsClosed());
-    });
-    run("isDownwardsClosed, cached lookup (simplex)", reps, [&simplex]() {
-      return static_cast<size_t>(simplex.isDownwardsClosed());
-    });
-    run("paretoMaxima DWC (simplex d=5)", reps, [&simplexWithoutCache]() {
-      const LvlMIVec copy(simplexWithoutCache);
-      return copy.paretoMaxima(true)->size();
+    run("isDownwardsClosed (simplex)", reps,
+        [&simplex]() { return static_cast<size_t>(simplex.isDownwardsClosed()); });
+    run("maximal MIs of a closed set (simplex d=5)", reps, [&simplex]() {
+      const sgpp::combigrid::MIDownwardsClosure closure(simplex, /*assumeDownwardsClosed=*/true);
+      size_t nMaximal = 0;
+      for (size_t idx = 0; idx < closure.size(); idx++) nMaximal += closure.isMaximal(idx);
+      return nMaximal;
     });
 
     const LvlMIVec sparseSet = randomMIVec(5, 60, 7, 3);
-    run("downwardsClosure (60 MIs, d=5)", reps, [&sparseSet]() {
-      const LvlMIVec copy(sparseSet);
-      return copy.downwardsClosure().nMI();
+    run("downwards closure (60 MIs, d=5)", reps, [&sparseSet]() {
+      return sgpp::combigrid::MIDownwardsClosure(sparseSet).size();
     });
   }
 

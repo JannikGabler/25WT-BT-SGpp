@@ -85,10 +85,28 @@ inline LvlMIVec randomMIs(const size_t nDim, const size_t nMI, const LvlType max
 }
 
 /// The multi-indices of @p mis as a set.
-inline std::set<MI> toSet(const LvlMIVec& mis) {
+inline std::set<MI> toSet(const sgpp::combigrid::LvlMIVecView mis) {
   std::set<MI> set;
   for (size_t i = 0; i < mis.size(); i++) set.insert(toMI(mis[i]));
   return set;
+}
+
+/// The downwards closure of @p mis by brute force: the union of the boxes
+/// @f$\{\vec{\ell}' : \vec 0 \le \vec{\ell}' \le \vec{\ell}\}@f$ of its multi-indices.
+inline std::set<MI> bruteForceClosure(const sgpp::combigrid::LvlMIVecView mis) {
+  std::set<MI> closure;
+  for (size_t i = 0; i < mis.size(); i++) {
+    const MI upper = toMI(mis[i]);
+    MI cur(upper.size(), 0);
+    while (true) {
+      closure.insert(cur);
+      size_t dim = 0;
+      while (dim < cur.size() && cur[dim] == upper[dim]) cur[dim++] = 0;
+      if (dim == cur.size()) break;
+      cur[dim]++;
+    }
+  }
+  return closure;
 }
 
 /// @p order[0, prefix) as an LvlMIVec.

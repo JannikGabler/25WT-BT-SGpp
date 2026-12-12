@@ -419,7 +419,7 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   const DimAdaptRefStatistics stats =
       sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria)
           .run();
-  const LvlMIVec& mis = closure.levels();
+  const sgpp::combigrid::LvlMIVecView mis = closure.getMIs();
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());
   BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), ct_coeff_test_oracle::ctCoeffsOf(mis)));

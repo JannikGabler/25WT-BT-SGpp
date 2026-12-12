@@ -19,6 +19,7 @@
 #include <iterator>
 #include <memory>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_lexicographic_less.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_reference.hpp>
@@ -473,62 +474,40 @@ BOOST_AUTO_TEST_CASE(lexicographic_comparator) {
 
 BOOST_AUTO_TEST_SUITE_END()
 
-BOOST_AUTO_TEST_SUITE(MIVec_cached_values)
+BOOST_AUTO_TEST_SUITE(MIVec_copy_and_move)
 
 BOOST_AUTO_TEST_CASE(copy_is_independent_of_the_original) {
-  // A copy shares only immutable cached values (component-wise maximum, Pareto maxima) and stays
-  // valid after the original is gone.
   std::unique_ptr<LvlMIVec> original(new LvlMIVec{{0, 0}, {1, 0}});
-  static_cast<void>(original->paretoMaxima(true));
   const LvlMIVec copy(*original);
   original.reset();
 
-  BOOST_TEST(*copy.paretoMaxima(true) == std::vector<size_t>{1});
-  BOOST_TEST(copy.isDownwardsClosed());
+  BOOST_TEST((copy == LvlMIVec{{0, 0}, {1, 0}}));
+}
+
+/// Copying one stored multi-index onto another through the proxies (what the removed
+/// moveMI(dest, src) did).
+BOOST_AUTO_TEST_CASE(copy_between_slots) {
+  LvlMIVec vec{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+  vec[0] = vec[2];
+  vec[2] = vec[2];  // self-assignment keeps the entry
+  BOOST_TEST((vec == LvlMIVec{{7, 8, 9}, {4, 5, 6}, {7, 8, 9}}));
 }
 
 BOOST_AUTO_TEST_CASE(generated_closure_levels_are_valid) {
-  // The levels of a generated closure are a stand-alone multi-index vector.
+  // The levels of a generated closure, copied into a stand-alone multi-index vector.
   const LvlMIVec input{{0, 0}};
   const MIVecSGGenInstr genInstr(input);
-  const LvlMIVec generated = genInstr.genCTCoeffMIClosure().levels();
+  const LvlMIVec generated(genInstr.genCTCoeffMIClosure().getMIs());
 
   BOOST_TEST(generated.nMI() == 1u);
   BOOST_TEST(generated.isDownwardsClosed());
-}
-
-BOOST_AUTO_TEST_CASE(mutable_access_clears_cache) {
-  LvlMIVec vec{{1, 5}, {4, 2}};
-  const LvlMIVec& constVec = vec;
-
-  const std::shared_ptr<LvlMI> max1 = constVec.componentWiseMax();
-  BOOST_CHECK(*max1 == (LvlMI{4, 5}));
-
-  // Read-only access keeps the cached value.
-  BOOST_CHECK(constVec[0] == (LvlMI{1, 5}));
-  static_cast<void>(constVec.begin());
-  BOOST_CHECK(constVec.componentWiseMax() == max1);
-
-  // Writing through a proxy obtained afterwards drops it.
-  vec[0] = LvlMI{7, 1};
-  BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{7, 2}));
-
-  // Writing through a mutable iterator drops it.
-  *vec.begin() = LvlMI{0, 9};
-  BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{4, 9}));
-
-  // Element-wise writes and resizing drop it.
-  vec(1, 0) = 8;
-  BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{8, 9}));
-  vec.resize(1);
-  BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{0, 9}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(MIVec_equality)
 
-// Sequence equality: dimensionality, number and order of the multi-indices; caches are ignored.
+// Sequence equality: dimensionality, number and order of the multi-indices.
 BOOST_AUTO_TEST_CASE(sequence_equality) {
   const LvlMIVec vec{{2, 0}, {1, 1}};
   BOOST_TEST((vec == LvlMIVec{{2, 0}, {1, 1}}));
@@ -542,14 +521,8 @@ BOOST_AUTO_TEST_CASE(sequence_equality) {
   BOOST_TEST((LvlMIVec(0, 3) == LvlMIVec(0, 3)));
   BOOST_TEST((LvlMIVec(0, 3) != LvlMIVec(0, 2)));
 
-  // Filled caches do not matter
-  const LvlMIVec cached{{2, 0}, {1, 1}};
-  cached.componentWiseMax();
-  cached.paretoMaxima();
-  BOOST_TEST((cached == vec));
-
-  // Downwards closures are in a canonical order: equal sets give equal closures
-  BOOST_TEST((LvlMIVec{{1, 1}, {2, 0}}.downwardsClosure() == vec.downwardsClosure()));
+  // Sets: compare the closures
+  BOOST_TEST(MIDownwardsClosure(LvlMIVec{{1, 1}, {2, 0}}).sameSet(MIDownwardsClosure(vec)));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

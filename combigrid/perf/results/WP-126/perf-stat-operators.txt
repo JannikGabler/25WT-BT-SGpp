@@ -1,0 +1,4 @@
+^quad/sg/cc-uq/b0/d5/L10$ WP-126-before instr/cycles: 23206670960 6151077587 
+^quad/sg/cc-uq/b0/d5/L10$ WP-126-after instr/cycles: 23206662959 5909612677 
+^quad/dsg/equi-exp/b0/d3/L16$ WP-126-before instr/cycles: 4598659900 1165455001 
+^quad/dsg/equi-exp/b0/d3/L16$ WP-126-after instr/cycles: 4598670479 1164947525 

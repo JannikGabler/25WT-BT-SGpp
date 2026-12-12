@@ -126,19 +126,6 @@ BOOST_AUTO_TEST_CASE(view_does_not_copy) {
   BOOST_CHECK(copy == (LvlMI{7, 9}));
 }
 
-BOOST_AUTO_TEST_CASE(get_view_keeps_cached_values) {
-  LvlMIVec vec{{1, 5}, {4, 2}};
-  const LvlMIVec& constVec = vec;
-  const std::shared_ptr<LvlMI> max = constVec.componentWiseMax();
-
-  // getView() is const: called on a non-const MIVec it must not drop the cache either.
-  const LvlMIVecView view = vec.getView();
-  static_cast<void>(view.first(1).begin());
-  BOOST_CHECK(view[1] == (LvlMI{4, 2}));
-
-  BOOST_CHECK(constVec.componentWiseMax() == max);
-}
-
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(MIVecView_subviews)
@@ -253,8 +240,8 @@ BOOST_AUTO_TEST_CASE(classic_algorithms) {
   BOOST_CHECK(std::find(view.begin(), view.end(), LvlMI{4, 4}) == view.end());
   BOOST_CHECK(std::find(view.begin(), view.end(), LvlMI{0, 0}) == view.end());
 
-  BOOST_TEST(std::count_if(view.begin(), view.end(),
-                           [](const LvlMIView mi) { return mi[0] == 2; }) == 2);
+  BOOST_TEST(
+      std::count_if(view.begin(), view.end(), [](const LvlMIView mi) { return mi[0] == 2; }) == 2);
   BOOST_TEST(std::is_sorted(view.begin(), view.end(), MILexLess{}));
   BOOST_CHECK(std::lower_bound(view.begin(), view.end(), LvlMI{2, 0}, MILexLess{}) == found);
 

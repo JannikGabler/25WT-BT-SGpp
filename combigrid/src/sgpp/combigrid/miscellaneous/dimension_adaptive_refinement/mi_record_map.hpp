@@ -15,8 +15,8 @@
 #include <cstdint>
 #include <cstring>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
-#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
+#include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -32,9 +32,9 @@ namespace dim_adapt_ref {
  * @brief Insert-only map from level multi-indices to records of type @p T, keyed by the content
  * of the multi-index (the refinement engine numbers the multi-indices anew in every call).
  *
- * Keys are stored densely with their additive hash (@c mi_hash) in a @c MIHashIndex (the keys of
- * different calls and grids are not downwards closed together, so this is not a closure): a lookup
- * of a multi-index of a refinement call (@ref find(const DimAdaptRefContext&, size_t) const)
+ * Keys are stored densely with their additive hash (@c tools::mi::hashOf) in a @c MIHashIndex (the
+ * keys of different calls and grids are not downwards closed together, so this is not a closure): a
+ * lookup of a multi-index of a refinement call (@ref find(const DimAdaptRefContext&, size_t) const)
  * reuses the hash the call's closure stores and costs one table probe plus an O(d) comparison.
  * The dimensionality is fixed by the first insertion (until @ref clear). Pointers and references
  * to records are invalidated by @ref insert (the records may move). Const member functions may be
@@ -61,7 +61,7 @@ class MIRecordMap {
 
   /// @brief Returns the record of the multi-index @p mi, or @c nullptr.
   const T* find(const std::span<const LvlType> mi) const noexcept {
-    return recordOrNull(findKey(mi, mi_hash::hashOf(mi)));
+    return recordOrNull(findKey(mi, tools::mi::hashOf(mi)));
   }
 
   /**
@@ -74,7 +74,7 @@ class MIRecordMap {
 
   /// @brief Inserts or overwrites the record of the multi-index @p mi.
   T& insert(const std::span<const LvlType> mi, T record) {
-    return insertKey(mi, mi_hash::hashOf(mi), std::move(record));
+    return insertKey(mi, tools::mi::hashOf(mi), std::move(record));
   }
 
   /// @brief Removes all records.

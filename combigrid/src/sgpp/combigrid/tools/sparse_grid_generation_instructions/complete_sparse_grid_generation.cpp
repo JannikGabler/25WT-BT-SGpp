@@ -78,7 +78,7 @@ std::vector<size_t> getMICnts(const LvlType minSum, const LvlType maxSum, const 
 
   size_t acc = 0;
   for (LvlType sum = minSum; sum <= maxSum; sum++) {
-    acc += numberOfMIWithComponentSum(nDim, sum);
+    acc += mi::numberOfMIWithComponentSum(nDim, sum);
     nMIs[sum - minSum] = acc;
   }
 

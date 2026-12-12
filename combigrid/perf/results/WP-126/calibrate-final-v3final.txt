@@ -1,0 +1,6 @@
+  quad/sg/equi-exp/b0/d5/L10 burst: ratio to baseline 1.008
+  quad/sg/equi-exp/b0/d5/L10 sustained: ratio to baseline 1.000
+  micro/sol/quad_tg/equi/b0/d10/L4 burst: ratio to baseline 0.998
+  micro/sol/quad_tg/equi/b0/d10/L4 sustained: ratio to baseline 1.000
+  foreign CPU load: 0.3%
+calibrate: OK (within 7 % of the recorded baseline)

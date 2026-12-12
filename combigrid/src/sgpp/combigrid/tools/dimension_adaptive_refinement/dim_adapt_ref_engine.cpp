@@ -15,7 +15,6 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
-#include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
@@ -344,7 +343,7 @@ void DimAdaptRefEngine::collectCandidates(const size_t idx) {
 
       probe_[dim] = lvl;
       const bool admissible =
-          isAdmissible(dim, misc::mi_hash::changedHash(closure_.hash(idx), dim, lvl - 1, lvl));
+          isAdmissible(dim, mi::changedHash(closure_.hash(idx), dim, lvl - 1, lvl));
       probe_[dim] = lvl - 1;
 
       if (admissible) {
@@ -361,7 +360,7 @@ bool DimAdaptRefEngine::isAdmissible(const size_t dim, const uint64_t hash) {
     if (k != dim) {
       const LvlType lvl = probe_[k];
       probe_[k] = lvl - 1;
-      const size_t back = closure_.find(probe_, misc::mi_hash::changedHash(hash, k, lvl, lvl - 1));
+      const size_t back = closure_.find(probe_, mi::changedHash(hash, k, lvl, lvl - 1));
       probe_[k] = lvl;
 
       if (back == CTCoeffMIClosure::NOT_FOUND || active_[back] != 0) {

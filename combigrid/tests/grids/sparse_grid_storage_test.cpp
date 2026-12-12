@@ -517,7 +517,7 @@ BOOST_AUTO_TEST_CASE(Equality) {
   BOOST_CHECK(!(sg == SparseGrid(makeGenInstr(4, "ce", unit, 1))));
 
   // The same multi-indices in another order: equal (order-insensitive)
-  const LvlMIVec miVec = genInstr.genCTCoeffMIClosure().levels();
+  const LvlMIVec miVec(genInstr.genCTCoeffMIClosure().getMIs());
   LvlMIVec reversed(2, 0);
   for (size_t i = miVec.size(); i-- > 0;) reversed.push_back(miVec[i]);
   MIVecSGGenInstr reversedInstr(reversed);

@@ -5,8 +5,9 @@
 
 /**
  * @file multiindex_vector_is_downwards_closed_test.cpp
- * @brief Boost.Test cases for the downwards-closedness predicate
- * @c tools::isMIVecDownwardsClosed.
+ * @brief Boost.Test cases for the downwards-closedness check of multi-index lists
+ * (@c MIVec::isDownwardsClosed, @c MIVecView::isDownwardsClosed) against brute force, also with
+ * subviews and with the closures of @c MIDownwardsClosure's closing constructor.
  */
 
 #include <string>
@@ -20,6 +21,7 @@
 #include <set>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
 #include <sgpp/combigrid/constants.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -30,23 +32,15 @@ static sgpp::base::RandomNumberGenerator& randGen =
 
 namespace {
 
-// // Helper: create MIVec from a list of MI initializer lists
-// LvlMIVec mivecFromList(size_t nDim, std::initializer_list<std::initializer_list<LvlType>> list) {
-//   std::vector<LvlMI> vec;
-//   for (const auto& l : list) {
-//     LvlMI m{l};
-//     // ensure correct dimension
-//     if (m.size() != nDim) {
-//       // If user supplied wrong dimension, pad with zeros (safe choice for tests)
-//       if (m.size() < nDim)
-//         m.resize(nDim, 0);
-//       else
-//         m.resize(nDim);
-//     }
-//     vec.push_back(m);
-//   }
-//   return LvlMIVec(vec);
-// }
+/// The check under test, through the container and through its view (which must agree).
+bool isClosed(const LvlMIVec& mv) {
+  const bool closed = mv.getView().isDownwardsClosed();
+  BOOST_CHECK_EQUAL(mv.isDownwardsClosed(), closed);
+  return closed;
+}
+
+/// The downwards closure of @p mv (closing constructor), as a list.
+LvlMIVec closureOf(const LvlMIVec& mv) { return LvlMIVec(MIDownwardsClosure(mv).getMIs()); }
 
 // Check existence of an MI in an MIVec via linear scan (uses MI::operator==)
 bool containsMI(const LvlMIVec& mv, const LvlMI& needle) {
@@ -145,7 +139,7 @@ BOOST_AUTO_TEST_CASE(empty_mivec_is_downwards_closed) {
   LvlMIVec empty(ndim, 0);
 
   BOOST_CHECK_EQUAL(empty.nMI(), 0u);
-  BOOST_CHECK(empty.isDownwardsClosed());
+  BOOST_CHECK(isClosed(empty));
   BOOST_CHECK(expectedIsDownwardsClosed(empty));
 }
 
@@ -155,7 +149,7 @@ BOOST_AUTO_TEST_CASE(single_zero_mi_is_downwards_closed) {
   const LvlMIVec mv(std::vector<LvlMI>{zero});
 
   BOOST_CHECK_EQUAL(mv.nDim(), zero.nDim());
-  BOOST_CHECK(mv.isDownwardsClosed());
+  BOOST_CHECK(isClosed(mv));
   BOOST_CHECK(expectedIsDownwardsClosed(mv));
 }
 
@@ -165,7 +159,7 @@ BOOST_AUTO_TEST_CASE(single_nonzero_mi_not_downwards_closed) {
   const LvlMIVec mv(std::vector<LvlMI>{mi});
 
   // This should be false because e.g. (0,0,0) etc. are missing.
-  BOOST_CHECK(!mv.isDownwardsClosed());
+  BOOST_CHECK(!isClosed(mv));
   BOOST_CHECK(!expectedIsDownwardsClosed(mv));
 }
 
@@ -177,7 +171,7 @@ BOOST_AUTO_TEST_CASE(complete_rectangle_is_downwards_closed) {
   // Try elements in random order to ensure order doesn't matter
   LvlMIVec shuffled = mv;  // assuming copy ctor exists
 
-  BOOST_CHECK(shuffled.isDownwardsClosed());
+  BOOST_CHECK(isClosed(shuffled));
   BOOST_CHECK(expectedIsDownwardsClosed(shuffled));
 }
 
@@ -187,8 +181,17 @@ BOOST_AUTO_TEST_CASE(missing_lower_element_is_not_downwards_closed) {
   const LvlMIVec mv({{1, 1}, {0, 0}, {1, 0}});
 
   // (0,1) is missing so should be false
-  BOOST_CHECK(!mv.isDownwardsClosed());
+  BOOST_CHECK(!isClosed(mv));
   BOOST_CHECK(!expectedIsDownwardsClosed(mv));
+}
+
+// A subview is checked on its own multi-indices
+BOOST_AUTO_TEST_CASE(subviews_are_checked_on_their_own) {
+  const LvlMIVec mv({{0, 0}, {1, 0}, {2, 1}, {0, 1}});
+  BOOST_CHECK(!isClosed(mv));                                         // (1, 1), (2, 0) missing
+  BOOST_CHECK(mv.getView().first(2).isDownwardsClosed());             // (0, 0), (1, 0)
+  BOOST_CHECK(!mv.getView().last(2).isDownwardsClosed());             // (2, 1), (0, 1)
+  BOOST_CHECK(mv.getView().subview(3).first(0).isDownwardsClosed());  // empty
 }
 
 // Duplicate entries should not affect decision
@@ -202,7 +205,7 @@ BOOST_AUTO_TEST_CASE(duplicates_do_not_affect_downwards_closedness) {
       {0, 1}   // duplicate
   });
 
-  BOOST_CHECK(mv.isDownwardsClosed());
+  BOOST_CHECK(isClosed(mv));
   BOOST_CHECK(expectedIsDownwardsClosed(mv));
 }
 
@@ -212,25 +215,25 @@ BOOST_AUTO_TEST_CASE(three_dimensional_closed_example) {
   const LvlMIVec mv(
       {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}});
 
-  BOOST_CHECK(mv.isDownwardsClosed());
+  BOOST_CHECK(isClosed(mv));
   BOOST_CHECK(expectedIsDownwardsClosed(mv));
 }
 
-// downwardsClosure() should produce a downwards-closed superset
+// The closing constructor should produce a downwards-closed superset
 BOOST_AUTO_TEST_CASE(downwards_closure_produces_closed_superset) {
   const LvlMIVec mv({{2, 1},  // requires many lower elements
                      {0, 1},
                      {1, 0}});
 
-  BOOST_CHECK(!mv.isDownwardsClosed());  // original is not closed
+  BOOST_CHECK(!isClosed(mv));  // original is not closed
 
-  const LvlMIVec closed = mv.downwardsClosure();
-  BOOST_CHECK(closed.isDownwardsClosed());
+  const LvlMIVec closed = closureOf(mv);
+  BOOST_CHECK(isClosed(closed));
 
   // Original elements must be present in closure
   for (size_t i = 0; i < mv.nMI(); ++i) {
     BOOST_REQUIRE_MESSAGE(containsMI(closed, mv[i]),
-                          "downwardsClosure() must contain original MI: " << miToString(mv[i]));
+                          "the closure must contain the original MI: " << miToString(mv[i]));
   }
 
   // The closure's unique set should equal brute-force computed set
@@ -272,7 +275,7 @@ BOOST_AUTO_TEST_CASE(randomized_small_tests) {
       const LvlMIVec mv(v);
 
       bool expected = expectedIsDownwardsClosed(mv);
-      bool actual = mv.isDownwardsClosed();
+      bool actual = isClosed(mv);
 
       BOOST_CHECK_MESSAGE(actual == expected,
                           "Random test mismatch. expected=" << expected << " actual=" << actual
@@ -286,12 +289,12 @@ BOOST_AUTO_TEST_CASE(large_values_non_closed) {
   // Single huge index (3,2,1) but missing many lower ones
   const LvlMIVec mv({{3, 2, 1}});
 
-  BOOST_CHECK(!mv.isDownwardsClosed());
+  BOOST_CHECK(!isClosed(mv));
 
   // The downwards closure should be closed and contain the (3,2,1)
-  const LvlMIVec closed = mv.downwardsClosure();
+  const LvlMIVec closed = closureOf(mv);
 
-  BOOST_CHECK(closed.isDownwardsClosed());
+  BOOST_CHECK(isClosed(closed));
   BOOST_CHECK(containsMI(closed, LvlMI{3, 2, 1}));
 }
 
@@ -300,8 +303,8 @@ BOOST_AUTO_TEST_CASE(order_independence_for_closed_sets) {
   const LvlMIVec mv({{1, 1}, {0, 1}, {1, 0}, {0, 0}});
   const LvlMIVec mv_shuffled({{0, 1}, {1, 0}, {1, 1}, {0, 0}});
 
-  BOOST_CHECK(mv.isDownwardsClosed());
-  BOOST_CHECK(mv_shuffled.isDownwardsClosed());
+  BOOST_CHECK(isClosed(mv));
+  BOOST_CHECK(isClosed(mv_shuffled));
   BOOST_CHECK(expectedIsDownwardsClosed(mv));
   BOOST_CHECK(expectedIsDownwardsClosed(mv_shuffled));
 }
@@ -336,21 +339,20 @@ BOOST_AUTO_TEST_CASE(multi_threaded_random_mivec_with_seed) {
     const bool expected = expectedIsDownwardsClosed(mv);
 
     // Actual result (should execute multi-threaded path when nMI >= constant)
-    const bool actual = mv.isDownwardsClosed();
-    BOOST_CHECK_MESSAGE(actual == expected, "Mismatch in isDownwardsClosed() - expected="
+    const bool actual = isClosed(mv);
+    BOOST_CHECK_MESSAGE(actual == expected, "Mismatch in isDownwardsClosed - expected="
                                                 << expected << " actual=" << actual
                                                 << " nMI=" << mv.nMI());
 
     // Additional consistency checks for downwardsClosure (only run if not too big)
     // (we still print seed above so it's reproducible if this becomes expensive)
-    const LvlMIVec closed = mv.downwardsClosure();
-    BOOST_CHECK_MESSAGE(closed.isDownwardsClosed(),
-                        "downwardsClosure() result is not downwards-closed");
+    const LvlMIVec closed = closureOf(mv);
+    BOOST_CHECK_MESSAGE(isClosed(closed), "the closure is not downwards closed");
 
     // Original elements must be contained in the closure
     for (size_t i = 0; i < mv.nMI(); ++i) {
       BOOST_REQUIRE_MESSAGE(containsMI(closed, mv[i]),
-                            "downwardsClosure() must contain original MI: " << miToString(mv[i]));
+                            "the closure must contain the original MI: " << miToString(mv[i]));
     }
   }
 }

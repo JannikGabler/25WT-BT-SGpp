@@ -16,9 +16,9 @@
  * neighbouring multi-indices together (they share node rows and coefficient paths).
  *
  * A sparse grid orders each of its two parts (the tensor grids with a non-zero coefficient, then
- * those with coefficient 0) this way (@c CTCoeffMIClosure::sortTensorGrids). Cost: O(nTG * d) for a
- * sum-lex input (a complete grid's generator output, or an already sorted grid): a check, then the
- * heads (fewer than 2 * 4096 tensor grids) moved to the front. Other inputs (multi-index-vector
+ * those with coefficient 0) this way (@c CTCoeffMIClosure::sortLargestFirst). Cost: O(nTG * d) for
+ * a sum-lex input (a complete grid's generator output, or an already sorted grid): a check, then
+ * the heads (fewer than 2 * 4096 tensor grids) moved to the front. Other inputs (multi-index-vector
  * closures, refinements) first get an LSD radix sort into sum-lex order (O(nTG * d / 3) counting
  * passes, several dimensions per pass).
  */
@@ -48,7 +48,7 @@ namespace sparse_grid {
  * @note Parallel (OpenMP) for many tensor grids; the result does not depend on the thread count.
  */
 std::vector<size_t> largestFirstOrder(LvlMIVecView levels, std::span<const size_t> nGP,
-                                      std::span<const size_t> lvlSums);
+                                      std::span<const LvlType> lvlSums);
 
 }  // namespace sparse_grid
 }  // namespace tools

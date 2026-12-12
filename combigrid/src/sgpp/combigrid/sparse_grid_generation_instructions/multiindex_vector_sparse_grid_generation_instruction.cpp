@@ -3,10 +3,8 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-#include <cstddef>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
-#include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -27,23 +25,10 @@ MIVecSGGenInstr::MIVecSGGenInstr(MIDownwardsClosure closure)
   closure_.ensureIndexed();
 }
 
-/// Same type and attributes, then the same set: equal sizes and every multi-index found.
+/// Same type and attributes, then the same set.
 bool MIVecSGGenInstr::operator==(const SGGenInstr& other) const {
-  if (typeid(other) != typeid(*this) || !SGCoreAttributes::operator==(other)) {
-    return false;
-  }
-
-  const MIDownwardsClosure& otherClosure = static_cast<const MIVecSGGenInstr&>(other).closure_;
-  if (closure_.nDim() != otherClosure.nDim() || closure_.size() != otherClosure.size()) {
-    return false;
-  }
-
-  for (size_t idx = 0; idx < closure_.size(); idx++) {
-    if (otherClosure.find(closure_.getMI(idx)) == MIDownwardsClosure::NOT_FOUND) {
-      return false;
-    }
-  }
-  return true;
+  return typeid(other) == typeid(*this) && SGCoreAttributes::operator==(other) &&
+         closure_.sameSet(static_cast<const MIVecSGGenInstr&>(other).closure_);
 }
 
 CTCoeffMIClosure MIVecSGGenInstr::genCTCoeffMIClosure() const {

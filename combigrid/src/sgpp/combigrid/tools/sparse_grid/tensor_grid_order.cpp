@@ -30,7 +30,7 @@ using constants::sparse_grid_storage::RADIX_MAX_BUCKETS;
 constexpr size_t NONE = SIZE_MAX;
 
 /// Whether tensor grid @p a precedes @p b in sum-lex order (rows of @p lvls with @p nDim levels).
-bool sumLexLess(const LvlType* const lvls, const size_t nDim, const std::span<const size_t> sums,
+bool sumLexLess(const LvlType* const lvls, const size_t nDim, const std::span<const LvlType> sums,
                 const size_t a, const size_t b) {
   if (sums[a] != sums[b]) return sums[a] < sums[b];
   return std::lexicographical_compare(lvls + a * nDim, lvls + (a + 1) * nDim, lvls + b * nDim,
@@ -42,7 +42,7 @@ bool sumLexLess(const LvlType* const lvls, const size_t nDim, const std::span<co
  * chunks of the rows (each records its first and last such tensor grid), then the chunks are
  * chained.
  */
-bool isTailSumLex(const LvlMIVecView levels, const std::span<const size_t> sums,
+bool isTailSumLex(const LvlMIVecView levels, const std::span<const LvlType> sums,
                   const std::span<const size_t> nGP, const size_t floorPts) {
   const size_t n = nGP.size(), nDim = levels.nDim();
   const LvlType* const lvls = levels.data();
@@ -85,7 +85,7 @@ bool isTailSumLex(const LvlMIVecView levels, const std::span<const size_t> sums,
  * @p nBuckets.
  */
 std::vector<std::vector<std::pair<size_t, size_t>>> radixPasses(const LvlMIVecView levels,
-                                                                const std::span<const size_t> sums,
+                                                                const std::span<const LvlType> sums,
                                                                 std::vector<size_t>& nBuckets) {
   const size_t nDim = levels.nDim();
   std::vector<size_t> ranges(nDim + 1, 1);
@@ -93,7 +93,7 @@ std::vector<std::vector<std::pair<size_t, size_t>>> radixPasses(const LvlMIVecVi
     for (size_t dim = 0; dim < nDim; dim++) {
       ranges[dim] = std::max<size_t>(ranges[dim], levels(tg, dim) + size_t{1});
     }
-    ranges[nDim] = std::max(ranges[nDim], sums[tg] + 1);
+    ranges[nDim] = std::max<size_t>(ranges[nDim], sums[tg] + size_t{1});
   }
 
   std::vector<std::vector<std::pair<size_t, size_t>>> passes;
@@ -117,7 +117,7 @@ std::vector<std::vector<std::pair<size_t, size_t>>> radixPasses(const LvlMIVecVi
  * sequential (parallel) sweep over the levels: the passes then gather 4-byte keys instead of level
  * rows (a random access per tensor grid and pass).
  */
-std::vector<uint32_t> radixKeys(const LvlMIVecView levels, const std::span<const size_t> sums,
+std::vector<uint32_t> radixKeys(const LvlMIVecView levels, const std::span<const LvlType> sums,
                                 const std::vector<std::vector<std::pair<size_t, size_t>>>& passes) {
   const size_t n = sums.size(), nDim = levels.nDim();
   const LvlType* const lvls = levels.data();
@@ -153,7 +153,7 @@ void radixPass(const std::span<const uint32_t> keys, const size_t nBuckets,
 }
 
 /// Returns the tensor grids in sum-lex order (LSD radix sort).
-std::vector<size_t> sumLexOrder(const LvlMIVecView levels, const std::span<const size_t> sums) {
+std::vector<size_t> sumLexOrder(const LvlMIVecView levels, const std::span<const LvlType> sums) {
   const size_t n = sums.size();
   std::vector<size_t> nBuckets;
   const auto passes = radixPasses(levels, sums, nBuckets);
@@ -176,7 +176,7 @@ std::vector<size_t> sumLexOrder(const LvlMIVecView levels, const std::span<const
  * size that are not in sum-lex order (none, as the input is sum-lex sorted) are sorted.
  */
 void sortHeads(const LvlMIVecView levels, const std::span<const size_t> nGP,
-               const std::span<const size_t> sums, const std::span<size_t> heads) {
+               const std::span<const LvlType> sums, const std::span<size_t> heads) {
   std::ranges::stable_sort(heads, std::ranges::greater{},
                            [nGP](const size_t tg) { return nGP[tg]; });
   const auto sumLex = [&, lvls = levels.data(), nDim = levels.nDim()](size_t a, size_t b) {
@@ -203,7 +203,7 @@ void sortHeads(const LvlMIVecView levels, const std::span<const size_t> nGP,
  */
 template <typename Seq>
 std::vector<size_t> placeHeadsFirst(const LvlMIVecView levels, const std::span<const size_t> nGP,
-                                    const std::span<const size_t> sums, const size_t floorPts,
+                                    const std::span<const LvlType> sums, const size_t floorPts,
                                     const size_t nHeads, const Seq& seq) {
   std::vector<size_t> order(nGP.size());
   for (size_t i = 0, head = 0, tail = nHeads; i < order.size(); i++) {
@@ -226,7 +226,7 @@ std::vector<size_t> placeHeadsFirst(const LvlMIVecView levels, const std::span<c
  * (fewer than 2 * 4096) moved to the front by size.
  */
 std::vector<size_t> largestFirstOrder(const LvlMIVecView levels, const std::span<const size_t> nGP,
-                                      const std::span<const size_t> lvlSums) {
+                                      const std::span<const LvlType> lvlSums) {
   assert(nGP.size() == levels.nMI() && lvlSums.size() == levels.nMI());
 
   size_t totalGPCnt = 0;

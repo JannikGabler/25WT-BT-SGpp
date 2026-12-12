@@ -48,6 +48,7 @@ using sgpp::combigrid::DeltasSparseGrid;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlMIVecView;
 using sgpp::combigrid::LvlType;
+using sgpp::combigrid::MIDownwardsClosure;
 using sgpp::combigrid::MIVecSGGenInstr;
 using sgpp::combigrid::SGGenInstr;
 using sgpp::combigrid::SparseGrid;
@@ -111,8 +112,7 @@ void checkGrid(const SparseGridBase& grid, const SGGenInstr& genInstr) {
                       grid.getCoefficients(TGSelection::All)) == full);
   BOOST_CHECK(pairsOf(grid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                       grid.getCoefficients(TGSelection::NonZeroCoeff)) == reduced);
-  BOOST_CHECK(grid.getCTCoeffMIClosure().levels().getView() ==
-              grid.getTensorGridMIs(TGSelection::All));
+  BOOST_CHECK(grid.getCTCoeffMIClosure().getMIs() == grid.getTensorGridMIs(TGSelection::All));
 
   for (const TGSelection selection : {TGSelection::NonZeroCoeff, TGSelection::All}) {
     const size_t n = grid.nTG(selection);
@@ -200,19 +200,15 @@ BOOST_AUTO_TEST_CASE(generation_through_the_strategy_equals_the_oracle) {
     const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
     // The set of the closure (its order is pinned by the generation instruction's tests), with
     // the oracle's coefficients
-    const LvlMIVec expectedMIs = mis.downwardsClosure();
-    BOOST_CHECK_EQUAL(closure.size(), expectedMIs.nMI());
-    for (size_t i = 0; i < expectedMIs.nMI(); i++) {
-      BOOST_CHECK(closure.find(expectedMIs[i]) != CTCoeffMIClosure::NOT_FOUND);
-    }
-    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(closure.levels());
+    BOOST_CHECK(closure.sameSet(MIDownwardsClosure(mis)));
+    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(closure.getMIs());
     BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), expected));
   }
   // Complete instructions: the closed forms
   CompleteSGGenInstr complete(5, 3);
   const CTCoeffMIClosure closure = complete.genCTCoeffMIClosure();
   BOOST_CHECK(std::ranges::equal(closure.getCoefficients(),
-                                 ct_coeff_test_oracle::ctCoeffsOf(closure.levels())));
+                                 ct_coeff_test_oracle::ctCoeffsOf(closure.getMIs())));
 }
 
 BOOST_AUTO_TEST_CASE(concurrent_first_lookups_by_multi_index) {

@@ -92,7 +92,7 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
 
     size_t miIdx = 0;
     for (LvlType sum = minSum; sum <= maxLvl; sum++) {
-      const size_t nMIWithSum = tools::numberOfMIWithComponentSum(nDim, sum);
+      const size_t nMIWithSum = tools::mi::numberOfMIWithComponentSum(nDim, sum);
       const size_t maxBarPos = tools::complete_sg_gen::getMaxBarPos(sum, nDim);
 
       std::vector<size_t> iteratedBarPos = tools::complete_sg_gen::initBarPos(nDim);
@@ -170,7 +170,7 @@ BOOST_AUTO_TEST_CASE(Non_Zero_Part_First_Each_Part_Sum_Lex) {
 
         size_t expectedCount = 0;
         for (LvlType sum = 0; sum <= maxLvl; sum++) {
-          expectedCount += tools::numberOfMIWithComponentSum(nDim, sum);
+          expectedCount += tools::mi::numberOfMIWithComponentSum(nDim, sum);
         }
         BOOST_CHECK_EQUAL(mis.nMI(), expectedCount);
 

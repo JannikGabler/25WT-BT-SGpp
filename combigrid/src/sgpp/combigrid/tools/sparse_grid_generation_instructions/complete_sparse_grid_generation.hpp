@@ -22,6 +22,7 @@
 
 namespace sgpp {
 namespace combigrid {
+
 namespace tools {
 
 /**
@@ -181,7 +182,7 @@ std::vector<CTCoeffType> genCoeffsOfSumRange(LvlType minSum, LvlType maxSum, siz
 std::vector<CTCoeffType> getBinomialsForCTCoeffs(LvlType minSum, LvlType maxSum, size_t nDim);
 
 }  // namespace complete_sg_gen
-
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp

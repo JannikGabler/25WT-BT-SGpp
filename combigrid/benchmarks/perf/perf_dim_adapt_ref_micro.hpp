@@ -218,7 +218,7 @@ inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   SyntheticProfitIndicator indicator;
   CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
   tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI)).run();
-  return closure.levels();
+  return LvlMIVec(closure.getMIs());
 }
 
 /// Closure insertion (incremental coefficients, maximal flags) and neighbour lookups.

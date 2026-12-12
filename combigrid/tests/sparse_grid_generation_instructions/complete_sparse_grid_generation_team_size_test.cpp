@@ -162,7 +162,7 @@ BOOST_AUTO_TEST_CASE(Grids_Hold_The_Generated_Sets) {
                   sortedPairs(nonZero, nonZeroCoeffs));
       const std::vector<CTCoeffType> noCoeffs(closure.size(), 0);  // Levels only
       BOOST_CHECK(sortedPairs(generated.deltasGridLevels, noCoeffs) ==
-                  sortedPairs(closure.levels(), noCoeffs));
+                  sortedPairs(LvlMIVec(closure.getMIs()), noCoeffs));
     }
   }
 }

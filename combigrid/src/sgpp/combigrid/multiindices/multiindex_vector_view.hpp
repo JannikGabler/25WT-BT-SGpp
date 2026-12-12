@@ -19,6 +19,7 @@
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector_iterator.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_view.hpp>
+#include <sgpp/combigrid/tools/multiindex_vector/downwards_closedness.hpp>
 #include <type_traits>
 
 namespace sgpp {
@@ -195,6 +196,18 @@ class MIVecView {
     assert(offset <= nMI_ && count <= nMI_ - offset);
     return MIVecView(data_ + offset * nDim_, nDim_, count, offset_ + offset);
   }
+
+  /**
+   * @brief Returns whether the viewed multi-indices are downwards closed: every backward
+   * neighbour @f$\vec{\ell} - \vec e_k@f$ (@f$\ell_k > 0@f$) of a viewed multi-index is viewed
+   * too, which is equivalent to all @f$\vec{\ell}' \le \vec{\ell}@f$ being viewed. Duplicates
+   * are allowed.
+   *
+   * @f$d@f$ hash lookups per multi-index on a temporary index; OpenMP-parallel from
+   * @c constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY multi-indices. The downwards closure of a
+   * list itself: @c MIDownwardsClosure.
+   */
+  bool isDownwardsClosed() const { return tools::mi::isDownwardsClosed(*this); }
 
   /*******
   Iterator

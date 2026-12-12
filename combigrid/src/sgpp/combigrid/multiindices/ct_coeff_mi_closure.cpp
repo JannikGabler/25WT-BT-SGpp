@@ -81,18 +81,17 @@ void CTCoeffMIClosure::computeCoefficients() const {
 
 /// A stable partition first if a multi-index with coefficient 0 precedes one with a non-zero
 /// coefficient (not for generated complete grids: their generator emits the parts in order).
-size_t CTCoeffMIClosure::sortTensorGrids(const std::span<size_t> nGP,
-                                         const std::span<size_t> lvlSums) {
-  assert(nGP.size() == size() && lvlSums.size() == size());
+size_t CTCoeffMIClosure::sortLargestFirst(const std::span<size_t> nGP) {
+  assert(nGP.size() == size());
 
-  const size_t nNonZero = partitionByCoefficient(nGP, lvlSums);
+  const size_t nNonZero = partitionByCoefficient(nGP);
   const std::array<size_t, 3> bounds{0, nNonZero, size()};
   std::vector<size_t> order;  // empty: identity
 
   for (size_t part = 0; part < 2; part++) {
     const size_t begin = bounds[part], n = bounds[part + 1] - begin;
     const std::vector<size_t> partOrder = tools::sparse_grid::largestFirstOrder(
-        levels().getView().subview(begin, n), nGP.subspan(begin, n), lvlSums.subspan(begin, n));
+        getMIs().subview(begin, n), nGP.subspan(begin, n), getLvlSums().subspan(begin, n));
 
     if (!partOrder.empty()) {
       if (order.empty()) {
@@ -112,8 +111,7 @@ size_t CTCoeffMIClosure::sortTensorGrids(const std::span<size_t> nGP,
 }
 
 /// Stable: each part keeps the relative order of its multi-indices.
-size_t CTCoeffMIClosure::partitionByCoefficient(const std::span<size_t> nGP,
-                                                const std::span<size_t> lvlSums) {
+size_t CTCoeffMIClosure::partitionByCoefficient(const std::span<size_t> nGP) {
   const std::span<const CTCoeffType> coeffs = getCoefficients();
   const auto isNonZero = [](const CTCoeffType c) { return c != 0; };
   const auto nNonZero = static_cast<size_t>(std::ranges::count_if(coeffs, isNonZero));
@@ -129,8 +127,7 @@ size_t CTCoeffMIClosure::partitionByCoefficient(const std::span<size_t> nGP,
   permute(order);
 
   std::vector<uint8_t> visited;
-  tools::permuteRows(nGP, order, visited);
-  tools::permuteRows(lvlSums, order, visited);
+  tools::permuteRows(order, visited, nGP);
   return nNonZero;
 }
 
@@ -153,7 +150,7 @@ void CTCoeffMIClosure::permute(const std::span<const size_t> order) {
 
   if (coefficientsCurrent_.isSet()) {
     std::vector<uint8_t> visited;
-    tools::permuteRows(std::span(coefficients_), order, visited);
+    tools::permuteRows(order, visited, std::span(coefficients_));
   }
 
   nNonZeroPrefix_ = UNSORTED;
