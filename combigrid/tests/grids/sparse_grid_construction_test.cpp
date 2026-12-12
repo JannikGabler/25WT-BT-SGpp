@@ -742,9 +742,9 @@ BOOST_AUTO_TEST_CASE(Consistent_With_Gen_Instr) {
           LvlMIVec miVec(closure.nDim(), 0);
           std::vector<CTCoeffType> coeffs;
           for (size_t idx = 0; idx < closure.size(); idx++) {
-            if (closure.coefficient(idx) == 0) continue;
-            miVec.push_back(closure.mi(idx));
-            coeffs.push_back(closure.coefficient(idx));
+            if (closure.getCoefficient(idx) == 0) continue;
+            miVec.push_back(closure.getMI(idx));
+            coeffs.push_back(closure.getCoefficient(idx));
           }
 
           BOOST_REQUIRE_EQUAL(result.nTG(), miVec.nMI());

@@ -1,0 +1,57 @@
+diff -ru a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
+--- a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp	2026-12-11 23:21:24.164084738 +0100
++++ b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp	2026-12-11 23:21:35.975965146 +0100
+@@ -31,10 +31,10 @@
+ #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+ #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
++#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/multiindices/multiindex.hpp>
+ #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
+ #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
+-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+ #include <vector>
+ #ifndef MIVEC_BENCHMARK_LEGACY_API
+@@ -156,9 +156,9 @@
+   {
+     const LvlMIVec simplex = simplexSet(5, 16);  // Downwards closed.
+     std::printf("(simplex set: nDim=%zu nMI=%zu)\n", simplex.nDim(), simplex.nMI());
+-    run("computeCTCoeffs (simplex d=5)", reps, [&simplex]() {
+-      const std::vector<sgpp::combigrid::CTCoeffType> coeffs =
+-          sgpp::combigrid::tools::computeCTCoeffs(simplex);
++    run("CT coefficients of a closed set (simplex d=5)", reps, [&simplex]() {
++      const sgpp::combigrid::CTCoeffMIClosure closure(simplex, /*assumeDownwardsClosed=*/true);
++      const auto coeffs = closure.getCoefficients();
+       return static_cast<size_t>(std::count(coeffs.begin(), coeffs.end(), 0));
+     });
+     // Copies of an MIVec that never computed its lookup, so that every repetition builds it.
+diff -ru a/combigrid/benchmarks/perf/perf_reference.cpp b/combigrid/benchmarks/perf/perf_reference.cpp
+--- a/combigrid/benchmarks/perf/perf_reference.cpp	2026-12-11 23:21:24.160828757 +0100
++++ b/combigrid/benchmarks/perf/perf_reference.cpp	2026-12-11 23:21:35.975610913 +0100
+@@ -38,6 +38,7 @@
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
++#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
+ #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
+ #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
+@@ -46,7 +47,6 @@
+ #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
+ #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
+ #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
+-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+ #include <string>
+ #include <tuple>
+@@ -244,7 +244,8 @@
+ 
+     // Coefficients of the full downwards closure (including zero coefficients)
+     const LvlMIVec closure = LvlMIVec(mis).downwardsClosure();
+-    const std::vector<CTCoeffType> coeffs = sgpp::combigrid::tools::computeCTCoeffs(closure);
++    const sgpp::combigrid::CTCoeffMIClosure withCoeffs(closure, /*assumeDownwardsClosed=*/true);
++    const auto coeffs = withCoeffs.getCoefficients();
+     uint64_t closureHash = 0;
+     for (size_t i = 0; i < closure.nMI(); i++) {
+       uint64_t h = 0x13198a2e03707344ULL;

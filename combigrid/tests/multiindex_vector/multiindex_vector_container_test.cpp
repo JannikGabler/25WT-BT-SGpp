@@ -475,21 +475,20 @@ BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(MIVec_cached_values)
 
-BOOST_AUTO_TEST_CASE(copy_does_not_share_lookup) {
-  // Regression test: the cached lookup stores pointers into the storage of the MIVec it was
-  // built for. A copy used to share it and read freed memory after the original died.
+BOOST_AUTO_TEST_CASE(copy_is_independent_of_the_original) {
+  // A copy shares only immutable cached values (component-wise maximum, Pareto maxima) and stays
+  // valid after the original is gone.
   std::unique_ptr<LvlMIVec> original(new LvlMIVec{{0, 0}, {1, 0}});
-  original->lookup();
+  static_cast<void>(original->paretoMaxima(true));
   const LvlMIVec copy(*original);
   original.reset();
 
-  BOOST_TEST(copy.lookup()->find(LvlMI{1, 0}) == 1u);
+  BOOST_TEST(*copy.paretoMaxima(true) == std::vector<size_t>{1});
   BOOST_TEST(copy.isDownwardsClosed());
 }
 
-BOOST_AUTO_TEST_CASE(generated_mivec_has_valid_lookup) {
-  // Regression test: without compaction, the generation used to return a copy of a local MIVec
-  // whose cached lookup referred to the destroyed local.
+BOOST_AUTO_TEST_CASE(generated_closure_levels_are_valid) {
+  // The levels of a generated closure are a stand-alone multi-index vector.
   const LvlMIVec input{{0, 0}};
   const MIVecSGGenInstr genInstr(input);
   const LvlMIVec generated = genInstr.genCTCoeffMIClosure().levels();
@@ -523,17 +522,6 @@ BOOST_AUTO_TEST_CASE(mutable_access_clears_cache) {
   BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{8, 9}));
   vec.resize(1);
   BOOST_CHECK(*constVec.componentWiseMax() == (LvlMI{0, 9}));
-}
-
-BOOST_AUTO_TEST_CASE(lookup_accepts_views_and_proxies) {
-  LvlMIVec vec{{0, 0}, {1, 0}, {0, 1}};
-  const LvlMIVec other{{0, 1}, {5, 5}};
-  const std::shared_ptr<LvlMIVecLookup> lookup = static_cast<const LvlMIVec&>(vec).lookup();
-
-  BOOST_TEST(lookup->find(other[0]) == 2u);
-  BOOST_TEST(!lookup->contains(other[1]));
-  BOOST_TEST(lookup->find(LvlMI{1, 0}) == 1u);
-  BOOST_TEST(lookup->find(LvlMI{1, 0, 0}) == vec.nMI());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

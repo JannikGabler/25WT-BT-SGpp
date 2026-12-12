@@ -14,7 +14,6 @@
 #include <iterator>
 #include <memory>
 #include <ranges>
-#include <sgpp/combigrid/miscellaneous/multiindex_vector_lookup.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_lexicographic_less.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_reference.hpp>
@@ -70,7 +69,7 @@ namespace combigrid {
  * of erasure.
  *
  * <b>Cached values.</b> @c MIVec lazily caches a few derived properties
- * (component-wise maximum, Pareto maxima, hash lookup). Every non-const
+ * (component-wise maximum, Pareto maxima). Every non-const
  * operation that gives write access or modifies the container drops the
  * cache, including non-const @ref operator[], @ref begin, @ref end and
  * @ref data (use a const @c MIVec or @ref cbegin for read-only access that
@@ -180,8 +179,7 @@ class MIVec {
    * @brief Copy constructor.
    *
    * Copies the multi-indices and the cached component-wise maximum and Pareto
-   * maxima. The cached lookup refers to the storage of @p other and is
-   * therefore not copied.
+   * maxima.
    */
   MIVec(const MIVec& other)
       : nDim_(other.nDim_),
@@ -226,7 +224,6 @@ class MIVec {
       nDim_ = other.nDim_;
       nMI_ = other.nMI_;
       data_ = std::move(other.data_);
-      lookup_.reset();
       componentWiseMax_ = std::move(other.componentWiseMax_);
       paretoMaxima_ = std::move(other.paretoMaxima_);
       updateCacheCleared();
@@ -510,7 +507,7 @@ class MIVec {
   /**
    * @brief Swaps the contents of this container and @p other.
    *
-   * The cached lookups refer to the respective storage and are dropped.
+   * The cached values are swapped with the contents.
    */
   void swap(MIVec& other) noexcept {
     std::swap(nDim_, other.nDim_);
@@ -518,10 +515,7 @@ class MIVec {
     data_.swap(other.data_);
     componentWiseMax_.swap(other.componentWiseMax_);
     paretoMaxima_.swap(other.paretoMaxima_);
-    lookup_.reset();
-    other.lookup_.reset();
-    updateCacheCleared();
-    other.updateCacheCleared();
+    std::swap(cacheCleared, other.cacheCleared);
   }
 
   /// @brief Swaps the contents of @p a and @p b (see @ref swap(MIVec&)).
@@ -563,23 +557,11 @@ class MIVec {
    * @brief Reserves storage for at least @p nMI multi-indices.
    * @param nMI Number of multi-indices to reserve storage for.
    */
-  void reserve(const size_t nMI) {
-    const T* const oldStorage = data_.data();
-    data_.reserve(nMI * nDim_);
-    if (data_.data() != oldStorage) {
-      dropLookup();
-    }
-  }
+  void reserve(const size_t nMI) { data_.reserve(nMI * nDim_); }
 #endif
 
   /// @brief Releases unused capacity from the underlying storage.
-  void shrink_to_fit() {
-    const T* const oldStorage = data_.data();
-    data_.shrink_to_fit();
-    if (data_.data() != oldStorage) {
-      dropLookup();
-    }
-  }
+  void shrink_to_fit() { data_.shrink_to_fit(); }
 
   /*****
   Helper
@@ -639,19 +621,6 @@ class MIVec {
   }
 
   /**
-   * @brief Returns a lazily built hash-based reverse lookup mapping each
-   * stored multi-index to its slot index.
-   * @return Shared pointer to the lookup structure.
-   */
-  const std::shared_ptr<misc::MIVecLookup<T>> lookup() const {
-    if (lookup_ == nullptr) {
-      lookup_ = std::make_shared<misc::MIVecLookup<T>>(*this);
-      cacheCleared = false;
-    }
-    return lookup_;
-  }
-
-  /**
    * @brief Drops all lazily cached derived properties.
    *
    * Idempotent. Called automatically by all modifying member functions.
@@ -660,7 +629,6 @@ class MIVec {
     if (!cacheCleared) {
       componentWiseMax_.reset();
       paretoMaxima_.reset();
-      lookup_.reset();
       cacheCleared = true;
     }
   }
@@ -678,18 +646,10 @@ class MIVec {
   mutable bool cacheCleared;  ///< @c true iff all cached pointers are currently null.
   mutable std::shared_ptr<MI<T>> componentWiseMax_;  ///< Cache for @ref componentWiseMax().
   mutable std::shared_ptr<std::vector<size_t>> paretoMaxima_;  ///< Cache for @ref paretoMaxima().
-  /// @brief Cache for @ref lookup(). Refers to this object and its storage; never shared.
-  mutable std::shared_ptr<misc::MIVecLookup<T>> lookup_;
 
   /// @brief Recomputes @ref cacheCleared from the cached pointers.
   void updateCacheCleared() const noexcept {
-    cacheCleared = componentWiseMax_ == nullptr && paretoMaxima_ == nullptr && lookup_ == nullptr;
-  }
-
-  /// @brief Drops only the cached lookup (e.g. after the storage moved in memory).
-  void dropLookup() const noexcept {
-    lookup_.reset();
-    updateCacheCleared();
+    cacheCleared = componentWiseMax_ == nullptr && paretoMaxima_ == nullptr;
   }
 
   /// @brief Leaves a moved-from object empty and without cached values.
@@ -698,7 +658,6 @@ class MIVec {
     data_.clear();
     componentWiseMax_.reset();
     paretoMaxima_.reset();
-    lookup_.reset();
     cacheCleared = true;
   }
 

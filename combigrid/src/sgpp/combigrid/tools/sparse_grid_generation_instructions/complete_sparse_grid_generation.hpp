@@ -27,7 +27,12 @@ namespace tools {
 /**
  * @brief Generates the level multi-indices of the complete sparse grid of level @p maxLvl: every
  * @f$\vec\ell\in\mathbb{N}^d@f$ with @f$\|\vec\ell\|_1 \le \mathrm{maxLvl}@f$ (a
- * downwards-closed set), by increasing @f$\|\vec\ell\|_1@f$.
+ * downwards-closed set).
+ *
+ * Order: first those with a non-zero combination coefficient
+ * (@f$\|\vec\ell\|_1 \ge \mathrm{maxLvl} - (d - 1)@f$), then those with coefficient 0; each part
+ * in sum-lex order (by increasing @f$\|\vec\ell\|_1@f$, then lexicographically). This is the
+ * storage order of the sparse grids up to their largest tensor grids (no partitioning needed).
  *
  * Parallel above @c constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY multi-indices; the result
  * does not depend on the number of threads.
@@ -76,6 +81,10 @@ namespace complete_sg_gen {
  * @param nDim   Spatial dimensionality.
  */
 std::vector<size_t> getMICnts(LvlType minSum, LvlType maxSum, size_t nDim);
+
+/// @brief Returns the smallest @f$\ell_1@f$ norm with a non-zero coefficient in the complete sparse
+/// grid of level @p maxLvl: @f$\max(0, \mathrm{maxLvl} - (d - 1))@f$ (@p nDim >= 1).
+LvlType minNonZeroCoeffSum(LvlType maxLvl, size_t nDim);
 
 /**
  * @brief Translates a stars-and-bars bar position into the corresponding
@@ -136,15 +145,18 @@ std::vector<size_t> getBarPosOfMIIdx(size_t miIdx, const std::vector<size_t>& nM
  * lies in @c [minSum, maxSum].
  *
  * @param miVec  Output vector (sized appropriately by the caller).
+ * @param offset Row of @p miVec of the first multi-index of the range.
  * @param minSum Smallest considered sum.
  * @param maxSum Largest considered sum.
  * @param nMIs   Cumulative counts from @ref getMICnts.
  */
-void populateMIVec(LvlMIVec& miVec, LvlType minSum, LvlType maxSum,
+void populateMIVec(LvlMIVec& miVec, size_t offset, LvlType minSum, LvlType maxSum,
                    const std::vector<size_t>& nMIs);
 
-void populateMIVecSerial(LvlMIVec& miVec, const size_t startIdx, const size_t endIdx,
-                         const LvlType minSum, const std::vector<size_t>& nMIs);
+/// @brief Writes the multi-indices @p startIdx ... @p endIdx of the sum range (see
+/// @ref populateMIVec) to the rows @p offset + @p startIdx, ... of @p miVec.
+void populateMIVecSerial(LvlMIVec& miVec, size_t offset, size_t startIdx, size_t endIdx,
+                         LvlType minSum, const std::vector<size_t>& nMIs);
 
 /**
  * @brief Generates the closed-form coefficients of the complete sparse grid of level @p maxSum for

@@ -5,8 +5,8 @@
 
 /**
  * @file tensor_grid_order.hpp
- * @brief The canonical storage order of the tensor grids of a sparse grid (largest first,
- * then sum-lex; the order contract of @c SparseGridBase).
+ * @brief The largest-first order of tensor grids (largest first, then sum-lex): the order of
+ * each part of a sparse grid's storage (the order contract of @c SparseGridBase).
  *
  * The order: first the tensor grids with at least @f$N / 4096@f$ of all @f$N@f$ grid points
  * (@c constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR), by decreasing number of grid
@@ -15,10 +15,12 @@
  * to the threads in this order: the large ones first (load balance), then the many small ones with
  * neighbouring multi-indices together (they share node rows and coefficient paths).
  *
- * Cost: O(nTG * d) for a sum-lex input (a complete grid's generator output, or an already sorted
- * grid): a check, then the head (fewer than 2 * 4096 tensor grids) moved to the front. Other inputs
- * (multi-index-vector closures in colex order, refinements) first get an LSD radix sort into
- * sum-lex order (O(nTG * d / 3) counting passes, several dimensions per pass).
+ * A sparse grid orders each of its two parts (the tensor grids with a non-zero coefficient, then
+ * those with coefficient 0) this way (@c CTCoeffMIClosure::sortTensorGrids). Cost: O(nTG * d) for a
+ * sum-lex input (a complete grid's generator output, or an already sorted grid): a check, then the
+ * heads (fewer than 2 * 4096 tensor grids) moved to the front. Other inputs (multi-index-vector
+ * closures, refinements) first get an LSD radix sort into sum-lex order (O(nTG * d / 3) counting
+ * passes, several dimensions per pass).
  */
 #pragma once
 
@@ -34,19 +36,19 @@ namespace tools {
 namespace sparse_grid {
 
 /**
- * @brief Returns the tensor grids @p tensorGrids (indices of rows of @p levels) in the canonical
- * order (see the file documentation; the floor is taken from their own total of grid points).
+ * @brief Returns the largest-first order of the tensor grids @p levels (one part of a sparse
+ * grid's storage, see the file documentation; the floor is taken from their own total of grid
+ * points).
  *
- * @param levels      Level multi-indices (distinct), of which @p tensorGrids are sorted.
- * @param nGP         Number of grid points of every row of @p levels.
- * @param lvlSums     @f$|\vec{\ell}|_1@f$ of every row of @p levels.
- * @param tensorGrids The rows to sort (any order; consumed).
- * @return The rows of @p tensorGrids in the canonical order.
+ * @param levels  Level multi-indices (distinct).
+ * @param nGP     Number of grid points of every multi-index of @p levels.
+ * @param lvlSums @f$|\vec{\ell}|_1@f$ of every multi-index of @p levels.
+ * @return The indices of @p levels in that order (new position -> index), or an empty vector if
+ *         @p levels are in that order already.
  * @note Parallel (OpenMP) for many tensor grids; the result does not depend on the thread count.
  */
-std::vector<size_t> canonicalOrder(LvlMIVecView levels, std::span<const size_t> nGP,
-                                   std::span<const size_t> lvlSums,
-                                   std::vector<size_t> tensorGridIndices);
+std::vector<size_t> largestFirstOrder(LvlMIVecView levels, std::span<const size_t> nGP,
+                                      std::span<const size_t> lvlSums);
 
 }  // namespace sparse_grid
 }  // namespace tools

@@ -177,6 +177,8 @@ covered by tests.
   the `.cpp` (comments explain complex parts, not a copy of the docs). Header-inline only where
   measurably faster even with LTO.
 - **One type per file** avoid multiple or nested structs, classes, etc. in a single file.
+- **Renames / moves**: rename or move tracked files with `git mv` (not delete + create) so the
+  history follows them; change the content afterwards.
 - **Methods > 30 lines** get decomposed (rare exceptions for optimization).
 - **Extending existing code** (guideline, not a hard rule): when extending existing functionality
   (e.g. adding a parameter to an operation), prefer adjusting the existing code over adding new code
@@ -191,10 +193,10 @@ covered by tests.
 
 ## 6. Gotchas
 
-- `MIVecSGGenInstr` stores a **reference** to its `LvlMIVec`: keep the vector alive as long as the
-  instruction is used. Grids copy only the instruction's `SGCoreAttributes` (domain, node families,
-  `Lvl2GPCntFunc`s, boundary level offset, coefficient strategy; `getCoreAttributes()`) and depend on neither afterwards.
-  Python keeps the vector alive for the instruction.
+- `MIVecSGGenInstr` owns the downwards closure of its input (`explicit` ctors from a `LvlMIVec`,
+  closed once, or an `MIDownwardsClosure`); the input is not referenced afterwards. Grids copy only
+  the instruction's `SGCoreAttributes` (domain, node families, `Lvl2GPCntFunc`s, boundary level
+  offset, coefficient strategy; `getCoreAttributes()`) and depend on neither afterwards.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same**
   singleton.
@@ -205,8 +207,8 @@ covered by tests.
   closure's hash index (lookups by MI, maximal flags) is built lazily (thread-safe) at the first
   lookup or refinement, then kept. The closure owns the coefficients (a strategy only computes
   them; lazy ones at the next read, thread-safe) and the length of the c ≠ 0 prefix
-  (`nNonZeroPrefix()`); `closure[i]` = (MI, coefficient), `closure.mi(i)` = the MI alone (never
-  computes coefficients).
+  (`nNonZeroPrefix()`); `closure[i]` = (MI, coefficient), `closure.getMI(i)` = the MI alone (never
+  computes coefficients), `getCoefficients()` / `getCoefficient(i)`.
 - Tensor-grid order: every change of the TGs sorts them into one canonical order
   (`CTCoeffMIClosure::sortTensorGrids`), which is also the operators' processing order — c ≠ 0
   first, then c = 0, each part: TGs with ≥ part total/4096 grid points first by decreasing point

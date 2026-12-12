@@ -169,7 +169,7 @@ std::shared_ptr<const DSGLinInterpIndex> getIndex(const DeltasSparseGrid& deltas
 
 bool runInParallel(const DSGLinInterpIndex& index) {
   const size_t nDim = index.nDim();
-  const size_t nTG = index.combinationTGs().size();
+  const size_t nTG = index.nCombinationTGs();
   const size_t minVisits = constants::lin_interpolation::DSG_PARALLEL_MIN_CORNER_VISITS;
   return nDim >= static_cast<size_t>(std::bit_width(minVisits)) || (nTG << nDim) >= minVisits;
 }

@@ -1,0 +1,20 @@
+default | micro/dsg/prepare/equi/b1/d20/L6 | call | 98.43ms | 102.72ms | 0.958 | [0.950, 0.967] | SLOWER |
+tuned | micro/dsg/prepare/equi/b1/d20/L6 | call | 48.47ms | 68.84ms | 0.703 | [0.697, 0.709] | SLOWER |
+default | micro/gen/complete_closure/d20/L6 | call | 9.43ms | 9.04ms | 1.048 | [1.043, 1.052] | faster |
+tuned | micro/gen/complete_closure/d20/L6 | call | 9.46ms | 9.04ms | 1.046 | [1.040, 1.052] | faster |
+default | micro/gen/complete_closure/d6/L12 | call | 367.14us | 356.52us | 1.031 | [1.019, 1.043] | faster |
+tuned | micro/gen/complete_closure/d6/L12 | call | 366.24us | 355.48us | 1.031 | [1.024, 1.039] | faster |
+default | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 4.63ms | 4.43ms | 1.021 | [0.951, 1.096] | ~ (noise) |
+tuned | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 4.62ms | 4.43ms | 1.042 | [1.032, 1.052] | faster |
+default | micro/gen/sg/cc/b1/d20/L5 | call | 4.62ms | 4.41ms | 1.048 | [1.039, 1.058] | faster |
+tuned | micro/gen/sg/cc/b1/d20/L5 | call | 4.63ms | 4.44ms | 1.040 | [1.035, 1.044] | faster |
+default | micro/gen/sg/cc/b0/d2/L20 | call | 68.22ms | 68.43ms | 0.995 | [0.985, 1.006] | ~ (noise) |
+tuned | micro/gen/sg/cc/b0/d2/L20 | call | 68.34ms | 68.24ms | 1.001 | [0.997, 1.006] | ~ (noise) |
+default | micro/gen/sg/equi/b0/d5/L10 | call | 197.64us | 201.64us | 0.977 | [0.963, 0.992] | SLOWER |
+tuned | micro/gen/sg/equi/b0/d5/L10 | call | 198.26us | 200.51us | 0.986 | [0.977, 0.995] | SLOWER |
+default | micro/gen/dsg/equi/b1/d20/L6 | call | 21.55ms | 19.90ms | 1.091 | [1.069, 1.114] | faster |
+tuned | micro/gen/dsg/equi/b1/d20/L6 | call | 21.37ms | 19.82ms | 1.078 | [1.074, 1.082] | faster |
+default | micro/gen/dsg/equi/b1/d15/L7 | call | 12.34ms | 12.11ms | 1.022 | [0.998, 1.047] | ~ (noise) |
+tuned | micro/gen/dsg/equi/b1/d15/L7 | call | 12.38ms | 12.14ms | 1.018 | [1.007, 1.029] | faster |
+default | micro/gen/dsg/equi/b0/d3/L16 | call | 148.26us | 148.53us | 0.999 | [0.992, 1.005] | ~ (noise) |
+tuned | micro/gen/dsg/equi/b0/d3/L16 | call | 148.04us | 147.59us | 1.001 | [0.995, 1.008] | ~ (noise) |

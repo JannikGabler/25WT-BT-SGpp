@@ -23,45 +23,44 @@ namespace combigrid {
 namespace tools {
 
 /**
- * @brief Reorders the rows of @p data (@p width entries each) so that row @c i becomes the old
- * row @c order[i], in place.
+ * @brief Reorders the rows of @p entries so that row @c i becomes the old row @c order[i], in
+ * place; the rows are the @c order.size() equal parts of @p entries (one entry each for a flat
+ * per-element array, @f$d@f$ for the levels of @f$d@f$-dimensional multi-indices).
  *
  * Walks the cycles of @p order: every row is moved once, with one row of extra memory; fixed
  * points cost one comparison. Inline (template): used for levels, hashes, flags and coefficients.
  *
- * @param data    Rows, @c order.size() * width entries.
- * @param width   Entries per row.
+ * @param entries Rows, a multiple of @c order.size() entries.
  * @param order   A permutation of @c 0 ... @c order.size() - 1 (new position -> old position).
  * @param visited Scratch (resized to @c order.size()).
  */
 template <typename T>
-void permuteRows(T* const data, const size_t width, const std::span<const size_t> order,
+void permuteRows(const std::span<T> entries, const std::span<const size_t> order,
                  std::vector<uint8_t>& visited) {
   const size_t n = order.size();
+  if (n == 0) return;
+
+  const size_t width = entries.size() / n;
+  assert(entries.size() == n * width);
+  T* const data = entries.data();
   visited.assign(n, 0);
   std::vector<T> row(width);
 
   for (size_t start = 0; start < n; start++) {
-    if (visited[start] != 0 || order[start] == start) continue;
-    std::copy_n(data + start * width, width, row.begin());
-    size_t pos = start;
-    for (size_t from = order[pos]; from != start; pos = from, from = order[pos]) {
-      assert(visited[pos] == 0);
-      std::copy_n(data + from * width, width, data + pos * width);
+    if (visited[start] == 0 && order[start] != start) {
+      std::copy_n(data + start * width, width, row.begin());
+      size_t pos = start;
+
+      for (size_t from = order[pos]; from != start; pos = from, from = order[pos]) {
+        assert(visited[pos] == 0);
+        std::copy_n(data + from * width, width, data + pos * width);
+        visited[pos] = 1;
+      }
+
+      std::copy_n(row.begin(), width, data + pos * width);
       visited[pos] = 1;
     }
-    std::copy_n(row.begin(), width, data + pos * width);
-    visited[pos] = 1;
   }
-}
-
-/// @brief As @ref permuteRows for rows of one entry, with its own scratch.
-template <typename T>
-void permuteEntries(std::vector<T>& data, const std::span<const size_t> order) {
-  assert(data.size() == order.size());
-
-  std::vector<uint8_t> visited;
-  permuteRows(data.data(), 1, order, visited);
 }
 
 }  // namespace tools

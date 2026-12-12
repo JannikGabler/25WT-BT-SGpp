@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <iterator>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/closure_trie/closure_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
@@ -53,6 +54,7 @@ DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
     : nodes_(deltasSparseGrid.getSGNodeHandler()),
       levels_(deltasSparseGrid.getTensorGridMIs()),
       coeffs_(deltasSparseGrid.getCoefficients()),
+      nCombinationTGs_(deltasSparseGrid.nTG(TGSelection::NonZeroCoeff)),
       trie_(levels_) {
   maxNewCoords_.assign(nRows(), 0);
   for (size_t dim = 0; dim < nDim(); dim++) {
@@ -60,11 +62,6 @@ DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
   }
   computeSlotOffsets();
 
-  for (size_t tgIdx = 0; tgIdx < coeffs_.size(); tgIdx++) {
-    if (coeffs_[tgIdx] != 0) {
-      ctTGs.push_back(tgIdx);
-    }
-  }
   leafCoeffs_.resize(nLeaves());
   for (size_t leaf = 0; leaf < nLeaves(); leaf++) {
     leafCoeffs_[leaf] = static_cast<double>(coeffs_[trie_.leafItem(leaf)]);
@@ -87,8 +84,8 @@ DSGLinInterpIndex::DSGLinInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
 size_t DSGLinInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
   return sizeof(*this) + trie_.heapBytes() + vectorBytes(maxNewCoords_) + vectorBytes(slotOffset_) +
-         vectorBytes(ctTGs) + vectorBytes(leafCoeffs_) + vectorBytes(dimFiberBegin_) +
-         vectorBytes(fiberBegin_) + vectorBytes(fiberBlocks_) + vectorBytes(fiberShift_);
+         vectorBytes(leafCoeffs_) + vectorBytes(dimFiberBegin_) + vectorBytes(fiberBegin_) +
+         vectorBytes(fiberBlocks_) + vectorBytes(fiberShift_);
 }
 
 void DSGLinInterpIndex::countNewCoords(const size_t dim) {

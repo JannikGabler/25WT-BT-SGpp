@@ -16,13 +16,9 @@
 #pragma once
 
 #include <cstdint>
-#include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/miscellaneous/hashing/std_pair_hash.hpp>
-#include <sgpp/combigrid/miscellaneous/multiindex_vector_lookup.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -68,12 +64,6 @@ using LvlMIVecView = MIVecView<LvlType>;
 using LvlMIView = MIView<LvlType>;
 
 /**
- * @brief Hash-based lookup structure mapping level multi-indices to their
- * position inside an LvlMIVec.
- */
-using LvlMIVecLookup = misc::MIVecLookup<LvlType>;
-
-/**
  * @brief Scalar type used to represent counts or per-dimension indices of
  * grid points.
  */
@@ -111,16 +101,6 @@ using HyperCubeArea = std::vector<std::pair<double, double>>;
  * points generated at that level (e.g. linear or doubling growth).
  */
 using Lvl2GPCntFunc = GPCntType (*)(LvlType);
-
-/**
- * @brief Cache mapping a (node family, requested point count)
- * pair to the corresponding 1D node positions.
- *
- * Used to avoid recomputing node positions for tensor grids that share a
- * node family and grid-point count along some dimension.
- */
-using SGGenNodeLookup = std::unordered_map<std::pair<NodeFamily*, GPCntType>, base::DataVector,
-                                           misc::PairHash<NodeFamily*, GPCntType>>;
 
 /**
  * TODO: Document

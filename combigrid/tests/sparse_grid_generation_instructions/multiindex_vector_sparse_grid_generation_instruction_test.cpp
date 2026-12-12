@@ -26,11 +26,12 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "../multiindices/ct_coeff_test_oracle.hpp"
 
 using namespace sgpp::combigrid;
 
@@ -97,9 +98,26 @@ LvlMIVec computeDownwardClosure(const LvlMIVec& input) {
   return out;
 }
 
-// Colexicographic order (last dimension most significant): the output order of the closure.
-bool colexLess(const std::vector<LvlType>& a, const std::vector<LvlType>& b) {
-  return std::lexicographical_compare(a.rbegin(), a.rend(), b.rbegin(), b.rend());
+// The output order of the closure (MIDownwardsClosure): the distinct input multi-indices in the
+// order of their first occurrence, then the missing backward neighbours, appended while a pass
+// visits the growing sequence in order (dimensions ascending).
+LvlMIVec closureOrderOf(const LvlMIVec& input) {
+  std::vector<std::vector<LvlType>> seq;
+  std::set<std::vector<LvlType>> seen;
+  for (size_t i = 0; i < input.nMI(); ++i) {
+    if (seen.insert(toStdVec(input[i])).second) seq.push_back(toStdVec(input[i]));
+  }
+  for (size_t i = 0; i < seq.size(); ++i) {
+    for (size_t d = 0; d < input.nDim(); ++d) {
+      if (seq[i][d] == 0) continue;
+      std::vector<LvlType> back = seq[i];
+      back[d]--;
+      if (seen.insert(back).second) seq.push_back(back);
+    }
+  }
+  LvlMIVec out(input.nDim(), seq.size());
+  for (size_t i = 0; i < seq.size(); ++i) out.setMI(i, seq[i]);
+  return out;
 }
 
 // The generated closure of @p instr as (multi-indices, coefficients) in its order, optionally
@@ -110,26 +128,21 @@ std::pair<LvlMIVec, std::vector<CTCoeffType>> generated(const SGGenInstr& instr,
   LvlMIVec mis(closure.nDim(), 0);
   std::vector<CTCoeffType> kept;
   for (size_t i = 0; i < closure.size(); ++i) {
-    if (includeZeros || closure.coefficient(i) != 0) {
-      mis.push_back(closure.mi(i));
-      kept.push_back(closure.coefficient(i));
+    if (includeZeros || closure.getCoefficient(i) != 0) {
+      mis.push_back(closure.getMI(i));
+      kept.push_back(closure.getCoefficient(i));
     }
   }
   return {std::move(mis), std::move(kept)};
 }
 
-// Expected generated closure: the closure in colexicographic order, its coefficients, optionally
-// without zero coefficients (in the same order).
+// Expected generated closure: the closure in its order (closureOrderOf), its coefficients,
+// optionally without zero coefficients (in the same order).
 std::pair<LvlMIVec, std::vector<CTCoeffType>> expectedGeneratorOutput(const LvlMIVec& input,
                                                                       const bool includeZeros) {
-  const LvlMIVec setClosure = computeDownwardClosure(input);
-  std::vector<std::vector<LvlType>> sorted;
-  for (size_t i = 0; i < setClosure.nMI(); ++i) sorted.push_back(toStdVec(setClosure[i]));
-  std::sort(sorted.begin(), sorted.end(), colexLess);
-
-  LvlMIVec closure(input.nDim(), sorted.size());
-  for (size_t i = 0; i < sorted.size(); ++i) closure.setMI(i, sorted[i]);
-  const std::vector<CTCoeffType> coeffs = tools::computeCTCoeffs(closure);
+  const LvlMIVec closure = closureOrderOf(input);
+  BOOST_REQUIRE(equalAsSets(closure, computeDownwardClosure(input)));
+  const std::vector<CTCoeffType> coeffs = ct_coeff_test_oracle::ctCoeffsOf(closure);
 
   LvlMIVec mis(input.nDim(), 0);
   std::vector<CTCoeffType> kept;
@@ -157,8 +170,8 @@ void checkSameSequence(const std::pair<LvlMIVec, std::vector<CTCoeffType>>& actu
 
 }  // namespace
 
-// The order of the generated multi-indices (and thus of the tensor grids) is observable: pin it.
-BOOST_AUTO_TEST_CASE(OutputOrderIsColexClosureOrder) {
+// The order of the generated multi-indices is observable (C++): pin it. Grids re-sort it.
+BOOST_AUTO_TEST_CASE(OutputOrderIsClosureOrder) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
     for (size_t rep = 0; rep < 5; ++rep) {
@@ -229,7 +242,7 @@ BOOST_AUTO_TEST_CASE(RandomInputMatchesBruteforceFiltered) {
     BOOST_CHECK(resultMiVec.nMI() == resultCoeff.size());
 
     const LvlMIVec bruteClosure = computeDownwardClosure(inputMIVec);
-    const std::vector<CTCoeffType> bruteCoeffs = tools::computeCTCoeffs(bruteClosure);
+    const std::vector<CTCoeffType> bruteCoeffs = ct_coeff_test_oracle::ctCoeffsOf(bruteClosure);
 
     std::map<std::vector<LvlType>, CTCoeffType> expectedMap;
     for (size_t i = 0; i < bruteClosure.nMI(); ++i) {
@@ -269,7 +282,7 @@ BOOST_AUTO_TEST_CASE(Deterministic1D_singleMI) {
 
   // Expected via brute-force
   const LvlMIVec bruteClosure = computeDownwardClosure(input);
-  const std::vector<CTCoeffType> bruteCoeffs = tools::computeCTCoeffs(bruteClosure);
+  const std::vector<CTCoeffType> bruteCoeffs = ct_coeff_test_oracle::ctCoeffsOf(bruteClosure);
 
   std::map<std::vector<LvlType>, CTCoeffType> expectedMap;
   for (size_t i = 0; i < bruteClosure.nMI(); ++i) {
@@ -304,7 +317,7 @@ BOOST_AUTO_TEST_CASE(Deterministic2D_twoMIs) {
   const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 
   const LvlMIVec bruteClosure = computeDownwardClosure(input);
-  const std::vector<CTCoeffType> bruteCoeffs = tools::computeCTCoeffs(bruteClosure);
+  const std::vector<CTCoeffType> bruteCoeffs = ct_coeff_test_oracle::ctCoeffsOf(bruteClosure);
 
   std::map<std::vector<LvlType>, CTCoeffType> expectedMap;
   for (size_t i = 0; i < bruteClosure.nMI(); ++i) {
@@ -339,7 +352,7 @@ BOOST_AUTO_TEST_CASE(Deterministic3D_smallExample) {
   const std::vector<CTCoeffType> resultCoeff = pairWithCoeff.second;
 
   const LvlMIVec bruteClosure = computeDownwardClosure(input);
-  const std::vector<CTCoeffType> bruteCoeffs = tools::computeCTCoeffs(bruteClosure);
+  const std::vector<CTCoeffType> bruteCoeffs = ct_coeff_test_oracle::ctCoeffsOf(bruteClosure);
 
   std::map<std::vector<LvlType>, CTCoeffType> expectedMap;
   for (size_t i = 0; i < bruteClosure.nMI(); ++i) {

@@ -4,6 +4,7 @@
 // sgpp.sparsegrids.org
 
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 
@@ -13,7 +14,8 @@ namespace misc {
 
 DSGQuadIndex::DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid)
     : weights1D_(tools::dsg_quadrature::comp1DWeights(deltasSparseGrid)),
-      coeffTrie_(deltasSparseGrid.getTensorGridMIs(), deltasSparseGrid.getCoefficients()) {}
+      coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
+                 deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {}
 
 }  // namespace misc
 }  // namespace combigrid

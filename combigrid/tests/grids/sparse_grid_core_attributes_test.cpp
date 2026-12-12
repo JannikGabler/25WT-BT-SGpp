@@ -83,7 +83,8 @@ class CountingRegularStrategy : public RegularCTCoeffStrategy {
 /// Checks that every coefficient of @p closure is 1 (the closure uses an @c AllOnesStrategy).
 void checkAllOnes(const CTCoeffMIClosure& closure) {
   BOOST_CHECK_GT(closure.size(), 0U);
-  for (size_t idx = 0; idx < closure.size(); idx++) BOOST_CHECK_EQUAL(closure.coefficient(idx), 1);
+  for (size_t idx = 0; idx < closure.size(); idx++)
+    BOOST_CHECK_EQUAL(closure.getCoefficient(idx), 1);
 }
 
 }  // namespace
@@ -333,16 +334,17 @@ BOOST_AUTO_TEST_CASE(New_Strategies_Have_No_State_Of_The_Prototype) {
   attributes.setCTCoeffStrategy(used);
   // An empty closure with a new strategy grows with the right coefficients
   CTCoeffMIClosure closure(2, attributes.getNewCTCoeffStrategyInstance());
-  BOOST_CHECK(closure.coefficients().empty());
+  BOOST_CHECK(closure.getCoefficients().empty());
   closure.insert(LvlMIVec{{0, 0}}[0]);
   closure.insertNeighbour(0, 0, 1);
-  BOOST_CHECK(std::ranges::equal(closure.coefficients(), std::vector<CTCoeffType>{0, 1}));
+  BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), std::vector<CTCoeffType>{0, 1}));
   // Generated closures and grids are unaffected
   CompleteSGGenInstr genInstr(3, 2);
   const CTCoeffMIClosure expected = genInstr.genCTCoeffMIClosure();
   static_cast<SGCoreAttributes&>(genInstr) = attributes;
   BOOST_CHECK(genInstr.genCTCoeffMIClosure() == expected);
-  BOOST_CHECK(SparseGrid(genInstr).getCTCoeffMIClosure().coefficients().size() == expected.size());
+  BOOST_CHECK(SparseGrid(genInstr).getCTCoeffMIClosure().getCoefficients().size() ==
+              expected.size());
 }
 
 BOOST_AUTO_TEST_CASE(Complete_Grids_Hand_Closed_Forms_Only_To_The_Regular_Strategy) {

@@ -1,0 +1,8 @@
+calibrate: quad/sg/equi-exp/b0/d5/L10 (16 thread(s), 120 samples): burst 704.34ms, sustained 704.86ms
+calibrate: micro/sol/quad_tg/equi/b0/d10/L4 (1 thread(s), 10 samples): burst 15.81ms, sustained 15.88ms
+  quad/sg/equi-exp/b0/d5/L10 burst: ratio to baseline 1.001
+  quad/sg/equi-exp/b0/d5/L10 sustained: ratio to baseline 1.000
+  micro/sol/quad_tg/equi/b0/d10/L4 burst: ratio to baseline 0.995
+  micro/sol/quad_tg/equi/b0/d10/L4 sustained: ratio to baseline 1.002
+  foreign CPU load: 0.1%
+calibrate: OK (within 7 % of the recorded baseline)

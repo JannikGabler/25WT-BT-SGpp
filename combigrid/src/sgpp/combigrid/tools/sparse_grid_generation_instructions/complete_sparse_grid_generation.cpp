@@ -21,23 +21,30 @@ namespace sgpp {
 namespace combigrid {
 namespace tools {
 
+/// Part 1 (c != 0): the sums [lo, maxLvl], part 2 (c = 0): [0, lo - 1]; each part by increasing
+/// sum, written at its own offset by the same (parallel) stars-and-bars enumeration.
 LvlMIVec genCompleteSGMIs(const LvlType maxLvl, const size_t nDim) {
   if (nDim == 0) {
     return {0, 0};
-  } else if (nDim == 1) {  // Stars and bars needs at least one bar; the levels are 0, ..., maxLvl
+  } else if (nDim == 1) {  // Stars and bars needs at least one bar: the level maxLvl, then 0, ...
     LvlMIVec miVec(1, static_cast<size_t>(maxLvl) + 1);
-
-    for (size_t miIdx = 0; miIdx < miVec.nMI(); miIdx++) {
-      miVec(miIdx, 0) = static_cast<LvlType>(miIdx);
+    miVec(0, 0) = maxLvl;
+    for (size_t miIdx = 1; miIdx < miVec.nMI(); miIdx++) {
+      miVec(miIdx, 0) = static_cast<LvlType>(miIdx - 1);
     }
-
     return miVec;
   }
 
-  const std::vector<size_t> nMIs = complete_sg_gen::getMICnts(0, maxLvl, nDim);
+  const LvlType lo = complete_sg_gen::minNonZeroCoeffSum(maxLvl, nDim);
+  const std::vector<size_t> nonZeroCnts = complete_sg_gen::getMICnts(lo, maxLvl, nDim);
+  const std::vector<size_t> zeroCnts =
+      (lo > 0) ? complete_sg_gen::getMICnts(0, lo - 1, nDim) : std::vector<size_t>{0};
 
-  LvlMIVec miVec(nDim, nMIs[nMIs.size() - 1]);
-  complete_sg_gen::populateMIVec(miVec, 0, maxLvl, nMIs);
+  LvlMIVec miVec(nDim, nonZeroCnts.back() + zeroCnts.back());
+  complete_sg_gen::populateMIVec(miVec, 0, lo, maxLvl, nonZeroCnts);
+  if (lo > 0) {
+    complete_sg_gen::populateMIVec(miVec, nonZeroCnts.back(), 0, lo - 1, zeroCnts);
+  }
 
   return miVec;
 }
@@ -47,13 +54,23 @@ std::vector<CTCoeffType> genCompleteSGCoeffs(const LvlType maxLvl, const size_t 
     return {};
   }
 
-  return complete_sg_gen::genCoeffsOfSumRange(0, maxLvl, nDim);
+  const LvlType lo = complete_sg_gen::minNonZeroCoeffSum(maxLvl, nDim);
+  std::vector<CTCoeffType> coeffs = complete_sg_gen::genCoeffsOfSumRange(lo, maxLvl, nDim);
+  const size_t nZero = (lo > 0) ? complete_sg_gen::getMICnts(0, lo - 1, nDim).back() : 0;
+
+  coeffs.resize(coeffs.size() + nZero, 0);
+  return coeffs;
 }
 
 /******************
 Internal operations
 ******************/
 namespace complete_sg_gen {
+
+LvlType minNonZeroCoeffSum(const LvlType maxLvl, const size_t nDim) {
+  assert(nDim >= 1);
+  return maxLvl - std::min(maxLvl, static_cast<LvlType>(nDim - 1));
+}
 
 std::vector<size_t> getMICnts(const LvlType minSum, const LvlType maxSum, const size_t nDim) {
   assert(maxSum >= minSum);
@@ -165,7 +182,7 @@ std::vector<size_t> getBarPosOfMIIdx(const size_t miIdx, const std::vector<size_
 /*
 Based on the mathematical stars and bars concept
 */
-void populateMIVec(LvlMIVec& miVec, const LvlType minSum, const LvlType maxSum,
+void populateMIVec(LvlMIVec& miVec, const size_t offset, const LvlType minSum, const LvlType maxSum,
                    const std::vector<size_t>& nMIs) {
   const size_t totalNumberOfMIs = nMIs[nMIs.size() - 1];
   const std::vector<size_t> part = tools::partitionRangeForConcurrency(
@@ -175,12 +192,13 @@ void populateMIVec(LvlMIVec& miVec, const LvlType minSum, const LvlType maxSum,
 
 #pragma omp parallel for num_threads(nPartitions) schedule(static) if (nPartitions > 1)
   for (size_t partIdx = 0; partIdx < nPartitions; partIdx++) {
-    populateMIVecSerial(miVec, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
+    populateMIVecSerial(miVec, offset, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
   }
 }
 
-void populateMIVecSerial(LvlMIVec& miVec, const size_t startIdx, const size_t endIdx,
-                         const LvlType minSum, const std::vector<size_t>& nMIs) {
+void populateMIVecSerial(LvlMIVec& miVec, const size_t offset, const size_t startIdx,
+                         const size_t endIdx, const LvlType minSum,
+                         const std::vector<size_t>& nMIs) {
   size_t sumIdx = getSumIdxOfMIIdx(startIdx, nMIs);
   size_t maxBarPos = getMaxBarPos(minSum + static_cast<LvlType>(sumIdx), miVec.nDim());
   std::vector<size_t> barPos = getBarPosOfMIIdx(startIdx, nMIs, sumIdx, maxBarPos, miVec.nDim());
@@ -192,7 +210,7 @@ void populateMIVecSerial(LvlMIVec& miVec, const size_t startIdx, const size_t en
       barPos = initBarPos(miVec.nDim());
     }
 
-    addBarPosAsMI(miVec, miIdx, barPos, maxBarPos);
+    addBarPosAsMI(miVec, offset + miIdx, barPos, maxBarPos);
     incrementBarPos(barPos, maxBarPos);
   }
 }

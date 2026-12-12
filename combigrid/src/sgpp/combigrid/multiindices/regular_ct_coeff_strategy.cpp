@@ -23,8 +23,8 @@ namespace combigrid {
 /**
  * After sweep k the coefficients are the alternating sums over the unit box of the first k
  * dimensions: c_k(l) = c_{k-1}(l) - c_{k-1}(l + e_k) (0 if absent), starting from 1. Each sweep is
- * parallel above a threshold (as @c tools::computeCTCoeffs); the index is built before, so the
- * lookups in the region cannot throw.
+ * parallel above @c constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY; the index is built before,
+ * so the lookups in the region cannot throw.
  */
 void RegularCTCoeffStrategy::compute(const MIDownwardsClosure& closure,
                                      std::vector<CTCoeffType>& coefficients) {
@@ -54,7 +54,7 @@ bool RegularCTCoeffStrategy::inserted(const MIDownwardsClosure& closure, const s
                                       const std::span<CTCoeffType> coefficients) {
   assert(idx + 1 == closure.size() && coefficients.size() == closure.size());
 
-  collectSupport(closure.mi(idx));
+  collectSupport(closure.getMI(idx));
 
   if (support_.size() >= 63) throw std::length_error("multi-index with too many components");
 
@@ -77,7 +77,7 @@ void RegularCTCoeffStrategy::collectSupport(const LvlMIView mi) {
  */
 void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure, const size_t idx,
                                               const std::span<CTCoeffType> coefficients) {
-  const LvlMIView mi = closure.mi(idx);
+  const LvlMIView mi = closure.getMI(idx);
   const uint64_t nSubsets = uint64_t{1} << support_.size();
 
   probe_.assign(mi.begin(), mi.end());

@@ -111,7 +111,7 @@ void DimAdaptRefEngine::buildState() {
   lvl0Product_ = lvl0Product();
   pointCounts_.resize(nMI);
   for (size_t idx = 0; idx < nMI; idx++) {
-    pointCounts_[idx] = pointCount(closure_.mi(idx));
+    pointCounts_[idx] = pointCount(closure_.getMI(idx));
   }
 
   ranking_.assign(nMI, 0.0);
@@ -182,7 +182,7 @@ void DimAdaptRefEngine::storeBatchValues(const std::span<const size_t> mis) {
 
 /// A multi-index of the grid beyond maxLevel in some component is not refined.
 bool DimAdaptRefEngine::isRefinable(const size_t idx) const noexcept {
-  const LvlMIView lvls = closure_.mi(idx);
+  const LvlMIView lvls = closure_.getMI(idx);
   bool below = false;
 
   for (size_t dim = 0; dim < nDim_; dim++) {
@@ -326,7 +326,7 @@ bool DimAdaptRefEngine::refineOne(const size_t idx) {
 /// probe_ holds the levels of @p idx (one component raised while a candidate is checked).
 void DimAdaptRefEngine::collectCandidates(const size_t idx) {
   candidates_.clear();
-  const LvlMIView lvls = closure_.mi(idx);
+  const LvlMIView lvls = closure_.getMI(idx);
   probe_.assign(lvls.begin(), lvls.end());
   support_.clear();
 
@@ -389,7 +389,7 @@ size_t DimAdaptRefEngine::candidatePoints(const size_t idx, const size_t dim) {
 
 void DimAdaptRefEngine::insertCandidates(const size_t idx) {
   for (const auto& [dim, points] : candidates_) {
-    newMIs_.push_back(closure_.insertNeighbour(idx, dim, closure_.mi(idx)[dim] + 1));
+    newMIs_.push_back(closure_.insertNeighbour(idx, dim, closure_.getMI(idx)[dim] + 1));
     active_.push_back(1);
     pointCounts_.push_back(points);
     ranking_.push_back(0.0);

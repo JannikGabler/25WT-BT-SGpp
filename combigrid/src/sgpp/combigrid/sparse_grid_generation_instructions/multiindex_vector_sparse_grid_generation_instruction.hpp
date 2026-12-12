@@ -5,12 +5,13 @@
 
 /**
  * @file multiindex_vector_sparse_grid_generation_instruction.hpp
- * @brief Generation instruction of a sparse grid with an externally supplied set of level
- * multi-indices.
+ * @brief Generation instruction of a sparse grid with a user-supplied set of level multi-indices
+ * (owned as its downwards closure).
  */
 #pragma once
 
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -22,44 +23,56 @@ namespace combigrid {
  * downwards closure with the coefficients computed by the closure's strategy.
  *
  * Useful when the level multi-indices come from an external algorithm (e.g. an adaptive
- * refinement loop). The input may contain dominated multi-indices and duplicates; only its
- * downwards closure matters.
+ * refinement loop). The instruction owns the downwards closure of the set (an
+ * @c MIDownwardsClosure with its lookup index, built at construction); every
+ * @ref genCTCoeffMIClosure copies it into the grid's closure (no rehash). Constructed from an
+ * @c LvlMIVec, the input may contain dominated multi-indices and duplicates (only its downwards
+ * closure matters); the instruction takes its storage.
  *
- * @warning The instruction stores a reference to @c miVec. The caller must keep that vector alive
- * for as long as this instruction is in use. A sparse grid built from the instruction does not
- * depend on either of them after its construction (it copies only the @c SGCoreAttributes).
+ * @code
+ * MIVecSGGenInstr genInstr(LvlMIVec{{3, 0}, {1, 2}});  // closure: 9 multi-indices
+ * genInstr.setNodeFamily(getClenshawCurtisNodes());
+ * const SparseGrid grid(genInstr);
+ * @endcode
  */
 class MIVecSGGenInstr : public SGGenInstr {
  public:
   /**
-   * @brief Constructs the instruction wrapping the given multi-index set.
-   * @param miVec Level multi-indices (referenced, not copied).
+   * @brief Constructs the instruction of the downwards closure of @p miVec (@c MIDownwardsClosure
+   * closes it: the distinct multi-indices of @p miVec, then the missing backward neighbours).
+   * @param miVec Level multi-indices (any set; its storage is taken: pass an rvalue to avoid a
+   *              copy).
    */
-  MIVecSGGenInstr(const LvlMIVec& miVec);
+  explicit MIVecSGGenInstr(LvlMIVec miVec);
 
   /**
-   * @brief Returns the downwards closure of the multi-indices (@c MIVec::downwardsClosure, in its
-   * colexicographic order) with the coefficients computed by the strategy (for the default
-   * @c RegularCTCoeffStrategy: its batch computation).
+   * @brief Constructs the instruction of the downwards-closed set @p closure.
+   * @param closure The set (moved in; its index is built here unless it is built already).
+   */
+  explicit MIVecSGGenInstr(MIDownwardsClosure closure);
+
+  /**
+   * @brief Returns the closure of the instruction (a copy of its set, in the closure's order:
+   * the input's distinct multi-indices, then the added backward neighbours) with the
+   * coefficients computed by the strategy (for the default @c RegularCTCoeffStrategy: its batch
+   * computation).
    */
   CTCoeffMIClosure genCTCoeffMIClosure() const override;
 
   /**
-   * @brief Equal if @p other is a @c MIVecSGGenInstr with equal core attributes whose referenced
-   * multi-index vector has the same downwards closure (see @c SGGenInstr::operator==).
+   * @brief Equal if @p other is a @c MIVecSGGenInstr with equal core attributes and the same
+   * downwards closure (as sets: the order of the multi-indices does not matter; see
+   * @c SGGenInstr::operator==).
    *
-   * The generated multi-indices depend only on that closure (it is enumerated in a canonical
-   * order), so equal instructions generate the same sparse grid: the order of the input, duplicates
-   * and dominated multi-indices do not matter.
+   * The grid of an instruction depends only on its set (the grid sorts its tensor grids into a
+   * canonical order), so equal instructions generate the same sparse grid.
    *
-   * @note Cost: @c O(nMI * nDim) if both vectors are the same object or contain the same
-   * multi-indices in the same order; otherwise both downwards closures are generated (as by the
-   * generation of the grid) and compared.
+   * @note Cost: @c O(nMI * nDim) (one hash lookup per multi-index).
    */
   bool operator==(const SGGenInstr& other) const override;
 
  private:
-  const LvlMIVec& miVecRef;  ///< Externally owned level multi-indices.
+  MIDownwardsClosure closure_;  ///< The downwards-closed set, with its index built.
 };
 
 }  // namespace combigrid

@@ -11,7 +11,7 @@ a matching source are stale build artifacts):
 
 ```
 constants.hpp          parallelism thresholds per subsystem (mi_vec, sg_gen_instr, ct_coefficients,
-                       sg_gen_node_lookup, dim_adapt_ref batch gate); source_func_cache (shards, arena chunk, default limits,
+                       dim_adapt_ref batch gate); source_func_cache (shards, arena chunk, default limits,
                        spill batch, records per LMDB transaction, ADAPTIVE_* factors / windows)
 type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperCubeArea
 dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndicator (base class of
@@ -60,8 +60,9 @@ miscellaneous/         (namespace misc)
   tensor_grid/           TensorGridCTData {mi, coefficient, tensorGrid} (owning copy) and
                          TensorGridCTDataView (what the domain / unit accessors and ranges of a grid yield)
   iterators/             tensor_grid_ct_data_iterator: random-access proxy iterator of the grids
-  ct_coefficient_trie/   CTCoeffTrie: prefix tree over the tensor grids' level MIs (DSG quadrature
-                         and global interpolation)
+  ct_coefficient_trie/   CTCoeffTrie: prefix tree over the level MIs of the tensor grids with c ≠ 0
+                         (built from the grid's NonZeroCoeff prefix; DSG quadrature and global
+                         interpolation)
   cross_call_operator_data_cache/  CrossCallOperatorDataCache (+ Entry, Descriptor): thread-safe
                          store of query-independent operator data of a grid, one object per
                          (type, key string), build-once per key outside the cache lock, objects
@@ -71,6 +72,9 @@ miscellaneous/         (namespace misc)
   closure_trie/          ClosureTrie: trie over a downwards-closed MI set, MI -> dense rank by one
                          lookup per dimension (DSG linear interpolation; reusable for other DSG
                          operators)
+  tries/                 trie_depth_grouping: misc::groupByDepth, the construction shared by both
+                         tries (WP-121): depth by depth a stable counting sort of the MIs by the
+                         level of the depth's dimension, a callback per node; O(n·d)
   data_contexts/         read-only data of one operator call (QuadratureContext with the
                          QuadWeightTable of the call: SG 1D quadrature weights per distinct (unit
                          node line, boundary choice) of the grid's slots (WP-92), computed once (std::call_once) on first use or eagerly by all
@@ -122,29 +126,35 @@ miscellaneous/         (namespace misc)
                          its message)
   concurrency/           ConcurrentTaskQueue (node-lookup pipeline, commented out), SpinLock
   vector_map/            VectorMap (tiny linear-search map)
-  multiindex_vector_lookup*, multiindex_lookup_equal   MI → index hash map
+  hashing/mi_vec_neighbour_index   MIVecNeighbourIndex: read-only MIHashIndex over an
+                         LvlMIVecView (duplicates allowed), neighbour membership in O(1) hash (WP-121:
+                         replaced the std::unordered_map MIVecLookup + MIVec::lookup(); users:
+                         isMIVecDownwardsClosed (d backward lookups per MI), closed-set Pareto maxima)
 multiindices/          MI<T>, MIVec<T> (flat array ~ matrix), views, references, iterators, hashes,
                        lexicographic less
   mi_downwards_closure   MIDownwardsClosure (WP-119; public C++, not Python-bound yet): growing
-                         downwards-closed MI set, dense levels, mi(idx) / operator[](idx) → LvlMIView, find /
+                         downwards-closed MI set, dense levels, getMI(idx) / operator[](idx) → LvlMIView, find /
                          findNeighbour / forward- / backwardNeighbour (O(1) hash), maxLvl per dim,
                          maximal flags as a meta-value, one virtual insertion primitive insert(mi,
                          hash) + non-virtual wrappers (parameters std::span<const LvlType>),
                          construction (WP-124): (nDim) empty; (LvlMIVec mis, assumeDownwardsClosed =
-                         false) takes the buffer, appends the missing backward neighbours in one
+                         false) takes the buffer, drops duplicates (WP-121), appends the missing backward neighbours in one
                          pass (index built), or with true takes a closed set over (asserted; O(n d)
-                         maxima, index lazy). Possible extension: inserting
+                         maxima (parallel, tools::computeComponentWiseMax), index lazy). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients (WP-125: its
                          own vector; computed by a CTCoeffStrategy (ct_coeff_strategy) that holds no
                          closure data: compute(closure, coeffs&), inserted(closure, idx, coeffs) →
                          bool (false = lazy: recomputed at the next read, under a CopyableOnceFlag,
-                         thread-safe), memoryBytes, clone()): coefficients(), coefficient(idx),
-                         operator[](idx) → pair (MI, coefficient), mi(idx) (MI only, never computes),
+                         thread-safe), memoryBytes, clone()): getCoefficients(), getCoefficient(idx),
+                         operator[](idx) → pair (MI, coefficient), getMI(idx) (MI only, never computes)
+                         (renamed from coefficients / coefficient / mi in WP-121),
                          nNonZeroPrefix() (length of the c ≠ 0 prefix after sortTensorGrids, valid
                          until the next insertion / permutation); ctors = the base's + strategy (a
                          set: all coefficients computed), plus (closedMIs, known coefficients,
-                         strategy) taken over as they are; regular_ct_coeff_strategy:
+                         strategy) taken over as they are; WP-121: the same two from an
+                         MIDownwardsClosure (its index taken over, no rehash; the LvlMIVec ctors
+                         delegate to them); regular_ct_coeff_strategy:
                          RegularCTCoeffStrategy = incremental Gray-code backward-box update, batch d
                          sweeps; lazy strategies (Opticom) fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
                          hash, misc::MIHashIndex open addressing, shared with MIRecordMap)
@@ -165,8 +175,7 @@ operators/
 sparse_grid_generation_instructions/   SGGenInstr, CompleteSGGenInstr, MIVecSGGenInstr
 tools/                 (namespace tools; sub-namespaces per operator, e.g. tools::quadrature,
                        and per topic directory, e.g. tools::numerics)
-  combitech_coefficients/               computeCTCoeffs, computeCTCoeffSingle
-  sparse_grid_generation/               SparseGrid / DeltasSparseGrid generation, node lookup
+  sparse_grid_generation/               delta node counts / index maps, node keys
   sparse_grid_generation_instructions/  MI generation of the complete sparse grid
   operators/             per-tensor-grid kernels of the operators: weighted_sum/ (the weighted
                          sum over the grid points shared by quadrature (1D quadrature weights) and
@@ -218,10 +227,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   virtual; strategy = clone of the core attributes' prototype), complete = closed-form MIs +
   coefficients taken over as closed (no lookups, index lazy; only for the exact
   `RegularCTCoeffStrategy` type, any other strategy computes), MIVec =
-  `MIVec::downwardsClosure()` + batch d sweeps of `RegularCTCoeffStrategy` instead of
-  `computeCTCoeffs`; each sweep parallel above `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY`
-  like `computeCTCoeffs`, index built serially before: a serial sweep cost +2 ms generation at 16 t
-  on `mivec/sg` d15), `getTensorGridMIs()` (`LvlMIVecView`, was `getLevels()`), `getCoefficients()`;
+  the instruction's closure (WP-121) + batch d sweeps of `RegularCTCoeffStrategy` (the old
+  `tools::computeCTCoeffs` was removed in WP-121); each sweep parallel above
+  `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY`, index built serially before: a serial sweep
+  cost +2 ms generation at 16 t on `mivec/sg` d15), `getTensorGridMIs()` (`LvlMIVecView`, was `getLevels()`), `getCoefficients()`;
   selections (WP-120, owner): `nTG`, the ranges, `getTensorGridMIs`, `getCoefficients` and the
   by-MI lookups take an optional `TGSelection {NonZeroCoeff, All}`; without it they cover the grid
   type's default (`getDefaultTGSelection()`: SG `NonZeroCoeff`, DSG `All`; overloads, not default
@@ -259,11 +268,14 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   refined grids of the same set are the same sequence (`operator==` compares the closures as
   sequences, O(n·d) + nodes per (dim, level) slot unless the lines are shared); indices are not
   stable across changes. Sorted in `updateClosureDependentData` →
-  `computeMetaValues` → `CTCoeffMIClosure::sortTensorGrids` (split by coefficient, one
-  `tools::sparse_grid::canonicalOrder` per part, one `permute` (virtual, cycle walk; levels, built
-  hashes / table remap / maximal flags, coefficients) for all)
+  `computeMetaValues` → `CTCoeffMIClosure::sortTensorGrids` (WP-121, owner: a stable partition
+  c ≠ 0 / c = 0 by `permute` only if a c = 0 MI precedes a c ≠ 0 one (complete grids are
+  partitioned by their generator; MIVec closures, refinements are not), then
+  `tools::sparse_grid::largestFirstOrder` per part on its contiguous rows (empty = in order
+  already), combined into one `permute` (virtual, cycle walk; levels, built hashes / table remap /
+  maximal flags, coefficients))
   ([tools/sparse_grid/tensor_grid_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp)):
-  parallel check whether the tail (TGs below the floor) is already sum-lex (complete grids are:
+  parallel check (on the stored rows of the part) whether the tail (TGs below the floor) is already sum-lex (complete grids are:
   their generator emits sum-lex), else an LSD radix sort (digits = levels of dims d−1 … 0, then
   |ℓ|₁; consecutive digits share a counting pass up to `RADIX_MAX_BUCKETS` = 4096 buckets) applied
   as a permutation; then the head (< 2·4096 TGs) is sorted exactly and moved to the front. Why this order
@@ -399,22 +411,25 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   the pair-based helpers) and the **pure virtual** `operator==(const SGGenInstr&)`
   (an instruction class without it stays abstract; implementations check the exact dynamic type with
   `typeid`, call `SGCoreAttributes::operator==` and compare their own members: `CompleteSGGenInstr` the
-  max. level, `MIVecSGGenInstr` the downwards closure of the referenced `LvlMIVec`: equal ⇔ same grid,
-  independent of order / duplicates / dominated MIs; fast path O(n·d) for the same object or the same
-  sequence (`MIVec::operator==`, sequence equality, caches ignored), otherwise both closures, which are
-  in canonical colex order, are generated and compared with it). It hides
+  max. level, `MIVecSGGenInstr` its downwards closure as a set (WP-121: sizes + one hash lookup per MI): equal
+  ⇔ same grid, independent of order / duplicates / dominated MIs of the inputs). It hides
   `SGCoreAttributes::operator==`; mixed `attributes == instr` compares the attributes. No `clone()` (removed in WP-89: grids no longer copy
   the instruction). A grid rebuilt from stored attributes: assign them to the base-class part of a
   new instruction (`static_cast<SGCoreAttributes&>(instr) = grid.getCoreAttributes()`).
-  - `CompleteSGGenInstr(maxLvl, nDim)`: `|ℓ|₁ ≤ maxLvl` (`tools::genCompleteSGMIs`, by increasing
-    `|ℓ|₁`); closed-form coefficient `(−1)^q · C(d−1, q)` with `q = maxLvl − |ℓ|₁`
+  - `CompleteSGGenInstr(maxLvl, nDim)`: `|ℓ|₁ ≤ maxLvl` (`tools::genCompleteSGMIs`; WP-121: first
+    the sums with c ≠ 0 (`maxLvl − (d−1)` … `maxLvl`), then the others, each part sum-lex — the
+    grids' storage order up to the heads); closed-form coefficient `(−1)^q · C(d−1, q)` with `q = maxLvl − |ℓ|₁`
     (`tools::genCompleteSGCoeffs`; 0 for `q ≥ d`).
-  - `MIVecSGGenInstr(const LvlMIVec&)`: external MI set (entry point for adaptive schemes). Stores a
-    **reference** to the input (caller keeps it alive while the instruction is used; grids built
-    from it do not reference it). Generation: (1) downwards closure by recursive enumeration over
-    the dimensions (`MIVec::downwardsClosure`, colexicographic order; since WP-03), taken over as
-    closed, (2) the strategy computes the coefficients (regular: batch d sweeps, since WP-120).
-    Output = the colex closure; grids re-sort it.
+  - `MIVecSGGenInstr`: external MI set (entry point for adaptive schemes). WP-121 (owner): owns
+    its downwards closure (`MIDownwardsClosure`, index built in the ctor); `explicit
+    MIVecSGGenInstr(LvlMIVec)` (by value, owner) moves the input into the closing
+    `MIDownwardsClosure` ctor (duplicates dropped, then the missing backward neighbours appended in
+    one hashed pass; order = distinct inputs, then the appended ones; before: `MIVec::downwardsClosure`,
+    colex, and a reference to the input that Python kept alive); `explicit MIVecSGGenInstr(MIDownwardsClosure)`
+    (C++ only). Generation copies the closure (with its index) into a `CTCoeffMIClosure`, the
+    strategy computes the coefficients (regular: batch d sweeps, since WP-120); grids re-sort it.
+    `operator==`: set equality of the closures (sizes + one hash lookup per MI). The closing cost
+    moved from the grid construction into the instruction's ctor (e2e `mivec`: `setup` phase).
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
   wraps `std::function<double(const base::DataVector&)>`; maps `[0,1]^d → domain` before calling it
   (`tools::mapToDomain`). End-of-operator hook: every operator calls the virtual
@@ -619,7 +634,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `tests/operators/textbook_operators_test.cpp`. Speed (1 thread, `cosProd` integrand, `micro/textbook/*`, `perf/results/WP-79/micro-textbook-speed.md`): textbook / optimized 1.4x (quadrature), 1.4–1.5x (interpolate), 1.1–1.2x (interpolateLinear); the optimized operators are also parallel.
   Per-TG results `(c_ℓ, Op_ℓ f)` are formed in the loop but not returned (a natural hook for
   refinement indicators of a later dimension-adaptive CT).
-- `tools::computeCTCoeffs(miVec)`: CT coefficients of a downwards-closed MI set.
+- CT coefficients of a downwards-closed set: `CTCoeffMIClosure(set, /*assumeDownwardsClosed=*/true)
+  .getCoefficients()` (`tools::computeCTCoeffs` removed in WP-121; tests use
+  `tests/multiindices/ct_coeff_test_oracle.hpp`).
 - **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
   DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
   `DimAdaptRefStatistics` = `DimAdaptRefEngine(grid, getClosure(), indicator, criteria).run()` on

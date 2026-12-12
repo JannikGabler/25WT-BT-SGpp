@@ -83,10 +83,10 @@ class DimAdaptRefContext {
   size_t nMI() const noexcept { return closure_.size(); }
 
   /// @brief Returns multi-index @p idx (dense view).
-  LvlMIView getMI(size_t idx) const noexcept { return closure_.mi(idx); }
+  LvlMIView getMI(size_t idx) const noexcept { return closure_.getMI(idx); }
 
   /// @brief Returns the current combination coefficient of multi-index @p idx.
-  CTCoeffType getCoefficient(size_t idx) const { return closure_.coefficient(idx); }
+  CTCoeffType getCoefficient(size_t idx) const { return closure_.getCoefficient(idx); }
 
   /// @brief Returns whether multi-index @p idx is active (a candidate for refinement).
   bool isActive(size_t idx) const noexcept { return active_[idx] != 0; }

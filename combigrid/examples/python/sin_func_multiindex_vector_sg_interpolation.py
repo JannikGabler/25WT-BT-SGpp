@@ -29,8 +29,7 @@ def func(point):
 sourceFunc = pysgpp.SourceFunc(func)
 
 ## The level multi-indices; the equivalent of the C++ brace initialisation LvlMIVec{{0, 5, 0}, ...}.
-## Note: MIVecSGGenInstr references this vector. The Python bindings keep it alive for as long as
-## the generation instruction (or a sparse grid built from it) exists.
+## MIVecSGGenInstr stores the downwards closure of this set (the vector is not referenced afterwards).
 mis = pysgpp.LvlMIVec([[0, 5, 0], [0, 4, 1], [0, 3, 2], [0, 2, 3], [0, 1, 4], [0, 0, 5]])
 
 genInstr = pysgpp.MIVecSGGenInstr(mis)

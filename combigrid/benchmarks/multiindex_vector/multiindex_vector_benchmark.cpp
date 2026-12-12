@@ -31,10 +31,10 @@
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
 #ifndef MIVEC_BENCHMARK_LEGACY_API
@@ -156,9 +156,9 @@ int main(int argc, char** argv) {
   {
     const LvlMIVec simplex = simplexSet(5, 16);  // Downwards closed.
     std::printf("(simplex set: nDim=%zu nMI=%zu)\n", simplex.nDim(), simplex.nMI());
-    run("computeCTCoeffs (simplex d=5)", reps, [&simplex]() {
-      const std::vector<sgpp::combigrid::CTCoeffType> coeffs =
-          sgpp::combigrid::tools::computeCTCoeffs(simplex);
+    run("CT coefficients of a closed set (simplex d=5)", reps, [&simplex]() {
+      const sgpp::combigrid::CTCoeffMIClosure closure(simplex, /*assumeDownwardsClosed=*/true);
+      const auto coeffs = closure.getCoefficients();
       return static_cast<size_t>(std::count(coeffs.begin(), coeffs.end(), 0));
     });
     // Copies of an MIVec that never computed its lookup, so that every repetition builds it.

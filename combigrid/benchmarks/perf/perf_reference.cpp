@@ -38,6 +38,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -46,7 +47,6 @@
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <tuple>
@@ -244,7 +244,8 @@ CaseFunc mivecCase(const std::string& name, const std::string& nodes, const LvlT
 
     // Coefficients of the full downwards closure (including zero coefficients)
     const LvlMIVec closure = LvlMIVec(mis).downwardsClosure();
-    const std::vector<CTCoeffType> coeffs = sgpp::combigrid::tools::computeCTCoeffs(closure);
+    const sgpp::combigrid::CTCoeffMIClosure withCoeffs(closure, /*assumeDownwardsClosed=*/true);
+    const auto coeffs = withCoeffs.getCoefficients();
     uint64_t closureHash = 0;
     for (size_t i = 0; i < closure.nMI(); i++) {
       uint64_t h = 0x13198a2e03707344ULL;

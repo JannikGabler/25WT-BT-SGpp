@@ -30,8 +30,8 @@
  *   (incremental coefficients and maximal flags included; WP-105's mi_set_insert measured the same
  *   on its MISet); closure_neighbours: forward lookups in every dimension and backward lookups in
  *   every non-zero dimension of every multi-index (WP-105's neighbours);
- * - ct_coeffs_batch / ct_coeffs_compute: the coefficients of the final set by the closure's batch
- *   d sweeps (closure construction included) / by tools::computeCTCoeffs;
+ * - ct_coeffs_batch: the coefficients of the final set by the closure's batch d sweeps (closure
+ *   construction included);
  * - batch_loop/{serial,parallel}: a cheap per-point loop over k tensor grids of p points (work gate
  *   of the indicators' batches; run at 16 threads).
  */
@@ -50,7 +50,6 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -166,7 +165,7 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
       nSet = tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI))
                  .run()
                  .nMI;
-      doNotOptimize(closure.coefficients().data());
+      doNotOptimize(closure.getCoefficients().data());
     });
     run.setItems(static_cast<double>(nSet));
   });
@@ -230,7 +229,7 @@ inline void addClosureCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.measure([&]() {
       CTCoeffMIClosure closure(nDim);
       for (size_t i = 0; i < order.size(); i++) closure.insert(order[i]);
-      doNotOptimize(closure.coefficients().data());
+      doNotOptimize(closure.getCoefficients().data());
     });
   });
   suite.addMicro(name("closure_neighbours", nDim, nMI), [=](MicroRun& run) {
@@ -246,7 +245,7 @@ inline void addClosureCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.measure([&]() {
       size_t found = 0;
       for (size_t idx = 0; idx < closure.size(); idx++) {
-        const LvlMIView lvls = closure.mi(idx);
+        const LvlMIView lvls = closure.getMI(idx);
         for (size_t k = 0; k < nDim; k++) {
           found += closure.forwardNeighbour(idx, k) != CTCoeffMIClosure::NOT_FOUND;
           if (lvls[k] != 0)
@@ -258,22 +257,14 @@ inline void addClosureCases(Suite& suite, const size_t nDim, const size_t nMI) {
   });
 }
 
-/// Coefficients of the final set: the closure's batch d sweeps vs. tools::computeCTCoeffs.
+/// Coefficients of the final set: the closure's batch d sweeps (closure construction included).
 inline void addCTCoeffCases(Suite& suite, const size_t nDim, const size_t nMI) {
   suite.addMicro(name("ct_coeffs_batch", nDim, nMI), [=](MicroRun& run) {
     const LvlMIVec order = refinementOrder(nDim, nMI);
     run.setItems(static_cast<double>(order.size()));
     run.measure([&]() {
       const CTCoeffMIClosure closure(order);
-      doNotOptimize(closure.coefficients().data());
-    });
-  });
-  suite.addMicro(name("ct_coeffs_compute", nDim, nMI), [=](MicroRun& run) {
-    const LvlMIVec order = refinementOrder(nDim, nMI);
-    run.setItems(static_cast<double>(order.size()));
-    run.measure([&]() {
-      const LvlMIVec copy = order;  // computeCTCoeffs caches its lookup in the vector
-      doNotOptimize(tools::computeCTCoeffs(copy).data());
+      doNotOptimize(closure.getCoefficients().data());
     });
   });
 }

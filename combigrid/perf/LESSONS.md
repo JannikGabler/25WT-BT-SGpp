@@ -115,6 +115,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   changes with an `OPENBLAS_NUM_THREADS=1` run before attributing them. glibc mmap-threshold bimodality at d100 refine / engine micro
   cases: even the length of the `--filter` string flips which snapshot is slow (`results/WP-120/d100-allocator-bimodality.txt`)
   → judge them tuned, report default as a side number.
+- WP-121 (12-12): **placement shift without code change**: the untouched DSG quadrature operator measured 0.962–0.981x e2e
+  (b0 d3–d10, b1 d15 / d20) with equal instruction count (`perf stat` d5 L12 1 t: 159.84 G ±0.01 %, cycles +1.5 %, branch /
+  i-cache misses equal); a pre-review build of the same code was 0.997–1.000x → check `perf stat` instructions before
+  attributing an operator change to a WP that did not touch it. Test-suite wall times after WP-121: debug ≈ 177 s, normal
+  ≈ 48 s (one time-seeded draw of `Sub_Trie_Of_Delta_Tensor_Grids_High_Dimensions` varies by ≈ 8 s in debug).
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -350,3 +355,11 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-125 grid getters (`getDomainTensorGrid(i)` etc.) through the checked `coefficients()` (atomic load + branch + call per
   access): e2e SG equi quadrature operator 0.981–0.993x (`b1/d20/L5` [0.976, 0.987]), suite 0.998x → unchecked
   `currentCoefficients()` (asserted; the grid's update guarantees current coefficients).
+- WP-121 closure sort with one composed permutation (partition order ∘ part orders; parts ordered on gathered copies of
+  levels / counts / sums; `refine_steps10`, MI-vector generation): tuned 1.03–1.08x vs. the kept per-part permutes, but
+  default allocator `refine_steps10` d50 0.915x, d100 0.858x (8 rounds; a fresh n·d buffer per step) → reverted; a reused
+  scratch (owner's option (b), not chosen 12-12) would remove the reason (`results/WP-121/variant-composed/`).
+- WP-121 trie depth columns read strided instead of one column-major copy (`dsg/prepare` b1 d20 L6): tuned 0.703x → copy kept.
+- WP-121 closure ctor maxima in parallel from 10 000 entries: +1.2–2 ms generation of small grids (OpenBLAS window) →
+  parallel only from `MIN_TG_FOR_CONCURRENCY` MIs.
+- WP-121 closure sort always building an order vector: +0.37 G instructions → empty order when already canonical.

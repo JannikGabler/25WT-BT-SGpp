@@ -18,12 +18,13 @@
 
 #include <algorithm>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
+
+#include "../../multiindices/ct_coeff_test_oracle.hpp"
 
 using namespace sgpp::combigrid;
 
@@ -123,7 +124,7 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
     // All multi-indices with |l|_1 <= maxLvl (a downwards-closed set), incl. coefficient 0
     const LvlMIVec miVec = tools::genCompleteSGMIs(maxLvl, nDim);
     const std::vector<CTCoeffType> coeff = tools::genCompleteSGCoeffs(maxLvl, nDim);
-    const std::vector<CTCoeffType> expectedCoeff1 = tools::computeCTCoeffs(miVec);
+    const std::vector<CTCoeffType> expectedCoeff1 = ct_coeff_test_oracle::ctCoeffsOf(miVec);
 
     BOOST_CHECK_MESSAGE(miVec.nMI() == coeff.size(), "The number of mis differs between '"
                                                          << miVec.nMI() << "' from the MIVec and '"
@@ -149,6 +150,43 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
                               << miIdx << "' differs. The result states a coeff of '"
                               << coeff[miIdx] << "', whereas the second expected coeff states '"
                               << expectedCoeff2 << "'.");
+    }
+  }
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+BOOST_AUTO_TEST_SUITE(Tools_genCompleteSGMIs_order)
+
+// The multi-indices with a non-zero coefficient come first, then those with coefficient 0; each
+// part in strictly increasing sum-lex order; together all l with |l|_1 <= L (d = 1 ... 6, the
+// zero part empty for d > L)
+BOOST_AUTO_TEST_CASE(Non_Zero_Part_First_Each_Part_Sum_Lex) {
+  for (size_t nDim = 1; nDim <= 6; nDim++) {
+    for (LvlType maxLvl = 0; maxLvl <= 8; maxLvl++) {
+      BOOST_TEST_CONTEXT("d " << nDim << ", L " << maxLvl) {
+        const LvlMIVec mis = tools::genCompleteSGMIs(maxLvl, nDim);
+        const std::vector<CTCoeffType> coeffs = tools::genCompleteSGCoeffs(maxLvl, nDim);
+        BOOST_REQUIRE_EQUAL(mis.nMI(), coeffs.size());
+
+        size_t expectedCount = 0;
+        for (LvlType sum = 0; sum <= maxLvl; sum++) {
+          expectedCount += tools::numberOfMIWithComponentSum(nDim, sum);
+        }
+        BOOST_CHECK_EQUAL(mis.nMI(), expectedCount);
+
+        const auto nNonZero = static_cast<size_t>(
+            std::ranges::count_if(coeffs, [](const CTCoeffType c) { return c != 0; }));
+        const auto key = [&](const size_t i) {
+          std::vector<LvlType> k{mis[i].sumOfElems()};
+          k.insert(k.end(), mis[i].begin(), mis[i].end());
+          return k;
+        };
+        for (size_t i = 0; i < mis.nMI(); i++) {
+          BOOST_CHECK_EQUAL(coeffs[i] != 0, i < nNonZero);
+          BOOST_CHECK_LE(mis[i].sumOfElems(), maxLvl);
+          if (i > 0 && i != nNonZero) BOOST_CHECK(key(i - 1) < key(i));
+        }
+      }
     }
   }
 }

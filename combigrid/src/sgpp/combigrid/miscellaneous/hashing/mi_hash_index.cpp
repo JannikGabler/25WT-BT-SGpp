@@ -56,7 +56,7 @@ void MIHashIndex::clear() noexcept {
 void MIHashIndex::permute(const std::span<const size_t> order, std::vector<uint8_t>& visited) {
   assert(order.size() == size());
 
-  tools::permuteRows(hashes_.data(), 1, order, visited);
+  tools::permuteRows(std::span(hashes_), order, visited);
 
   std::vector<uint32_t> newIndex(order.size());
   for (size_t idx = 0; idx < order.size(); idx++) newIndex[order[idx]] = static_cast<uint32_t>(idx);

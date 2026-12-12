@@ -67,13 +67,14 @@ class CTCoeffTrie {
   /// @{
 
   /**
-   * @brief Builds the trie over the level multi-indices @p levels with a non-zero coefficient
-   * (e.g. the storage of a sparse grid: @c SparseGridBase::getTensorGridMIs and
-   * @c SparseGridBase::getCoefficients). Multi-indices with coefficient 0 are skipped.
+   * @brief Builds the trie over the level multi-indices @p levels with their non-zero
+   * coefficients (e.g. the tensor grids of a sparse grid with a non-zero coefficient:
+   * @c SparseGridBase::getTensorGridMIs and @c SparseGridBase::getCoefficients with
+   * @c TGSelection::NonZeroCoeff).
    *
    * @param levels       Pairwise distinct level multi-indices (in any order); their number of
    *                     dimensions is the depth of the trie.
-   * @param coefficients Their combination coefficients.
+   * @param coefficients Their combination coefficients, all non-zero (asserted).
    */
   CTCoeffTrie(LvlMIVecView levels, std::span<const CTCoeffType> coefficients);
 

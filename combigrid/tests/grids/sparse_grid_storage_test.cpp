@@ -403,9 +403,9 @@ BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {
   // The levels and non-zero coefficients are those of the generation, in the grid's order
   std::set<std::pair<std::vector<LvlType>, CTCoeffType>> generated, stored;
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    if (closure.coefficient(idx) == 0) continue;
-    generated.emplace(std::vector<LvlType>(closure.mi(idx).begin(), closure.mi(idx).end()),
-                      closure.coefficient(idx));
+    if (closure.getCoefficient(idx) == 0) continue;
+    generated.emplace(std::vector<LvlType>(closure.getMI(idx).begin(), closure.getMI(idx).end()),
+                      closure.getCoefficient(idx));
   }
   BOOST_REQUIRE_EQUAL(sg.nTG(), generated.size());
   BOOST_REQUIRE_EQUAL(sg.getTensorGridMIs().size(), generated.size());

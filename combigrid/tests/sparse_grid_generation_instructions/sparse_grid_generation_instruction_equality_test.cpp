@@ -17,8 +17,10 @@
 #include <boost/test/tools/context.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <memory>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -119,6 +121,34 @@ BOOST_AUTO_TEST_CASE(MIVec_SG_Gen_Instr) {
   MIVecSGGenInstr b(sameClosure[1]);
   b.setNodeFamily(getClenshawCurtisNodes());
   BOOST_CHECK(!equal(a, b));
+}
+
+// An instruction from a downwards closure equals the one from any set with that closure (in any
+// order); the instruction owns its set: it does not depend on its input after the construction.
+BOOST_AUTO_TEST_CASE(MIVec_SG_Gen_Instr_From_Closure) {
+  const LvlMIVec mis{{2, 0}, {1, 1}};
+  const MIVecSGGenInstr a(mis);
+  const SparseGrid reference(a);
+  // The closure in another order than the input's closure, without and with a built index
+  const LvlMIVec closed{{1, 1}, {0, 0}, {2, 0}, {0, 1}, {1, 0}};
+  const MIVecSGGenInstr fromClosed(MIDownwardsClosure(closed, /*assumeDownwardsClosed=*/true));
+  const MIVecSGGenInstr fromClosing(MIDownwardsClosure(LvlMIVec{{1, 1}, {2, 0}}));
+  for (const MIVecSGGenInstr* const b : {&fromClosed, &fromClosing}) {
+    BOOST_CHECK(equal(a, *b));
+    BOOST_CHECK(SparseGrid(*b) == reference);
+    BOOST_CHECK(b->genCTCoeffMIClosure().size() == 5U);
+  }
+  BOOST_CHECK(!equal(a, MIVecSGGenInstr(MIDownwardsClosure(LvlMIVec{{2, 0}}))));
+
+  // Built from a temporary: the instruction keeps its own copy of the closure
+  std::unique_ptr<MIVecSGGenInstr> fromTemporary;
+  {
+    LvlMIVec input{{1, 1}, {2, 0}};
+    fromTemporary = std::make_unique<MIVecSGGenInstr>(input);
+    input = LvlMIVec{{5, 5}};
+  }
+  BOOST_CHECK(equal(a, *fromTemporary));
+  BOOST_CHECK(SparseGrid(*fromTemporary) == reference);
 }
 
 // Instructions of different classes are unequal, also with equal core attributes and the same grid.

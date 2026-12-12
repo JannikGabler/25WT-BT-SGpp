@@ -85,9 +85,9 @@ MIsWithCoeffs generatedMIs(const SGGenInstr& genInstr, const bool nonZeroOnly) {
   const sgpp::combigrid::CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
   MIsWithCoeffs out{LvlMIVec(closure.nDim(), 0), {}};
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    if (nonZeroOnly && closure.coefficient(idx) == 0) continue;
-    out.first.push_back(closure.mi(idx));
-    out.second.push_back(closure.coefficient(idx));
+    if (nonZeroOnly && closure.getCoefficient(idx) == 0) continue;
+    out.first.push_back(closure.getMI(idx));
+    out.second.push_back(closure.getCoefficient(idx));
   }
   return out;
 }
@@ -298,7 +298,8 @@ void checkSameGrid(const Grid& grid, const Grid& fresh, const bool withResults) 
 
 /**
  * The grid of @p genInstr follows the contract and holds the generator's set; assigning that set
- * in other orders gives the same grid. Operator results are compared on small grids only.
+ * in other orders gives the same grid (the same sequence and nodes). Operator results are compared
+ * on small grids, for the first order only: the operators depend on nothing else.
  */
 template <typename Assignable, typename Grid>
 void checkGridOfInstr(const SGGenInstr& genInstr) {
@@ -306,11 +307,12 @@ void checkGridOfInstr(const SGGenInstr& genInstr) {
   const MIsWithCoeffs mis = Assignable::misOf(genInstr);
   checkContract(fresh);
   checkSameSet(fresh, mis);
-  const bool withResults = fresh.nTG() <= 2000;
+  bool withResults = fresh.nTG() <= 2000;
   Assignable grid(genInstr);
   for (const std::vector<size_t>& perm : permutations(mis.second.size())) {
     grid.assign(permuted(mis, perm));
     checkSameGrid<Grid>(grid, fresh, withResults);
+    withResults = false;
   }
 }
 

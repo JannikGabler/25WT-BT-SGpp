@@ -14,86 +14,60 @@
  */
 #pragma once
 
-#include <omp.h>
 #include <algorithm>
 #include <cstddef>
-#include <memory>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/miscellaneous/bounding_boxes/discrete_unit_bounding_box.hpp>
-#include <sgpp/combigrid/miscellaneous/multiindex_vector_lookup.hpp>
+#include <sgpp/combigrid/miscellaneous/hashing/mi_vec_neighbour_index.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
+#include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_view.hpp>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
+// Forward declaration
 template <typename T>
-class MIVec;  ///< Forward declaration to avoid circular includes.
+class MIVec;
 
 namespace tools {
 
 /**
  * @brief Tests whether a multi-index set is downwards closed.
  *
- * For every multi-index @f$\vec{\ell}@f$ in @p miVec the function checks
- * that all immediate predecessors @f$\vec{\ell} - \vec e_k@f$ (for the
- * @f$d@f$ unit vectors that yield non-negative values) are also present.
- * If a single predecessor is missing the parallel scan is cancelled and
- * @c false is returned. Parallelized with OpenMP above the threshold
- * @c constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY.
+ * Checks for every multi-index @f$\vec{\ell}@f$ of @p miVec that its backward neighbours
+ * @f$\vec{\ell} - \vec e_k@f$ (@f$\ell_k > 0@f$) are present, which is equivalent to all
+ * @f$\vec{\ell}'\le\vec{\ell}@f$ being present: @f$d@f$ hash lookups per multi-index
+ * (@c misc::MIVecNeighbourIndex), OpenMP-parallel above
+ * @c constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY. Duplicates are allowed.
  *
- * @tparam T   Multi-index element type.
+ * @tparam T    Multi-index element type (unsigned).
  * @param miVec Source set.
  * @return @c true iff @p miVec is downwards closed.
- *
- * @note Naive implementation; the unit-bounding-box iteration cost is
- *       @f$O(2^d)@f$ per multi-index.
  */
 template <typename T>
 bool isMIVecDownwardsClosed(const MIVec<T>& miVec) {
-  const misc::DiscUnitBB<T> offsets(miVec.nDim());
-  const std::shared_ptr<misc::MIVecLookup<T>> lookup = miVec.lookup();
-
+  const MIVecView<T> mis = miVec.getView();
+  const size_t nMI = mis.nMI(), nDim = mis.nDim();
+  const misc::MIVecNeighbourIndex<T> index(mis);
   bool closed = true;
 
-  // Separate parallel and for constructs: the loop of a combined 'parallel for' is implicitly
-  // nowait and must not be cancelled. Cancellation only takes effect with OMP_CANCELLATION=true,
-  // so the shared flag additionally lets all threads skip their remaining iterations early.
-#pragma omp parallel shared(closed) if (miVec.nMI() >= \
-                                            constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY)
-  {
-    // Per-thread scratch multi-indices, reused for every candidate (no allocation per iteration).
-    MI<T> mi(miVec.nDim());
-    MI<T> predecessor(miVec.nDim());
+#pragma omp parallel for schedule(static) if (nMI >= constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY)
+  for (size_t idx = 0; idx < nMI; idx++) {
+    bool stillClosed;
 
-#pragma omp for schedule(static)
-    for (size_t miIdx = 0; miIdx < miVec.nMI(); miIdx++) {
-      bool stillClosed;
 #pragma omp atomic read
-      stillClosed = closed;
-      if (!stillClosed) {
-        continue;
-      }
+    stillClosed = closed;
+    if (stillClosed) {
+      for (size_t dim = 0; dim < nDim; dim++) {
+        const T lvl = mis.data()[idx * nDim + dim];
 
-      mi = miVec[miIdx];
-
-      for (const std::vector<T>& offset : offsets) {
-        if (!(offset <= mi)) {
-          continue;
-        }
-
-        predecessor = mi;
-        predecessor -= offset;
-
-        if (!lookup->contains(predecessor)) {
+        if (lvl > 0 && !index.containsNeighbour(idx, dim, lvl - 1)) {
 #pragma omp atomic write
           closed = false;
-#pragma omp cancel for
           break;
         }
       }
-#pragma omp cancellation point for
     }
   }
 

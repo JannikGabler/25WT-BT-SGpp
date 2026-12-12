@@ -15,8 +15,6 @@
 //  - Objects returned by (const) reference or pointer into another object's memory are non-owning
 //    proxies. To prevent dangling references, the Python proxy of the owner is stored in the
 //    attribute '_owner' of the returned proxy (%pythonappend), which keeps the owner alive.
-//  - MIVecSGGenInstr stores a C++ reference to its LvlMIVec; see the section "Sparse grid
-//    generation instructions".
 
 // According to the SWIG documentation, shared pointers have to be declared before the classes
 // themselves. The source-function cache (CachedSourceFunc.i) is shared between Python and the cached
@@ -138,13 +136,10 @@ static PyObject* combigridCoefficientTuple(std::span<const sgpp::combigrid::CTCo
 // Sparse grid generation instructions
 // ---------------------------------------------------------------------------
 
-// MIVecSGGenInstr stores a *reference* to the LvlMIVec passed to its constructor. The Python
-// LvlMIVec is therefore kept alive by the instruction (_miVec). Sparse grids built from the
-// instruction copy only its core attributes (SGCoreAttributes) and depend neither on the
-// instruction nor on the LvlMIVec after their construction.
-%pythonappend sgpp::combigrid::MIVecSGGenInstr::MIVecSGGenInstr %{
-  self._miVec = miVec
-%}
+// MIVecSGGenInstr owns the downwards closure of the LvlMIVec passed to its constructor (the
+// LvlMIVec is not referenced afterwards). Its constructor from an MIDownwardsClosure is C++ only
+// (the closure types are not wrapped until the refinement bindings).
+%ignore sgpp::combigrid::MIVecSGGenInstr::MIVecSGGenInstr(MIDownwardsClosure);
 
 // SGCoreAttributes (base class of SGGenInstr): the grid-defining attributes. Copyable from Python
 // through its copy constructor (SGCoreAttributes(genInstr) copies the attributes of an
@@ -545,15 +540,3 @@ COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::textbookInterpolateLinear)
 %include "combigrid/src/sgpp/combigrid/operators/textbook/textbook_quadrature.hpp"
 %include "combigrid/src/sgpp/combigrid/operators/textbook/textbook_global_interpolation.hpp"
 %include "combigrid/src/sgpp/combigrid/operators/textbook/textbook_linear_interpolation.hpp"
-
-// ---------------------------------------------------------------------------
-// Tools
-// ---------------------------------------------------------------------------
-
-// Reference implementation used by the unit tests only.
-%ignore sgpp::combigrid::tools::computeCTCoeffsNaive;
-// Internal helpers of the CT coefficient algorithm (internalComputeCTCoeffSingle takes internal
-// types such as MIView and misc::MIVecLookup, which are not wrapped).
-%ignore sgpp::combigrid::tools::ct_coeff_calc::internalComputeCTCoeffSingle;
-%ignore sgpp::combigrid::tools::ct_coeff_calc::computeParityOfMI;
-%include "combigrid/src/sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp"

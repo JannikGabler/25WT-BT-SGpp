@@ -31,10 +31,11 @@
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
 #include <vector>
+
+#include "ct_coeff_test_oracle.hpp"
 
 #include "mi_closure_test_tools.hpp"
 
@@ -59,7 +60,7 @@ LvlMIVec randomClosedSet(const size_t nDim, const size_t nMI, std::mt19937& rng)
 void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosure& reference) {
   BOOST_REQUIRE_EQUAL(closure.size(), reference.size());
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    const LvlMIView mi = closure.mi(idx);
+    const LvlMIView mi = closure.getMI(idx);
     BOOST_CHECK_EQUAL(closure.find(mi), idx);
     BOOST_CHECK_EQUAL(closure.hash(idx), sgpp::combigrid::misc::mi_hash::hashOf(mi));
     const size_t ref = reference.find(mi);
@@ -69,7 +70,7 @@ void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosu
       const size_t fwd = closure.forwardNeighbour(idx, k);
       const size_t refFwd = reference.forwardNeighbour(ref, k);
       BOOST_CHECK_EQUAL(fwd == NOT_FOUND, refFwd == NOT_FOUND);
-      if (fwd != NOT_FOUND) BOOST_CHECK(closure.mi(fwd) == reference[refFwd]);
+      if (fwd != NOT_FOUND) BOOST_CHECK(closure.getMI(fwd) == reference[refFwd]);
     }
   }
   for (size_t k = 0; k < closure.nDim(); k++) {
@@ -81,7 +82,7 @@ void checkIndexMatches(const MIDownwardsClosure& closure, const MIDownwardsClosu
 std::vector<std::pair<MI, CTCoeffType>> pairsOf(const CTCoeffMIClosure& closure) {
   std::vector<std::pair<MI, CTCoeffType>> pairs;
   for (size_t idx = 0; idx < closure.size(); idx++) {
-    pairs.emplace_back(toMI(closure.mi(idx)), closure.coefficient(idx));
+    pairs.emplace_back(toMI(closure.getMI(idx)), closure.getCoefficient(idx));
   }
   std::ranges::sort(pairs);
   return pairs;
@@ -144,8 +145,8 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
         const CTCoeffMIClosure old = closure;
         closure.permute(order);
         for (size_t idx = 0; idx < closure.size(); idx++) {
-          BOOST_CHECK(closure.mi(idx) == old.mi(order[idx]));
-          BOOST_CHECK_EQUAL(closure.coefficient(idx), old.coefficient(order[idx]));
+          BOOST_CHECK(closure.getMI(idx) == old.getMI(order[idx]));
+          BOOST_CHECK_EQUAL(closure.getCoefficient(idx), old.getCoefficient(order[idx]));
         }
         checkIndexMatches(closure, MIDownwardsClosure(set));
         BOOST_CHECK(pairsOf(closure) == before);
@@ -154,8 +155,8 @@ BOOST_AUTO_TEST_CASE(permute_keeps_everything_together) {
         MI next(nDim, 0);
         next[0] = closure.maxLvl(0) + 1;
         closure.insert(next);
-        BOOST_CHECK(std::ranges::equal(closure.coefficients(),
-                                       sgpp::combigrid::tools::computeCTCoeffs(closure.levels())));
+        BOOST_CHECK(std::ranges::equal(closure.getCoefficients(),
+                                       ct_coeff_test_oracle::ctCoeffsOf(closure.levels())));
       }
     }
   }
@@ -168,11 +169,11 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
       const LvlMIVec set = randomClosedSet(nDim, 400, rng);
       CTCoeffMIClosure closure(set);
       const auto before = pairsOf(closure);
-      const auto [nGP, sums] = pointsAndSums(closure);
+      auto [nGP, sums] = pointsAndSums(closure);
       const size_t nNonZero = closure.sortTensorGrids(nGP, sums);
       BOOST_CHECK(pairsOf(closure) == before);
       for (size_t idx = 0; idx < closure.size(); idx++) {
-        BOOST_CHECK_EQUAL(closure.coefficient(idx) != 0, idx < nNonZero);
+        BOOST_CHECK_EQUAL(closure.getCoefficient(idx) != 0, idx < nNonZero);
       }
       // Independent of the input order: the same sequence from another order
       LvlMIVec shuffled = closure.levels();
@@ -182,12 +183,12 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
       LvlMIVec other(nDim, 0);
       for (const size_t i : order) other.push_back(shuffled[i]);
       CTCoeffMIClosure second(other, /*assumeDownwardsClosed=*/true);
-      const auto [nGP2, sums2] = pointsAndSums(second);
+      auto [nGP2, sums2] = pointsAndSums(second);
       BOOST_CHECK_EQUAL(second.sortTensorGrids(nGP2, sums2), nNonZero);
       BOOST_CHECK(second == closure);
       // Sorting a sorted closure keeps it
       const CTCoeffMIClosure sorted = closure;
-      const auto [nGP3, sums3] = pointsAndSums(closure);
+      auto [nGP3, sums3] = pointsAndSums(closure);
       closure.sortTensorGrids(nGP3, sums3);
       BOOST_CHECK(closure == sorted);
     }

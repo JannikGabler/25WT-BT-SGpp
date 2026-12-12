@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <memory>
 #include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
@@ -108,11 +109,13 @@ void SparseGridBase::computeMetaValues() {
   const size_t nDim = nDim_;
   const size_t nMI = closure_.size();
   const LvlType* const lvls = closure_.levels().data();
-  const CTCoeffType* const coeffs = closure_.coefficients().data();
+  const CTCoeffType* const coeffs = closure_.getCoefficients().data();
   const bool all = defaultSelection_ == TGSelection::All;
   const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
   const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
-  std::vector<size_t> nGP(nMI), lvlSums(nMI);
+  // Written completely by the pass: no zero-initialization
+  const std::unique_ptr<size_t[]> nGP = std::make_unique_for_overwrite<size_t[]>(nMI);
+  const std::unique_ptr<size_t[]> lvlSums = std::make_unique_for_overwrite<size_t[]>(nMI);
   size_t maxGPCnt = 0, maxSum = 0;
   const bool parallel = nMI >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
 
@@ -130,15 +133,14 @@ void SparseGridBase::computeMetaValues() {
     }
     nGP[tg] = product;
     lvlSums[tg] = lvlSum;
-    if (all || coeffs[tg] != 0) {
-      maxGPCnt = std::max(maxGPCnt, product);
-      maxSum = std::max(maxSum, sum);
-    }
+    const size_t inSelection = (all || coeffs[tg] != 0) ? 1 : 0;  // branchless
+    maxGPCnt = std::max(maxGPCnt, inSelection * product);
+    maxSum = std::max(maxSum, inSelection * sum);
   }
 
   maxTGGPCnt_ = maxGPCnt;
   maxTGSumOverGPCntsPerDim_ = maxSum;
-  closure_.sortTensorGrids(nGP, lvlSums);
+  closure_.sortTensorGrids(std::span(nGP.get(), nMI), std::span(lvlSums.get(), nMI));
 }
 
 }  // namespace combigrid

@@ -140,10 +140,9 @@ namespace std {
 %ignore sgpp::combigrid::MIVec::operator()(size_t, size_t);
 // These return std::shared_ptr to internal caches. componentWiseMax and paretoMaxima are
 // re-exposed under the same Python name by the copy-returning helpers in the %extend below;
-// the lookup table and cache invalidation are internals.
+// cache invalidation is internal.
 %ignore sgpp::combigrid::MIVec::componentWiseMax;
 %ignore sgpp::combigrid::MIVec::paretoMaxima;
-%ignore sgpp::combigrid::MIVec::lookup;
 %ignore sgpp::combigrid::MIVec::clearCachedValues;
 %rename(componentWiseMax) sgpp::combigrid::MIVec<unsigned int>::componentWiseMaxCopy;
 %rename(paretoMaxima) sgpp::combigrid::MIVec<unsigned int>::paretoMaximaCopy;

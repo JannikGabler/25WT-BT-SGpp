@@ -266,11 +266,12 @@ lower ranks are low / unsized (see their entries).
 | – | WP-118 | Downwards-closure type (`MIDownwardsClosure`) + simplification review of the refinement internals: exploration + design with the owner (from WP-105; owner 2026-12-09) | accepted (2026-12-09; 38f4bbb0d; design) · owner-placed | design (`results/WP-118/plan.md`): `MIDownwardsClosure` + coefficient subclass with strategies (virtual insert), grids store it (V1) → WP-119 … 122; prototype engine 1.02–1.26x (d = 2 … 100), refine adding nothing d100 32 → 10 ms (default allocator), batch CT coefficients 1.7–4.7x vs. `computeCTCoeffs` (1 t) |
 | – | WP-119 | Closure types (`MIDownwardsClosure` + coefficient subclass + regular strategy) + refinement engine on them, S1–S9 (no judged code) (from WP-118) | accepted (2026-12-09; ac20f488b; refactoring) · owner-placed | engine 1.08–1.11x tuned (1.17–1.63x default allocator), refine bitwise; refine adding nothing 0.70–0.91x (→ WP-120); insert 1.5–3x slower (→ WP-122); code lines 1 423 → 1 449 (−600 missed); e2e 0.999x |
 | – | WP-120 | Grids store the closure (V1: non-zero TGs as prefix, c = 0 MIs after it; unified storage in `SparseGridBase`); generation through the strategy; in-place `SparseGrid::refine` (from WP-118) | accepted (2026-12-10; b460559e9; refactoring / API) · owner-placed | measured: realistic refine calls 1.30 / 1.45 / 1.57x default (1.30 / 1.32 / 1.38x tuned, d10 / 50 / 100); MIVec generation 1.42–2.50x; suite 1.011x (−387 ms), `expensive/` 1.000x, memory 1.002; complete-grid generation 0.92–0.95x (→ WP-121); mivec/sg b1 d15 / d20 0.19 / 0.09x = OpenBLAS window (→ WP-123) |
-| next | WP-121 | Code-base cleanup around `MIDownwardsClosure` (grids, generation, MI utilities, operators' TG access, bindings) (from WP-118; owner 2026-12-09) | ready (2026-12-11; prompt on hold, owner: wait) · owner-placed (after WP-125) | less duplicated level / coefficient / lookup code; judged neutral or better (generation without `MIVecLookup`); + test-suite runtime (346 s, owner 12-09) |
-| – | WP-122 | Final cleanup review of the complete refinement code on the final state (before R3 / R4 freeze) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-121, before WP-106) | smaller consistent refinement code; no performance change |
+| – | WP-121 | Code-base cleanup around `MIDownwardsClosure` (grids, generation, MI utilities, operators' TG access, bindings) (from WP-118; owner 2026-12-09) | accepted (2026-12-12; 70f5c51fb; refactoring; MI-vector cost: owner option (c)) · owner-placed | measured: src −1 719 lines; results bitwise; suite 0.989x (DSG quad operator placement, equal instructions), `expensive/` 1.000x, memory 0.997 (7 MEM−); complete-grid generation 1.04–1.66x; MI-vector setup + generation +0.1–2.2 ms; `refine_steps10` 0.94–0.99x (→ WP-122); tests debug 265 → 177 s, normal 83 → 48 s |
+| – | WP-122 | Final cleanup review of the complete refinement code on the final state (before R3 / R4 freeze) (from WP-118; owner 2026-12-09) | planned · owner-placed (after WP-126, before WP-106) | smaller consistent refinement code; no performance change |
 | – | WP-123 | OpenBLAS thread pool vs. combigrid's OpenMP regions: exploration (why some regions fall into its busy-wait window, who needs Armadillo / OpenBLAS, options with numbers; revisits WP-10 / D-3 on new evidence) (from WP-120; owner 2026-12-10) | ready · **unranked** (owner 2026-12-11: leave unranked) | judged mivec/sg b1 d15 / d20 5–11x in affected processes (intermittent); first-call latency +63…+130 ms per process (RP-3); user-facing short programs / Python scripts |
 | – | WP-124 | Pre-cleanup: the owner's biggest clean-up points (stated in-session), before WP-121 / 122 (owner 2026-12-10) | accepted (2026-12-11; 7b8be9c95; refactoring; owner point 1: generation builds the closure) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.002 (0 flags); src +291 −398; `ct_coeffs_batch` d50 / d100 0.98x (lvalue closing ctor, no judged user) |
-| – | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124), before WP-121 / 122 (owner 2026-12-11) | accepted (2026-12-11; commit pending; refactoring; owner point 2: one closure-update path, `SGNodeHandler::update`, coefficients in the closure, `DimAdaptRefEngine` finished) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.003 (0 flags); `refine_steps10` tuned 0.998 / 1.009 / 1.016x; single `refine` / `engine` calls tuned 0.97–0.98x (+≈ 100 instructions per insert → WP-122) |
+| – | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124), before WP-121 / 122 (owner 2026-12-11) | accepted (2026-12-11; 6ad876c88; refactoring; owner point 2: one closure-update path, `SGNodeHandler::update`, coefficients in the closure, `DimAdaptRefEngine` finished) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.003 (0 flags); `refine_steps10` tuned 0.998 / 1.009 / 1.016x; single `refine` / `engine` calls tuned 0.97–0.98x (+≈ 100 instructions per insert → WP-122) |
+| next | WP-126 | Pre-cleanup 3: the owner's further clean-up points (stated in-session, as WP-124 / 125), before WP-122 (owner 2026-12-12) | **in progress** (prompt 2026-12-12) · owner-placed | depends on the points; results bitwise, judged neutral expected |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
 | – | WP-61 | SG quadrature: bitwise thread-count-independent results (per-TG results in a TG-indexed buffer, compensated combination in TG order: `tools::numerics::CompensatedSum` / `compensatedDotProduct(s)`) (from WP-56; owner 2026-11-15: low; compensated sum owner 11-23; incl. the owner's rework 11-24) | accepted (2026-11-24; 1b8e1495f) | measured: judged 0.998x (rework 1.000x), `expensive/` 0.998x, memory 0.999 (0 flags); SG quad / mivec bitwise 1 = 2 = 3 = 16 t; combination round-off ≈ 1 ulp (b1 d15 L6 16 t error 3.5–5.0e-9 → 2.0e-10); 116 / 432 pinned 1 t values changed ≤ 15 ulp |
@@ -583,7 +584,12 @@ After WP-125 (accepted 2026-12-11; refactoring, suite 1.000x, no rule-7 count): 
 assign / set signature, base TODOs; `CTCoeffTrie` re-check) and WP-122 (done: wrapper, strategy TODOs, `cloneWithoutState`;
 still open incl. insert cost +≈ 100 instructions); hygiene U done; Numerics backlog B extended (local `-ffp-contract=off`
 option); Documentation backlog K / O updated. LESSONS: 3 dropped lines + measurement note. Numbered ranks unchanged.
-Next: WP-121 (prompt on hold; owner: wait).
+Next: WP-121 (prompt on hold; owner: wait). WP-125 committed 6ad876c88; WP-121 prompt issued 2026-12-11.
+After WP-121 (accepted 2026-12-12; refactoring, suite 0.989x = placement, no rule-7 count): MI-vector pipeline cost
+(+0.1–2.2 ms) accepted for now (owner option (c)); options (a) / (b), the per-step sort cost and the test-suite
+follow-ups → "From WP-121" in WP-122; hygiene Y (consistency leftovers) new; Documentation backlog O extended.
+LESSONS: 4 dropped lines + measurement note (placement shift). Owner 2026-12-12: new **WP-126** (pre-cleanup 3, owner's
+points in-session) before WP-122. Numbered ranks unchanged. WP-121 committed 70f5c51fb; WP-126 prompt issued 2026-12-12.
 
 ---
 
@@ -5516,8 +5522,24 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   scope may adapt to the environment, every branch stays covered); report before / after times per build. Refinement-test
   items (WP-105 / 119 suites) may be listed for WP-122 instead if they depend on its cleanup.
 - **Expected**: less duplicated code; judged neutral or better (e.g. generation without `MIVecLookup`); a markedly
-  shorter test run. **Risk**: medium (judged code, public API). **Dependencies**: WP-120, WP-124, WP-125 (accepted). **Status**: ready
-  (2026-12-11; prompt on hold) · owner-placed.
+  shorter test run. **Risk**: medium (judged code, public API). **Dependencies**: WP-120, WP-124, WP-125 (accepted). **Status**: **accepted**
+  (2026-12-12; 70f5c51fb) · owner-placed.
+- **Result** (summary `summaries/WP-121-closure-codebase-cleanup.md`; owner decisions `results/WP-121/decisions.md`):
+  `computeCTCoeffs` / `Naive` / `Single` + `tools/combitech_coefficients/` deleted (umbrella header, `combigrid.i`; protected
+  `perf_reference.cpp` / `benchmarks/multiindex_vector` patched by the owner + rehashed; micro `mivec/ct_coeffs`,
+  `dim_adapt_ref/ct_coeffs_compute` retired; tests use a brute-force oracle); `MIVecLookup` + functors / `LvlMIVecLookup` /
+  `MIVec::lookup()` → header-only `misc::MIVecNeighbourIndex<T>` (`isMIVecDownwardsClosed` d backward lookups per MI, in
+  its header; Pareto maxima d forward lookups; **WP-31 done**); `canonicalOrder` → `tools::sparse_grid::largestFirstOrder`
+  per part + stable c ≠ 0 / c = 0 partition in `CTCoeffMIClosure::sortTensorGrids`; `genCompleteSGMIs` emits c ≠ 0 first
+  (each part sum-lex) → complete grids need no sort; closure ctor maxima serial below `MIN_TG_FOR_CONCURRENCY`;
+  `CTCoeffMIClosure(MIDownwardsClosure[, coefficients], strategy)`, renames `getMI` / `getCoefficients` / `getCoefficient`,
+  `permuteRows(std::span<T>, …)`; `MIVecSGGenInstr` owns an `MIDownwardsClosure` (`explicit (LvlMIVec)` closing ctor,
+  `explicit (MIDownwardsClosure)`, set-equality `operator==`, Python keep-alive removed); shared `misc::groupByDepth` /
+  `copyColumns` for `CTCoeffTrie` (c ≠ 0 prefix, asserted) and `ClosureTrie` (**`CTCoeffTrie` prefix item done**); dead
+  code (node-lookup builder + test, `misc::PairHash`, stale `multiindex_vector.cpp`). Tests debug 264.7 → 176.5 s, normal
+  83.3 → 47.6 s (coverage kept). Results bitwise; suite 0.989x (placement), `expensive/` 1.000x, memory 0.997; complete
+  generation 1.04–1.66x (WP-120's regression gone); MI-vector setup + generation +0.1–2.2 ms (owner 12-12: (c) accept
+  for now); `refine_steps10` 0.937 / 0.966 / 0.992x → WP-122.
 - **From WP-120** (accepted 12-10; observed, not measured unless noted):
   - Public API (owner decisions with options): `SGGenInstr` — grids use only `genCTCoeffMIClosure()` → `genFull /
     ReducedMIVec[WithCoeffs]` as non-virtual helpers on the closure (one virtual per instruction; Python-bound);
@@ -5574,7 +5596,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   primitive's backward neighbours, `insertNeighbour` with the parent. Line target missed (1 449 code lines; general types
   docs-heavy) → trim once WP-120 / 121 use them. `DimAdaptRefContext` → struct (owner follow-up after WP-120).
   `MIView` → `std::span` case by case (owner). Measure the insert options with `micro/dim_adapt_ref/closure_insert`.
-- **Expected**: smaller consistent refinement code; no performance change. **Risk**: low. **Dependencies**: WP-121.
+- **Expected**: smaller consistent refinement code; no performance change. **Risk**: low. **Dependencies**: WP-121, WP-126.
   **Status**: planned · owner-placed (before WP-106).
 - **From WP-120** (accepted 12-10): nodes twice per refine (engine builds its own regular-node handler, the grid
   regenerates its handler afterwards) → for SG start from the grid's handler and hand the engine's back (not DSG /
@@ -5601,6 +5623,18 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   instructions per insert (`CTCoeffMIClosure::insert` wrapper + strategy call through a span; single `refine` / `engine`
   calls tuned 0.97–0.98x, `closure_insert` 0.965–0.99x) → options: `RegularCTCoeffStrategy` appends itself, or a
   non-virtual fast path; judge with `refine_steps10` (realistic, neutral now) + `closure_insert`.
+- **From WP-121** (accepted 12-12): `micro/dim_adapt_ref/ct_coeffs_compute` **retired**. **New cost**: the grid sorts after
+  every refinement step (stable c ≠ 0 / c = 0 partition permute of closure, index, flags, coefficients, scratch, then each
+  part's order permute): `permuteRows` / `MIHashIndex::permute` 5.7 % → 12.1 % of `refine_steps10` d10; `refine_steps10`
+  0.937 / 0.966 / 0.992x (d10 / 50 / 100; tuned 0.944 / 0.967 / 0.984). A composed permutation was tuned 1.03–1.08x but
+  default-allocator d50 / d100 0.915 / 0.858x (fresh n·d buffer per step; LESSONS) → retry with a reused scratch (owner).
+  **MI-vector pipeline** (instruction closes + indexes, grid copies, then sorts an unsorted closure): +0.1–2.2 ms setup +
+  generation (`mivec/sg/cc-exp/b1/d20/S7` 0.924x); owner 12-12 **(c) accept for now**; options if the sort work here makes
+  them natural: (a) the instruction keeps its closure sorted / partition-free (e.g. sum-lex output; −1 ms at d10), (b)
+  composed permute with reused scratch (needs a scratch owner, e.g. the grid) — present as owner decisions with numbers.
+  Owner TODO: `sortTensorGrids` → `sortLargestFirst`. Default-allocator bimodality of refine / engine d100 unchanged (judge
+  tuned). Test-suite runtime next: `complete_grids_are_exact_on_the_spaces_of_their_rules` (5.1 s debug), golden-value
+  pins, refinement suites.
 
 ## WP-124 — Pre-cleanup: the owner's biggest points (owner 2026-12-10)
 - **Type**: refactoring / clean-up.
@@ -5635,7 +5669,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   code; e2e when grid / generation / operator code changes; generation at 16 t also with `OPENBLAS_NUM_THREADS=1`,
   LESSONS WP-120 note; `SG_PYTHON=1` + Python examples when the umbrella header or bindings change).
 - **Dependencies**: WP-124 (accepted). **Risk**: depends on the points (low–medium). **Effort**: 1 session (small).
-  **Status**: **accepted** (2026-12-11; commit pending) · owner-placed (before WP-121).
+  **Status**: **accepted** (2026-12-11; 6ad876c88) · owner-placed (before WP-121).
 - **Result** (summary `summaries/WP-125-pre-cleanup-2.md`; owner point 2): protected virtual
   `SparseGridBase::updateClosureDependentData()` (cache clear → node-handler update → sort + meta) replaces
   `assignTensorGrids` / `setTensorGrids` / `tensorGridsUpdated`; ctors = `getClosure() = genInstr.genCTCoeffMIClosure();`
@@ -5646,6 +5680,21 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   (`cloneWithoutState` etc. removed). Engine `DimAdaptRefEngine` finished (wrapper removed; ctor bug fixed: validated the
   moved-from criteria). Owner rejected `addTensorGrids` per batch after the cost estimate. Behaviour: a failed update no
   longer leaves the grid unchanged (destroy / update again). Results bitwise; suite 1.000x; memory 1.003.
+
+## WP-126 — Pre-cleanup 3: the owner's further points (owner 2026-12-12)
+- **Type**: refactoring / clean-up.
+- **Why**: after WP-121 the owner has further personal clean-up points before the refinement cleanup (WP-122) and
+  states them to the work session directly (not recorded here beforehand), as in WP-124 / 125.
+- **Scope**: the owner's points only; agree scope / interface changes with the owner in-session. Check the planned
+  clean-ups (WP-122 entry incl. "From WP-119 / 120 / 124 / 125 / 121", Code-hygiene backlog incl. Y, `results/WP-118/plan.md`
+  §6) for overlap: take items that belong to a point naturally, avoid half-doing a planned item, report which planned
+  items are done / obsolete / changed so WP-122 can be updated.
+- **Evidence**: tests unchanged + passing; refcheck (bitwise where no numerics change; `perf_reference` diff); judged A/B
+  (micro of the touched code; e2e when grid / generation / operator code changes; generation at 16 t also with
+  `OPENBLAS_NUM_THREADS=1`, LESSONS WP-120 note; operator deltas in untouched code: `perf stat` instructions first,
+  LESSONS WP-121 note; `SG_PYTHON=1` + Python examples when the umbrella header or bindings change).
+- **Dependencies**: WP-121 (accepted). **Risk**: depends on the points (low–medium). **Effort**: 1 session (small).
+  **Status**: **in progress** (prompt 2026-12-12) · owner-placed (before WP-122).
 
 ## WP-123 — OpenBLAS thread pool vs. combigrid's OpenMP regions (exploration; from WP-120; owner 2026-12-10)
 - **Type**: exploration.
@@ -5801,6 +5850,10 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   tooling (check whether the cases are protected; owner if so).
 - **X. From WP-117**: `combigrid/examples/python/cached_func_full_sg_quadrature_interpolation.py` comment "with several
   threads, the operators sum the tensor grids in a varying order" is outdated since WP-48 / WP-61 (thread-count independent).
+- **Y. From WP-121**: consistency leftovers — `computeParetoMaxDWC` placement vs. the now header-only closedness check
+  (summary: still with the Pareto code); `tools/multiindex_vector/multiindex_vector_component_wise_max.hpp` uses an
+  include guard (`#pragma once` rule); `MIVec` caches `componentWiseMax` / `paretoMaxima` could go like `lookup()` did
+  (public API → owner decision).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): ANALYSIS.md WP-29c symbol names; SG++ install docs
   (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI `liblmdb-dev`). Done: CLAUDE.md §6 `getQuadRule` [WP-101 / WP-84] (WP-85,
   owner 12-04); CLAUDE.md §6 `tools::cross_operator_call` [WP-103], §6 order gotcha replacing "`operator==` is O(nTG²)" and
@@ -5938,6 +5991,11 @@ source in brackets and, where known, the target (manual level: new user / advanc
   `mi(i)` never computes; grids read coefficients unchecked after their update (`currentCoefficients`, asserted); every
   closure change goes through `getClosure()` + `updateClosureDependentData()`; after an exception during the update the
   grid may only be destroyed or updated again (node handler itself stays unchanged) (manual: developer; header).
+  WP-121: CT coefficients only through `RegularCTCoeffStrategy` / `CTCoeffMIClosure` (no free `computeCTCoeffs`);
+  `MIVecSGGenInstr` owns the closure of its input (closing ctor drops duplicates, appends missing backward neighbours;
+  `operator==` = set equality, independent of input order); `genCompleteSGMIs` output order (c ≠ 0 first, each part
+  sum-lex) lets complete grids skip the sort, MI-vector grids pay close + index + copy + sort (+0.1–2.2 ms, accepted);
+  `isMIVecDownwardsClosed` costs d lookups per MI; `CTCoeffTrie` holds only c ≠ 0 TGs (manual: user + developer; header).
 - **P. OpenBLAS thread pool in Armadillo builds** [RP-3, WP-10, WP-120 → WP-123]: with `USE_ARMADILLO=1` every process
   starts OpenBLAS's pool; its busy-wait slows the first operator call (+63…+130 ms) and OpenMP regions shortly after an
   operator (short generations 5–11x); `OPENBLAS_NUM_THREADS=1` avoids it; recommendation depends on WP-123 (manual:

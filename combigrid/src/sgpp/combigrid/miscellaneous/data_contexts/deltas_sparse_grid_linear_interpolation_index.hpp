@@ -112,15 +112,10 @@ class DSGLinInterpIndex {
   /// @brief Returns the multi-index of leaf @p leaf.
   LvlMIView leafMI(const size_t leaf) const noexcept { return levels_[trie_.leafItem(leaf)]; }
 
-  /// @brief Returns the indices of the tensor grids of the deltas sparse grid with a non-zero
-  /// combination coefficient (the tensor grids of the combination technique), in the grid's order.
-  std::span<const size_t> combinationTGs() const noexcept { return ctTGs; }
-
-  /// @brief Returns the level multi-index of the tensor grid @p tgIdx of the deltas sparse grid.
-  LvlMIView mi(const size_t tgIdx) const noexcept { return levels_[tgIdx]; }
-
-  /// @brief Returns the combination coefficient of the tensor grid @p tgIdx.
-  CTCoeffType coefficient(const size_t tgIdx) const noexcept { return coeffs_[tgIdx]; }
+  /// @brief Returns the number of tensor grids of the deltas sparse grid with a non-zero
+  /// combination coefficient (the tensor grids of the combination technique: the grid's prefix
+  /// @c TGSelection::NonZeroCoeff).
+  size_t nCombinationTGs() const noexcept { return nCombinationTGs_; }
 
   /// @brief Returns the combination coefficient of the multi-index of leaf @p leaf as a double.
   double leafCoefficient(const size_t leaf) const noexcept { return leafCoeffs_[leaf]; }
@@ -165,10 +160,10 @@ class DSGLinInterpIndex {
   const SGNodeHandler& nodes_;           ///< Nodes of the deltas sparse grid (rows = its slots).
   LvlMIVecView levels_;                  ///< Level multi-indices of the deltas sparse grid.
   std::span<const CTCoeffType> coeffs_;  ///< Their combination coefficients.
+  size_t nCombinationTGs_;               ///< See @ref nCombinationTGs.
   ClosureTrie trie_;                     ///< Trie over the multi-indices.
   std::vector<uint8_t> maxNewCoords_;    ///< Per row: see @ref maxNewCoords.
   std::vector<size_t> slotOffset_;       ///< Per leaf (+ end): first slot.
-  std::vector<size_t> ctTGs;             ///< See @ref combinationTGs.
   std::vector<double> leafCoeffs_;       ///< Per leaf: combination coefficient.
   std::vector<size_t> dimFiberBegin_;    ///< Per dimension (+ end): first fiber.
   std::vector<size_t> fiberBegin_;       ///< Per fiber (+ end): offset into fiberBlocks_.

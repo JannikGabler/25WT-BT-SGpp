@@ -42,11 +42,12 @@
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <vector>
+
+#include "../multiindices/ct_coeff_test_oracle.hpp"
 
 #include "dim_adapt_ref_test_tools.hpp"
 
@@ -421,8 +422,7 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   const LvlMIVec& mis = closure.levels();
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
   BOOST_CHECK(mis.isDownwardsClosed());
-  BOOST_CHECK(
-      std::ranges::equal(closure.coefficients(), sgpp::combigrid::tools::computeCTCoeffs(mis)));
+  BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), ct_coeff_test_oracle::ctCoeffsOf(mis)));
   // The same set as for a SparseGrid of the same start
   SparseGrid sg(genInstr);
   SyntheticIndicator sgIndicator;

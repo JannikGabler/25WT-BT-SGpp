@@ -12,7 +12,7 @@
  * reduced instruction output; @c DeltasSparseGrid: all) and the explicit selections agree across
  * all accessors (counts, ranges, multi-indices, coefficients, access by index and by
  * multi-index, also concurrent first lookups); the generation through the closure's strategy
- * equals @c computeCTCoeffs; meta values cover the default selection.
+ * equals the test oracle; meta values cover the default selection.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -34,11 +34,12 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
 #include <vector>
+
+#include "../multiindices/ct_coeff_test_oracle.hpp"
 
 using sgpp::combigrid::CompleteSGGenInstr;
 using sgpp::combigrid::CTCoeffMIClosure;
@@ -72,8 +73,8 @@ Pairs generatedPairs(const SGGenInstr& genInstr, const bool nonZeroOnly) {
   const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
   Pairs pairs;
   for (size_t i = 0; i < closure.size(); i++) {
-    if (nonZeroOnly && closure.coefficient(i) == 0) continue;
-    pairs.emplace(MI(closure.mi(i).begin(), closure.mi(i).end()), closure.coefficient(i));
+    if (nonZeroOnly && closure.getCoefficient(i) == 0) continue;
+    pairs.emplace(MI(closure.getMI(i).begin(), closure.getMI(i).end()), closure.getCoefficient(i));
   }
   return pairs;
 }
@@ -192,21 +193,26 @@ BOOST_AUTO_TEST_CASE(grids_store_the_whole_closure) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(generation_through_the_strategy_equals_computeCTCoeffs) {
+BOOST_AUTO_TEST_CASE(generation_through_the_strategy_equals_the_oracle) {
   for (const size_t nDim : {1, 3, 5}) {
     const LvlMIVec mis = anisotropic(nDim);
     const MIVecSGGenInstr genInstr(mis);
     const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
+    // The set of the closure (its order is pinned by the generation instruction's tests), with
+    // the oracle's coefficients
     const LvlMIVec expectedMIs = mis.downwardsClosure();
-    BOOST_CHECK(closure.levels() == expectedMIs);  // the generator's order
-    const std::vector<CTCoeffType> expected = sgpp::combigrid::tools::computeCTCoeffs(expectedMIs);
-    BOOST_CHECK(std::ranges::equal(closure.coefficients(), expected));
+    BOOST_CHECK_EQUAL(closure.size(), expectedMIs.nMI());
+    for (size_t i = 0; i < expectedMIs.nMI(); i++) {
+      BOOST_CHECK(closure.find(expectedMIs[i]) != CTCoeffMIClosure::NOT_FOUND);
+    }
+    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(closure.levels());
+    BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), expected));
   }
   // Complete instructions: the closed forms
   CompleteSGGenInstr complete(5, 3);
   const CTCoeffMIClosure closure = complete.genCTCoeffMIClosure();
-  BOOST_CHECK(std::ranges::equal(closure.coefficients(),
-                                 sgpp::combigrid::tools::computeCTCoeffs(closure.levels())));
+  BOOST_CHECK(std::ranges::equal(closure.getCoefficients(),
+                                 ct_coeff_test_oracle::ctCoeffsOf(closure.levels())));
 }
 
 BOOST_AUTO_TEST_CASE(concurrent_first_lookups_by_multi_index) {

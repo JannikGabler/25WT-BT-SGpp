@@ -154,9 +154,9 @@ BOOST_AUTO_TEST_CASE(Grids_Hold_The_Generated_Sets) {
       LvlMIVec nonZero(config.nDim, 0);
       std::vector<CTCoeffType> nonZeroCoeffs;
       for (size_t idx = 0; idx < closure.size(); idx++) {
-        if (closure.coefficient(idx) == 0) continue;
-        nonZero.push_back(closure.mi(idx));
-        nonZeroCoeffs.push_back(closure.coefficient(idx));
+        if (closure.getCoefficient(idx) == 0) continue;
+        nonZero.push_back(closure.getMI(idx));
+        nonZeroCoeffs.push_back(closure.getCoefficient(idx));
       }
       BOOST_CHECK(sortedPairs(generated.gridLevels, generated.gridCoeffs) ==
                   sortedPairs(nonZero, nonZeroCoeffs));

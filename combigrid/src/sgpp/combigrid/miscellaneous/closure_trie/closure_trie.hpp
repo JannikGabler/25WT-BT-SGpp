@@ -105,10 +105,10 @@ class ClosureTrie {
   size_t heapBytes() const noexcept;
 
  private:
-  /// @brief Appends the children of the inner node @p node, whose multi-indices are
-  /// @p order[begin, end) (sorted), to @p nextRanges; @p depth is the depth of @p node.
-  void addChildren(size_t node, size_t depth, const std::vector<size_t>& order, LvlMIVecView mis,
-                   size_t begin, size_t end, std::vector<size_t>& nextRanges);
+  /// @brief Adds a child of level @p lvl with @p size multi-indices below it to the inner node
+  /// @p node (a leaf if @p leaf; @p nLeaves counts the leaves); checks the closedness and
+  /// distinctness conditions (see the constructor).
+  void addChild(size_t node, bool leaf, LvlType lvl, size_t size, size_t& nLeaves);
 
   size_t nDim_;                       ///< Number of dimensions.
   std::vector<uint32_t> firstChild_;  ///< Per inner node: id of its first child.

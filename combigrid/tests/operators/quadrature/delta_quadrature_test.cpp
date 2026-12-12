@@ -108,7 +108,7 @@ void checkQuadResult(const double result, const double expected, const double to
 double combinationTol(const SGGenInstr& genInstr) {
   double sumOfAbsCoeffs = 0.0;
 
-  for (const CTCoeffType coeff : genInstr.genCTCoeffMIClosure().coefficients()) {
+  for (const CTCoeffType coeff : genInstr.genCTCoeffMIClosure().getCoefficients()) {
     sumOfAbsCoeffs += std::abs(static_cast<double>(coeff));
   }
 
@@ -320,7 +320,8 @@ struct DeltaQuadratureData {
   DeltaQuadratureData(const DeltasSparseGrid& deltasSG, const SourceFunc& sourceFunc)
       : sourceFunc(sourceFunc),
         weights1D(tools::dsg_quadrature::comp1DWeights(deltasSG)),
-        coeffTrie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients()),
+        coeffTrie(deltasSG.getTensorGridMIs(TGSelection::NonZeroCoeff),
+                  deltasSG.getCoefficients(TGSelection::NonZeroCoeff)),
         context{.deltasSparseGrid = deltasSG, .weights1D = weights1D, .coeffTrie = coeffTrie},
         scratch(deltasSG.nDim(), deltasSG.getMaxTGSumOverGPCntsPerDim()) {}
 
@@ -1082,9 +1083,9 @@ void checkGlobalWeightsOfDeltaTGs(const SGGenInstr& genInstr) {
 BOOST_AUTO_TEST_SUITE(quadratureDelta_internals)
 
 BOOST_AUTO_TEST_CASE(Coefficient_Trie_Structure) {
-  // Shuffled input with a zero coefficient, which has to be skipped
-  const LvlMIVec mis(std::vector<LvlMI>{LvlMI{1, 0}, LvlMI{2, 0}, LvlMI{0, 0}, LvlMI{0, 1}});
-  const std::vector<CTCoeffType> coeffs{1, 0, -1, 1};
+  // Shuffled input (the tensor grids with a non-zero coefficient)
+  const LvlMIVec mis(std::vector<LvlMI>{LvlMI{1, 0}, LvlMI{0, 0}, LvlMI{0, 1}});
+  const std::vector<CTCoeffType> coeffs{1, -1, 1};
 
   const misc::CTCoeffTrie trie(mis.getView(), coeffs);
 
@@ -1102,23 +1103,24 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Structure) {
   BOOST_CHECK_EQUAL(trie.childBegin(0, 1), size_t{2});
   BOOST_CHECK_EQUAL(trie.childEnd(0, 1), size_t{3});
 
-  // Only zero coefficients: empty trie
-  const misc::CTCoeffTrie emptyTrie(LvlMIVecView(mis.data() + 2, 2, 1),
-                                    std::span<const CTCoeffType>(coeffs).subspan(1, 1));
+  // No tensor grids: empty trie
+  const misc::CTCoeffTrie emptyTrie(LvlMIVecView(mis.data(), 2, 0),
+                                    std::span<const CTCoeffType>(coeffs).first(0));
   BOOST_CHECK_EQUAL(emptyTrie.nLeaves(), size_t{0});
   BOOST_CHECK(emptyTrie.nodesOfDepth(0).empty());
   BOOST_CHECK(emptyTrie.nodesOfDepth(1).empty());
 }
 
 BOOST_AUTO_TEST_CASE(Coefficient_Trie_Of_Sparse_Grids) {
-  // The leaves of the trie are exactly the levels of the tensor grids with a non-zero coefficient
+  // The leaves of the trie built from the tensor grids with a non-zero coefficient are exactly them
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
     for (size_t nDim = 1; nDim <= 5; nDim++) {
       for (LvlType maxLvl = 0; maxLvl <= 5; maxLvl++) {
         BOOST_TEST_CONTEXT("Complete, nDim " << nDim << ", max. level " << maxLvl) {
           const DeltasSparseGrid deltasSG{CompleteSGGenInstr(maxLvl, nDim)};
-          const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients());
+          const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(TGSelection::NonZeroCoeff),
+                                       deltasSG.getCoefficients(TGSelection::NonZeroCoeff));
 
           BOOST_CHECK(trieLeaves(trie) == nonZeroCoeffMIs(deltasSG, LvlMI(nDim, LvlType{0})));
         }
@@ -1135,7 +1137,8 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Of_Sparse_Grids) {
 
       BOOST_TEST_CONTEXT("MIVec, run " << run << ", nDim " << nDim) {
         const DeltasSparseGrid deltasSG{MIVecSGGenInstr(mis)};
-        const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(), deltasSG.getCoefficients());
+        const misc::CTCoeffTrie trie(deltasSG.getTensorGridMIs(TGSelection::NonZeroCoeff),
+                                     deltasSG.getCoefficients(TGSelection::NonZeroCoeff));
 
         BOOST_CHECK(trieLeaves(trie) == nonZeroCoeffMIs(deltasSG, LvlMI(nDim, LvlType{0})));
       }
@@ -1153,8 +1156,10 @@ BOOST_AUTO_TEST_CASE(Coefficient_Trie_Independent_Of_Input_Order) {
 
     for (const DeltasSparseGrid* const deltasSG : {&complete, &miVec}) {
       BOOST_TEST_CONTEXT((deltasSG == &complete ? "Complete" : "Anisotropic")) {
-        const sgpp::combigrid::LvlMIVecView levels = deltasSG->getTensorGridMIs();
-        const std::span<const CTCoeffType> coeffs = deltasSG->getCoefficients();
+        const sgpp::combigrid::LvlMIVecView levels =
+            deltasSG->getTensorGridMIs(TGSelection::NonZeroCoeff);
+        const std::span<const CTCoeffType> coeffs =
+            deltasSG->getCoefficients(TGSelection::NonZeroCoeff);
         LvlMIVec shuffled(deltasSG->nDim(), 0);
         std::vector<CTCoeffType> shuffledCoeffs;
         for (const size_t idx : randomPermutation(coeffs.size())) {
@@ -1477,10 +1482,10 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points_Boundary_Offset_0) {
   // dimension of every delta tensor grid has at least two nodes (all dimensions are projected,
   // rows of 2, 3, 4, ... grid points), and the delta tensor grids of low levels have deep
   // sub-tries with many leaves (complete) or leaves of different depths below a prefix
-  // (anisotropic)
+  // (anisotropic); d = 5 (d = 6 visits the same trie shapes at about four times the cost)
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (const size_t nDim : {5, 6}) {
+    for (const size_t nDim : {5}) {
       const LvlMIVec anisotropic = anisotropicLevels(nDim, 4, false);
 
       for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {

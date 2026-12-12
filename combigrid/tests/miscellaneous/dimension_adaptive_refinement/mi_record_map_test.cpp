@@ -84,7 +84,7 @@ BOOST_AUTO_TEST_CASE(record_map) {
     const double* record = map.find(set.context, idx);
     BOOST_CHECK_EQUAL(record != nullptr, idx % 2 == 0);
     if (record != nullptr) BOOST_CHECK_EQUAL(*record, 1.5 * static_cast<double>(idx));
-    BOOST_CHECK_EQUAL(map.find(closure.mi(idx)), record);
+    BOOST_CHECK_EQUAL(map.find(closure.getMI(idx)), record);
   }
   // The same multi-indices in another closure (other numbering) find the same records
   std::vector<MI> sorted = order;
@@ -95,7 +95,7 @@ BOOST_AUTO_TEST_CASE(record_map) {
   for (const MI& mi : sorted) reordered.insert(viewOf(mi));
   const ContextOf other(reordered);
   for (size_t idx = 0; idx < reordered.size(); idx++) {
-    BOOST_CHECK_EQUAL(map.find(other.context, idx), map.find(reordered.mi(idx)));
+    BOOST_CHECK_EQUAL(map.find(other.context, idx), map.find(reordered.getMI(idx)));
   }
   // Overwrite; multi-indices of another dimensionality are absent
   map.insert(set.context, 0, -1.0);

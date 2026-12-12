@@ -252,9 +252,9 @@ LvlMIVec anisotropicMIs(const size_t nDim, const size_t nMI, const LvlType maxSu
 }  // namespace
 
 /*
- * The order of the closure is observable (it determines the order of the tensor grids of an
- * MIVecSGGenInstr): the closure lists its multi-indices in colexicographic order, i.e. in the
- * traversal order of the bounding box (first dimension fastest), without duplicates.
+ * The order of MIVec::downwardsClosure is observable: it lists its multi-indices in
+ * colexicographic order, i.e. in the traversal order of the bounding box (first dimension
+ * fastest), without duplicates.
  */
 BOOST_AUTO_TEST_SUITE(MIVec_downwardsClosureOrder)
 

@@ -148,13 +148,13 @@ std::map<MIKey, CTCoeffType> expectedMIVecMIs(const std::vector<LvlMI>& inputMIs
  */
 void checkMIsWithCoeffs(const CTCoeffMIClosure& closure,
                         const std::map<MIKey, CTCoeffType>& expected) {
-  BOOST_REQUIRE_EQUAL(closure.coefficients().size(), closure.size());
+  BOOST_REQUIRE_EQUAL(closure.getCoefficients().size(), closure.size());
   BOOST_CHECK_EQUAL(closure.size(), expected.size());
 
   std::map<MIKey, size_t> occurrences;
 
   for (size_t miIdx = 0; miIdx < closure.size(); miIdx++) {
-    const MIKey mi(closure.mi(miIdx).begin(), closure.mi(miIdx).end());
+    const MIKey mi(closure.getMI(miIdx).begin(), closure.getMI(miIdx).end());
     occurrences[mi]++;
 
     BOOST_TEST_CONTEXT("Multi-index " << toString(mi)) {
@@ -163,7 +163,7 @@ void checkMIsWithCoeffs(const CTCoeffMIClosure& closure,
       if (iter == expected.end()) {
         BOOST_ERROR("Unexpected multi-index");
       } else {
-        BOOST_CHECK_EQUAL(closure.coefficient(miIdx), iter->second);
+        BOOST_CHECK_EQUAL(closure.getCoefficient(miIdx), iter->second);
       }
     }
   }
@@ -233,7 +233,7 @@ BOOST_AUTO_TEST_CASE(Zero_Dims) {
   const CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
 
   BOOST_CHECK_EQUAL(closure.size(), size_t{0});
-  BOOST_CHECK(closure.coefficients().empty());
+  BOOST_CHECK(closure.getCoefficients().empty());
 }
 
 BOOST_AUTO_TEST_CASE(One_Dimension) {

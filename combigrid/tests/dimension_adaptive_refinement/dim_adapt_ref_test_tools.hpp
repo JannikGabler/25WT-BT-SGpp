@@ -36,13 +36,14 @@
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
+
+#include "../multiindices/ct_coeff_test_oracle.hpp"
 
 namespace dim_adapt_ref_test {
 
@@ -186,7 +187,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
     }
   }
 
-  /// Lookups, neighbours, point counts, batch order and coefficients (vs. computeCTCoeffs).
+  /// Lookups, neighbours, point counts, batch order and coefficients (vs. the test oracle).
   static void checkInvariants(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       const size_t idx = batch.mis[pos];
@@ -207,7 +208,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
     }
     LvlMIVec all(context.nDim(), context.nMI());
     for (size_t i = 0; i < context.nMI(); i++) all.setMI(i, context.getMI(i));
-    const std::vector<CTCoeffType> expected = sgpp::combigrid::tools::computeCTCoeffs(all);
+    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(all);
     for (size_t i = 0; i < context.nMI(); i++) {
       BOOST_CHECK_EQUAL(context.getCoefficient(i), expected[i]);
     }

@@ -24,7 +24,6 @@ namespace combigrid {
 /**
  * @brief Coefficients of the standard combination technique on a downwards-closed set @f$I@f$:
  * @f$c_{\vec{\ell}} = \sum_{\vec{z} \in \{0,1\}^d,\ \vec{\ell}+\vec{z} \in I} (-1)^{|\vec{z}|_1}@f$
- * (equal to @c tools::computeCTCoeffs of the set).
  *
  * - Insertion of @f$\vec{\ell}@f$ (@ref inserted): @f$c_{\vec{\ell}-\vec{z}} \mathrel{+}=
  *   (-1)^{|\vec{z}|_1}@f$ over its backward box (@f$\vec{z} \le \mathrm{supp}(\vec{\ell})@f$,

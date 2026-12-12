@@ -104,4 +104,3 @@
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
 
 // Tools
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>

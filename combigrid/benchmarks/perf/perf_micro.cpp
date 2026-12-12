@@ -36,6 +36,7 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
@@ -67,7 +68,6 @@
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
-#include <sgpp/combigrid/tools/combitech_coefficients/combitech_coefficients.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
@@ -595,7 +595,8 @@ void addProcessDeltaTG(Suite& suite, const std::string& nodes, const LvlType bou
         const SourceFunc sourceFunc(perf::expSum);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                                              dsg.getCoefficients(cg::TGSelection::NonZeroCoeff));
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -621,7 +622,8 @@ void addDeltaPrep(Suite& suite, const std::string& nodes, const LvlType boundary
     run.measure([&]() {
       const cg::misc::FlatNestedVec<double, 3> weights1D =
           cg::tools::dsg_quadrature::comp1DWeights(dsg);
-      const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
+      const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                                            dsg.getCoefficients(cg::TGSelection::NonZeroCoeff));
       doNotOptimize(weights1D.flat().data());
       doNotOptimize(coeffTrie.leafCoeffs().data());
     });
@@ -640,7 +642,8 @@ void addSubTries(Suite& suite, const std::string& nodes, const LvlType boundary,
         const DeltasSparseGrid dsg(genInstr);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                                              dsg.getCoefficients(cg::TGSelection::NonZeroCoeff));
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -677,7 +680,8 @@ void addProcessDeltaTGs(Suite& suite, const std::string& nodes, const LvlType bo
             constant ? SourceFunc([](const DataVector&) { return 1.0; }) : SourceFunc(perf::expSum);
         const cg::misc::FlatNestedVec<double, 3> weights1D =
             cg::tools::dsg_quadrature::comp1DWeights(dsg);
-        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients());
+        const cg::misc::CTCoeffTrie coeffTrie(dsg.getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                                              dsg.getCoefficients(cg::TGSelection::NonZeroCoeff));
         const cg::misc::GenericDSGOperatorContext context{
             .deltasSparseGrid = dsg, .weights1D = weights1D, .coeffTrie = coeffTrie};
         cg::misc::DeltaWeightedSumScratch scratch(nDim, dsg.getMaxTGSumOverGPCntsPerDim());
@@ -707,7 +711,8 @@ struct VectorDeltaQuadSetup {
     perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
     dsg.emplace(genInstr);
     weights1D.emplace(cg::tools::dsg_quadrature::comp1DWeights(*dsg));
-    coeffTrie.emplace(dsg->getTensorGridMIs(), dsg->getCoefficients());
+    coeffTrie.emplace(dsg->getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                      dsg->getCoefficients(cg::TGSelection::NonZeroCoeff));
     if (stride == 0) {
       tgs.push_back(largestDomainTensorGrid(*dsg));
     } else {
@@ -1241,7 +1246,7 @@ void addCompleteMIs(Suite& suite, const size_t nDim, const LvlType maxLvl) {
         run.setItems(static_cast<double>(nMI));
         run.measure([&]() {
           const cg::CTCoeffMIClosure closure = genInstr.genCTCoeffMIClosure();
-          doNotOptimize(closure.coefficients().data());
+          doNotOptimize(closure.getCoefficients().data());
         });
       });
 }
@@ -1344,8 +1349,9 @@ void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boun
                    std::pair<LvlMIVec, std::vector<CTCoeffType>> input{
                        LvlMIVec(nDim, nTG), std::vector<CTCoeffType>(nTG)};
                    for (size_t i = 0; i < nTG; i++) {
-                     for (size_t k = 0; k < nDim; k++) input.first(i, k) = generated.mi(perm[i])[k];
-                     input.second[i] = generated.coefficient(perm[i]);
+                     for (size_t k = 0; k < nDim; k++)
+                       input.first(i, k) = generated.getMI(perm[i])[k];
+                     input.second[i] = generated.getCoefficient(perm[i]);
                    }
                    AssignableDSG grid(genInstr);
                    run.setItems(static_cast<double>(nTG));
@@ -1437,23 +1443,6 @@ void addParetoMaxima(Suite& suite, const size_t nDim, const LvlType maxSum, cons
                      doNotOptimize(copy.paretoMaxima()->size());
                    });
                  });
-}
-
-/// Combination coefficients of a downwards-closed set (fresh copy per call: no cached lookup).
-void addCTCoeffs(Suite& suite, const size_t nDim, const LvlType maxSum, const size_t nMI) {
-  suite.addMicro(
-      "micro/mivec/ct_coeffs/d" + std::to_string(nDim) + "/S" + std::to_string(maxSum) + "/n" +
-          std::to_string(nMI),
-      [=](MicroRun& run) {
-        const LvlMIVec closed =
-            LvlMIVec(perf::anisotropicMIs(nDim, nMI, maxSum, 2000 + nDim)).downwardsClosure();
-        const LvlMIVec pristine(closed);
-        run.setItems(static_cast<double>(closed.nMI()));
-        run.measure([&]() {
-          const LvlMIVec copy(pristine);
-          doNotOptimize(cg::tools::computeCTCoeffs(copy).data());
-        });
-      });
 }
 
 }  // namespace
@@ -1590,8 +1579,10 @@ void addCrossCallQuadDSG(Suite& suite, const std::string& nodes, const LvlType b
   addCrossCall<DeltasSparseGrid>(
       suite, "quad_dsg", nodes, boundary, nDim, maxLvl,
       [](const DeltasSparseGrid& dsg) {
-        return std::make_pair(cg::tools::dsg_quadrature::comp1DWeights(dsg),
-                              cg::misc::CTCoeffTrie(dsg.getTensorGridMIs(), dsg.getCoefficients()));
+        return std::make_pair(
+            cg::tools::dsg_quadrature::comp1DWeights(dsg),
+            cg::misc::CTCoeffTrie(dsg.getTensorGridMIs(cg::TGSelection::NonZeroCoeff),
+                                  dsg.getCoefficients(cg::TGSelection::NonZeroCoeff)));
       },
       [](const DeltasSparseGrid& dsg, const DataVector&, const bool flipped) {
         return cg::quadrature(
@@ -1882,7 +1873,6 @@ int main(int argc, char** argv) {
   addClosure(suite, 20, 7, 300);
   addParetoMaxima(suite, 10, 12, 1000);
   addParetoMaxima(suite, 20, 7, 300);
-  addCTCoeffs(suite, 10, 12, 1000);
 
   // WP-29a: vector-valued SG quadrature, production kernels (the WP-24 configurations)
   for (const size_t m : {1, 2, 4, 8, 32}) {

@@ -11,6 +11,7 @@
 #include <sgpp/combigrid/tools/concurrency.hpp>
 #include <vector>
 
+// TODO: Make functions member functions of MIVec? (to increase usability)
 namespace sgpp {
 namespace combigrid {
 

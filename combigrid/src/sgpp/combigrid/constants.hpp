@@ -142,8 +142,8 @@ constexpr size_t MIN_TG_FOR_CONCURRENCY = 10000;
  * Tensor grids with fewer than 1 / SMALL_TG_POINT_SHARE_DIVISOR of all grid points are stored (and
  * processed by the operators) in sum-lex order after the larger ones, which are sorted by size
  * (the canonical order of @c SparseGridBase; tools/sparse_grid/tensor_grid_order.hpp): each of them
- * is too small to unbalance the threads (in a simulation of at 16 threads, at least 99.8 % of the 
- * efficiency of sorting them too), and in sum-lex order neighbouring tensor grids, which share node 
+ * is too small to unbalance the threads (in a simulation of at 16 threads, at least 99.8 % of the
+ * efficiency of sorting them too), and in sum-lex order neighbouring tensor grids, which share node
  * rows and combination-coefficient paths, are processed together.
  */
 constexpr size_t SMALL_TG_POINT_SHARE_DIVISOR = 4096;
@@ -247,17 +247,6 @@ namespace dim_adapt_ref {
 constexpr size_t MIN_BATCH_POINTS_FOR_CONCURRENCY = 2048;
 
 }  // namespace dim_adapt_ref
-
-/**
- * @brief Constants controlling sparse-grid node lookup population.
- */
-namespace sg_gen_node_lookup {
-
-/// Granularity at which work is pushed onto the task queue when populating
-/// the shared node lookup table during sparse-grid generation.
-constexpr size_t FOR_ITERATIONS_TO_TASK_QUEUE_PUSH = 100;
-
-}  // namespace sg_gen_node_lookup
 
 /**
  * @brief File format of the disk store of the source-function cache

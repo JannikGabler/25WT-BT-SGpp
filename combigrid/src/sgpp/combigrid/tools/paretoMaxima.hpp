@@ -21,58 +21,19 @@
 
 #include <omp.h>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/miscellaneous/multiindex_vector_lookup.hpp>
+#include <sgpp/combigrid/miscellaneous/hashing/mi_vec_neighbour_index.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
+#include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
 #include <sgpp/combigrid/tools/concurrency.hpp>
 
 namespace sgpp {
 namespace combigrid {
 
+// Forward declaration
 template <typename T>
-class MIVec;  ///< Forward declaration to avoid circular includes.
-
-}
-}  // namespace sgpp
-
-namespace sgpp {
-namespace combigrid {
+class MIVec;
 
 namespace tools {
-
-/**
- * @brief Tests if @p candidateIdx is Pareto-maximal under the
- * downwards-closed assumption and appends it to @p paretoMaxima if so.
- *
- * Uses a single hash lookup per dimension: the candidate is dominated iff
- * one of its immediate component-wise successors lies inside @p lookup.
- *
- * @tparam T          Multi-index element type.
- * @param miVec       Source vector of multi-indices.
- * @param lookup      Hash lookup over @p miVec.
- * @param paretoMaxima In/out: list of Pareto-maximal indices found so far.
- * @param candidateIdx Index of the candidate inside @p miVec.
- * @param candidate    Scratch buffer with @c miVec.nDim() entries, reused across
- *                     calls to avoid an allocation per candidate.
- */
-template <typename T>
-void updateParetoMaximaDWC(const combigrid::MIVec<T>& miVec, const misc::MIVecLookup<T>& lookup,
-                           std::vector<size_t>& paretoMaxima, const size_t candidateIdx,
-                           MI<T>& candidate) {
-  candidate = miVec[candidateIdx];
-
-  for (size_t dim = 0; dim < miVec.nDim(); dim++) {
-    if (dim > 0) {
-      candidate[dim - 1]--;
-    }
-    candidate[dim]++;
-
-    if (lookup.contains(candidate)) {
-      return;
-    }
-  }
-
-  paretoMaxima.push_back(candidateIdx);
-}
 
 /**
  * @brief Tests if @p candidateIdx is Pareto-maximal in the general case.
@@ -133,63 +94,37 @@ std::vector<size_t> mergeParetoMax(const combigrid::MIVec<T>& miVec,
 }
 
 /**
- * @brief Concatenates per-thread Pareto-maxima lists in order.
+ * @brief Pareto maxima of a downwards-closed set: the multi-indices none of whose forward
+ * neighbours @f$\vec{\ell} + \vec e_k@f$ is in the set (@f$d@f$ hash lookups per multi-index,
+ * @c misc::MIVecNeighbourIndex), in index order; OpenMP-parallel above
+ * @c constants::mi_vec::PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY.
  *
- * Used in the DWC parallel path where local lists are already globally
- * Pareto-maximal (no merging step needed).
- *
- * @param localParetoMaxima Per-thread Pareto maxima.
- * @return Concatenation of the per-thread lists.
- */
-inline std::vector<size_t> zipParetoMax(std::vector<std::vector<size_t>>& localParetoMaxima) {
-  size_t totalLength = 0;
-  for (size_t i = 0; i < localParetoMaxima.size(); i++) {
-    totalLength += localParetoMaxima[i].size();
-  }
-
-  std::vector<size_t> result;
-  result.reserve(totalLength);
-
-  for (const std::vector<size_t>& local : localParetoMaxima) {
-    result.insert(result.end(), local.begin(), local.end());
-  }
-
-  return result;
-}
-
-/**
- * @brief Parallel DWC Pareto-maxima computation (OpenMP).
- *
- * Each thread processes a static slice of @p miVec; per-thread results
- * are concatenated since the DWC test is independent across candidates.
- *
- * @tparam T   Multi-index element type.
+ * @tparam T    Multi-index element type (defined for @c LvlType).
  * @param miVec Downwards-closed source set.
- * @return Indices of Pareto-maximal multi-indices.
+ * @return Indices of the Pareto-maximal multi-indices, ascending.
  */
 template <typename T>
 std::vector<size_t> computeParetoMaxDWC(const combigrid::MIVec<T>& miVec) {
-  const std::vector<size_t> partitioning = tools::partitionRangeForConcurrency(
-      miVec.nMI(), constants::mi_vec::PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY, 1);
-  const size_t nPartitions = partitioning.size() - 1;
-  const misc::MIVecLookup<T> lookup(miVec);
+  const MIVecView<T> mis = miVec.getView();
+  const size_t nMI = mis.nMI(), nDim = mis.nDim();
+  const misc::MIVecNeighbourIndex<T> index(mis);
+  std::vector<uint8_t> maximal(nMI);
 
-  std::vector<std::vector<size_t>> localParetoMaxima(nPartitions);
-
-  // Results are stored per partition (not per thread ID), so the concatenation below is ordered
-  // and independent of the team size.
-#pragma omp parallel for num_threads(nPartitions) schedule(static) if (nPartitions > 1)
-  for (size_t partIdx = 0; partIdx < nPartitions; partIdx++) {
-    const size_t startIdx = partitioning[partIdx];
-    const size_t endIdx = partitioning[partIdx + 1];
-    MI<T> candidate(miVec.nDim());
-
-    for (size_t candidateIdx = startIdx; candidateIdx < endIdx; candidateIdx++) {
-      updateParetoMaximaDWC<T>(miVec, lookup, localParetoMaxima[partIdx], candidateIdx, candidate);
+#pragma omp parallel for schedule( \
+        static) if (nMI >= constants::mi_vec::PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY)
+  for (size_t idx = 0; idx < nMI; idx++) {
+    bool isMaximal = true;
+    for (size_t dim = 0; dim < nDim && isMaximal; dim++) {
+      isMaximal = !index.containsNeighbour(idx, dim, mis.data()[idx * nDim + dim] + 1);
     }
+    maximal[idx] = isMaximal ? 1 : 0;
   }
 
-  return zipParetoMax(localParetoMaxima);
+  std::vector<size_t> result;
+  for (size_t idx = 0; idx < nMI; idx++) {
+    if (maximal[idx] != 0) result.push_back(idx);
+  }
+  return result;
 }
 
 /**
@@ -230,8 +165,7 @@ std::vector<size_t> computeParetoMaxNonDWC(const combigrid::MIVec<T>& miVec) {
 }
 
 /**
- * @brief Public entry point: dispatches to the appropriate serial/parallel,
- * DWC/non-DWC implementation.
+ * @brief Public entry point: dispatches to the DWC or the non-DWC implementation.
  *
  * @tparam T                  Multi-index element type.
  * @param miVec               Source set.
@@ -249,62 +183,12 @@ std::vector<size_t> computeParetoMaxima(const combigrid::MIVec<T>& miVec,
 
   if (isDownwardsClosed) {
     return computeParetoMaxDWC<T>(miVec);
-    // if (length < constants::mi_vec::PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY) {
-    //   return computeParetoMaxSerialDWC<T>(miVec);
-    // } else {
-
-    // }
   } else {
     return computeParetoMaxNonDWC<T>(miVec);
-    // if (length < constants::mi_vec::PM_MIN_MIVEC_LENGTH_FOR_CONCURRENCY) {
-    //   return computeParetoMaxSerialNotDWC<T>(miVec, 0, miVec.nMI() - 1);
-    // } else {
-
-    // }
   }
 }
 
-// /**
-//  * @brief Serial DWC Pareto-maxima computation.
-//  * @tparam T   Multi-index element type.
-//  * @param miVec Downwards-closed source set.
-//  * @return Indices of Pareto-maximal multi-indices.
-//  */
-// template <typename T>
-// std::vector<size_t> computeParetoMaxSerialDWC(const combigrid::MIVec<T>& miVec) {
-//   std::vector<size_t> paretoMaxima;
-
-//   const misc::MIVecLookup<T> lookup(miVec);
-//   MI<T> candidate(miVec.nDim());
-
-//   for (size_t candidateIdx = 0; candidateIdx < miVec.nMI(); candidateIdx++) {
-//     updateParetoMaximaDWC(miVec, lookup, paretoMaxima, candidateIdx, candidate);
-//   }
-
-//   return paretoMaxima;
-// }
-
-// /**
-//  * @brief Serial non-DWC Pareto-maxima computation on the index sub-range
-//  * @c [startIdx, endIdx].
-//  * @tparam T      Multi-index element type.
-//  * @param miVec    Source set.
-//  * @param startIdx Inclusive start index.
-//  * @param endIdx   Inclusive end index.
-//  * @return Indices of locally Pareto-maximal multi-indices in that range.
-//  */
-// template <typename T>
-// std::vector<size_t> computeParetoMaxSerialNotDWC(const combigrid::MIVec<T>& miVec,
-//                                                  const size_t startIdx, const size_t endIdx) {
-//   std::vector<size_t> paretoMaxima;
-
-//   for (size_t candidateIdx = startIdx; candidateIdx <= endIdx; candidateIdx++) {
-//     updateParetoMaximaNonDWC(miVec, paretoMaxima, candidateIdx);
-//   }
-
-//   return paretoMaxima;
-// }
-
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp
