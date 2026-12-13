@@ -47,6 +47,7 @@
 
 namespace dim_adapt_ref_test {
 
+using sgpp::combigrid::CTCoeffMIClosure;
 using sgpp::combigrid::CTCoeffType;
 using sgpp::combigrid::DimAdaptRefBatch;
 using sgpp::combigrid::DimAdaptRefContext;
@@ -133,7 +134,10 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
   explicit SyntheticIndicator(const size_t nErr = 1) : nErr_(nErr) {}
 
   size_t nErrorContributions() const override { return nErr_; }
-  void beginRefinement(const DimAdaptRefContext&) override { nBegin++; }
+  void beginRefinement(const DimAdaptRefContext& context) override {
+    if (checkContext && context.closure.size() <= 600) checkPointCounts(context);
+    nBegin++;
+  }
   void endRefinement(const DimAdaptRefContext&) override { nEnd++; }
   size_t memoryBytes() const override { return cache_.memoryBytes(); }
   void clear() override {
@@ -142,14 +146,14 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
   }
 
   void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) override {
-    for (const size_t idx : mis) BOOST_CHECK(!context.isActive(idx));
+    for (const size_t idx : mis) BOOST_CHECK(context.active[idx] == 0);
     nMarkedOld += mis.size();
   }
 
   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
     BOOST_REQUIRE_EQUAL(batch.rankingValues.size(), batch.mis.size());
     BOOST_REQUIRE_EQUAL(batch.errorContributions.size(), batch.mis.size() * nErr_);
-    if (checkContext && context.nMI() <= 600) checkInvariants(context, batch);
+    if (checkContext && context.closure.size() <= 600) checkInvariants(context, batch);
     std::vector<size_t> fresh;
     for (const size_t idx : batch.mis) {
       if (cache_.find(context, idx) == nullptr) {
@@ -171,7 +175,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
 
  private:
   void checkFailure(const DimAdaptRefContext& context, const size_t idx) const {
-    const LvlMIView mi = context.getMI(idx);
+    const LvlMIView mi = context.closure.getMI(idx);
     if (throwAt.has_value() && mi == viewOf(*throwAt)) {
       throw std::runtime_error("synthetic indicator failure");
     }
@@ -179,7 +183,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
 
   void fill(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch,
             const size_t pos) const {
-    const LvlMIView mi = context.getMI(batch.mis[pos]);
+    const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
     const bool nan = nanAt.has_value() && mi == viewOf(*nanAt);
     batch.rankingValues[pos] = nan ? std::numeric_limits<double>::quiet_NaN() : rankingOf(mi);
     for (size_t out = 0; out < nErr_; out++) {
@@ -187,31 +191,44 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
     }
   }
 
+  /// The point counts of every multi-index (those a grid hands over and those the engine adds)
+  /// against its tensor grid.
+  static void checkPointCounts(const DimAdaptRefContext& context) {
+    BOOST_REQUIRE_EQUAL(context.nGP.size(), context.closure.size());
+    BOOST_REQUIRE_EQUAL(context.active.size(), context.closure.size());
+    for (size_t idx = 0; idx < context.closure.size(); idx++) {
+      size_t nGP = 1;
+      for (size_t k = 0; k < context.closure.nDim(); k++) {
+        nGP *= context.getDomainTensorGrid(idx).nGPInDim(k);
+      }
+      BOOST_CHECK_EQUAL(context.nGP[idx], nGP);
+      BOOST_CHECK_EQUAL(context.active[idx], context.closure.isMaximal(idx) ? 1 : 0);
+    }
+  }
+
   /// Lookups, neighbours, point counts, batch order and coefficients (vs. the test oracle).
   static void checkInvariants(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       const size_t idx = batch.mis[pos];
-      BOOST_CHECK_EQUAL(context.find(context.getMI(idx)), idx);
-      if (pos > 0) BOOST_CHECK_GE(context.nGP(batch.mis[pos - 1]), context.nGP(idx));
+      const CTCoeffMIClosure& closure = context.closure;
+      BOOST_CHECK_EQUAL(closure.find(closure.getMI(idx)), idx);
+      if (pos > 0) BOOST_CHECK_GE(context.nGP[batch.mis[pos - 1]], context.nGP[idx]);
       size_t nGP = 1;
-      for (size_t k = 0; k < context.nDim(); k++) {
+      for (size_t k = 0; k < closure.nDim(); k++) {
         nGP *= context.getDomainTensorGrid(idx).nGPInDim(k);
         BOOST_CHECK_EQUAL(context.getUnitTensorGrid(idx).nGPInDim(k),
                           context.getDomainTensorGrid(idx).nGPInDim(k));
-        if (context.getMI(idx)[k] == 0) continue;
-        const size_t back = context.backwardNeighbour(idx, k);
-        BOOST_REQUIRE(back != DimAdaptRefContext::NOT_FOUND);
-        BOOST_CHECK(!context.isActive(back));
-        BOOST_CHECK_EQUAL(context.forwardNeighbour(back, k), idx);
+        if (closure.getMI(idx)[k] == 0) continue;
+        const size_t back = closure.backwardNeighbour(idx, k);
+        BOOST_REQUIRE(back != CTCoeffMIClosure::NOT_FOUND);
+        BOOST_CHECK(context.active[back] == 0);
+        BOOST_CHECK_EQUAL(closure.forwardNeighbour(back, k), idx);
       }
-      BOOST_CHECK_EQUAL(context.nGP(idx), nGP);
+      BOOST_CHECK_EQUAL(context.nGP[idx], nGP);
     }
-    LvlMIVec all(context.nDim(), context.nMI());
-    for (size_t i = 0; i < context.nMI(); i++) all.setMI(i, context.getMI(i));
-    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(all);
-    for (size_t i = 0; i < context.nMI(); i++) {
-      BOOST_CHECK_EQUAL(context.getCoefficient(i), expected[i]);
-    }
+    const std::vector<CTCoeffType> expected =
+        ct_coeff_test_oracle::ctCoeffsOf(context.closure.getMIs());
+    BOOST_CHECK(std::ranges::equal(context.closure.getCoefficients(), expected));
   }
 
   size_t nErr_;

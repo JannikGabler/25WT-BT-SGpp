@@ -35,6 +35,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
@@ -407,6 +408,85 @@ BOOST_AUTO_TEST_CASE(node_spans_of_kept_levels_stay_valid) {
   }
 }
 
+// The grid hands its nodes to the engine, which extends them with the closure: every call sees
+// the point counts of all multi-indices (checked by the indicator at the start of each call), the
+// grid's nodes cover exactly the closure's levels afterwards, and the grid equals a fresh grid of
+// the same set after every call.
+BOOST_AUTO_TEST_CASE(grid_hands_its_nodes_to_the_engine) {
+  for (const LvlType offset : {0U, 1U}) {
+    for (const size_t nDim : {1, 3}) {
+      BOOST_TEST_CONTEXT("offset " << offset << ", d" << nDim) {
+        const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), offset, false};
+        SparseGrid grid = rootGrid(nDim, settings);
+        SyntheticIndicator indicator;
+        indicator.checkContext = true;
+        DimAdaptRefCriteria criteria;
+        criteria.maxBulk = 2;
+        criteria.maxTensorGrids = 6;
+        criteria.maxLevel = {6};
+        for (int call = 0; call < 4; call++) {
+          grid.refine(indicator, criteria);
+          const sgpp::combigrid::CTCoeffMIClosure& closure = grid.getCTCoeffMIClosure();
+          for (size_t k = 0; k < nDim; k++) {
+            BOOST_CHECK_EQUAL(grid.getSGNodeHandler().maxLvl(k), closure.maxLvl(k));
+          }
+          checkEqualsFreshGrid(grid, settings);
+        }
+        BOOST_CHECK_EQUAL(indicator.nBegin, 4U);
+      }
+    }
+  }
+}
+
+// A tensor grid with more than 2^64 points (d = 50, boundary nodes from level 0: 3^50): the
+// refinement's point counts saturate (the indicator sees the largest size_t, the requested points
+// saturate and stop the call at the next candidate).
+BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
+  class Recorder : public SyntheticIndicator {
+   public:
+    void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
+      for (const size_t idx : batch.mis) nGP.push_back(context.nGP[idx]);
+      SyntheticIndicator::computeBatch(context, batch);
+    }
+    std::vector<size_t> nGP;
+  };
+  SparseGrid grid = rootGrid(50, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true});
+  Recorder indicator;
+  DimAdaptRefCriteria criteria;
+  criteria.maxBulk = 1;
+  criteria.maxLevel.assign(50, 0);
+  criteria.maxLevel[0] = 2;  // one candidate per round: (1, 0, ...), then (2, 0, ...)
+  const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
+  BOOST_CHECK_EQUAL(stats.addedTensorGrids, 1U);
+  BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::MaxEvaluations);
+  BOOST_CHECK_EQUAL(stats.requestedPoints, std::numeric_limits<size_t>::max());
+  BOOST_REQUIRE(!indicator.nGP.empty());
+  for (const size_t nGP : indicator.nGP) {
+    BOOST_CHECK_EQUAL(nGP, std::numeric_limits<size_t>::max());
+  }
+}
+
+// d = 39, boundary nodes from level 0, dimension 0 up to level 2: products just below 2^64 (up
+// to 9 * 3^38) are exact (the indicator checks them against the tensor grids).
+BOOST_AUTO_TEST_CASE(point_counts_just_below_the_overflow_are_exact) {
+  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
+  SparseGrid grid = rootGrid(39, settings);
+  SyntheticIndicator indicator;
+  indicator.checkContext = true;
+  DimAdaptRefCriteria criteria;
+  criteria.maxBulk = 1;
+  criteria.maxTensorGrids = 1;
+  criteria.maxLevel.assign(39, 0);
+  criteria.maxLevel[0] = 2;
+  for (int call = 0; call < 2; call++) grid.refine(indicator, criteria);
+  BOOST_CHECK_EQUAL(indicator.nBegin, 2U);
+  BOOST_CHECK_EQUAL(grid.getCTCoeffMIClosure().size(), 3U);
+  // Structure only (no operators: 3^39 points)
+  MIVecSGGenInstr genInstr(toMIVec(closureOf(grid), grid.nDim()));
+  configure(genInstr, settings);
+  BOOST_CHECK(grid == SparseGrid(genInstr));
+}
+
 BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   CompleteSGGenInstr genInstr(2, 3);
   configure(genInstr, CC_B1);
@@ -416,8 +496,11 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   criteria.maxBulk = 4;
   criteria.maxTensorGrids = 25;
   sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
+  // The regular nodes of the set (the grid's are delta nodes)
+  sgpp::combigrid::misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
   const DimAdaptRefStatistics stats =
-      sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria)
+      sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure,
+                                                               nodes, indicator, criteria)
           .run();
   const sgpp::combigrid::LvlMIVecView mis = closure.getMIs();
   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);

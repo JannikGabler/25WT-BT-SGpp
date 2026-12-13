@@ -14,7 +14,8 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
-#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
@@ -44,47 +45,48 @@ void checkIndicatorValue(const double value) {
 }
 
 /// Throws if @p closure cannot be refined (empty) and validates @p criteria.
-void checkGrid(const SparseGridBase& grid, const CTCoeffMIClosure& closure,
-               const DimAdaptRefIndicator& indicator, const DimAdaptRefCriteria& criteria) {
+void checkInputs(const CTCoeffMIClosure& closure, const DimAdaptRefIndicator& indicator,
+                 const DimAdaptRefCriteria& criteria) {
   if (closure.size() == 0) {
     throw std::invalid_argument("The grid has no tensor grids");
   }
 
-  validateCriteria(criteria, grid.nDim(), indicator.nErrorContributions());
+  validateCriteria(criteria, closure.nDim(), indicator.nErrorContributions());
 }
 
 }  // namespace
 
-DimAdaptRefEngine::DimAdaptRefEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+DimAdaptRefEngine::DimAdaptRefEngine(const SGCoreAttributes& coreAttributes,
+                                     CTCoeffMIClosure& closure, misc::SGNodeHandler& nodeHandler,
                                      DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria)
-    : grid_(grid),
+    : coreAttributes_(coreAttributes),
       indicator_(indicator),
       criteria_(std::move(criteria)),
-      nDim_(grid.nDim()),
+      nDim_(closure.nDim()),
       nErr_(indicator.nErrorContributions()),
       maxBulk_(effectiveMaxBulk(criteria_)),
-      maxLevel_(maxLevelPerDim(criteria_, grid.nDim())),
+      maxLevel_(maxLevelPerDim(criteria_, closure.nDim())),
       closure_(closure),
-      nodeCounts_(grid.nDim()),
-      nodeHandler_(grid.getNodeStorage(), /*deltaNodes=*/false),
-      context_(grid.getCoreAttributes(), closure_, nodeHandler_, active_),
+      nodeHandler_(nodeHandler),
+      nodeCounts_(closure.nDim()),
       queue_(closure_) {
-  checkGrid(grid, closure_, indicator_, criteria_);  // criteria was moved into criteria_
+  assert(coreAttributes.nDim() == nDim_ && !nodeHandler.deltaNodes());
+  checkInputs(closure_, indicator_, criteria_);  // criteria was moved into criteria_
 }
 
 DimAdaptRefStatistics DimAdaptRefEngine::run() {
   startTime_ = std::chrono::steady_clock::now();
 
   buildState();
-  stats_.reconstructionSeconds = elapsedSeconds();
-  stats_.indicatorReset = indicator_.adoptCoreAttributes(grid_.getCoreAttributes());
-  indicator_.beginRefinement(context_);
+  stats_.preparationSeconds = elapsedSeconds();
+  stats_.indicatorReset = indicator_.adoptCoreAttributes(coreAttributes_);
+  indicator_.beginRefinement(context());
   computeInitialBatch();
 
   std::optional<DimAdaptRefStopReason> reason;
   while (!(reason = checkStop()).has_value()) runRound();
 
-  indicator_.endRefinement(context_);
+  indicator_.endRefinement(context());
   finishStatistics(*reason);
   return std::move(stats_);
 }
@@ -92,15 +94,13 @@ DimAdaptRefStatistics DimAdaptRefEngine::run() {
 /// @name Start of the call
 /// @{
 
-/// The closure is the grid's; its maximal multi-indices (index built at the first refinement of a
-/// grid, then kept) are the active ones.
+/// Active = maximal (the closure's flags; its index is built at the first refinement of a grid,
+/// then kept). Point counts in O(nnz) per multi-index (see @ref pointCount).
 void DimAdaptRefEngine::buildState() {
   const size_t nMI = closure_.size();
 
-  active_.resize(nMI);
-  for (size_t idx = 0; idx < nMI; idx++) {
-    active_[idx] = closure_.isMaximal(idx) ? 1 : 0;
-  }
+  const std::span<const uint8_t> maximal = closure_.getMaximalFlags();
+  active_.assign(maximal.begin(), maximal.end());
   probe_.assign(nDim_, 0);
 
   root_ = closure_.find(probe_);
@@ -117,10 +117,13 @@ void DimAdaptRefEngine::buildState() {
   errors_.assign(nMI * nErr_, 0.0);
 }
 
-/// The node lines come from the grid's storage; the lines the handler holds are reused (a no-op
-/// if the closure has no new levels).
-void DimAdaptRefEngine::updateNodes() {
-  nodeHandler_.update(grid_.getCoreAttributes(), closure_.maxLvls());
+/// The node lines come from the handler's storage; the lines it holds are reused (a no-op if the
+/// closure has no new levels, e.g. at the start of a call on a grid's own handler).
+void DimAdaptRefEngine::updateNodes() { nodeHandler_.update(coreAttributes_, closure_.maxLvls()); }
+
+/// Rebuilt for every hook: the views of the growing vectors move.
+DimAdaptRefContext DimAdaptRefEngine::context() const noexcept {
+  return {coreAttributes_, closure_, nodeHandler_, active_, pointCounts_};
 }
 
 /// The active (maximal) multi-indices and the root, the reference of the relative tolerance.
@@ -155,7 +158,7 @@ void DimAdaptRefEngine::computeBatch(std::vector<size_t>& mis) {
 
   const auto start = std::chrono::steady_clock::now();
 
-  indicator_.computeBatch(context_, {mis, batchRanking_, batchErrors_});
+  indicator_.computeBatch(context(), {mis, batchRanking_, batchErrors_});
   stats_.indicatorSeconds +=
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
   storeBatchValues(mis);
@@ -274,7 +277,7 @@ void DimAdaptRefEngine::runRound() {
 
   if (!markedOld_.empty()) {  // a budget stopped the round before any refinement
     stats_.rounds++;
-    indicator_.markedOld(context_, markedOld_);
+    indicator_.markedOld(context(), markedOld_);
 
     if (!newMIs_.empty()) {
       updateNodes();
@@ -407,13 +410,13 @@ void DimAdaptRefEngine::insertCandidates(const size_t idx) {
 /// level offset on (as @c misc::SGNodeHandler has them, without generating them).
 size_t DimAdaptRefEngine::nodeCount(const size_t dim, const LvlType lvl) {
   std::vector<size_t>& counts = nodeCounts_[dim];
-  const SGCoreAttributes& attributes = grid_.getCoreAttributes();
 
   while (counts.size() <= lvl) {
     const auto next = static_cast<LvlType>(counts.size());
-    const bool boundary = sparse_grid_node_generation::includesBoundary(attributes, next, false);
+    const bool boundary =
+        sparse_grid_node_generation::includesBoundary(coreAttributes_, next, false);
 
-    counts.push_back(static_cast<size_t>(attributes.getLvl2GPCntFuncForDim(dim)(next)) +
+    counts.push_back(static_cast<size_t>(coreAttributes_.getLvl2GPCntFuncForDim(dim)(next)) +
                      (boundary ? 2 : 0));
   }
   return counts[lvl];
@@ -434,8 +437,9 @@ size_t DimAdaptRefEngine::lvl0Product() {
 
 /**
  * The exact level-0 product divided by the level-0 counts of the non-zero components times their
- * counts: O(nnz) multiplications (refinement sets in high dimensions are sparse); all d factors
- * only if the level-0 product is not exact.
+ * counts: O(nnz) multiplications (refinement sets in high dimensions are sparse; all d factors per
+ * multi-index made the state preparation at d = 100 2x slower); all d factors only if the level-0
+ * product is not exact.
  */
 size_t DimAdaptRefEngine::pointCount(const std::span<const LvlType> mi) {
   size_t product = 1;

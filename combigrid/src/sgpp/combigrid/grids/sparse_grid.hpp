@@ -73,6 +73,18 @@ class SparseGrid : public SparseGridBase {
    * @brief Grows the grid where @p indicator ranks the candidates best (dimension-adaptive
    * refinement, Gerstner-Griebel with bulk marking) until a criterion of @p criteria holds.
    *
+   * - A call that adds tensor grids invalidates views, ranges, iterators and tensor-grid indices
+   *   of the grid and clears its cross-call operator data cache (as every change of the tensor
+   *   grids, see @c SparseGridBase); node spans of the (dimension, level) pairs the grid keeps
+   *   stay valid. A call that adds nothing leaves the grid unchanged. Not thread-safe: no
+   *   operator may run on the grid meanwhile.
+   * - Invalid criteria throw before any change (the grid is unchanged).
+   * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
+   *   the grid, the criteria and the indicator's values (not on the number of threads).
+   * @warning If the indicator or the node generation throws (or an allocation fails), the grid
+   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
+   * it computed).
+   *
    * The refinement works on the grid's downwards closure (@c SparseGridBase::getCTCoeffMIClosure),
    * in place: its maximal multi-indices are the active ones (candidates), the others old. Each
    * round refines the best active multi-indices (bulk marking, see @c DimAdaptRefCriteria): they
@@ -81,17 +93,6 @@ class SparseGrid : public SparseGridBase {
    * with its combination coefficients in the canonical order; the result equals a grid built from
    * the same set (e.g. with @c MIVecSGGenInstr). Calls can be repeated (each starts from the grid
    * as it is, with its own budgets), also with another indicator.
-   *
-   * - Invalidates views, ranges and iterators of the grid and clears its cross-call operator data
-   *   cache (as every change of the tensor grids, see @c SparseGridBase) unless the call adds
-   *   nothing (then the grid is unchanged); node spans of (dimension, level) pairs the grid keeps
-   *   stay valid. Not thread-safe: no operator may run on the grid meanwhile.
-   * - Invalid criteria throw before any change (the grid is unchanged).
-   * @warning If the indicator or the node generation throw (or an allocation fails), the grid
-   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
-   * it computed).
-   * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
-   *   the grid, the criteria and the indicator's values (not on the number of threads).
    *
    * @code
    * SparseGrid grid(CompleteSGGenInstr(0, nDim));  // root only, or any existing grid

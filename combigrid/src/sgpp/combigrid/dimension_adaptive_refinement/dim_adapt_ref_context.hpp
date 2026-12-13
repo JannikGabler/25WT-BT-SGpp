@@ -12,141 +12,67 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief The multi-index set of a refinement call and the nodes of its tensor grids, as the
- * indicator sees them (passed to every @c DimAdaptRefIndicator hook; constructed by the engine).
+ * @brief The multi-index set of a refinement call, its state and the nodes of its tensor grids,
+ * as the indicator sees them (passed to every @c DimAdaptRefIndicator hook; built by the engine).
  *
- * The set is the downwards-closed set the call works on: every multi-index of the grid's closure
- * plus the candidates added so far, numbered @c 0 ... @ref nMI() - 1 (the numbering is the call's
- * own: it differs from the grid's tensor-grid indices and between calls; keep per-multi-index
- * data across calls keyed by content, e.g. in a @c misc::dim_adapt_ref::MIRecordMap).
+ * - @ref closure is the downwards-closed set the call works on: every multi-index of the grid's
+ *   closure plus the candidates added so far, numbered @c 0 ... <tt>closure.size() - 1</tt> (the
+ *   call's own numbering: it differs from the grid's tensor-grid indices and between calls; keep
+ *   per-multi-index data across calls keyed by content, e.g. in a
+ *   @c misc::dim_adapt_ref::MIRecordMap). Its lookups (@c find, @c forwardNeighbour,
+ *   @c backwardNeighbour), coefficients and hashes are the indicator's.
+ * - Every multi-index has a tensor grid (@ref getDomainTensorGrid), also those with coefficient 0
+ *   and candidates the grid does not have yet; its nodes are the grid's regular nodes (as a
+ *   @c SparseGrid has them), from the grid's node storage.
+ * - Valid during the hook it is passed to (the engine adds multi-indices afterwards, which moves
+ *   the views). Everything may be read concurrently (e.g. by the threads of a parallel batch).
  *
- * - Every multi-index of the set has a tensor grid (@ref getDomainTensorGrid), also those with
- *   coefficient 0 and candidates the grid does not have yet; its nodes are the grid's regular
- *   nodes (as a @c SparseGrid has them), from the grid's node storage.
- * - Views (levels, tensor grids) are valid until the engine continues after the hook returns
- *   (adding multi-indices may move them).
- * - All member functions are const and may be called concurrently (e.g. from the threads of a
- *   parallel batch computation).
+ * @code
+ * const LvlMIView mi = context.closure.getMI(idx);
+ * if (context.active[idx] != 0 && context.nGP[idx] < 1000) { ... }
+ * const TensorGridView tg = context.getDomainTensorGrid(idx);
+ * @endcode
  */
-class DimAdaptRefContext {
- public:
-  /// Returned by the lookups if the multi-index is absent.
-  static constexpr size_t NOT_FOUND = std::numeric_limits<size_t>::max();
-
-  /**
-   * @brief Constructs the view (by the refinement engine; all arguments must outlive it).
-   * @param coreAttributes Core attributes of the grid.
-   * @param closure        The multi-index set with its coefficients.
-   * @param nodeHandler    Nodes of every (dimension, level) of the set.
-   * @param active         Per multi-index: whether it is active (candidate for refinement).
-   */
-  DimAdaptRefContext(const SGCoreAttributes& coreAttributes, const CTCoeffMIClosure& closure,
-                     const misc::SGNodeHandler& nodeHandler,
-                     const std::vector<uint8_t>& active) noexcept
-      : coreAttributes_(coreAttributes),
-        closure_(closure),
-        nodeHandler_(nodeHandler),
-        active_(active) {}
-
-  /// @name The grid
-  /// @{
-
-  /// @brief Returns the dimensionality.
-  size_t nDim() const noexcept { return closure_.nDim(); }
-
-  /// @brief Returns the core attributes of the grid (domain, node families, counts, offset).
-  const SGCoreAttributes& getCoreAttributes() const noexcept { return coreAttributes_; }
-
-  /// @brief Returns the node storage of the grid.
-  NodeStorage& getNodeStorage() const noexcept { return nodeHandler_.storage(); }
-
-  /// @}
-
-  /// @name The multi-index set
-  /// @{
-
-  /// @brief Returns the number of multi-indices of the set.
-  size_t nMI() const noexcept { return closure_.size(); }
-
-  /// @brief Returns multi-index @p idx (dense view).
-  LvlMIView getMI(size_t idx) const noexcept { return closure_.getMI(idx); }
-
-  /// @brief Returns the current combination coefficient of multi-index @p idx.
-  CTCoeffType getCoefficient(size_t idx) const { return closure_.getCoefficient(idx); }
-
-  /// @brief Returns whether multi-index @p idx is active (a candidate for refinement).
-  bool isActive(size_t idx) const noexcept { return active_[idx] != 0; }
-
-  /// @brief Returns the number of grid points of the tensor grid of multi-index @p idx (O(d);
-  /// the largest @c size_t if the product overflows).
-  size_t nGP(size_t idx) const noexcept;
-
-  /// @brief Returns the index of @p mi, or @ref NOT_FOUND.
-  size_t find(std::span<const LvlType> mi) const noexcept;
-
-  /// @brief Returns the index of multi-index @p idx minus the unit vector of @p dim, or
-  /// @ref NOT_FOUND (also at level 0). O(1) hash, O(d) comparison.
-  size_t backwardNeighbour(size_t idx, size_t dim) const noexcept {
-    return closure_.backwardNeighbour(idx, dim);
-  }
-
-  /// @brief Returns the index of multi-index @p idx plus the unit vector of @p dim, or
-  /// @ref NOT_FOUND. O(1) hash, O(d) comparison.
-  size_t forwardNeighbour(size_t idx, size_t dim) const noexcept {
-    return closure_.forwardNeighbour(idx, dim);
-  }
-
-  /// @}
-
-  /// @name Tensor grids
-  /// @{
+struct DimAdaptRefContext {
+  /// Core attributes of the grid (domain, node families, counts, boundary offset).
+  const SGCoreAttributes& coreAttributes;
+  /// The multi-index set with its coefficients.
+  const CTCoeffMIClosure& closure;
+  /// Regular nodes of every (dimension, level) of the set.
+  const misc::SGNodeHandler& nodes;
+  /// Per multi-index: 1 if it is active (a candidate for refinement), else 0.
+  std::span<const uint8_t> active;
+  /// Per multi-index: the number of grid points of its tensor grid (the largest @c size_t if the
+  /// product overflows).
+  std::span<const size_t> nGP;
 
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes in domain coordinates
   /// (the points at which the operators evaluate the source function).
-  TensorGridView getDomainTensorGrid(size_t idx) const noexcept {
-    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
-                          nodeHandler_.domainSlots().data(), &nodeHandler_);
+  TensorGridView getDomainTensorGrid(const size_t idx) const noexcept {
+    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
+                          nodes.domainSlots().data(), &nodes);
   }
 
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes on the unit interval
   /// (for weights, as the operators compute them).
-  TensorGridView getUnitTensorGrid(size_t idx) const noexcept {
-    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
-                          nodeHandler_.unitSlots().data(), &nodeHandler_);
+  TensorGridView getUnitTensorGrid(const size_t idx) const noexcept {
+    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
+                          nodes.unitSlots().data(), &nodes);
   }
 
-  /// @}
-
-  /// @name Internal access (for helpers such as @c misc::dim_adapt_ref::MIRecordMap)
-  /// @{
-
-  /// @brief Returns the set with its coefficients (hashes, neighbour lookups, maximal flags).
-  const CTCoeffMIClosure& getCTCoeffMIClosure() const noexcept { return closure_; }
-
-  /// @brief Returns the nodes of the set's (dimension, level) pairs.
-  const misc::SGNodeHandler& getSGNodeHandler() const noexcept { return nodeHandler_; }
-
-  /// @}
-
- private:
-  const SGCoreAttributes& coreAttributes_;  ///< Of the grid.
-  const CTCoeffMIClosure& closure_;         ///< The multi-index set with its coefficients.
-  const misc::SGNodeHandler& nodeHandler_;  ///< Nodes of the set.
-  const std::vector<uint8_t>& active_;      ///< Per multi-index: active.
+  /// @brief Returns the node storage of the grid.
+  NodeStorage& getNodeStorage() const noexcept { return nodes.storage(); }
 };
 
 }  // namespace combigrid

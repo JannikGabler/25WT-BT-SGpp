@@ -124,6 +124,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   array made the closure's 16-thread maxima pass 3x slower (profile 17.6 % vs. 5.7 %; `gen/dsg/equi/b1/d15/L7` 0.765x) →
   private per-thread copies (array-section reduction) or pad to cache lines. An extra per-element array costs one more
   cycle walk per permutation unless it rides in the same walk (multi-array `permuteRows`).
+- WP-122 (12-13): **a long-lived array changes later allocations' cost**: keeping one n-entry array per grid made the
+  following large allocations of 16-t DSG generation fault in fresh pages (+2–3 ms, 0.76–0.81x); freeing it after use
+  (diagnostic v7) restored 1.00x. Judge new per-grid arrays by e2e generation at 16 t, not only by 1-t micro cases.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -372,3 +375,15 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   multi-array `permuteRows` walk + serial path below `MIN_TG_FOR_CONCURRENCY` (`results/WP-126/micro-summary-v1.txt`).
 - WP-126 per-partition maxima side by side in one shared array (16 t generation, b1 d15 / d20): `gen/dsg/equi/b1/d15/L7`
   0.765x, e2e generation 0.79–0.97x = false sharing of 60-byte rows → private per-thread copies (`*-v2` reports).
+- WP-122 v6: grid keeps the tensor grids' point counts (meta pass keeps them, sort moves them, engine copies them;
+  `refine_steps10`, e2e generation 16 t): refinement 1.07–1.10x tuned (`refine_adds_nothing` d100 1.51x), but DSG
+  generation 0.76 / 0.81x (+2–3 ms; the kept array makes later allocations touch fresh pages), small-SG generation micro
+  0.95x, 4 MEM+ (+1–3 MiB) → owner chose v8 (engine counts per call). Would pay only if refinement became a judged hot
+  path (WP-95) and with a `SparseGrid`-only hand-over (`results/WP-122/e2e-gen-v6.md`).
+- WP-122 overflow handling of grid-kept counts (meta pass; SG d20, DSG d15 / d20, `dsg_assign_generated`): saturating
+  multiply 0.86–0.90x (e2e suite 0.995x), overflow flag per factor 0.79x (blocks vectorization), per-slot log-bound gather
+  0.955x; bound from level sums outside the pass neutral; engine-side check against a product of maxima far too
+  conservative (`refine_adds_nothing` 0.46x). Moot with v8 (`sat-study-*`, `e2e-sat.md`).
+- WP-122 zeroed `std::vector` instead of `make_unique_for_overwrite` for the kept counts: 0.65 / 0.77x (zero-fill).
+- WP-122 engine point counts in O(d) per MI (dropping the level-0 product, as WP-119's lesson): `refine_steps10` d100
+  0.80x, `refine_adds_nothing` 0.46x → the O(nnz) path stays.

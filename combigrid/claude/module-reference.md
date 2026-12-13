@@ -659,29 +659,37 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `tests/multiindices/ct_coeff_test_oracle.hpp`).
 - **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
   DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
-  `DimAdaptRefStatistics` = `DimAdaptRefEngine(grid, getClosure(), indicator, criteria).run()` on
-  the grid's own closure in place (WP-120; WP-125: the one-line `tools::dim_adapt_ref::refine`
-  wrapper removed, owner), then, if MIs were added, `updateClosureDependentData()` (nodes, sort,
-  meta values once; a call that adds nothing leaves the grid as it is). Engine
+  `DimAdaptRefStatistics` = `DimAdaptRefEngine(getCoreAttributes(), getClosure(), getNodeHandler(),
+  indicator, criteria).run()` on the grid's own closure and nodes in place (WP-120 closure, WP-122
+  nodes; the protected `getNodeHandler()` of `SparseGridBase`), then, if MIs were added,
+  `updateClosureDependentData()` (sort, meta values; the nodes are current, so
+  `SGNodeHandler::update` is a no-op; a call that adds nothing leaves the grid as it is). Engine
   ([tools/dimension_adaptive_refinement/](../src/sgpp/combigrid/tools/dimension_adaptive_refinement/),
-  `DimAdaptRefEngine` in `dim_adapt_ref_engine.{hpp,cpp}` (WP-125 renamed from `RefinementEngine`),
-  one object per call, serial, its regular nodes in its own `SGNodeHandler` updated per round; WP-119
-  rebuilt it on the closure types): no
-  per-call reconstruction (WP-120): active = the closure's maximal MIs (index built at a grid's
-  first refinement, then kept and remapped by the sorts), Gerstner–Griebel with bulk marking (queue by ranking value, ties
-  lexicographic; θ, maxBulk = 4 × threads by default), admissibility (all backward neighbours old;
-  no forward lookup: an active MI never has a forward neighbour, asserted), candidates = (dimension,
-  points) with points O(1) from the parent (n_k(ℓ+1) / n_k(ℓ), saturating) and
-  inserted all-or-nothing (budget exceeded → it stays active, the call
-  stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
+  `DimAdaptRefEngine` in `dim_adapt_ref_engine.{hpp,cpp}`, one object per call, serial;
+  independent of the grid type since WP-122: inputs = core attributes, closure and a handler of
+  regular nodes (asserted) — a DSG (WP-109) passes a fresh regular handler, as the DSG test and the
+  `engine` micro case do): active = the closure's maximal flags (`getMaximalFlags()`, copied; index
+  built at a grid's first refinement, then kept and remapped by the sorts); point counts per call
+  in O(nnz) per MI (exact level-0 product with corrections; saturating). WP-122 measured keeping the
+  grid's meta-pass counts for the engine (`results/WP-122/decisions.md`): `refine_steps10`
+  +7–10 %, but every grid keeps 8 B per tensor grid and DSG generation at 16 threads got 1.2–1.3x
+  slower (the kept array makes the following allocations touch fresh pages) → owner: not kept.
+  Gerstner–Griebel
+  with bulk marking (queue by ranking value, ties lexicographic; θ, maxBulk = 4 × threads by
+  default), admissibility (all backward neighbours old; no forward lookup: an active MI never has
+  a forward neighbour, asserted), candidates = (dimension, points) with points O(1) from the parent
+  (n_k(ℓ+1) / n_k(ℓ), saturating) and inserted all-or-nothing (budget exceeded → it stays active,
+  the call stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
   component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
   = error estimate (Σ of the active MIs' error contributions per output ≤ max(rel · root's, abs);
-  owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds. Nodes for the
-  indicator: own `SGNodeHandler` of the closure's levels (regular nodes, grid's storage; extended
-  after a round that raised a maximum level; no headroom), point counts from the count functions +
-  boundary rule (no nodes needed). Context = core attributes + closure + nodes + active flags
-  (`getMI(idx)`, `nGP` O(d) from the nodes; internal `getCTCoeffMIClosure()`; turning it into a struct is a
-  follow-up for the cleanup after WP-120). Indicator contract:
+  owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds; nodes extended after a
+  round that raised a maximum level (no headroom); counts of new levels from the count functions +
+  boundary rule (no nodes needed). `DimAdaptRefContext` (WP-122, owner: plain struct; C++ only —
+  Python gets built-in indicators, owner D2 11-30) = public fields `coreAttributes`, `closure`
+  (lookups, neighbours, coefficients, hashes), `nodes`, `active` (span of flags), `nGP` (span of
+  saturating point counts, O(1)) + `getDomainTensorGrid` / `getUnitTensorGrid` / `getNodeStorage`;
+  the engine builds it per hook (the spans move). Statistics: `preparationSeconds` (WP-122, was
+  `reconstructionSeconds`), `initialBatchSize` kept (owner). Indicator contract:
   hooks `beginRefinement` / `computeBatch` (largest first; values ≥ 0, not NaN, else
   `runtime_error`) / `markedOld` / `endRefinement` (not on exceptions, like `finishOperatorCall`),
   `memoryBytes` / `clear`; `adoptCoreAttributes` (non-virtual) clears the indicator's data when
@@ -691,8 +699,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   scratch, `ParallelExceptionCapture`). Exceptions (owner D4, WP-120): invalid criteria throw
   before any change; an exception of the indicator or the node generation leaves a grid that may
   only be destroyed or assigned again (it works in place). Tests: `tests/dimension_adaptive_refinement/` (naive reference
-  implementation in `dim_adapt_ref_test_tools.hpp`), `tests/miscellaneous/dimension_adaptive_refinement/`
-  (record map), `tests/miscellaneous/mi_downwards_closure/` (closure, coefficient strategies).
+  implementation in `dim_adapt_ref_test_tools.hpp`; hand-over of the nodes, point counts of huge
+  tensor grids), `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
+  `tests/multiindices/` (closure, coefficient strategies, order).
 
 ## Design rationale (thesis §5)
 

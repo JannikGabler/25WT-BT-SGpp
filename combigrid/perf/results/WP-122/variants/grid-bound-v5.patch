@@ -1,0 +1,151 @@
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
+index f7b64f1fa..650978b0f 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
+@@ -5,8 +5,8 @@
+ 
+ #include <algorithm>
+ #include <cassert>
++#include <cmath>
+ #include <cstddef>
+-#include <memory>
+ #include <sgpp/combigrid/constants.hpp>
+ #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+@@ -15,6 +15,7 @@
+ #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/node_storage/node_storage.hpp>
++#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+ #include <span>
+ #include <utility>
+@@ -97,13 +98,16 @@ void SparseGridBase::updateClosureDependentData() {
+   computeMetaValues();
+ }
+ 
+-// TODO: Move to anonymous namespace?
+ /**
+  * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
+  * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node
+  * slots; the maxima cover the default selection (the coefficients decide membership before the
+- * sort). The grid-point counts of the pass and the closure's level sums then drive the sort into
+- * the canonical order.
++ * sort). The grid-point counts of the pass (kept: the refinement starts from them) and the
++ * closure's level sums then drive the sort into the canonical order. The products wrap modulo
++ * 2^64 (in the pass, a saturating multiplication per factor made generation 1.1x slower, an
++ * overflow flag per factor 1.25x, a per-slot logarithm bound 1.05x): if a bound outside the pass
++ * admits a wrapped product, the kept counts are recomputed saturating after the sort (the sort
++ * keys stay as they were).
+  */
+ void SparseGridBase::computeMetaValues() {
+   const size_t nDim = nDim_;
+@@ -113,8 +117,8 @@ void SparseGridBase::computeMetaValues() {
+   const bool all = defaultSelection_ == TGSelection::All;
+   const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
+   const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
+-  // Written completely by the pass: no zero-initialization
+-  const std::unique_ptr<size_t[]> nGP = std::make_unique_for_overwrite<size_t[]>(nMI);
++  tgGPCnts_.resize(nMI);
++  size_t* const nGP = tgGPCnts_.data();
+   size_t maxGPCnt = 0, maxSum = 0;
+   const bool parallel = nMI >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
+ 
+@@ -137,7 +141,42 @@ void SparseGridBase::computeMetaValues() {
+ 
+   maxTGGPCnt_ = maxGPCnt;
+   maxTGSumOverGPCntsPerDim_ = maxSum;
+-  closure_.sortLargestFirst(std::span(nGP.get(), nMI));
++  closure_.sortLargestFirst(tgGPCnts_);
++  if (productsMayWrap()) saturateTGGPCnts();
++}
++
++/**
++ * In dimension k, log2 n(k, l) <= log2 n(k, 0) + c l with c the largest slope
++ * (log2 n(k, l) - log2 n(k, 0)) / l over the dimensions and their levels, so a tensor grid has at
++ * most 2^(sum_k log2 n(k, 0) + c |l|_1) points: O(levels + tensor grids), with the closure's level
++ * sums. Counts of 0 and 1 count as 1 (a zero factor makes the product 0 anyway).
++ */
++bool SparseGridBase::productsMayWrap() const {
++  double base = 0.0, slope = 0.0;
++  for (size_t dim = 0; dim < nDim_; dim++) {
++    const double log0 = std::log2(std::max<double>(nNodes(dim, 0), 1.0));
++    base += log0;
++    for (LvlType lvl = 1; lvl <= maxLvl(dim); lvl++) {
++      const double log = std::log2(std::max<double>(nNodes(dim, lvl), 1.0));
++      slope = std::max(slope, (log - log0) / static_cast<double>(lvl));
++    }
++  }
++  const std::span<const LvlType> sums = closure_.getLvlSums();
++  const LvlType maxLvlSum = sums.empty() ? 0 : *std::ranges::max_element(sums);
++  return base + slope * static_cast<double>(maxLvlSum) >= 62.0;  // margin for the rounding
++}
++
++/// Rare (tensor grids nobody can evaluate): only grids whose products may have wrapped.
++void SparseGridBase::saturateTGGPCnts() {
++  const LvlType* const lvls = closure_.getMIs().data();
++
++  for (size_t tg = 0; tg < closure_.size(); tg++) {
++    size_t product = (nDim_ == 0) ? 0 : 1;
++    for (size_t dim = 0; dim < nDim_; dim++) {
++      product = tools::numerics::saturatingMultiply(product, nNodes(dim, lvls[tg * nDim_ + dim]));
++    }
++    tgGPCnts_[tg] = product;
++  }
+ }
+ 
+ }  // namespace combigrid
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
+index 62b0098de..67baeb75d 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
+@@ -425,6 +425,21 @@ class SparseGridBase {
+    */
+   CTCoeffMIClosure& getClosure() noexcept { return closure_; }
+ 
++  /**
++   * @brief Returns the nodes for an operation that changes the closure and extends the nodes with
++   * it (the refinement of a grid with regular nodes: the update afterwards then keeps them).
++   * Until the update the rules of @ref getClosure apply.
++   */
++  misc::SGNodeHandler& getNodeHandler() noexcept { return nodeHandler_; }
++
++  /**
++   * @brief Returns the grid points of every tensor grid of the closure, by index (the products of
++   * the slot sizes of the grid's nodes; the largest @c size_t if a product overflows), for an
++   * operation that changes the closure and extends them with it (see @ref getNodeHandler; the
++   * update recomputes them).
++   */
++  std::vector<size_t>& getTGGPCnts() noexcept { return tgGPCnts_; }
++
+   /**
+    * @brief Recomputes everything that depends on the closure after a change of it: clears the
+    * cross-call operator data cache, updates the nodes to the closure's levels
+@@ -457,10 +472,17 @@ class SparseGridBase {
+   /// (the first @c range.size() tensor grids).
+   const_iterator findTensorGrid(TensorGridRange range, const LvlMIView& mi) const;
+ 
+-  /// @brief Sorts the tensor grids into the grid's order and computes @ref getMaxTGGPCnt and
+-  /// @ref getMaxTGSumOverGPCntsPerDim from the current closure and nodes.
++  /// @brief Computes the grid points of every tensor grid, sorts the tensor grids into the grid's
++  /// order and computes @ref getMaxTGGPCnt and @ref getMaxTGSumOverGPCntsPerDim from the current
++  /// closure and nodes.
+   void computeMetaValues();
+ 
++  /// @brief Whether a tensor grid of the closure may have 2^62 grid points or more (a bound).
++  bool productsMayWrap() const;
++
++  /// @brief Recomputes @ref getTGGPCnts with saturating products (after the sort).
++  void saturateTGGPCnts();
++
+   /// @name Fixed at construction
+   /// @{
+   const size_t nDim_;                      ///< Spatial dimensionality.
+@@ -482,6 +504,7 @@ class SparseGridBase {
+   /// @ref closure_ and that call.
+   /// @{
+   misc::SGNodeHandler nodeHandler_;      ///< Nodes per (dimension, level) of the closure.
++  std::vector<size_t> tgGPCnts_;         ///< See @ref getTGGPCnts.
+   size_t maxTGGPCnt_ = 0;                ///< See @ref getMaxTGGPCnt.
+   size_t maxTGSumOverGPCntsPerDim_ = 0;  ///< See @ref getMaxTGSumOverGPCntsPerDim.
+   /// @}

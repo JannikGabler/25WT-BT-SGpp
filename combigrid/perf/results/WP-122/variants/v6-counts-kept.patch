@@ -1,0 +1,1390 @@
+diff --git a/combigrid/benchmarks/perf/perf_dim_adapt_ref_micro.hpp b/combigrid/benchmarks/perf/perf_dim_adapt_ref_micro.hpp
+index 4a5613fc6..189188fb5 100644
+--- a/combigrid/benchmarks/perf/perf_dim_adapt_ref_micro.hpp
++++ b/combigrid/benchmarks/perf/perf_dim_adapt_ref_micro.hpp
+@@ -17,11 +17,10 @@
+  * - refine_steps10: the same set grown from the root in 10 refine calls of n/10 multi-indices
+  *   each (a user loop; every call starts from the grid of the previous one);
+  * - engine: the engine alone (tools::dim_adapt_ref::DimAdaptRefEngine on a copy of the root grid's
+- *   closure; until WP-119 on the grid, unchanged);
+- * - reconstruct: a refine call that adds nothing on the final grid (state preparation, indicator
+- *   over the active multi-indices; until WP-119 with the state reconstruction and without the
+- *   grid's assignment, since WP-120 the whole SparseGrid::refine, which then leaves the grid as it
+- *   is);
++ *   closure with its own regular nodes and point counts; until WP-119 on the grid, unchanged);
++ * - refine_adds_nothing: a refine call that adds nothing on the final grid (state preparation,
++ *   indicator over the active multi-indices; the grid stays as it is; until WP-122 named
++ *   "reconstruct", until WP-119 with the state reconstruction);
+  * - assign_{unsorted,sorted}: the final grid's replacement of its closure (getClosure, then
+  *   updateClosureDependentData; until WP-125 assignTensorGrids) with the engine's output order /
+  *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
+@@ -48,6 +47,7 @@
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
++#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
+ #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
+@@ -75,7 +75,7 @@ class SyntheticProfitIndicator : public DimAdaptRefIndicator {
+   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
+     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
+       double delta = 1.0, newPoints = 1.0;
+-      const LvlMIView mi = context.getMI(batch.mis[pos]);
++      const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
+       for (size_t k = 0; k < mi.size(); k++) {
+         if (mi[k] == 0) continue;
+         delta *= std::pow(0.25, static_cast<double>(mi[k]) - 1.0) / static_cast<double>(k + 1);
+@@ -104,7 +104,17 @@ class AssignableSG : public SparseGrid {
+   }
+   DimAdaptRefStatistics engineOnly(DimAdaptRefIndicator& indicator,
+                                    const DimAdaptRefCriteria& criteria) {
+-    return tools::dim_adapt_ref::DimAdaptRefEngine(*this, getClosure(), indicator, criteria).run();
++    return runEngine(*this, getClosure(), indicator, criteria);
++  }
++
++  /// The engine on @p closure with its own regular nodes and point counts (as before WP-122).
++  static DimAdaptRefStatistics runEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
++                                         DimAdaptRefIndicator& indicator,
++                                         const DimAdaptRefCriteria& criteria) {
++    misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
++    return tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure, nodes, {},
++                                                   indicator, criteria)
++        .run();
+   }
+ };
+ 
+@@ -162,9 +172,7 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
+     size_t nSet = 0;
+     run.measure([&]() {
+       CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();  // the root: one multi-index
+-      nSet = tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI))
+-                 .run()
+-                 .nMI;
++      nSet = AssignableSG::runEngine(grid, closure, indicator, criteria(nMI)).nMI;
+       doNotOptimize(closure.getCoefficients().data());
+     });
+     run.setItems(static_cast<double>(nSet));
+@@ -192,9 +200,10 @@ inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
+   }
+ }
+ 
+-/// Per-call work on the final grid: reconstruction, replacement (with / without the sort).
++/// Per-call work on the final grid: a call that adds nothing, replacement (with / without the
++/// sort).
+ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
+-  suite.addMicro(name("reconstruct", nDim, nMI), [=](MicroRun& run) {
++  suite.addMicro(name("refine_adds_nothing", nDim, nMI), [=](MicroRun& run) {
+     SparseGrid grid(rootInstr(nDim));
+     SyntheticProfitIndicator indicator;
+     grid.refine(indicator, criteria(nMI));
+@@ -206,7 +215,7 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
+       doNotOptimize(grid.nTG());
+     });
+     run.setItems(static_cast<double>(stats.nMI));
+-    run.setCounter("reconstruction_ms", 1e3 * stats.reconstructionSeconds);
++    run.setCounter("preparation_ms", 1e3 * stats.preparationSeconds);
+     run.setCounter("initial_batch", static_cast<double>(stats.initialBatchSize));
+   });
+   addAssignCases(suite, nDim, nMI);
+@@ -217,7 +226,7 @@ inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
+   const SparseGrid grid(rootInstr(nDim));
+   SyntheticProfitIndicator indicator;
+   CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
+-  tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI)).run();
++  AssignableSG::runEngine(grid, closure, indicator, criteria(nMI));
+   return LvlMIVec(closure.getMIs());
+ }
+ 
+diff --git a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp
+index 39ca00d61..2627d4177 100644
+--- a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp
++++ b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp
+@@ -20,8 +20,9 @@ namespace combigrid {
+  * @brief Multi-indices for @c DimAdaptRefIndicator::computeBatch and the buffers for its
+  * results (owned by the refinement engine, valid during the call).
+  *
+- * The multi-indices are indices into the call's @c DimAdaptRefContext, ordered largest tensor grid
+- * first (for dynamic scheduling). They are already in the set (their coefficients are current).
++ * The multi-indices are indices into the closure of the call's @c DimAdaptRefContext, ordered
++ * largest tensor grid first (for dynamic scheduling). They are already in the set (their
++ * coefficients are current).
+  */
+ struct DimAdaptRefBatch {
+   /// The multi-indices (context indices), largest tensor grid first.
+diff --git a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.cpp b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.cpp
+deleted file mode 100644
+index e07750f22..000000000
+--- a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.cpp
++++ /dev/null
+@@ -1,31 +0,0 @@
+-// Copyright (C) 2008-today The SG++ project
+-// This file is part of the SG++ project. For conditions of distribution and
+-// use, please see the copyright notice provided with SG++ or at
+-// sgpp.sparsegrids.org
+-
+-#include <cstddef>
+-#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
+-#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
+-#include <sgpp/combigrid/type_defs.hpp>
+-#include <span>
+-
+-namespace sgpp {
+-namespace combigrid {
+-
+-size_t DimAdaptRefContext::nGP(const size_t idx) const noexcept {
+-  const LvlMIView mi = getMI(idx);
+-
+-  size_t product = 1;
+-  for (size_t dim = 0; dim < mi.size(); dim++) {
+-    product = tools::numerics::saturatingMultiply(product, nodeHandler_.nNodes(dim, mi[dim]));
+-  }
+-
+-  return product;
+-}
+-
+-size_t DimAdaptRefContext::find(const std::span<const LvlType> mi) const noexcept {
+-  return mi.size() == nDim() ? closure_.find(mi) : NOT_FOUND;
+-}
+-
+-}  // namespace combigrid
+-}  // namespace sgpp
+diff --git a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp
+index 99d5389d1..a39bc4783 100644
+--- a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp
++++ b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp
+@@ -12,141 +12,67 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
+-#include <limits>
+ #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+ #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+ #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/node_storage/node_storage.hpp>
+-#include <sgpp/combigrid/type_defs.hpp>
+ #include <span>
+-#include <vector>
+ 
+ namespace sgpp {
+ namespace combigrid {
+ 
+ /**
+- * @brief The multi-index set of a refinement call and the nodes of its tensor grids, as the
+- * indicator sees them (passed to every @c DimAdaptRefIndicator hook; constructed by the engine).
++ * @brief The multi-index set of a refinement call, its state and the nodes of its tensor grids,
++ * as the indicator sees them (passed to every @c DimAdaptRefIndicator hook; built by the engine).
+  *
+- * The set is the downwards-closed set the call works on: every multi-index of the grid's closure
+- * plus the candidates added so far, numbered @c 0 ... @ref nMI() - 1 (the numbering is the call's
+- * own: it differs from the grid's tensor-grid indices and between calls; keep per-multi-index
+- * data across calls keyed by content, e.g. in a @c misc::dim_adapt_ref::MIRecordMap).
++ * - @ref closure is the downwards-closed set the call works on: every multi-index of the grid's
++ *   closure plus the candidates added so far, numbered @c 0 ... <tt>closure.size() - 1</tt> (the
++ *   call's own numbering: it differs from the grid's tensor-grid indices and between calls; keep
++ *   per-multi-index data across calls keyed by content, e.g. in a
++ *   @c misc::dim_adapt_ref::MIRecordMap). Its lookups (@c find, @c forwardNeighbour,
++ *   @c backwardNeighbour), coefficients and hashes are the indicator's.
++ * - Every multi-index has a tensor grid (@ref getDomainTensorGrid), also those with coefficient 0
++ *   and candidates the grid does not have yet; its nodes are the grid's regular nodes (as a
++ *   @c SparseGrid has them), from the grid's node storage.
++ * - Valid during the hook it is passed to (the engine adds multi-indices afterwards, which moves
++ *   the views). Everything may be read concurrently (e.g. by the threads of a parallel batch).
+  *
+- * - Every multi-index of the set has a tensor grid (@ref getDomainTensorGrid), also those with
+- *   coefficient 0 and candidates the grid does not have yet; its nodes are the grid's regular
+- *   nodes (as a @c SparseGrid has them), from the grid's node storage.
+- * - Views (levels, tensor grids) are valid until the engine continues after the hook returns
+- *   (adding multi-indices may move them).
+- * - All member functions are const and may be called concurrently (e.g. from the threads of a
+- *   parallel batch computation).
++ * @code
++ * const LvlMIView mi = context.closure.getMI(idx);
++ * if (context.active[idx] != 0 && context.nGP[idx] < 1000) { ... }
++ * const TensorGridView tg = context.getDomainTensorGrid(idx);
++ * @endcode
+  */
+-class DimAdaptRefContext {
+- public:
+-  /// Returned by the lookups if the multi-index is absent.
+-  static constexpr size_t NOT_FOUND = std::numeric_limits<size_t>::max();
+-
+-  /**
+-   * @brief Constructs the view (by the refinement engine; all arguments must outlive it).
+-   * @param coreAttributes Core attributes of the grid.
+-   * @param closure        The multi-index set with its coefficients.
+-   * @param nodeHandler    Nodes of every (dimension, level) of the set.
+-   * @param active         Per multi-index: whether it is active (candidate for refinement).
+-   */
+-  DimAdaptRefContext(const SGCoreAttributes& coreAttributes, const CTCoeffMIClosure& closure,
+-                     const misc::SGNodeHandler& nodeHandler,
+-                     const std::vector<uint8_t>& active) noexcept
+-      : coreAttributes_(coreAttributes),
+-        closure_(closure),
+-        nodeHandler_(nodeHandler),
+-        active_(active) {}
+-
+-  /// @name The grid
+-  /// @{
+-
+-  /// @brief Returns the dimensionality.
+-  size_t nDim() const noexcept { return closure_.nDim(); }
+-
+-  /// @brief Returns the core attributes of the grid (domain, node families, counts, offset).
+-  const SGCoreAttributes& getCoreAttributes() const noexcept { return coreAttributes_; }
+-
+-  /// @brief Returns the node storage of the grid.
+-  NodeStorage& getNodeStorage() const noexcept { return nodeHandler_.storage(); }
+-
+-  /// @}
+-
+-  /// @name The multi-index set
+-  /// @{
+-
+-  /// @brief Returns the number of multi-indices of the set.
+-  size_t nMI() const noexcept { return closure_.size(); }
+-
+-  /// @brief Returns multi-index @p idx (dense view).
+-  LvlMIView getMI(size_t idx) const noexcept { return closure_.getMI(idx); }
+-
+-  /// @brief Returns the current combination coefficient of multi-index @p idx.
+-  CTCoeffType getCoefficient(size_t idx) const { return closure_.getCoefficient(idx); }
+-
+-  /// @brief Returns whether multi-index @p idx is active (a candidate for refinement).
+-  bool isActive(size_t idx) const noexcept { return active_[idx] != 0; }
+-
+-  /// @brief Returns the number of grid points of the tensor grid of multi-index @p idx (O(d);
+-  /// the largest @c size_t if the product overflows).
+-  size_t nGP(size_t idx) const noexcept;
+-
+-  /// @brief Returns the index of @p mi, or @ref NOT_FOUND.
+-  size_t find(std::span<const LvlType> mi) const noexcept;
+-
+-  /// @brief Returns the index of multi-index @p idx minus the unit vector of @p dim, or
+-  /// @ref NOT_FOUND (also at level 0). O(1) hash, O(d) comparison.
+-  size_t backwardNeighbour(size_t idx, size_t dim) const noexcept {
+-    return closure_.backwardNeighbour(idx, dim);
+-  }
+-
+-  /// @brief Returns the index of multi-index @p idx plus the unit vector of @p dim, or
+-  /// @ref NOT_FOUND. O(1) hash, O(d) comparison.
+-  size_t forwardNeighbour(size_t idx, size_t dim) const noexcept {
+-    return closure_.forwardNeighbour(idx, dim);
+-  }
+-
+-  /// @}
+-
+-  /// @name Tensor grids
+-  /// @{
++struct DimAdaptRefContext {
++  /// Core attributes of the grid (domain, node families, counts, boundary offset).
++  const SGCoreAttributes& coreAttributes;
++  /// The multi-index set with its coefficients.
++  const CTCoeffMIClosure& closure;
++  /// Regular nodes of every (dimension, level) of the set.
++  const misc::SGNodeHandler& nodes;
++  /// Per multi-index: 1 if it is active (a candidate for refinement), else 0.
++  std::span<const uint8_t> active;
++  /// Per multi-index: the number of grid points of its tensor grid (the largest @c size_t if the
++  /// product overflows).
++  std::span<const size_t> nGP;
+ 
+   /// @brief Returns the tensor grid of multi-index @p idx with its nodes in domain coordinates
+   /// (the points at which the operators evaluate the source function).
+-  TensorGridView getDomainTensorGrid(size_t idx) const noexcept {
+-    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
+-                          nodeHandler_.domainSlots().data(), &nodeHandler_);
++  TensorGridView getDomainTensorGrid(const size_t idx) const noexcept {
++    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
++                          nodes.domainSlots().data(), &nodes);
+   }
+ 
+   /// @brief Returns the tensor grid of multi-index @p idx with its nodes on the unit interval
+   /// (for weights, as the operators compute them).
+-  TensorGridView getUnitTensorGrid(size_t idx) const noexcept {
+-    return TensorGridView(getMI(idx), nodeHandler_.firstSlotOfDim().data(),
+-                          nodeHandler_.unitSlots().data(), &nodeHandler_);
++  TensorGridView getUnitTensorGrid(const size_t idx) const noexcept {
++    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
++                          nodes.unitSlots().data(), &nodes);
+   }
+ 
+-  /// @}
+-
+-  /// @name Internal access (for helpers such as @c misc::dim_adapt_ref::MIRecordMap)
+-  /// @{
+-
+-  /// @brief Returns the set with its coefficients (hashes, neighbour lookups, maximal flags).
+-  const CTCoeffMIClosure& getCTCoeffMIClosure() const noexcept { return closure_; }
+-
+-  /// @brief Returns the nodes of the set's (dimension, level) pairs.
+-  const misc::SGNodeHandler& getSGNodeHandler() const noexcept { return nodeHandler_; }
+-
+-  /// @}
+-
+- private:
+-  const SGCoreAttributes& coreAttributes_;  ///< Of the grid.
+-  const CTCoeffMIClosure& closure_;         ///< The multi-index set with its coefficients.
+-  const misc::SGNodeHandler& nodeHandler_;  ///< Nodes of the set.
+-  const std::vector<uint8_t>& active_;      ///< Per multi-index: active.
++  /// @brief Returns the node storage of the grid.
++  NodeStorage& getNodeStorage() const noexcept { return nodes.storage(); }
+ };
+ 
+ }  // namespace combigrid
+diff --git a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp
+index f70797c39..102ca8202 100644
+--- a/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp
++++ b/combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp
+@@ -59,9 +59,9 @@ struct DimAdaptRefStatistics {
+ 
+   /// Wall time of the call (without the grid's own update afterwards) in seconds.
+   double seconds = 0.0;
+-  /// Of which: preparing the call's state from the grid's closure (active flags, point counts,
+-  /// nodes; at the first call on a grid also the closure's lookup index).
+-  double reconstructionSeconds = 0.0;
++  /// Of which: preparing the call's state from the grid's closure (active flags, nodes, value
++  /// buffers; at the first call on a grid also the closure's lookup index).
++  double preparationSeconds = 0.0;
+   /// Of which: the indicator's batch computations.
+   double indicatorSeconds = 0.0;
+ };
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid.cpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid.cpp
+index 1c4056c78..4edb63730 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid.cpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid.cpp
+@@ -40,11 +40,13 @@ SparseGrid::SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& node
+ /// @name Dimension-adaptive refinement
+ /// @{
+ 
+-/// The engine grows the grid's closure in place; the update (nodes, order, meta values) follows
+-/// once at the end (a call that adds nothing leaves the grid as it is).
++/// The engine grows the grid's closure and nodes in place, starting from the grid's point counts;
++/// the update (order, meta values; the nodes are current) follows once at the end (a call that
++/// adds nothing leaves the grid as it is).
+ DimAdaptRefStatistics SparseGrid::refine(DimAdaptRefIndicator& indicator,
+                                          const DimAdaptRefCriteria& criteria) {
+-  DimAdaptRefEngine engine(*this, getClosure(), indicator, criteria);
++  DimAdaptRefEngine engine(getCoreAttributes(), getClosure(), getNodeHandler(), getTGGPCnts(),
++                           indicator, criteria);
+   const DimAdaptRefStatistics stats = engine.run();
+ 
+   if (stats.addedTensorGrids > 0) {
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp
+index 83c2f944e..0dea6b246 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp
+@@ -73,6 +73,18 @@ class SparseGrid : public SparseGridBase {
+    * @brief Grows the grid where @p indicator ranks the candidates best (dimension-adaptive
+    * refinement, Gerstner-Griebel with bulk marking) until a criterion of @p criteria holds.
+    *
++   * - A call that adds tensor grids invalidates views, ranges, iterators and tensor-grid indices
++   *   of the grid and clears its cross-call operator data cache (as every change of the tensor
++   *   grids, see @c SparseGridBase); node spans of the (dimension, level) pairs the grid keeps
++   *   stay valid. A call that adds nothing leaves the grid unchanged. Not thread-safe: no
++   *   operator may run on the grid meanwhile.
++   * - Invalid criteria throw before any change (the grid is unchanged).
++   * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
++   *   the grid, the criteria and the indicator's values (not on the number of threads).
++   * @warning If the indicator or the node generation throws (or an allocation fails), the grid
++   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
++   * it computed).
++   *
+    * The refinement works on the grid's downwards closure (@c SparseGridBase::getCTCoeffMIClosure),
+    * in place: its maximal multi-indices are the active ones (candidates), the others old. Each
+    * round refines the best active multi-indices (bulk marking, see @c DimAdaptRefCriteria): they
+@@ -82,17 +94,6 @@ class SparseGrid : public SparseGridBase {
+    * the same set (e.g. with @c MIVecSGGenInstr). Calls can be repeated (each starts from the grid
+    * as it is, with its own budgets), also with another indicator.
+    *
+-   * - Invalidates views, ranges and iterators of the grid and clears its cross-call operator data
+-   *   cache (as every change of the tensor grids, see @c SparseGridBase) unless the call adds
+-   *   nothing (then the grid is unchanged); node spans of (dimension, level) pairs the grid keeps
+-   *   stay valid. Not thread-safe: no operator may run on the grid meanwhile.
+-   * - Invalid criteria throw before any change (the grid is unchanged).
+-   * @warning If the indicator or the node generation throw (or an allocation fails), the grid
+-   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
+-   * it computed).
+-   * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
+-   *   the grid, the criteria and the indicator's values (not on the number of threads).
+-   *
+    * @code
+    * SparseGrid grid(CompleteSGGenInstr(0, nDim));  // root only, or any existing grid
+    * DimAdaptRefCriteria criteria;
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
+index f7b64f1fa..83134034b 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <algorithm>
+ #include <cassert>
++#include <cmath>
+ #include <cstddef>
+ #include <memory>
+ #include <sgpp/combigrid/constants.hpp>
+@@ -15,6 +16,7 @@
+ #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/node_storage/node_storage.hpp>
++#include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+ #include <span>
+ #include <utility>
+@@ -97,13 +99,16 @@ void SparseGridBase::updateClosureDependentData() {
+   computeMetaValues();
+ }
+ 
+-// TODO: Move to anonymous namespace?
+ /**
+  * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
+  * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node
+  * slots; the maxima cover the default selection (the coefficients decide membership before the
+- * sort). The grid-point counts of the pass and the closure's level sums then drive the sort into
+- * the canonical order.
++ * sort). The grid-point counts of the pass (kept: the refinement starts from them) and the
++ * closure's level sums then drive the sort into the canonical order. The products wrap modulo
++ * 2^64 (in the pass, a saturating multiplication per factor made generation 1.1x slower, an
++ * overflow flag per factor 1.25x, a per-slot logarithm bound 1.05x): if a bound outside the pass
++ * admits a wrapped product, the kept counts are recomputed saturating after the sort (the sort
++ * keys stay as they were).
+  */
+ void SparseGridBase::computeMetaValues() {
+   const size_t nDim = nDim_;
+@@ -113,8 +118,10 @@ void SparseGridBase::computeMetaValues() {
+   const bool all = defaultSelection_ == TGSelection::All;
+   const std::span<const size_t> firstSlotOfDim = nodeHandler_.firstSlotOfDim();
+   const std::span<const std::span<const double>> slots = nodeHandler_.unitSlots();
+-  // Written completely by the pass: no zero-initialization
+-  const std::unique_ptr<size_t[]> nGP = std::make_unique_for_overwrite<size_t[]>(nMI);
++  // Written completely by the pass: no zero-initialization (a zeroed vector made the generation
++  // of deltas sparse grids at 16 threads 1.3-1.5x slower: serial first touch)
++  tgGPCnts_ = std::make_unique_for_overwrite<size_t[]>(nMI);
++  size_t* const nGP = tgGPCnts_.get();
+   size_t maxGPCnt = 0, maxSum = 0;
+   const bool parallel = nMI >= constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
+ 
+@@ -137,7 +144,42 @@ void SparseGridBase::computeMetaValues() {
+ 
+   maxTGGPCnt_ = maxGPCnt;
+   maxTGSumOverGPCntsPerDim_ = maxSum;
+-  closure_.sortLargestFirst(std::span(nGP.get(), nMI));
++  closure_.sortLargestFirst(std::span(nGP, nMI));
++  if (productsMayWrap()) saturateTGGPCnts();
++}
++
++/**
++ * In dimension k, log2 n(k, l) <= log2 n(k, 0) + c l with c the largest slope
++ * (log2 n(k, l) - log2 n(k, 0)) / l over the dimensions and their levels, so a tensor grid has at
++ * most 2^(sum_k log2 n(k, 0) + c |l|_1) points: O(levels + tensor grids), with the closure's level
++ * sums. Counts of 0 and 1 count as 1 (a zero factor makes the product 0 anyway).
++ */
++bool SparseGridBase::productsMayWrap() const {
++  double base = 0.0, slope = 0.0;
++  for (size_t dim = 0; dim < nDim_; dim++) {
++    const double log0 = std::log2(std::max<double>(nNodes(dim, 0), 1.0));
++    base += log0;
++    for (LvlType lvl = 1; lvl <= maxLvl(dim); lvl++) {
++      const double log = std::log2(std::max<double>(nNodes(dim, lvl), 1.0));
++      slope = std::max(slope, (log - log0) / static_cast<double>(lvl));
++    }
++  }
++  const std::span<const LvlType> sums = closure_.getLvlSums();
++  const LvlType maxLvlSum = sums.empty() ? 0 : *std::ranges::max_element(sums);
++  return base + slope * static_cast<double>(maxLvlSum) >= 62.0;  // margin for the rounding
++}
++
++/// Rare (tensor grids nobody can evaluate): only grids whose products may have wrapped.
++void SparseGridBase::saturateTGGPCnts() {
++  const LvlType* const lvls = closure_.getMIs().data();
++
++  for (size_t tg = 0; tg < closure_.size(); tg++) {
++    size_t product = (nDim_ == 0) ? 0 : 1;
++    for (size_t dim = 0; dim < nDim_; dim++) {
++      product = tools::numerics::saturatingMultiply(product, nNodes(dim, lvls[tg * nDim_ + dim]));
++    }
++    tgGPCnts_[tg] = product;
++  }
+ }
+ 
+ }  // namespace combigrid
+diff --git a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
+index 62b0098de..33f8da22d 100644
+--- a/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
++++ b/combigrid/src/sgpp/combigrid/grids/sparse_grid_base.hpp
+@@ -10,6 +10,7 @@
+ #pragma once
+ 
+ #include <cstddef>
++#include <memory>
+ #include <ranges>
+ #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+@@ -425,6 +426,22 @@ class SparseGridBase {
+    */
+   CTCoeffMIClosure& getClosure() noexcept { return closure_; }
+ 
++  /**
++   * @brief Returns the nodes for an operation that changes the closure and extends the nodes with
++   * it (the refinement of a grid with regular nodes: the update afterwards then keeps them).
++   * Until the update the rules of @ref getClosure apply.
++   */
++  misc::SGNodeHandler& getNodeHandler() noexcept { return nodeHandler_; }
++
++  /**
++   * @brief Returns the grid points of every tensor grid of the closure, by index (the products of
++   * the slot sizes of the grid's nodes; the largest @c size_t if a product overflows), e.g. for
++   * the refinement to start from (valid until the next change of the closure).
++   */
++  std::span<const size_t> getTGGPCnts() const noexcept {
++    return {tgGPCnts_.get(), tgGPCnts_ ? closure_.size() : 0};
++  }
++
+   /**
+    * @brief Recomputes everything that depends on the closure after a change of it: clears the
+    * cross-call operator data cache, updates the nodes to the closure's levels
+@@ -457,10 +474,17 @@ class SparseGridBase {
+   /// (the first @c range.size() tensor grids).
+   const_iterator findTensorGrid(TensorGridRange range, const LvlMIView& mi) const;
+ 
+-  /// @brief Sorts the tensor grids into the grid's order and computes @ref getMaxTGGPCnt and
+-  /// @ref getMaxTGSumOverGPCntsPerDim from the current closure and nodes.
++  /// @brief Computes the grid points of every tensor grid, sorts the tensor grids into the grid's
++  /// order and computes @ref getMaxTGGPCnt and @ref getMaxTGSumOverGPCntsPerDim from the current
++  /// closure and nodes.
+   void computeMetaValues();
+ 
++  /// @brief Whether a tensor grid of the closure may have 2^62 grid points or more (a bound).
++  bool productsMayWrap() const;
++
++  /// @brief Recomputes @ref getTGGPCnts with saturating products (after the sort).
++  void saturateTGGPCnts();
++
+   /// @name Fixed at construction
+   /// @{
+   const size_t nDim_;                      ///< Spatial dimensionality.
+@@ -482,6 +506,7 @@ class SparseGridBase {
+   /// @ref closure_ and that call.
+   /// @{
+   misc::SGNodeHandler nodeHandler_;      ///< Nodes per (dimension, level) of the closure.
++  std::unique_ptr<size_t[]> tgGPCnts_;   ///< See @ref getTGGPCnts.
+   size_t maxTGGPCnt_ = 0;                ///< See @ref getMaxTGGPCnt.
+   size_t maxTGSumOverGPCntsPerDim_ = 0;  ///< See @ref getMaxTGSumOverGPCntsPerDim.
+   /// @}
+diff --git a/combigrid/src/sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp b/combigrid/src/sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp
+index 510d8046f..98be8ff65 100644
+--- a/combigrid/src/sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp
++++ b/combigrid/src/sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp
+@@ -51,12 +51,12 @@ class MIRecordMap {
+ 
+   /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
+   const T* find(const DimAdaptRefContext& context, const size_t idx) const noexcept {
+-    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
++    return recordOrNull(findKey(context.closure.getMI(idx), hashOf(context, idx)));
+   }
+ 
+   /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
+   T* find(const DimAdaptRefContext& context, const size_t idx) noexcept {
+-    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
++    return recordOrNull(findKey(context.closure.getMI(idx), hashOf(context, idx)));
+   }
+ 
+   /// @brief Returns the record of the multi-index @p mi, or @c nullptr.
+@@ -69,7 +69,7 @@ class MIRecordMap {
+    * @return The stored record (valid until the next insertion).
+    */
+   T& insert(const DimAdaptRefContext& context, const size_t idx, T record) {
+-    return insertKey(context.getMI(idx), hashOf(context, idx), std::move(record));
++    return insertKey(context.closure.getMI(idx), hashOf(context, idx), std::move(record));
+   }
+ 
+   /// @brief Inserts or overwrites the record of the multi-index @p mi.
+@@ -94,7 +94,7 @@ class MIRecordMap {
+ 
+  private:
+   static uint64_t hashOf(const DimAdaptRefContext& context, const size_t idx) noexcept {
+-    return context.getCTCoeffMIClosure().hash(idx);
++    return context.closure.hash(idx);
+   }
+ 
+   size_t findKey(const std::span<const LvlType> mi, const uint64_t hash) const noexcept {
+diff --git a/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.cpp b/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.cpp
+index ea2d39194..01ab03178 100644
+--- a/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.cpp
++++ b/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.cpp
+@@ -105,7 +105,7 @@ size_t CTCoeffMIClosure::sortLargestFirst(const std::span<size_t> nGP) {
+     }
+   }
+ 
+-  if (!order.empty()) permute(order);
++  if (!order.empty()) permuteWithGPCnts(order, nGP);
+   nNonZeroPrefix_ = nNonZero;
+   return nNonZero;
+ }
+@@ -124,10 +124,7 @@ size_t CTCoeffMIClosure::partitionByCoefficient(const std::span<size_t> nGP) {
+   for (size_t idx = 0, nonZero = 0, zero = nNonZero; idx < size(); idx++) {
+     order[isNonZero(coeffs[idx]) ? nonZero++ : zero++] = idx;
+   }
+-  permute(order);
+-
+-  std::vector<uint8_t> visited;
+-  tools::permuteRows(order, visited, nGP);
++  permuteWithGPCnts(order, nGP);
+   return nNonZero;
+ }
+ 
+@@ -156,6 +153,22 @@ void CTCoeffMIClosure::permute(const std::span<const size_t> order) {
+   nNonZeroPrefix_ = UNSORTED;
+ }
+ 
++/// The point counts move in the coefficients' walk (a separate walk made shuffled assignments
++/// 1.1-1.2x slower: random accesses).
++void CTCoeffMIClosure::permuteWithGPCnts(const std::span<const size_t> order,
++                                         const std::span<size_t> nGP) {
++  MIDownwardsClosure::permute(order);
++
++  std::vector<uint8_t> visited;
++  if (coefficientsCurrent_.isSet()) {
++    tools::permuteRows(order, visited, std::span(coefficients_), nGP);
++  } else {
++    tools::permuteRows(order, visited, nGP);
++  }
++
++  nNonZeroPrefix_ = UNSORTED;
++}
++
+ bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {
+   return MIDownwardsClosure::operator==(other) &&
+          std::ranges::equal(getCoefficients(), other.getCoefficients());
+diff --git a/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp b/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp
+index 1b20da4bd..13d6ef764 100644
+--- a/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp
++++ b/combigrid/src/sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp
+@@ -35,12 +35,12 @@ namespace combigrid {
+  *   incrementally) computes them. Every insertion informs the strategy, also one through a
+  *   reference to the base class (the insertion primitive is virtual).
+  * - <b>Lazy coefficients.</b> After an insertion the strategy did not handle incrementally (a
+- *   lazy strategy), the coefficients are computed at the next read (@ref getCoefficients, @ref
+- * coefficient, @ref operator[]), once, thread-safe like the lazy index of the base class
+- * (concurrent readers wait for it).
++ *   lazy strategy), the coefficients are computed at the next read (@ref getCoefficients,
++ *   @ref getCoefficient, @ref operator[]), once, thread-safe like the lazy index of the base
++ *   class (concurrent readers wait for it).
+  * - <b>Elements.</b> @ref operator[] returns a multi-index with its coefficient, @ref getMI only
+- * the multi-index (it never computes coefficients: use it where the coefficient is not needed, e.g.
+- * while the set grows).
++ *   the multi-index (it never computes coefficients: use it where the coefficient is not needed,
++ *   e.g. while the set grows).
+  * - The storage of the sparse grids (@c SparseGridBase): @ref sortLargestFirst puts the
+  *   multi-indices with a non-zero coefficient first (@ref nNonZeroPrefix of them), each part in
+  *   the canonical order.
+@@ -158,7 +158,7 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
+    * level sums of the set). Equal sets with equal coefficients and point counts get the same
+    * sequence.
+    * @param nGP Grid points of the tensor grid of every multi-index, by index (reordered with the
+-   *            set).
++   *            set: afterwards still by index).
+    * @return The number of multi-indices with a non-zero coefficient (@ref nNonZeroPrefix).
+    */
+   size_t sortLargestFirst(std::span<size_t> nGP);
+@@ -205,6 +205,9 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
+   /// coefficient 0 unless they are, and @p nGP with them; returns their number.
+   size_t partitionByCoefficient(std::span<size_t> nGP);
+ 
++  /// @brief Permutes as @ref permute, and @p nGP with it.
++  void permuteWithGPCnts(std::span<const size_t> order, std::span<size_t> nGP);
++
+   std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes the coefficients.
+   /// Per multi-index: its coefficient (lazy: valid iff @ref coefficientsCurrent_ is set).
+   mutable std::vector<CTCoeffType> coefficients_;
+diff --git a/combigrid/src/sgpp/combigrid/multiindices/mi_downwards_closure.hpp b/combigrid/src/sgpp/combigrid/multiindices/mi_downwards_closure.hpp
+index fcbd47ab6..f746bfa8f 100644
+--- a/combigrid/src/sgpp/combigrid/multiindices/mi_downwards_closure.hpp
++++ b/combigrid/src/sgpp/combigrid/multiindices/mi_downwards_closure.hpp
+@@ -35,9 +35,9 @@ namespace combigrid {
+  * - Constructing from any multi-index list adds its downwards closure in one pass; a list that is
+  *   closed already is taken over as it is (<tt>assumeDownwardsClosed</tt>, no lookups). Whether a
+  *   list is closed: @c MIVecView::isDownwardsClosed (a closure always is).
+- * - Views (@ref getMI, @ref operator[], @ref getMIs, @ref getLvlSums, @ref maxLvls) are valid
+- *   until the next insertion or permutation. Const member functions may be called concurrently;
+- *   insertions and permutations need exclusive access.
++ * - Views (@ref getMI, @ref operator[], @ref getMIs, @ref getLvlSums, @ref maxLvls,
++ *   @ref getMaximalFlags) are valid until the next insertion or permutation. Const member functions
++ * may be called concurrently; insertions and permutations need exclusive access.
+  *
+  * Kept up to date on every insertion: the maximum level per dimension (@ref maxLvl), the level sum
+  * @f$|\vec{\ell}|_1@f$ of every multi-index (@ref getLvlSum) and whether a multi-index is maximal
+@@ -140,6 +140,13 @@ class MIDownwardsClosure {
+     return maximal_[idx] != 0;
+   }
+ 
++  /// @brief Returns per multi-index 1 if it is maximal, else 0, by index (valid until the next
++  /// insertion or permutation).
++  std::span<const uint8_t> getMaximalFlags() const {
++    ensureIndexed();
++    return maximal_;
++  }
++
+   /// @brief Returns the memory held in bytes.
+   virtual size_t memoryBytes() const noexcept;
+ 
+diff --git a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.cpp b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.cpp
+index 8d3953517..88cd48168 100644
+--- a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.cpp
+@@ -17,7 +17,7 @@ namespace dim_adapt_ref {
+ 
+ bool ActiveQueue::after(const Entry& a, const Entry& b) const noexcept {
+   if (a.value != b.value) return a.value < b.value;
+-  return std::ranges::lexicographical_compare((*closure_)[b.idx], (*closure_)[a.idx]);
++  return std::ranges::lexicographical_compare(closure_->getMI(b.idx), closure_->getMI(a.idx));
+ }
+ 
+ void ActiveQueue::push(const size_t idx, const double value) {
+diff --git a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.cpp b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.cpp
+index d64e0dc8c..c2526553a 100644
+--- a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.cpp
+@@ -21,7 +21,7 @@ bool runsInParallel(const DimAdaptRefContext& context, const std::span<const siz
+ 
+   size_t points = 0;
+   for (const size_t idx : mis) {
+-    points = numerics::saturatingAdd(points, context.nGP(idx));
++    points = numerics::saturatingAdd(points, context.nGP[idx]);
+     if (points >= constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY) return true;
+   }
+ 
+diff --git a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.cpp b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.cpp
+index 35dc259a0..2f9d260a7 100644
+--- a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.cpp
+@@ -14,7 +14,8 @@
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
+-#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
++#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
++#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
+ #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
+@@ -44,47 +45,51 @@ void checkIndicatorValue(const double value) {
+ }
+ 
+ /// Throws if @p closure cannot be refined (empty) and validates @p criteria.
+-void checkGrid(const SparseGridBase& grid, const CTCoeffMIClosure& closure,
+-               const DimAdaptRefIndicator& indicator, const DimAdaptRefCriteria& criteria) {
++void checkInputs(const CTCoeffMIClosure& closure, const DimAdaptRefIndicator& indicator,
++                 const DimAdaptRefCriteria& criteria) {
+   if (closure.size() == 0) {
+     throw std::invalid_argument("The grid has no tensor grids");
+   }
+ 
+-  validateCriteria(criteria, grid.nDim(), indicator.nErrorContributions());
++  validateCriteria(criteria, closure.nDim(), indicator.nErrorContributions());
+ }
+ 
+ }  // namespace
+ 
+-DimAdaptRefEngine::DimAdaptRefEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
++DimAdaptRefEngine::DimAdaptRefEngine(const SGCoreAttributes& coreAttributes,
++                                     CTCoeffMIClosure& closure, misc::SGNodeHandler& nodeHandler,
++                                     const std::span<const size_t> pointCounts,
+                                      DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria)
+-    : grid_(grid),
++    : coreAttributes_(coreAttributes),
+       indicator_(indicator),
+       criteria_(std::move(criteria)),
+-      nDim_(grid.nDim()),
++      nDim_(closure.nDim()),
+       nErr_(indicator.nErrorContributions()),
+       maxBulk_(effectiveMaxBulk(criteria_)),
+-      maxLevel_(maxLevelPerDim(criteria_, grid.nDim())),
++      maxLevel_(maxLevelPerDim(criteria_, closure.nDim())),
+       closure_(closure),
+-      nodeCounts_(grid.nDim()),
+-      nodeHandler_(grid.getNodeStorage(), /*deltaNodes=*/false),
+-      context_(grid.getCoreAttributes(), closure_, nodeHandler_, active_),
++      nodeHandler_(nodeHandler),
++      pointCounts_(pointCounts.begin(), pointCounts.end()),
++      nodeCounts_(closure.nDim()),
+       queue_(closure_) {
+-  checkGrid(grid, closure_, indicator_, criteria_);  // criteria was moved into criteria_
++  assert(coreAttributes.nDim() == nDim_ && !nodeHandler.deltaNodes() &&
++         pointCounts.size() <= closure.size());
++  checkInputs(closure_, indicator_, criteria_);  // criteria was moved into criteria_
+ }
+ 
+ DimAdaptRefStatistics DimAdaptRefEngine::run() {
+   startTime_ = std::chrono::steady_clock::now();
+ 
+   buildState();
+-  stats_.reconstructionSeconds = elapsedSeconds();
+-  stats_.indicatorReset = indicator_.adoptCoreAttributes(grid_.getCoreAttributes());
+-  indicator_.beginRefinement(context_);
++  stats_.preparationSeconds = elapsedSeconds();
++  stats_.indicatorReset = indicator_.adoptCoreAttributes(coreAttributes_);
++  indicator_.beginRefinement(context());
+   computeInitialBatch();
+ 
+   std::optional<DimAdaptRefStopReason> reason;
+   while (!(reason = checkStop()).has_value()) runRound();
+ 
+-  indicator_.endRefinement(context_);
++  indicator_.endRefinement(context());
+   finishStatistics(*reason);
+   return std::move(stats_);
+ }
+@@ -92,35 +97,36 @@ DimAdaptRefStatistics DimAdaptRefEngine::run() {
+ /// @name Start of the call
+ /// @{
+ 
+-/// The closure is the grid's; its maximal multi-indices (index built at the first refinement of a
+-/// grid, then kept) are the active ones.
++/// Active = maximal (the closure's flags; its index is built at the first refinement of a grid,
++/// then kept). The point counts of a grid's own multi-indices come with the call; the others are
++/// computed (all of them for a caller without counts).
+ void DimAdaptRefEngine::buildState() {
+   const size_t nMI = closure_.size();
+ 
+-  active_.resize(nMI);
+-  for (size_t idx = 0; idx < nMI; idx++) {
+-    active_[idx] = closure_.isMaximal(idx) ? 1 : 0;
+-  }
++  const std::span<const uint8_t> maximal = closure_.getMaximalFlags();
++  active_.assign(maximal.begin(), maximal.end());
+   probe_.assign(nDim_, 0);
+ 
+   root_ = closure_.find(probe_);
+   assert(root_ != CTCoeffMIClosure::NOT_FOUND);
+ 
+   updateNodes();
+-  lvl0Product_ = lvl0Product();
+-  pointCounts_.resize(nMI);
+-  for (size_t idx = 0; idx < nMI; idx++) {
+-    pointCounts_[idx] = pointCount(closure_.getMI(idx));
++  pointCounts_.reserve(nMI);
++  for (size_t idx = pointCounts_.size(); idx < nMI; idx++) {
++    pointCounts_.push_back(pointCount(closure_.getMI(idx)));
+   }
+ 
+   ranking_.assign(nMI, 0.0);
+   errors_.assign(nMI * nErr_, 0.0);
+ }
+ 
+-/// The node lines come from the grid's storage; the lines the handler holds are reused (a no-op
+-/// if the closure has no new levels).
+-void DimAdaptRefEngine::updateNodes() {
+-  nodeHandler_.update(grid_.getCoreAttributes(), closure_.maxLvls());
++/// The node lines come from the handler's storage; the lines it holds are reused (a no-op if the
++/// closure has no new levels, e.g. at the start of a call on a grid's own handler).
++void DimAdaptRefEngine::updateNodes() { nodeHandler_.update(coreAttributes_, closure_.maxLvls()); }
++
++/// Rebuilt for every hook: the views of the growing vectors move.
++DimAdaptRefContext DimAdaptRefEngine::context() const noexcept {
++  return {coreAttributes_, closure_, nodeHandler_, active_, pointCounts_};
+ }
+ 
+ /// The active (maximal) multi-indices and the root, the reference of the relative tolerance.
+@@ -155,7 +161,7 @@ void DimAdaptRefEngine::computeBatch(std::vector<size_t>& mis) {
+ 
+   const auto start = std::chrono::steady_clock::now();
+ 
+-  indicator_.computeBatch(context_, {mis, batchRanking_, batchErrors_});
++  indicator_.computeBatch(context(), {mis, batchRanking_, batchErrors_});
+   stats_.indicatorSeconds +=
+       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+   storeBatchValues(mis);
+@@ -274,7 +280,7 @@ void DimAdaptRefEngine::runRound() {
+ 
+   if (!markedOld_.empty()) {  // a budget stopped the round before any refinement
+     stats_.rounds++;
+-    indicator_.markedOld(context_, markedOld_);
++    indicator_.markedOld(context(), markedOld_);
+ 
+     if (!newMIs_.empty()) {
+       updateNodes();
+@@ -407,56 +413,24 @@ void DimAdaptRefEngine::insertCandidates(const size_t idx) {
+ /// level offset on (as @c misc::SGNodeHandler has them, without generating them).
+ size_t DimAdaptRefEngine::nodeCount(const size_t dim, const LvlType lvl) {
+   std::vector<size_t>& counts = nodeCounts_[dim];
+-  const SGCoreAttributes& attributes = grid_.getCoreAttributes();
+ 
+   while (counts.size() <= lvl) {
+     const auto next = static_cast<LvlType>(counts.size());
+-    const bool boundary = sparse_grid_node_generation::includesBoundary(attributes, next, false);
++    const bool boundary =
++        sparse_grid_node_generation::includesBoundary(coreAttributes_, next, false);
+ 
+-    counts.push_back(static_cast<size_t>(attributes.getLvl2GPCntFuncForDim(dim)(next)) +
++    counts.push_back(static_cast<size_t>(coreAttributes_.getLvl2GPCntFuncForDim(dim)(next)) +
+                      (boundary ? 2 : 0));
+   }
+   return counts[lvl];
+ }
+ 
+-/// The exact product of the level-0 node counts, or 0 if it overflows or has a factor 0.
+-size_t DimAdaptRefEngine::lvl0Product() {
+-  size_t product = 1;
+-  for (size_t dim = 0; dim < nDim_; dim++) {
+-    const size_t count = nodeCount(dim, 0);
+-
+-    if (count == 0 || product > SATURATED / count) return 0;
+-
+-    product *= count;
+-  }
+-  return product;
+-}
+-
+-/**
+- * The exact level-0 product divided by the level-0 counts of the non-zero components times their
+- * counts: O(nnz) multiplications (refinement sets in high dimensions are sparse); all d factors
+- * only if the level-0 product is not exact.
+- */
+ size_t DimAdaptRefEngine::pointCount(const std::span<const LvlType> mi) {
+   size_t product = 1;
+-
+-  if (lvl0Product_ == 0) {
+-    for (size_t dim = 0; dim < nDim_; dim++) {
+-      product = numerics::saturatingMultiply(product, nodeCount(dim, mi[dim]));
+-    }
+-    return product;
+-  }
+-
+-  size_t zeroPart = lvl0Product_;
+-  const LvlType* const lvls = mi.data();
+-
+   for (size_t dim = 0; dim < nDim_; dim++) {
+-    if (lvls[dim] != 0) {
+-      zeroPart /= nodeCounts_[dim][0];
+-      product = numerics::saturatingMultiply(product, nodeCount(dim, lvls[dim]));
+-    }
++    product = numerics::saturatingMultiply(product, nodeCount(dim, mi[dim]));
+   }
+-  return numerics::saturatingMultiply(zeroPart, product);
++  return product;
+ }
+ 
+ /// @}
+diff --git a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp
+index 5146e6363..836ce72e2 100644
+--- a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp
++++ b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp
+@@ -19,7 +19,7 @@
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
+-#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
++#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+ #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.hpp>
+@@ -38,10 +38,12 @@ namespace dim_adapt_ref {
+  * @brief One refinement call: lets the indicator rank the candidates and grows a closure (usually
+  * the grid's own, in place) until a criterion stops it.
+  *
+- * Independent of the grid type: the grid provides the core attributes (regular nodes for the
+- * indicator, point counts) and the node storage. The criteria are validated before the closure
+- * is changed; the caller updates the grid afterwards (nodes, order) if multi-indices were added
+- * (@c DimAdaptRefStatistics::addedTensorGrids).
++ * Independent of the grid type: the caller passes the core attributes, the closure, a handler of
++ * regular nodes and the regular grid-point counts of the closure's multi-indices (a
++ * @c SparseGrid its own handler, which the engine extends with the closure, and its counts; the
++ * engine computes the counts the caller did not provide). The criteria
++ * are validated before anything is changed; the caller updates the grid afterwards (order, meta
++ * values) if multi-indices were added (@c DimAdaptRefStatistics::addedTensorGrids).
+  *
+  * <b>State.</b> The closure with its coefficients (@c CTCoeffMIClosure), split into old and
+  * active multi-indices (active = candidates for refinement; at the start the maximal ones), the
+@@ -64,12 +66,21 @@ namespace dim_adapt_ref {
+ class DimAdaptRefEngine {
+  public:
+   /**
+-   * @brief Prepares a call on @p closure with the attributes of @p grid (@p grid, @p closure and
+-   * @p indicator must outlive the engine).
++   * @brief Prepares a call on @p closure (every argument must outlive the engine).
++   * @param coreAttributes Core attributes of the grid (nodes, counts, domain, boundary offset).
++   * @param closure        The set to grow (not empty).
++   * @param nodeHandler    Handler of regular nodes from the grid's node storage (updated to the
++   *                       closure's levels during the call).
++   * @param pointCounts    Regular grid points of the first multi-indices of @p closure, by index
++   *                       (any prefix, e.g. empty; saturating; copied: the engine adds the
++   *                       others and those it inserts).
++   * @param indicator      The indicator.
++   * @param criteria       The criteria.
+    * @throws std::invalid_argument if @p criteria are inconsistent or @p closure is empty
+    *         (nothing changed).
+    */
+-  DimAdaptRefEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
++  DimAdaptRefEngine(const SGCoreAttributes& coreAttributes, CTCoeffMIClosure& closure,
++                    misc::SGNodeHandler& nodeHandler, std::span<const size_t> pointCounts,
+                     DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria);
+ 
+   /**
+@@ -82,10 +93,12 @@ class DimAdaptRefEngine {
+  private:
+   /// @name Start of the call
+   /// @{
+-  /// @brief Active = maximal; point counts; value buffers.
++  /// @brief Active = maximal; node handler; missing point counts; value buffers.
+   void buildState();
+-  /// @brief Extends the nodes to the closure's maximum levels (no-op if they are covered).
++  /// @brief Extends the node handler to the closure's maximum levels (no-op if they are covered).
+   void updateNodes();
++  /// @brief The indicator's view of the current state.
++  DimAdaptRefContext context() const noexcept;
+   /// @brief Computes the values of the active multi-indices and of the root.
+   void computeInitialBatch();
+   /// @}
+@@ -137,32 +150,28 @@ class DimAdaptRefEngine {
+   /// @{
+   /// @brief Number of nodes of (dimension @p dim, level @p lvl) (count function + boundary rule).
+   size_t nodeCount(size_t dim, LvlType lvl);
+-  /// @brief The exact product of the level-0 node counts, or 0 if it is not exact.
+-  size_t lvl0Product();
+-  /// @brief Grid points of the tensor grid @p mi (saturating; needs @ref lvl0Product_).
++  /// @brief Grid points of the tensor grid @p mi (saturating).
+   size_t pointCount(std::span<const LvlType> mi);
+   /// @}
+ 
+   /// @brief Fills the statistics at the end of the call.
+   void finishStatistics(DimAdaptRefStopReason reason);
+ 
+-  const SparseGridBase& grid_;           ///< The grid (attributes and node storage).
+-  DimAdaptRefIndicator& indicator_;      ///< The indicator.
+-  const DimAdaptRefCriteria criteria_;   ///< The criteria.
+-  const size_t nDim_;                    ///< Dimensionality.
+-  const size_t nErr_;                    ///< Error contributions per multi-index.
+-  const size_t maxBulk_;                 ///< Effective maxBulk.
+-  const std::vector<LvlType> maxLevel_;  ///< Per dimension: the maximum level.
++  const SGCoreAttributes& coreAttributes_;  ///< Of the grid.
++  DimAdaptRefIndicator& indicator_;         ///< The indicator.
++  const DimAdaptRefCriteria criteria_;      ///< The criteria.
++  const size_t nDim_;                       ///< Dimensionality.
++  const size_t nErr_;                       ///< Error contributions per multi-index.
++  const size_t maxBulk_;                    ///< Effective maxBulk.
++  const std::vector<LvlType> maxLevel_;     ///< Per dimension: the maximum level.
+ 
+   CTCoeffMIClosure& closure_;                    ///< The set with its coefficients.
++  misc::SGNodeHandler& nodeHandler_;             ///< Regular nodes of the closure.
++  std::vector<size_t> pointCounts_;              ///< Per multi-index: grid points (saturating).
+   std::vector<uint8_t> active_;                  ///< Per multi-index: active (1) or old (0).
+-  std::vector<size_t> pointCounts_;              ///< Per multi-index: grid points.
+   std::vector<double> ranking_;                  ///< Per multi-index: ranking value.
+   std::vector<double> errors_;                   ///< Per multi-index: nErr_ error contributions.
+   std::vector<std::vector<size_t>> nodeCounts_;  ///< Per dimension and level: node count.
+-  size_t lvl0Product_ = 0;                       ///< See @ref lvl0Product.
+-  misc::SGNodeHandler nodeHandler_;              ///< Nodes of the closure.
+-  DimAdaptRefContext context_;                   ///< The indicator's view of the members above.
+   ActiveQueue queue_;                            ///< Refinable active multi-indices.
+   size_t root_ = 0;                              ///< Index of the root multi-index.
+ 
+diff --git a/combigrid/tests/dimension_adaptive_refinement/dim_adapt_ref_test_tools.hpp b/combigrid/tests/dimension_adaptive_refinement/dim_adapt_ref_test_tools.hpp
+index c1b597784..5b0781be9 100644
+--- a/combigrid/tests/dimension_adaptive_refinement/dim_adapt_ref_test_tools.hpp
++++ b/combigrid/tests/dimension_adaptive_refinement/dim_adapt_ref_test_tools.hpp
+@@ -47,6 +47,7 @@
+ 
+ namespace dim_adapt_ref_test {
+ 
++using sgpp::combigrid::CTCoeffMIClosure;
+ using sgpp::combigrid::CTCoeffType;
+ using sgpp::combigrid::DimAdaptRefBatch;
+ using sgpp::combigrid::DimAdaptRefContext;
+@@ -133,7 +134,10 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
+   explicit SyntheticIndicator(const size_t nErr = 1) : nErr_(nErr) {}
+ 
+   size_t nErrorContributions() const override { return nErr_; }
+-  void beginRefinement(const DimAdaptRefContext&) override { nBegin++; }
++  void beginRefinement(const DimAdaptRefContext& context) override {
++    if (checkContext && context.closure.size() <= 600) checkPointCounts(context);
++    nBegin++;
++  }
+   void endRefinement(const DimAdaptRefContext&) override { nEnd++; }
+   size_t memoryBytes() const override { return cache_.memoryBytes(); }
+   void clear() override {
+@@ -142,14 +146,14 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
+   }
+ 
+   void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) override {
+-    for (const size_t idx : mis) BOOST_CHECK(!context.isActive(idx));
++    for (const size_t idx : mis) BOOST_CHECK(context.active[idx] == 0);
+     nMarkedOld += mis.size();
+   }
+ 
+   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
+     BOOST_REQUIRE_EQUAL(batch.rankingValues.size(), batch.mis.size());
+     BOOST_REQUIRE_EQUAL(batch.errorContributions.size(), batch.mis.size() * nErr_);
+-    if (checkContext && context.nMI() <= 600) checkInvariants(context, batch);
++    if (checkContext && context.closure.size() <= 600) checkInvariants(context, batch);
+     std::vector<size_t> fresh;
+     for (const size_t idx : batch.mis) {
+       if (cache_.find(context, idx) == nullptr) {
+@@ -171,7 +175,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
+ 
+  private:
+   void checkFailure(const DimAdaptRefContext& context, const size_t idx) const {
+-    const LvlMIView mi = context.getMI(idx);
++    const LvlMIView mi = context.closure.getMI(idx);
+     if (throwAt.has_value() && mi == viewOf(*throwAt)) {
+       throw std::runtime_error("synthetic indicator failure");
+     }
+@@ -179,7 +183,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
+ 
+   void fill(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch,
+             const size_t pos) const {
+-    const LvlMIView mi = context.getMI(batch.mis[pos]);
++    const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
+     const bool nan = nanAt.has_value() && mi == viewOf(*nanAt);
+     batch.rankingValues[pos] = nan ? std::numeric_limits<double>::quiet_NaN() : rankingOf(mi);
+     for (size_t out = 0; out < nErr_; out++) {
+@@ -187,31 +191,44 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
+     }
+   }
+ 
++  /// The point counts of every multi-index (those a grid hands over and those the engine adds)
++  /// against its tensor grid.
++  static void checkPointCounts(const DimAdaptRefContext& context) {
++    BOOST_REQUIRE_EQUAL(context.nGP.size(), context.closure.size());
++    BOOST_REQUIRE_EQUAL(context.active.size(), context.closure.size());
++    for (size_t idx = 0; idx < context.closure.size(); idx++) {
++      size_t nGP = 1;
++      for (size_t k = 0; k < context.closure.nDim(); k++) {
++        nGP *= context.getDomainTensorGrid(idx).nGPInDim(k);
++      }
++      BOOST_CHECK_EQUAL(context.nGP[idx], nGP);
++      BOOST_CHECK_EQUAL(context.active[idx], context.closure.isMaximal(idx) ? 1 : 0);
++    }
++  }
++
+   /// Lookups, neighbours, point counts, batch order and coefficients (vs. the test oracle).
+   static void checkInvariants(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) {
+     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
+       const size_t idx = batch.mis[pos];
+-      BOOST_CHECK_EQUAL(context.find(context.getMI(idx)), idx);
+-      if (pos > 0) BOOST_CHECK_GE(context.nGP(batch.mis[pos - 1]), context.nGP(idx));
++      const CTCoeffMIClosure& closure = context.closure;
++      BOOST_CHECK_EQUAL(closure.find(closure.getMI(idx)), idx);
++      if (pos > 0) BOOST_CHECK_GE(context.nGP[batch.mis[pos - 1]], context.nGP[idx]);
+       size_t nGP = 1;
+-      for (size_t k = 0; k < context.nDim(); k++) {
++      for (size_t k = 0; k < closure.nDim(); k++) {
+         nGP *= context.getDomainTensorGrid(idx).nGPInDim(k);
+         BOOST_CHECK_EQUAL(context.getUnitTensorGrid(idx).nGPInDim(k),
+                           context.getDomainTensorGrid(idx).nGPInDim(k));
+-        if (context.getMI(idx)[k] == 0) continue;
+-        const size_t back = context.backwardNeighbour(idx, k);
+-        BOOST_REQUIRE(back != DimAdaptRefContext::NOT_FOUND);
+-        BOOST_CHECK(!context.isActive(back));
+-        BOOST_CHECK_EQUAL(context.forwardNeighbour(back, k), idx);
++        if (closure.getMI(idx)[k] == 0) continue;
++        const size_t back = closure.backwardNeighbour(idx, k);
++        BOOST_REQUIRE(back != CTCoeffMIClosure::NOT_FOUND);
++        BOOST_CHECK(context.active[back] == 0);
++        BOOST_CHECK_EQUAL(closure.forwardNeighbour(back, k), idx);
+       }
+-      BOOST_CHECK_EQUAL(context.nGP(idx), nGP);
+-    }
+-    LvlMIVec all(context.nDim(), context.nMI());
+-    for (size_t i = 0; i < context.nMI(); i++) all.setMI(i, context.getMI(i));
+-    const std::vector<CTCoeffType> expected = ct_coeff_test_oracle::ctCoeffsOf(all);
+-    for (size_t i = 0; i < context.nMI(); i++) {
+-      BOOST_CHECK_EQUAL(context.getCoefficient(i), expected[i]);
++      BOOST_CHECK_EQUAL(context.nGP[idx], nGP);
+     }
++    const std::vector<CTCoeffType> expected =
++        ct_coeff_test_oracle::ctCoeffsOf(context.closure.getMIs());
++    BOOST_CHECK(std::ranges::equal(context.closure.getCoefficients(), expected));
+   }
+ 
+   size_t nErr_;
+diff --git a/combigrid/tests/dimension_adaptive_refinement/sparse_grid_refine_test.cpp b/combigrid/tests/dimension_adaptive_refinement/sparse_grid_refine_test.cpp
+index fdd19aed0..0dca5c18f 100644
+--- a/combigrid/tests/dimension_adaptive_refinement/sparse_grid_refine_test.cpp
++++ b/combigrid/tests/dimension_adaptive_refinement/sparse_grid_refine_test.cpp
+@@ -35,6 +35,7 @@
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
++#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+ #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+ #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+ #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+@@ -407,6 +408,87 @@ BOOST_AUTO_TEST_CASE(node_spans_of_kept_levels_stay_valid) {
+   }
+ }
+ 
++// The grid hands its nodes and point counts to the engine, which extends them with the closure:
++// every call sees the counts of all multi-indices (checked by the indicator at the start of each
++// call), the grid's nodes cover exactly the closure's levels afterwards, and the grid equals a
++// fresh grid of the same set after every call.
++BOOST_AUTO_TEST_CASE(grid_hands_its_nodes_and_point_counts_to_the_engine) {
++  for (const LvlType offset : {0U, 1U}) {
++    for (const size_t nDim : {1, 3}) {
++      BOOST_TEST_CONTEXT("offset " << offset << ", d" << nDim) {
++        const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), offset, false};
++        SparseGrid grid = rootGrid(nDim, settings);
++        SyntheticIndicator indicator;
++        indicator.checkContext = true;
++        DimAdaptRefCriteria criteria;
++        criteria.maxBulk = 2;
++        criteria.maxTensorGrids = 6;
++        criteria.maxLevel = {6};
++        for (int call = 0; call < 4; call++) {
++          grid.refine(indicator, criteria);
++          const sgpp::combigrid::CTCoeffMIClosure& closure = grid.getCTCoeffMIClosure();
++          for (size_t k = 0; k < nDim; k++) {
++            BOOST_CHECK_EQUAL(grid.getSGNodeHandler().maxLvl(k), closure.maxLvl(k));
++          }
++          checkEqualsFreshGrid(grid, settings);
++        }
++        BOOST_CHECK_EQUAL(indicator.nBegin, 4U);
++      }
++    }
++  }
++}
++
++// A tensor grid with more than 2^64 points (d = 50, boundary nodes from level 0: 3^50): the
++// grid's own counts wrap, the refinement's saturate (the indicator sees the largest size_t, the
++// requested points saturate and stop the call at the next candidate).
++BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
++  class Recorder : public SyntheticIndicator {
++   public:
++    void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
++      for (const size_t idx : batch.mis) nGP.push_back(context.nGP[idx]);
++      SyntheticIndicator::computeBatch(context, batch);
++    }
++    std::vector<size_t> nGP;
++  };
++  SparseGrid grid = rootGrid(50, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true});
++  Recorder indicator;
++  DimAdaptRefCriteria criteria;
++  criteria.maxBulk = 1;
++  criteria.maxLevel.assign(50, 0);
++  criteria.maxLevel[0] = 2;  // one candidate per round: (1, 0, ...), then (2, 0, ...)
++  const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
++  BOOST_CHECK_EQUAL(stats.addedTensorGrids, 1U);
++  BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::MaxEvaluations);
++  BOOST_CHECK_EQUAL(stats.requestedPoints, std::numeric_limits<size_t>::max());
++  BOOST_REQUIRE(!indicator.nGP.empty());
++  for (const size_t nGP : indicator.nGP) {
++    BOOST_CHECK_EQUAL(nGP, std::numeric_limits<size_t>::max());
++  }
++}
++
++// d = 39, boundary nodes from level 0, dimension 0 up to level 2: every product fits (at most
++// 9 * 3^38 < 2^64), but after the first call the grid's bound on its products (39 log2(3) bits
++// plus a slope per level) admits a wrapped one, so the grid recomputes its point counts
++// saturating: still exact (the indicator checks them against the tensor grids).
++BOOST_AUTO_TEST_CASE(point_counts_near_the_overflow_bound_stay_exact) {
++  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
++  SparseGrid grid = rootGrid(39, settings);
++  SyntheticIndicator indicator;
++  indicator.checkContext = true;
++  DimAdaptRefCriteria criteria;
++  criteria.maxBulk = 1;
++  criteria.maxTensorGrids = 1;
++  criteria.maxLevel.assign(39, 0);
++  criteria.maxLevel[0] = 2;
++  for (int call = 0; call < 2; call++) grid.refine(indicator, criteria);
++  BOOST_CHECK_EQUAL(indicator.nBegin, 2U);
++  BOOST_CHECK_EQUAL(grid.getCTCoeffMIClosure().size(), 3U);
++  // Structure only (no operators: 3^39 points)
++  MIVecSGGenInstr genInstr(toMIVec(closureOf(grid), grid.nDim()));
++  configure(genInstr, settings);
++  BOOST_CHECK(grid == SparseGrid(genInstr));
++}
++
+ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
+   CompleteSGGenInstr genInstr(2, 3);
+   configure(genInstr, CC_B1);
+@@ -416,8 +498,11 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
+   criteria.maxBulk = 4;
+   criteria.maxTensorGrids = 25;
+   sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
++  // The regular nodes of the set (the grid's are delta nodes); point counts computed by the engine
++  sgpp::combigrid::misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
+   const DimAdaptRefStatistics stats =
+-      sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria)
++      sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure,
++                                                               nodes, {}, indicator, criteria)
+           .run();
+   const sgpp::combigrid::LvlMIVecView mis = closure.getMIs();
+   BOOST_CHECK_EQUAL(mis.size(), grid.nTG() + stats.addedTensorGrids);
+diff --git a/combigrid/tests/miscellaneous/dimension_adaptive_refinement/mi_record_map_test.cpp b/combigrid/tests/miscellaneous/dimension_adaptive_refinement/mi_record_map_test.cpp
+index 85484361a..266394be4 100644
+--- a/combigrid/tests/miscellaneous/dimension_adaptive_refinement/mi_record_map_test.cpp
++++ b/combigrid/tests/miscellaneous/dimension_adaptive_refinement/mi_record_map_test.cpp
+@@ -57,10 +57,12 @@ struct ContextOf {
+       : attributes(closure.nDim()),
+         nodes(sgpp::combigrid::getGlobalNodeStorage(), /*deltaNodes=*/false),
+         active(closure.size(), 0),
+-        context(attributes, closure, nodes, active) {}
++        nGP(closure.size(), 1),
++        context{attributes, closure, nodes, active, nGP} {}
+   SGCoreAttributes attributes;
+   SGNodeHandler nodes;
+   std::vector<uint8_t> active;
++  std::vector<size_t> nGP;
+   DimAdaptRefContext context;
+ };
+ 
+diff --git a/combigrid/tests/multiindices/mi_closure_order_test.cpp b/combigrid/tests/multiindices/mi_closure_order_test.cpp
+index 64d3dd12f..a4c4f8129 100644
+--- a/combigrid/tests/multiindices/mi_closure_order_test.cpp
++++ b/combigrid/tests/multiindices/mi_closure_order_test.cpp
+@@ -12,8 +12,8 @@
+  * levels, hashes, the table, the maximal flags and the coefficients together (built and unbuilt
+  * index);
+  * @c CTCoeffMIClosure::sortLargestFirst puts the non-zero coefficients first, each part in the
+- * canonical order, independent of the input order; equality of sequences; insertion after a
+- * permutation.
++ * canonical order, independent of the input order, with the point counts reordered alongside;
++ * equality of sequences; insertion after a permutation.
+  */
+ 
+ #define BOOST_TEST_DYN_LINK
+@@ -98,6 +98,13 @@ std::vector<size_t> pointsOf(const MIDownwardsClosure& c) {
+   return nGP;
+ }
+ 
++/// @ref pointsOf times 2^20 plus 20 bits of the multi-index's hash: (almost surely) distinct.
++std::vector<size_t> taggedPointsOf(const MIDownwardsClosure& c) {
++  std::vector<size_t> nGP = pointsOf(c);
++  for (size_t idx = 0; idx < c.size(); idx++) nGP[idx] = (nGP[idx] << 20) | (c.hash(idx) >> 44);
++  return nGP;
++}
++
+ }  // namespace
+ 
+ BOOST_AUTO_TEST_SUITE(mi_closure_order)
+@@ -185,6 +192,12 @@ BOOST_AUTO_TEST_CASE(sort_puts_non_zero_coefficients_first) {
+       std::vector<size_t> nGP2 = pointsOf(second);
+       BOOST_CHECK_EQUAL(second.sortLargestFirst(nGP2), nNonZero);
+       BOOST_CHECK(second == closure);
++      // The point counts move with their multi-indices (partition and part orders): counts that
++      // differ per multi-index
++      CTCoeffMIClosure third(other, /*assumeDownwardsClosed=*/true);
++      std::vector<size_t> tagged = taggedPointsOf(third);
++      third.sortLargestFirst(tagged);
++      BOOST_CHECK(tagged == taggedPointsOf(third));
+       // Sorting a sorted closure keeps it
+       const CTCoeffMIClosure sorted = closure;
+       std::vector<size_t> nGP3 = pointsOf(closure);
+diff --git a/combigrid/tests/multiindices/mi_downwards_closure_test.cpp b/combigrid/tests/multiindices/mi_downwards_closure_test.cpp
+index 6f6719b61..026ebfdc6 100644
+--- a/combigrid/tests/multiindices/mi_downwards_closure_test.cpp
++++ b/combigrid/tests/multiindices/mi_downwards_closure_test.cpp
+@@ -53,9 +53,11 @@ void checkMetaValues(const MIDownwardsClosure& closure) {
+   for (size_t idx = 0; idx < closure.size(); idx++) set.insert(toMI(closure[idx]));
+   BOOST_REQUIRE_EQUAL(set.size(), closure.size());
+   BOOST_REQUIRE_EQUAL(closure.getLvlSums().size(), closure.size());
++  BOOST_REQUIRE_EQUAL(closure.getMaximalFlags().size(), closure.size());
+   for (size_t idx = 0; idx < closure.size(); idx++) {
+     const MI mi = toMI(closure[idx]);
+     BOOST_CHECK_EQUAL(closure.isMaximal(idx), maximal(set, mi));
++    BOOST_CHECK_EQUAL(closure.getMaximalFlags()[idx] != 0, maximal(set, mi));
+     BOOST_CHECK_EQUAL(closure.getLvlSum(idx), std::accumulate(mi.begin(), mi.end(), LvlType{0}));
+   }
+   for (size_t k = 0; k < closure.nDim(); k++) {

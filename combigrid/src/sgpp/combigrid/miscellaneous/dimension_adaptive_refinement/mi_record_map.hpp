@@ -51,12 +51,12 @@ class MIRecordMap {
 
   /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
   const T* find(const DimAdaptRefContext& context, const size_t idx) const noexcept {
-    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
+    return recordOrNull(findKey(context.closure.getMI(idx), hashOf(context, idx)));
   }
 
   /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
   T* find(const DimAdaptRefContext& context, const size_t idx) noexcept {
-    return recordOrNull(findKey(context.getMI(idx), hashOf(context, idx)));
+    return recordOrNull(findKey(context.closure.getMI(idx), hashOf(context, idx)));
   }
 
   /// @brief Returns the record of the multi-index @p mi, or @c nullptr.
@@ -69,7 +69,7 @@ class MIRecordMap {
    * @return The stored record (valid until the next insertion).
    */
   T& insert(const DimAdaptRefContext& context, const size_t idx, T record) {
-    return insertKey(context.getMI(idx), hashOf(context, idx), std::move(record));
+    return insertKey(context.closure.getMI(idx), hashOf(context, idx), std::move(record));
   }
 
   /// @brief Inserts or overwrites the record of the multi-index @p mi.
@@ -94,7 +94,7 @@ class MIRecordMap {
 
  private:
   static uint64_t hashOf(const DimAdaptRefContext& context, const size_t idx) noexcept {
-    return context.getCTCoeffMIClosure().hash(idx);
+    return context.closure.hash(idx);
   }
 
   size_t findKey(const std::span<const LvlType> mi, const uint64_t hash) const noexcept {

@@ -426,6 +426,13 @@ class SparseGridBase {
   CTCoeffMIClosure& getClosure() noexcept { return closure_; }
 
   /**
+   * @brief Returns the nodes for an operation that changes the closure and extends the nodes with
+   * it (the refinement of a grid with regular nodes: the update afterwards then keeps them).
+   * Until the update the rules of @ref getClosure apply.
+   */
+  misc::SGNodeHandler& getNodeHandler() noexcept { return nodeHandler_; }
+
+  /**
    * @brief Recomputes everything that depends on the closure after a change of it: clears the
    * cross-call operator data cache, updates the nodes to the closure's levels
    * (@c misc::SGNodeHandler::update), sorts the tensor grids into the grid's order (see the

@@ -21,7 +21,7 @@ bool runsInParallel(const DimAdaptRefContext& context, const std::span<const siz
 
   size_t points = 0;
   for (const size_t idx : mis) {
-    points = numerics::saturatingAdd(points, context.nGP(idx));
+    points = numerics::saturatingAdd(points, context.nGP[idx]);
     if (points >= constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY) return true;
   }
 

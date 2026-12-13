@@ -19,7 +19,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
-#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/active_queue.hpp>
@@ -38,10 +38,10 @@ namespace dim_adapt_ref {
  * @brief One refinement call: lets the indicator rank the candidates and grows a closure (usually
  * the grid's own, in place) until a criterion stops it.
  *
- * Independent of the grid type: the grid provides the core attributes (regular nodes for the
- * indicator, point counts) and the node storage. The criteria are validated before the closure
- * is changed; the caller updates the grid afterwards (nodes, order) if multi-indices were added
- * (@c DimAdaptRefStatistics::addedTensorGrids).
+ * Independent of the grid type: the caller passes the core attributes, the closure and a handler
+ * of regular nodes (a @c SparseGrid its own handler, which the engine extends with the closure).
+ * The criteria are validated before anything is changed; the caller updates the grid afterwards
+ * (order, meta values) if multi-indices were added (@c DimAdaptRefStatistics::addedTensorGrids).
  *
  * <b>State.</b> The closure with its coefficients (@c CTCoeffMIClosure), split into old and
  * active multi-indices (active = candidates for refinement; at the start the maximal ones), the
@@ -64,13 +64,19 @@ namespace dim_adapt_ref {
 class DimAdaptRefEngine {
  public:
   /**
-   * @brief Prepares a call on @p closure with the attributes of @p grid (@p grid, @p closure and
-   * @p indicator must outlive the engine).
+   * @brief Prepares a call on @p closure (every argument must outlive the engine).
+   * @param coreAttributes Core attributes of the grid (nodes, counts, domain, boundary offset).
+   * @param closure        The set to grow (not empty).
+   * @param nodeHandler    Handler of regular nodes from the grid's node storage (updated to the
+   *                       closure's levels during the call).
+   * @param indicator      The indicator.
+   * @param criteria       The criteria.
    * @throws std::invalid_argument if @p criteria are inconsistent or @p closure is empty
    *         (nothing changed).
    */
-  DimAdaptRefEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
-                    DimAdaptRefIndicator& indicator, DimAdaptRefCriteria criteria);
+  DimAdaptRefEngine(const SGCoreAttributes& coreAttributes, CTCoeffMIClosure& closure,
+                    misc::SGNodeHandler& nodeHandler, DimAdaptRefIndicator& indicator,
+                    DimAdaptRefCriteria criteria);
 
   /**
    * @brief Runs the call (grows the closure); returns the statistics.
@@ -82,10 +88,12 @@ class DimAdaptRefEngine {
  private:
   /// @name Start of the call
   /// @{
-  /// @brief Active = maximal; point counts; value buffers.
+  /// @brief Active = maximal; node handler; point counts; value buffers.
   void buildState();
-  /// @brief Extends the nodes to the closure's maximum levels (no-op if they are covered).
+  /// @brief Extends the node handler to the closure's maximum levels (no-op if they are covered).
   void updateNodes();
+  /// @brief The indicator's view of the current state.
+  DimAdaptRefContext context() const noexcept;
   /// @brief Computes the values of the active multi-indices and of the root.
   void computeInitialBatch();
   /// @}
@@ -146,24 +154,23 @@ class DimAdaptRefEngine {
   /// @brief Fills the statistics at the end of the call.
   void finishStatistics(DimAdaptRefStopReason reason);
 
-  const SparseGridBase& grid_;           ///< The grid (attributes and node storage).
-  DimAdaptRefIndicator& indicator_;      ///< The indicator.
-  const DimAdaptRefCriteria criteria_;   ///< The criteria.
-  const size_t nDim_;                    ///< Dimensionality.
-  const size_t nErr_;                    ///< Error contributions per multi-index.
-  const size_t maxBulk_;                 ///< Effective maxBulk.
-  const std::vector<LvlType> maxLevel_;  ///< Per dimension: the maximum level.
+  const SGCoreAttributes& coreAttributes_;  ///< Of the grid.
+  DimAdaptRefIndicator& indicator_;         ///< The indicator.
+  const DimAdaptRefCriteria criteria_;      ///< The criteria.
+  const size_t nDim_;                       ///< Dimensionality.
+  const size_t nErr_;                       ///< Error contributions per multi-index.
+  const size_t maxBulk_;                    ///< Effective maxBulk.
+  const std::vector<LvlType> maxLevel_;     ///< Per dimension: the maximum level.
 
   CTCoeffMIClosure& closure_;                    ///< The set with its coefficients.
+  misc::SGNodeHandler& nodeHandler_;             ///< Regular nodes of the closure.
+  std::vector<size_t> pointCounts_;              ///< Per multi-index: grid points (saturating).
   std::vector<uint8_t> active_;                  ///< Per multi-index: active (1) or old (0).
-  std::vector<size_t> pointCounts_;              ///< Per multi-index: grid points.
   std::vector<double> ranking_;                  ///< Per multi-index: ranking value.
   std::vector<double> errors_;                   ///< Per multi-index: nErr_ error contributions.
   std::vector<std::vector<size_t>> nodeCounts_;  ///< Per dimension and level: node count.
-  size_t lvl0Product_ = 0;                       ///< See @ref lvl0Product.
-  misc::SGNodeHandler nodeHandler_;              ///< Nodes of the closure.
-  DimAdaptRefContext context_;                   ///< The indicator's view of the members above.
   ActiveQueue queue_;                            ///< Refinable active multi-indices.
+  size_t lvl0Product_ = 0;                       ///< See @ref lvl0Product.
   size_t root_ = 0;                              ///< Index of the root multi-index.
 
   std::optional<DimAdaptRefStopReason> budgetStop_;    ///< Set when a budget stopped a round.

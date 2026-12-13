@@ -53,9 +53,11 @@ void checkMetaValues(const MIDownwardsClosure& closure) {
   for (size_t idx = 0; idx < closure.size(); idx++) set.insert(toMI(closure[idx]));
   BOOST_REQUIRE_EQUAL(set.size(), closure.size());
   BOOST_REQUIRE_EQUAL(closure.getLvlSums().size(), closure.size());
+  BOOST_REQUIRE_EQUAL(closure.getMaximalFlags().size(), closure.size());
   for (size_t idx = 0; idx < closure.size(); idx++) {
     const MI mi = toMI(closure[idx]);
     BOOST_CHECK_EQUAL(closure.isMaximal(idx), maximal(set, mi));
+    BOOST_CHECK_EQUAL(closure.getMaximalFlags()[idx] != 0, maximal(set, mi));
     BOOST_CHECK_EQUAL(closure.getLvlSum(idx), std::accumulate(mi.begin(), mi.end(), LvlType{0}));
   }
   for (size_t k = 0; k < closure.nDim(); k++) {

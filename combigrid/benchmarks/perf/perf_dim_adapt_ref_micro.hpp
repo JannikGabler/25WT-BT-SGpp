@@ -17,11 +17,10 @@
  * - refine_steps10: the same set grown from the root in 10 refine calls of n/10 multi-indices
  *   each (a user loop; every call starts from the grid of the previous one);
  * - engine: the engine alone (tools::dim_adapt_ref::DimAdaptRefEngine on a copy of the root grid's
- *   closure; until WP-119 on the grid, unchanged);
- * - reconstruct: a refine call that adds nothing on the final grid (state preparation, indicator
- *   over the active multi-indices; until WP-119 with the state reconstruction and without the
- *   grid's assignment, since WP-120 the whole SparseGrid::refine, which then leaves the grid as it
- *   is);
+ *   closure with its own regular nodes; until WP-119 on the grid, unchanged);
+ * - refine_adds_nothing: a refine call that adds nothing on the final grid (state preparation,
+ *   indicator over the active multi-indices; the grid stays as it is; until WP-122 named
+ *   "reconstruct", until WP-119 with the state reconstruction);
  * - assign_{unsorted,sorted}: the final grid's replacement of its closure (getClosure, then
  *   updateClosureDependentData; until WP-125 assignTensorGrids) with the engine's output order /
  *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
@@ -48,6 +47,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
@@ -75,7 +75,7 @@ class SyntheticProfitIndicator : public DimAdaptRefIndicator {
   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       double delta = 1.0, newPoints = 1.0;
-      const LvlMIView mi = context.getMI(batch.mis[pos]);
+      const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
       for (size_t k = 0; k < mi.size(); k++) {
         if (mi[k] == 0) continue;
         delta *= std::pow(0.25, static_cast<double>(mi[k]) - 1.0) / static_cast<double>(k + 1);
@@ -104,7 +104,17 @@ class AssignableSG : public SparseGrid {
   }
   DimAdaptRefStatistics engineOnly(DimAdaptRefIndicator& indicator,
                                    const DimAdaptRefCriteria& criteria) {
-    return tools::dim_adapt_ref::DimAdaptRefEngine(*this, getClosure(), indicator, criteria).run();
+    return runEngine(*this, getClosure(), indicator, criteria);
+  }
+
+  /// The engine on @p closure with its own regular nodes (as before WP-122).
+  static DimAdaptRefStatistics runEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
+                                         DimAdaptRefIndicator& indicator,
+                                         const DimAdaptRefCriteria& criteria) {
+    misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
+    return tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure, nodes,
+                                                   indicator, criteria)
+        .run();
   }
 };
 
@@ -162,9 +172,7 @@ inline void addRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
     size_t nSet = 0;
     run.measure([&]() {
       CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();  // the root: one multi-index
-      nSet = tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI))
-                 .run()
-                 .nMI;
+      nSet = AssignableSG::runEngine(grid, closure, indicator, criteria(nMI)).nMI;
       doNotOptimize(closure.getCoefficients().data());
     });
     run.setItems(static_cast<double>(nSet));
@@ -192,9 +200,10 @@ inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
   }
 }
 
-/// Per-call work on the final grid: reconstruction, replacement (with / without the sort).
+/// Per-call work on the final grid: a call that adds nothing, replacement (with / without the
+/// sort).
 inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
-  suite.addMicro(name("reconstruct", nDim, nMI), [=](MicroRun& run) {
+  suite.addMicro(name("refine_adds_nothing", nDim, nMI), [=](MicroRun& run) {
     SparseGrid grid(rootInstr(nDim));
     SyntheticProfitIndicator indicator;
     grid.refine(indicator, criteria(nMI));
@@ -206,7 +215,7 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
       doNotOptimize(grid.nTG());
     });
     run.setItems(static_cast<double>(stats.nMI));
-    run.setCounter("reconstruction_ms", 1e3 * stats.reconstructionSeconds);
+    run.setCounter("preparation_ms", 1e3 * stats.preparationSeconds);
     run.setCounter("initial_batch", static_cast<double>(stats.initialBatchSize));
   });
   addAssignCases(suite, nDim, nMI);
@@ -217,7 +226,7 @@ inline LvlMIVec refinementOrder(const size_t nDim, const size_t nMI) {
   const SparseGrid grid(rootInstr(nDim));
   SyntheticProfitIndicator indicator;
   CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
-  tools::dim_adapt_ref::DimAdaptRefEngine(grid, closure, indicator, criteria(nMI)).run();
+  AssignableSG::runEngine(grid, closure, indicator, criteria(nMI));
   return LvlMIVec(closure.getMIs());
 }
 

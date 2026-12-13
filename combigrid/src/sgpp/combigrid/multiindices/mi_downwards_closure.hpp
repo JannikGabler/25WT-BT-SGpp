@@ -35,9 +35,9 @@ namespace combigrid {
  * - Constructing from any multi-index list adds its downwards closure in one pass; a list that is
  *   closed already is taken over as it is (<tt>assumeDownwardsClosed</tt>, no lookups). Whether a
  *   list is closed: @c MIVecView::isDownwardsClosed (a closure always is).
- * - Views (@ref getMI, @ref operator[], @ref getMIs, @ref getLvlSums, @ref maxLvls) are valid
- *   until the next insertion or permutation. Const member functions may be called concurrently;
- *   insertions and permutations need exclusive access.
+ * - Views (@ref getMI, @ref operator[], @ref getMIs, @ref getLvlSums, @ref maxLvls,
+ *   @ref getMaximalFlags) are valid until the next insertion or permutation. Const member functions
+ * may be called concurrently; insertions and permutations need exclusive access.
  *
  * Kept up to date on every insertion: the maximum level per dimension (@ref maxLvl), the level sum
  * @f$|\vec{\ell}|_1@f$ of every multi-index (@ref getLvlSum) and whether a multi-index is maximal
@@ -138,6 +138,13 @@ class MIDownwardsClosure {
   bool isMaximal(const size_t idx) const {
     ensureIndexed();
     return maximal_[idx] != 0;
+  }
+
+  /// @brief Returns per multi-index 1 if it is maximal, else 0, by index (valid until the next
+  /// insertion or permutation).
+  std::span<const uint8_t> getMaximalFlags() const {
+    ensureIndexed();
+    return maximal_;
   }
 
   /// @brief Returns the memory held in bytes.

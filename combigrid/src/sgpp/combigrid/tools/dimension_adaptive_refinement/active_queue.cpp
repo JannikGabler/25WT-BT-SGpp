@@ -17,7 +17,7 @@ namespace dim_adapt_ref {
 
 bool ActiveQueue::after(const Entry& a, const Entry& b) const noexcept {
   if (a.value != b.value) return a.value < b.value;
-  return std::ranges::lexicographical_compare((*closure_)[b.idx], (*closure_)[a.idx]);
+  return std::ranges::lexicographical_compare(closure_->getMI(b.idx), closure_->getMI(a.idx));
 }
 
 void ActiveQueue::push(const size_t idx, const double value) {

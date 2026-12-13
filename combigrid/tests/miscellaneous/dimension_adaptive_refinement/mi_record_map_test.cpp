@@ -57,10 +57,12 @@ struct ContextOf {
       : attributes(closure.nDim()),
         nodes(sgpp::combigrid::getGlobalNodeStorage(), /*deltaNodes=*/false),
         active(closure.size(), 0),
-        context(attributes, closure, nodes, active) {}
+        nGP(closure.size(), 1),
+        context{attributes, closure, nodes, active, nGP} {}
   SGCoreAttributes attributes;
   SGNodeHandler nodes;
   std::vector<uint8_t> active;
+  std::vector<size_t> nGP;
   DimAdaptRefContext context;
 };
 

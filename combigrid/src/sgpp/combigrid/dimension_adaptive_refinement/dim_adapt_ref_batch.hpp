@@ -20,8 +20,9 @@ namespace combigrid {
  * @brief Multi-indices for @c DimAdaptRefIndicator::computeBatch and the buffers for its
  * results (owned by the refinement engine, valid during the call).
  *
- * The multi-indices are indices into the call's @c DimAdaptRefContext, ordered largest tensor grid
- * first (for dynamic scheduling). They are already in the set (their coefficients are current).
+ * The multi-indices are indices into the closure of the call's @c DimAdaptRefContext, ordered
+ * largest tensor grid first (for dynamic scheduling). They are already in the set (their
+ * coefficients are current).
  */
 struct DimAdaptRefBatch {
   /// The multi-indices (context indices), largest tensor grid first.

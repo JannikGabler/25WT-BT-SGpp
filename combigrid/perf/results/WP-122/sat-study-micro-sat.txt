@@ -1,0 +1,39 @@
+default | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 3.66ms | 4.05ms | 0.903 | [0.893, 0.912] | SLOWER |
+tuned | micro/gen/sparse_grid/cc/b1/d20/L5 | call | 3.67ms | 4.06ms | 0.903 | [0.894, 0.911] | SLOWER |
+default | micro/gen/sg/cc/b1/d20/L5 | call | 3.67ms | 4.05ms | 0.945 | [0.853, 1.046] | ~ (noise) |
+tuned | micro/gen/sg/cc/b1/d20/L5 | call | 3.66ms | 4.04ms | 0.905 | [0.902, 0.909] | SLOWER |
+default | micro/gen/sg/cc/b0/d2/L20 | call | 68.32ms | 68.27ms | 1.001 | [0.998, 1.005] | ~ (noise) |
+tuned | micro/gen/sg/cc/b0/d2/L20 | call | 68.35ms | 68.21ms | 1.001 | [0.998, 1.005] | ~ (noise) |
+default | micro/gen/sg/equi/b0/d5/L10 | call | 190.66us | 205.28us | 0.929 | [0.922, 0.936] | SLOWER |
+tuned | micro/gen/sg/equi/b0/d5/L10 | call | 190.26us | 205.39us | 0.925 | [0.922, 0.929] | SLOWER |
+default | micro/gen/dsg/equi/b1/d20/L6 | call | 16.48ms | 18.60ms | 0.887 | [0.881, 0.893] | SLOWER |
+tuned | micro/gen/dsg/equi/b1/d20/L6 | call | 16.45ms | 18.60ms | 0.884 | [0.879, 0.890] | SLOWER |
+default | micro/gen/dsg/equi/b1/d15/L7 | call | 9.80ms | 10.97ms | 0.895 | [0.882, 0.908] | SLOWER |
+tuned | micro/gen/dsg/equi/b1/d15/L7 | call | 9.71ms | 11.02ms | 0.885 | [0.874, 0.896] | SLOWER |
+default | micro/gen/dsg/equi/b0/d3/L16 | call | 147.86us | 150.98us | 0.978 | [0.974, 0.982] | SLOWER |
+tuned | micro/gen/dsg/equi/b0/d3/L16 | call | 147.57us | 150.73us | 0.979 | [0.974, 0.984] | SLOWER |
+default | micro/gen/sg/equi/b1/d10/L7 | call | 1.40ms | 1.54ms | 0.910 | [0.891, 0.928] | SLOWER |
+tuned | micro/gen/sg/equi/b1/d10/L7 | call | 1.40ms | 1.54ms | 0.913 | [0.901, 0.925] | SLOWER |
+default | micro/gen/sg/equi/b0/d2/L20 | call | 2.81ms | 2.81ms | 1.002 | [0.991, 1.012] | ~ (noise) |
+tuned | micro/gen/sg/equi/b0/d2/L20 | call | 2.84ms | 2.81ms | 1.006 | [0.993, 1.018] | ~ (noise) |
+default | micro/gen/sg/cc/b0/d2/L20/shifted | call | 168.76ms | 169.10ms | 1.001 | [0.995, 1.006] | ~ (noise) |
+tuned | micro/gen/sg/cc/b0/d2/L20/shifted | call | 79.55ms | 79.33ms | 1.002 | [0.999, 1.006] | ~ (noise) |
+default | micro/gen/mivec_sg/cc/b1/d10/S12/n1000 | call | 10.48ms | 10.40ms | 1.006 | [0.999, 1.012] | ~ (noise) |
+tuned | micro/gen/mivec_sg/cc/b1/d10/S12/n1000 | call | 9.17ms | 9.13ms | 1.005 | [0.994, 1.015] | ~ (noise) |
+default | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 10.48ms | 10.39ms | 1.007 | [1.003, 1.011] | faster |
+tuned | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 9.16ms | 9.12ms | 1.006 | [0.996, 1.015] | ~ (noise) |
+default | micro/gen/mivec_dsg/cc/b1/d20/S10/n300 | call | 4.22ms | 4.20ms | 1.002 | [0.991, 1.014] | ~ (noise) |
+tuned | micro/gen/mivec_dsg/cc/b1/d20/S10/n300 | call | 3.59ms | 3.61ms | 0.995 | [0.986, 1.003] | ~ (noise) |
+default | micro/gen/dsg_assign_generated/equi/b1/d15/L7 | call | 10.41ms | 12.13ms | 0.856 | [0.841, 0.872] | SLOWER |
+tuned | micro/gen/dsg_assign_generated/equi/b1/d15/L7 | call | 8.35ms | 9.78ms | 0.857 | [0.840, 0.875] | SLOWER |
+default | micro/gen/dsg_assign_generated/equi/b1/d20/L6 | call | 12.39ms | 14.37ms | 0.862 | [0.855, 0.868] | SLOWER |
+tuned | micro/gen/dsg_assign_generated/equi/b1/d20/L6 | call | 12.43ms | 14.41ms | 0.863 | [0.859, 0.866] | SLOWER |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 28.81ms | 32.43ms | 0.894 | [0.888, 0.900] | SLOWER |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 28.94ms | 32.09ms | 0.900 | [0.891, 0.909] | SLOWER |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 52.61ms | 53.78ms | 0.982 | [0.974, 0.990] | SLOWER |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 46.62ms | 49.15ms | 0.950 | [0.945, 0.954] | SLOWER |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d10/n4892 | call | 16.27ms | 14.89ms | 1.090 | [1.066, 1.114] | faster |
+tuned | micro/dim_adapt_ref/refine_steps10/cc/b1/d10/n4892 | call | 15.00ms | 14.03ms | 1.086 | [1.052, 1.121] | faster |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033 | call | 157.61ms | 146.70ms | 1.072 | [1.052, 1.091] | faster |
+tuned | micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033 | call | 157.27ms | 146.49ms | 1.072 | [1.065, 1.080] | faster |
+MICRO-DONE

@@ -97,7 +97,6 @@ void SparseGridBase::updateClosureDependentData() {
   computeMetaValues();
 }
 
-// TODO: Move to anonymous namespace?
 /**
  * One pass over the contiguous levels of the whole closure (in parallel: a deltas sparse grid in
  * high dimensions has hundreds of thousands of tensor grids), with the counts read from the node

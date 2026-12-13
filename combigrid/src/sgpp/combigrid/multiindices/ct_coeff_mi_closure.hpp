@@ -35,12 +35,12 @@ namespace combigrid {
  *   incrementally) computes them. Every insertion informs the strategy, also one through a
  *   reference to the base class (the insertion primitive is virtual).
  * - <b>Lazy coefficients.</b> After an insertion the strategy did not handle incrementally (a
- *   lazy strategy), the coefficients are computed at the next read (@ref getCoefficients, @ref
- * coefficient, @ref operator[]), once, thread-safe like the lazy index of the base class
- * (concurrent readers wait for it).
+ *   lazy strategy), the coefficients are computed at the next read (@ref getCoefficients,
+ *   @ref getCoefficient, @ref operator[]), once, thread-safe like the lazy index of the base
+ *   class (concurrent readers wait for it).
  * - <b>Elements.</b> @ref operator[] returns a multi-index with its coefficient, @ref getMI only
- * the multi-index (it never computes coefficients: use it where the coefficient is not needed, e.g.
- * while the set grows).
+ *   the multi-index (it never computes coefficients: use it where the coefficient is not needed,
+ *   e.g. while the set grows).
  * - The storage of the sparse grids (@c SparseGridBase): @ref sortLargestFirst puts the
  *   multi-indices with a non-zero coefficient first (@ref nNonZeroPrefix of them), each part in
  *   the canonical order.
@@ -157,8 +157,8 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
    * (@c tools::sparse_grid::largestFirstOrder, with the part's own total of grid points and the
    * level sums of the set). Equal sets with equal coefficients and point counts get the same
    * sequence.
-   * @param nGP Grid points of the tensor grid of every multi-index, by index (reordered with the
-   *            set).
+   * @param nGP Grid points of the tensor grid of every multi-index, by index (scratch: its
+   *            content afterwards is unspecified).
    * @return The number of multi-indices with a non-zero coefficient (@ref nNonZeroPrefix).
    */
   size_t sortLargestFirst(std::span<size_t> nGP);
