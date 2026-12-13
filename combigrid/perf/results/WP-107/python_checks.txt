@@ -1,0 +1,20 @@
+WP-107 python checks (OMP_NUM_THREADS=1)
+  C++ == Python: 9 records (MI sets, coefficients, integrals, statistics)
+  API: criteria defaults, stop reasons, statistics, indicators, getCoefficients review
+  criteria validation: 6 invalid calls raise RuntimeError, grid unchanged
+  exceptions: Python exceptions propagate through refine (gain, composite, cached), indicator reusable, operators re-raise
+  keep-alive: temporaries, parts deleted while in use, grids outlive indicators; callable reference count restored
+  cached quadrature after refine: 0 new evaluations (1065 cached points, 3466 hits)
+  closures: construction, lookups, insertion checks, coefficients, set equality, instructions
+  strategies: RegularCTCoeffStrategy, get/setCTCoeffStrategy, closure constructors
+WP-107 python checks passed
+WP-107 python checks (OMP_NUM_THREADS=16)
+  C++ == Python: 9 records (MI sets, coefficients, integrals, statistics)
+  API: criteria defaults, stop reasons, statistics, indicators, getCoefficients review
+  criteria validation: 6 invalid calls raise RuntimeError, grid unchanged
+  exceptions: Python exceptions propagate through refine (gain, composite, cached), indicator reusable, operators re-raise
+  keep-alive: temporaries, parts deleted while in use, grids outlive indicators; callable reference count restored
+  cached quadrature after refine: 0 new evaluations (1065 cached points, 3466 hits)
+  closures: construction, lookups, insertion checks, coefficients, set equality, instructions
+  strategies: RegularCTCoeffStrategy, get/setCTCoeffStrategy, closure constructors
+WP-107 python checks passed

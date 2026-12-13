@@ -1,0 +1,14 @@
+call  tensor grids  evaluations  error estimate  |integral - exact|
+   1           164         8137       3.076e-06          2.836e-08
+   2           212        14241       6.614e-07          1.421e-08
+   3           251        20609       2.170e-07          1.381e-08
+   4           290        26537       8.385e-08          5.674e-09
+   5           314        32249       4.187e-08          2.549e-09
+   6           354        38337       2.367e-08          1.622e-09
+   7           374        43425       1.588e-08          5.776e-10
+   8           391        47713       1.041e-08          1.295e-10
+   9           401        52577       8.419e-09          2.294e-10
+  10           421        57449       5.807e-09          4.266e-11
+  11           429        61353       4.863e-09          4.582e-11
+quadrature(f, grid) - indicator: 0.000e+00, new evaluations: 0
+complete grid level 4: 99311 evaluations, |integral - exact| = 1.646e-07

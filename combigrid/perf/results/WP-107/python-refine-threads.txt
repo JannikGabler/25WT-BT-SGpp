@@ -1,0 +1,6 @@
+threads 1
+plain : 214 MIs, 39669 requested points, 39670 Python calls, 0.076 s, 1.91 us per call
+cached: 212 MIs, 38819 requested points, 14241 Python calls, 0.089 s, 6.26 us per call
+threads 16
+plain : 214 MIs, 39669 requested points, 39670 Python calls, 0.726 s, 18.29 us per call
+cached: 212 MIs, 38819 requested points, 14241 Python calls, 0.367 s, 25.76 us per call

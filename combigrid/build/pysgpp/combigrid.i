@@ -18,8 +18,12 @@
 
 // According to the SWIG documentation, shared pointers have to be declared before the classes
 // themselves. The source-function cache (CachedSourceFunc.i) is shared between Python and the cached
-// functions through std::shared_ptr.
+// functions through std::shared_ptr; so is the strategy of the combination coefficients between
+// Python and the core attributes (SGCoreAttributes::setCTCoeffStrategy; MIClosure.i). A %shared_ptr
+// class hierarchy is declared as a whole.
 %shared_ptr(sgpp::combigrid::SourceFuncCache)
+%shared_ptr(sgpp::combigrid::CTCoeffStrategy)
+%shared_ptr(sgpp::combigrid::RegularCTCoeffStrategy)
 
 // ---------------------------------------------------------------------------
 // Types
@@ -30,6 +34,10 @@
 // Only needed so that SWIG resolves LvlType, GPCntType, CTCoeffType, LvlMI, GPMI, LvlMIVec,
 // HyperCubeArea and Lvl2GPCntFunc in the signatures below; the aliases are not wrapped themselves.
 %include "combigrid/src/sgpp/combigrid/type_defs.hpp"
+
+// Multi-index sets and the strategies of the combination coefficients (MIDownwardsClosure,
+// CTCoeffMIClosure, CTCoeffStrategy, RegularCTCoeffStrategy).
+%include "MIClosure.i"
 
 namespace std {
   // Element of HyperCubeArea; allows setDomain((0, 1)) and setDomainForDim((0, 1), dim).
@@ -104,18 +112,6 @@ namespace std {
 // resolve there.
 %{
 namespace constants = sgpp::combigrid::constants;
-
-// The combination coefficients of a grid (C++: a std::span into the grid) as a tuple of ints. The
-// wrappers release the GIL around the C++ call (SWIG thread support): take it for the Python API.
-static PyObject* combigridCoefficientTuple(std::span<const sgpp::combigrid::CTCoeffType> coeffs) {
-  const PyGILState_STATE gil = PyGILState_Ensure();
-  PyObject* result = PyTuple_New(static_cast<Py_ssize_t>(coeffs.size()));
-  for (size_t i = 0; i < coeffs.size(); i++) {
-    PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(i), PyLong_FromLong(coeffs[i]));
-  }
-  PyGILState_Release(gil);
-  return result;
-}
 %}
 // NodeStorage: NodeStorage(keepThreshold=4096, releaseThreshold=2**20) with keywords; getLines
 // takes a sequence of keys (C++: std::span) and returns a tuple of handles. getGlobalNodeStorage()
@@ -136,28 +132,31 @@ static PyObject* combigridCoefficientTuple(std::span<const sgpp::combigrid::CTCo
 // Sparse grid generation instructions
 // ---------------------------------------------------------------------------
 
-// MIVecSGGenInstr owns the downwards closure of the LvlMIVec passed to its constructor (the
-// LvlMIVec is not referenced afterwards). Its constructor from an MIDownwardsClosure is C++ only
-// (the closure types are not wrapped until the refinement bindings).
-%ignore sgpp::combigrid::MIVecSGGenInstr::MIVecSGGenInstr(MIDownwardsClosure);
+// MIVecSGGenInstr owns the downwards closure of the LvlMIVec or MIDownwardsClosure passed to its
+// constructor (a copy; the argument is not referenced afterwards).
 
 // SGCoreAttributes (base class of SGGenInstr): the grid-defining attributes. Copyable from Python
 // through its copy constructor (SGCoreAttributes(genInstr) copies the attributes of an
 // instruction); the move constructor and the assignment operators are not wrapped.
 %ignore sgpp::combigrid::SGCoreAttributes::SGCoreAttributes(SGCoreAttributes&&);
 %ignore sgpp::combigrid::SGCoreAttributes::operator=;
-// The strategy of the combination coefficients (CTCoeffStrategy) is C++ only (the default regular
-// strategy applies in Python).
+// The strategy of the combination coefficients: setCTCoeffStrategy(strategy) shares the strategy
+// object with the attributes (a std::shared_ptr; do not pass one in use elsewhere if it could
+// change, as in C++); getCTCoeffStrategy returns a copy (a new strategy of the same kind, through
+// getNewCTCoeffStrategyInstance; C++ returns a const reference to the prototype), as the proxy of
+// its concrete built-in class.
 %ignore sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategy;
 %ignore sgpp::combigrid::SGCoreAttributes::getNewCTCoeffStrategyInstance;
-%ignore sgpp::combigrid::SGCoreAttributes::setCTCoeffStrategy;
+%rename(getCTCoeffStrategy) sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategyCopy;
+%extend sgpp::combigrid::SGCoreAttributes {
+  std::shared_ptr<sgpp::combigrid::CTCoeffStrategy> getCTCoeffStrategyCopy() const {
+    return std::shared_ptr<sgpp::combigrid::CTCoeffStrategy>(
+        $self->getNewCTCoeffStrategyInstance());
+  }
+}
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp"
-// genCTCoeffMIClosure returns a CTCoeffMIClosure (C++ only until the refinement bindings): Python
-// reads the generated multi-indices and coefficients from a grid (getTensorGridMIs /
-// getCoefficients).
-%ignore sgpp::combigrid::SGGenInstr::genCTCoeffMIClosure;
-%ignore sgpp::combigrid::CompleteSGGenInstr::genCTCoeffMIClosure;
-%ignore sgpp::combigrid::MIVecSGGenInstr::genCTCoeffMIClosure;
+// genCTCoeffMIClosure returns the CTCoeffMIClosure a grid built from the instruction stores (owned
+// by Python; before the grid's canonical sort).
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp"
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp"
 %include "combigrid/src/sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp"
@@ -265,7 +264,9 @@ namespace std {
 //    owned copies (TensorGridCTDataVector), in place of the C++ ranges.
 //  - getTensorGridMIs: a copy (LvlMIVec) of the level multi-indices of the tensor grids of the
 //    selection (C++: an LvlMIVecView into the grid); getCoefficients: their combination
-//    coefficients as a tuple of ints (C++: a std::span into the grid).
+//    coefficients as a tuple of ints (C++: a std::span into the grid); getCTCoeffMIClosure: a copy
+//    (CTCoeffMIClosure) of the whole stored downwards closure with its coefficients, in the grid's
+//    canonical order (C++: a const reference; a copy, because refine changes the closure).
 //  - getCoreAttributes: an owned copy of the grid's core attributes (SGCoreAttributes; C++ returns
 //    a const reference). A copy, because SWIG drops the const of a returned reference: setters
 //    called on it would change the attributes stored in the grid without regenerating its nodes.
@@ -384,12 +385,19 @@ namespace std {
     return sgpp::combigrid::LvlMIVec($self->getTensorGridMIs());
   }
 
-  PyObject* getCoefficients(sgpp::combigrid::TGSelection selection) const {
-    return combigridCoefficientTuple($self->getCoefficients(selection));
+  std::vector<sgpp::combigrid::CTCoeffType> getCoefficients(
+      sgpp::combigrid::TGSelection selection) const {
+    const std::span<const sgpp::combigrid::CTCoeffType> coeffs = $self->getCoefficients(selection);
+    return std::vector<sgpp::combigrid::CTCoeffType>(coeffs.begin(), coeffs.end());
   }
 
-  PyObject* getCoefficients() const {
-    return combigridCoefficientTuple($self->getCoefficients());
+  std::vector<sgpp::combigrid::CTCoeffType> getCoefficients() const {
+    const std::span<const sgpp::combigrid::CTCoeffType> coeffs = $self->getCoefficients();
+    return std::vector<sgpp::combigrid::CTCoeffType>(coeffs.begin(), coeffs.end());
+  }
+
+  sgpp::combigrid::CTCoeffMIClosure getCTCoeffMIClosure() const {
+    return $self->getCTCoeffMIClosure();
   }
 
   sgpp::combigrid::SGCoreAttributes getCoreAttributes() const {
@@ -454,17 +462,12 @@ namespace std {
 // TGSelection_All).
 %include "combigrid/src/sgpp/combigrid/grids/tensor_grid_selection.hpp"
 
-// Types of SparseGrid::refine (dimension-adaptive refinement), opaque to Python until the
-// refinement bindings exist (indicators, criteria, statistics); declared so that SWIG qualifies
-// their names in the wrapper.
-namespace sgpp {
-namespace combigrid {
-class DimAdaptRefIndicator;
-struct DimAdaptRefCriteria;
-struct DimAdaptRefStatistics;
-}  // namespace combigrid
-}  // namespace sgpp
+// Dimension-adaptive refinement: criteria, statistics, the built-in indicators and the exception
+// handler of SparseGrid.refine (wrapped with the grid below).
+%include "DimensionAdaptiveRefinement.i"
 
+// SparseGrid.refine(indicator, criteria=DimAdaptRefCriteria()) is wrapped as declared (a member of
+// the wrapped class). It keeps nothing alive: the indicator is used during the call only.
 COMBIGRID_SPARSE_GRID_BASE_METHODS(SparseGrid)
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp"
 

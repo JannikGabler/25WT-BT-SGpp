@@ -322,9 +322,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-103 | Refinement R0: architecture study — in-place growth vs. new grid per call (SG / DSG), first grid type, API form, engine-state placement, engine / indicator interface (autonomous; may ask the owner) (from WP-102) | accepted (2026-12-05; f71df85b4; design) | design: 1b in-place `SparseGrid::refine` with per-call replacement (protected `SparseGridBase::assignTensorGrids`), `SparseGrid` first, state reconstructed per call, `DimAdaptRefIndicator`; grid from (MIs, incremental coefficients) 0.18 / 1.7 / 4.4 ms vs. rebuild 6.2 / 195 / 727 ms at d = 10 / 50 / 100 (1 t) |
 | – | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace levels / coefficients / slots / meta values, clear cross-call cache; strong guarantee), shared with the constructor (judged code; scope `results/WP-103/plan.md` §6) (from WP-102 / WP-103); owner re-scoped in-session: protected **virtual** `assignTensorGrids(mis)` per grid type, protected `(SGCoreAttributes, NodeStorage&)` constructors, simple code over exception guarantees | accepted (2026-12-05; f4f749d20; preparatory structure) | measured: judged 1.001x (26 cases), micro `gen/` 1.003x, memory geomean 1.001 (0 flags; +8 B vptr per grid); 145 / 146 reference cases bitwise, `quad/dsg/cc/b0/d2/L10/uq-unit` 1 ulp (LTO codegen in the untouched CC-weight FFT) |
 | – | WP-105 | Refinement R2: engine core (old WP-64): state, admissibility, incremental coefficients, bulk marking, criteria (tolerance (i) / (ii): owner in-session), indicator interface, `refine` (from WP-102) | **in progress** (prompt 2026-12-08) · **owner-placed** | new code path; micro vs. WP-62 §2.3 (10.5 / 28 / 47.5 ns per evaluation at d = 10 / 50 / 100) |
-| – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; commit pending; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
-| next | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | ready · **owner-placed** (prompt waits for the owner's go) | – |
-| – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | planned · **owner-placed** | vector vs. m scalar runs |
+| – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; 2e09b7c97; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
+| – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; commit pending; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
+| next | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | **ready** (WP-107 accepted 12-13) · **owner-placed** (prompt waits for the owner's go) | vector vs. m scalar runs |
 | – | WP-109 | Refinement R6: `DeltasSparseGrid::refine` (same engine, stored zero coefficients) (from WP-102 / WP-103) | planned · **owner-placed** (after WP-95) | – |
 | – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | planned · **owner-placed** (after WP-94) | error vs. points |
 | – | WP-111 | Refinement R8: tuning θ / maxBulk / chunking / work gate at 16 and 256 threads (end) (from WP-102) | planned · **owner-placed** (last of the refinement) | unsized (256-core machine) |
@@ -608,8 +608,13 @@ After WP-106 (accepted 2026-12-13; feature, judged 1.000x bitwise, no rule-7 cou
 the built-ins, by-reference f, budget docs), WP-111 (per-thread load, wait policy, indicator memory), WP-127 (grid-update
 share 4–17 % at d100), WP-87 (0 duplicates from a root start → low priority); hygiene AA (provisional names + owner review
 TODOs); Documentation backlog N extended. Owner 2026-12-13: new **WP-128** (review of all parallelism thresholds; for
-later, unranked); WP-114 merged into it (master). LESSONS: 2 dropped lines. Numbered ranks unchanged. WP-107 ready; prompt
-waits for the owner's go.
+later, unranked); WP-114 merged into it (master). LESSONS: 2 dropped lines. Numbered ranks unchanged. Owner: names /
+`nodes` rename stay in hygiene AA. WP-106 committed 2e09b7c97; WP-107 prompt issued 2026-12-13.
+After WP-107 (accepted 2026-12-13; feature, first usable release; judged C++ bitwise, e2e 0.999x, no rule-7 count):
+"From WP-107" in WP-108 (vector registry / bindings, GIL), WP-109 (Python refine on `SparseGridBase`), WP-34 (refine
+GIL numbers); hygiene AA (`nodeHandler` done, owner approved in-session), AB new (maintained Python test suite), E
+(CLAUDE.md R4 text applied); Documentation backlog R new. LESSONS: 1 dropped line. Numbered ranks unchanged. WP-108
+**ready**; prompt waits for the owner's go.
 
 ---
 
@@ -2642,6 +2647,9 @@ waits for the owner's go.
   vs. 0.6–0.9 µs at 1 t (1 t 30–40x faster for both grid types; `results/WP-50/python-dsg-timing.md`).
   Cheap option (c'): a hint "use `OMP_NUM_THREADS=1` with Python callables" in the Python examples
   / `python-bindings.md`.
+- **From WP-107** (accepted 12-13): same under `refine` — d8, 40 000 requested points: plain 1.9 vs. 18.3 µs per call
+  (1 vs. 16 t, 9.6x), cached 6.3 vs. 25.8 µs (4.1x) (`results/WP-107/python-refine-threads.md`, OPT=0 pysgpp); a
+  raising callable now throws (D4) instead of returning NaN. Batched GIL path = vectorized `SourceFunc` interface.
 
 ## WP-35 — Fragile tests: near-zero relative tolerance, FMA-dependent cache precondition + audit (from WP-29a)
 - **Source**: WP-29a summary (follow-ups; test runs); owner's PGO build 2026-11-07 (finding 2).
@@ -5091,7 +5099,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   load (→ chunking decision in WP-111), cache duplicates (→ WP-87).
 - **Expected** (WP-62 prototype): `ggp` 8.5–42x fewer evaluations than the complete CT at d = 10; without a cache 2.0–2.8x
   the evaluations of value reuse (docs recommend `CachedSourceFunc`). **Dependencies**: WP-105, **WP-119 … 122** (owner 12-09). **Decisions**: D2, D3,
-  D8. **Risk**: medium. **Type**: feature. **Status**: **accepted** (2026-12-13; commit pending) · owner-placed.
+  D8. **Risk**: medium. **Type**: feature. **Status**: **accepted** (2026-12-13; 2e09b7c97) · owner-placed.
 - **Result** (summary `summaries/WP-106-quadrature-indicators.md`, decisions `results/WP-106/decisions.md`): four built-ins
   `DimAdaptRefQuadGainIndicator(const SourceFunc&)` (rvalue ctor deleted; ranking = |Δ_ℓ Q|·|Ω|; Q per MI in `MIRecordMap`;
   first call on an unseen grid computes the whole closure; `getIntegral()` compensated), `DimAdaptRefTGPointCountIndicator`
@@ -5135,10 +5143,20 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   `python-bindings.md`, module reference (refinement remarks: TG order, DSG per-MI contributions, cross-call cache).
   **Files**: `combigrid.i` (+ new `.i`), `examples/python/`. **Tests**: fresh Python check script (results == C++,
   exceptions, cached f → 0 extra calls). **Benchmarks**: evaluation counts with Python callables (GIL, WP-34).
-- **Dependencies**: WP-106 (accepted 12-13). **Risk**: low. **Status**: **ready** · owner-placed (prompt waits for the owner's go).
+- **Dependencies**: WP-106 (accepted 12-13). **Risk**: low. **Type**: feature. **Status**: **accepted** (2026-12-13; commit pending) · owner-placed.
+- **Result** (summary `summaries/WP-107-python-and-docs.md`, decisions `results/WP-107/decisions.md`): `MIClosure.i` (closure
+  types with copies instead of views, checked indices, `RegularCTCoeffStrategy` as `%shared_ptr` with a concrete-class
+  `out` typemap — a new built-in strategy needs an entry), `DimensionAdaptiveRefinement.i` (criteria, statistics, four
+  built-ins with keep-alive, indicator registry → `refine` re-raises the Python exception); D1 context / batch out of the
+  umbrella header, D2 strategy bound, D3 `MIView` unchanged (rule in the module reference), D4 a raising Python callable
+  throws (operators stop at the failure), D5 CLAUDE.md §2 / §6 / §7 applied; `nodes` → `nodeHandler` (owner approved
+  in-session, hygiene AA part done); `getCoefficients` returns `std::vector<int>` (GIL helper gone). Python == C++ bitwise;
+  judged C++ bitwise, e2e 0.999x, memory 1.010 (1 MEM+ = library floor). Python refine d8: 1.9 vs. 18.3 µs per call
+  (1 vs. 16 t), cached 6.3 vs. 25.8 µs.
 - **From WP-106** (accepted 12-13): bind the four built-ins (`DimAdaptRefQuadGainIndicator` takes f **by reference**, rvalue
   ctor deleted → Python keep-alive of f; composite keeps both parts alive); names provisional — the owner may rename them
-  before the Python freeze (STATUS open decision; hygiene AA, incl. owner TODO `DimAdaptRefContext::nodes` → `nodeHandler`).
+  later (owner 2026-12-13: names and the `DimAdaptRefContext::nodes` → `nodeHandler` rename stay in hygiene AA, not in
+  WP-107; Python binds the current names, a later rename changes both).
   R4 CLAUDE.md draft (`results/WP-122/claude-md-draft.md`) already extended by WP-106 (built-ins, by-reference gotcha).
   Docs: a per-call `maxEvaluations` below the best MI's candidates adds nothing (stop `MaxEvaluations`; root at d = 100
   needs 5·d points; example uses 20 000); `maxEvaluations` counts requested points (cached real evaluations ≈ 35–55 %);
@@ -5174,7 +5192,13 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 ### WP-108 — R5: vector values (old WP-66, vector part)
 - **Scope**: design T inside the indicators; output norms (default max of the relative increments); per-output
   tolerance. **Tests**: component k == scalar run k (round-off); norms. **Benchmarks**: vector vs. m scalar runs.
-- **Dependencies**: WP-107 (interface vector-ready since WP-105). **Risk**: low–medium. **Status**: planned · owner-placed.
+- **Dependencies**: WP-107 (accepted 12-13; interface vector-ready since WP-105). **Risk**: low–medium. **Type**: feature.
+  **Status**: **ready** · owner-placed (prompt waits for the owner's go).
+- **From WP-107** (accepted 12-13): Python — register `VectorSourceFunc`s in the indicator registry (the template
+  `raisePendingSourceFuncError` already handles them) and bind the vector variants like the scalar built-ins
+  (`DimensionAdaptiveRefinement.i`); extend `results/WP-107/python_checks.py`-style checks (C++ == Python bitwise,
+  exceptions, keep-alive). Python callables are GIL-bound under refine (16 t ≈ 10x slower than 1 t); a batched GIL path
+  would need a vectorized `SourceFunc` interface (WP-34; not in R5's scope unless the owner says so).
 
 ### WP-109 — R6: second grid type
 - **Scope** (From WP-103): `DeltasSparseGrid::refine` = same engine with `storesZeroCoeffs = true` (no closure;
@@ -5192,6 +5216,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-122**: the engine takes `(coreAttributes, closure, nodeHandler, …)` and asserts a regular-node handler; SG
   passes its own (protected `SparseGridBase::getNodeHandler()`), the DSG must pass a fresh regular handler (delta
   nodes; covered by the DSG engine test and micro `engine`). Point counts are not kept in the grid (owner v8).
+- **From WP-107**: Python — when `refine` moves to `SparseGridBase`, add it to `COMBIGRID_SPARSE_GRID_BASE_METHODS`
+  and make the refine `%exception` (registry re-raise) per grid class.
 - **Dependencies**: WP-107 (WP-108), WP-95 before it (owner order); WP-115 interacts (before or with it). **Decisions**:
   D4 (done in WP-103). **Risk**: medium. **Status**: planned · owner-placed.
 
@@ -6031,14 +6057,20 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `DimAdaptRefNewPointsIndicator`, `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefCompositeProductIndicator`) are
   provisional — the owner may change them, at the latest before WP-107 freezes the Python names (rejected: `…Product`,
   `…RankingProduct`, a `DAR` prefix; `results/WP-106/decisions.md`). Owner review TODOs (staged with WP-106):
-  `dim_adapt_ref_context.hpp` "Rename to nodeHandler" (field `nodes`), `tools/dimension_adaptive_refinement/quad_gain_tools.hpp`
+  `dim_adapt_ref_context.hpp` "Rename to nodeHandler" (field `nodes`; **done by WP-107**, owner approved in-session), `tools/dimension_adaptive_refinement/quad_gain_tools.hpp`
   "Simplify / unify code with the regular quadrature operator code?" (QuadGain's per-TG quadrature reuses the SG
-  `weighted_sum` kernel with own weights per (dim, level)).
+  `weighted_sum` kernel with own weights per (dim, level)). WP-107: Python binds the current names (owner 12-13: a
+  later rename changes C++ and Python together; the `.i` files and the indicator registry name the classes).
+- **AB. From WP-107**: per-WP Python check scripts go stale (12 of 23 fail on names removed in WP-88 / WP-126; WP-106 /
+  124 only on their "not bound yet" asserts; cf. I, J, P, Z) → a maintained Python test suite run by SCons
+  (`RUN_PYTHON_TESTS`) built from the current scripts (WP-85 exceptions, WP-107 refinement / closures) would catch binding
+  breaks (needs the owner: suite / build change).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): ANALYSIS.md WP-29c symbol names; SG++ install docs
   (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI `liblmdb-dev`). Done: CLAUDE.md §6 `getQuadRule` [WP-101 / WP-84] (WP-85,
   owner 12-04); CLAUDE.md §6 `tools::cross_operator_call` [WP-103], §6 order gotcha replacing "`operator==` is O(nTG²)" and
   §2 order remark [WP-117] (master on the owner's request, 2026-12-08); CLAUDE.md §5 no longer claims a banner-check build
-  failure (B1's checker bug itself stays open).
+  failure (B1's checker bug itself stays open). WP-107 (owner D5): CLAUDE.md §2 / §6 / §7 refinement text applied
+  ("not implemented: refinement" replaced, refine gotchas, Python essentials).
 - **F. Overlap with WP-43** (stays last): phase references in code docs; its "phase leftovers"
   (commented-out code, stale TODOs, dead prototype code) may move into the clean-up WPs (WP-55
   proposes).
@@ -6198,3 +6230,12 @@ source in brackets and, where known, the target (manual level: new user / advanc
 - **Q. SWIG `%extend` returning Python objects** [WP-124]: pysgpp is built with `swig -threads` → an `%extend` that
   creates `PyObject*`s (e.g. `PyTuple_New`) must take the GIL (`PyGILState_Ensure` / `Release`), otherwise it segfaults
   (manual: developer; `combigrid/claude/python-bindings.md`).
+- **R. Python API of the refinement and closures** [WP-107]: closures return copies (`LvlMI`, `LvlMIVec`, tuples), indices
+  checked (`IndexError`), C++ asserts of `insert` / `find` become `RuntimeError`; `permute`, `sortLargestFirst`,
+  `nNonZeroPrefix`, `assumeDownwardsClosed` and the given-coefficient constructors are not bound; grids'
+  `getCTCoeffMIClosure()` is a copy (refine changes the closure); indicators keep their source function / parts alive,
+  a composite of the same object twice is refused; a raising Python callable throws (operators and `refine` stop at the
+  failure and re-raise the Python exception; the indicator stays usable); every `std::exception` → `RuntimeError`;
+  Python callables are GIL-bound (refine d8: 16 t ≈ 10x slower than 1 t → `OMP_NUM_THREADS=1` hint for cheap callables);
+  cached f after refine: quadrature needs 0 new evaluations; context / batch and user-defined indicators are C++ only
+  (outside the umbrella header) (manual: user (Python) + developer (registry, typemaps); `python-bindings.md`; example).

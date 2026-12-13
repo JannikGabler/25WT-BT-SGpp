@@ -77,12 +77,10 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 
-// Dimension-adaptive refinement (SparseGrid::refine): indicator interface, built-in indicators,
-// criteria, statistics
-// TODO: Do all of them have to be exposed (e.g. dim_adapt_ref_context)?
-#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
+// Dimension-adaptive refinement (SparseGrid::refine): indicator base class, built-in indicators,
+// criteria, statistics. The indicator's view of a call (DimAdaptRefContext, DimAdaptRefBatch) is
+// C++ only.
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
-#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>

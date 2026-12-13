@@ -1,0 +1,23 @@
+combigrid/perf/results/WP-106/python_checks.py: exit 1 AssertionError: DimAdaptRefQuadGainIndicator
+combigrid/perf/results/WP-121/python_checks.py: exit 1 AttributeError: 'LvlMIVec' object has no attribute 'paretoMaxima'
+combigrid/perf/results/WP-124/python_checks.py: exit 1 AssertionError: genCTCoeffMIClosure
+combigrid/perf/results/WP-125/python_checks.py: exit 0 
+combigrid/perf/results/WP-126/python_checks.py: exit 0 
+combigrid/perf/results/WP-17/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getEquidistantNodeGenFunc'. Did you mean: 'getEquidistantNodes'?
+combigrid/perf/results/WP-26/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getEquidistantNodeGenFunc'. Did you mean: 'getEquidistantNodes'?
+combigrid/perf/results/WP-27/python_checks.py: exit 1 AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+combigrid/perf/results/WP-28/python_checks.py: exit 1 AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+combigrid/perf/results/WP-29d/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getEquidistantNodeGenFunc'. Did you mean: 'getEquidistantNodes'?
+combigrid/perf/results/WP-50/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getEquidistantNodeGenFunc'. Did you mean: 'getEquidistantNodes'?
+combigrid/perf/results/WP-61/python_checks.py: exit 1 AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+combigrid/perf/results/WP-73/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getEquidistantNodeGenFunc'. Did you mean: 'getEquidistantNodes'?
+combigrid/perf/results/WP-79/python_checks.py: exit 1 AttributeError: module 'pysgpp' has no attribute 'getClenshawCurtisNodeGenFunc'. Did you mean: 'getClenshawCurtisNodes'?
+combigrid/perf/results/WP-82/python_checks.py: exit 1 AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+combigrid/perf/results/WP-83/python_checks.py: exit 1 AttributeError: 'CompleteSGGenInstr' object has no attribute 'setNodeGenFunc'
+combigrid/perf/results/WP-84/python_checks.py: exit 0 
+combigrid/perf/results/WP-85/python_checks.py: exit 0 
+combigrid/perf/results/WP-88/python_checks.py: exit 0 
+combigrid/perf/results/WP-89/python_checks.py: exit 0 
+combigrid/perf/results/WP-91/python_checks.py: exit 0 
+combigrid/perf/results/WP-92/python_checks.py: exit 0 
+combigrid/perf/results/WP-93/python_checks.py: exit 0 

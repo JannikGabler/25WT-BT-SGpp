@@ -19,7 +19,10 @@ dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndic
                        call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
                        DimAdaptRefStopReason; the entry point is SparseGrid::refine. Built-in
                        indicators (WP-106): DimAdaptRefQuadGainIndicator, DimAdaptRefNewPointsIndicator,
-                       DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator
+                       DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator.
+                       Context and batch are C++-only extension types (for own indicators): not in
+                       the umbrella header since WP-107 (owner), reached through
+                       dim_adapt_ref_indicator.hpp; everything else is Python-bound (WP-107)
 functions/
   level_to_grid_point_count_functions/  linear / doubling growth (level → #inner nodes)
   source_functions/                     SourceFunc, VectorSourceFunc (m outputs; virtual
@@ -141,7 +144,7 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
                        (closure, maxima, Pareto maxima, lookups, set equality) is answered by
                        MIDownwardsClosure (composition: it stores an LvlMIVec; inheriting MIVec's
                        write interface would break its invariants)
-  mi_downwards_closure   MIDownwardsClosure (WP-119; public C++, not Python-bound yet): growing
+  mi_downwards_closure   MIDownwardsClosure (WP-119; Python-bound since WP-107): growing
                          downwards-closed MI set, dense levels, getMI(idx) / operator[](idx) → LvlMIView,
                          getMIs() → LvlMIVecView (WP-126; was levels() → const LvlMIVec&), find /
                          findNeighbour / forward- / backwardNeighbour (O(1) hash;
@@ -151,14 +154,18 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
                          grid's meta pass), maximal flags as a meta-value (= Pareto maxima; of a
                          closure of any list = that list's Pareto maxima), sameSet(other) (order-free
                          equality; MIVecSGGenInstr::operator==), one virtual insertion primitive insert(mi,
-                         hash) + non-virtual wrappers (parameters std::span<const LvlType>),
+                         hash) + non-virtual wrappers (parameters std::span<const LvlType>;
+                         module rule (owner, WP-107): MI parameters of set / engine code are
+                         std::span<const LvlType> (accept MI, MIView, vectors), returned views are
+                         LvlMIView (comparisons, nDim); no module-wide MIView → span change),
                          construction (WP-124): (nDim) empty; (LvlMIVec mis, assumeDownwardsClosed =
                          false) takes the buffer, drops duplicates (WP-121), appends the missing backward neighbours in one
                          pass (index built), or with true takes a closed set over (asserted; index
                          lazy); either way one O(n d) pass over the final set for the maxima and level
                          sums (parallel from MIN_TG_FOR_CONCURRENCY MIs, exact max reduction). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
-  ct_coeff_mi_closure    CTCoeffMIClosure (WP-119): subclass owning the CT coefficients (WP-125: its
+  ct_coeff_mi_closure    CTCoeffMIClosure (WP-119; Python-bound since WP-107, as is
+                         RegularCTCoeffStrategy): subclass owning the CT coefficients (WP-125: its
                          own vector; computed by a CTCoeffStrategy (ct_coeff_strategy) that holds no
                          closure data: compute(closure, coeffs&), inserted(closure, idx, coeffs) →
                          bool (false = lazy: recomputed at the next read, under a CopyableOnceFlag,
@@ -697,7 +704,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   round that raised a maximum level (no headroom); counts of new levels from the count functions +
   boundary rule (no nodes needed). `DimAdaptRefContext` (WP-122, owner: plain struct; C++ only —
   Python gets built-in indicators, owner D2 11-30) = public fields `coreAttributes`, `closure`
-  (lookups, neighbours, coefficients, hashes), `nodes`, `active` (span of flags), `nGP` (span of
+  (lookups, neighbours, coefficients, hashes), `nodeHandler` (WP-107, was `nodes`), `active` (span of flags), `nGP` (span of
   saturating point counts, O(1)) + `getDomainTensorGrid` / `getUnitTensorGrid` / `getNodeStorage`;
   the engine builds it per hook (the spans move). Statistics: `preparationSeconds` (WP-122, was
   `reconstructionSeconds`), `initialBatchSize` kept (owner). Indicator contract:
@@ -709,7 +716,14 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY` grid points, dynamic, per-thread
   scratch, `ParallelExceptionCapture`). Exceptions (owner D4, WP-120): invalid criteria throw
   before any change; an exception of the indicator or the node generation leaves a grid that may
-  only be destroyed or assigned again (it works in place). Tests: `tests/dimension_adaptive_refinement/` (naive reference
+  only be destroyed or assigned again (it works in place). After a call that added MIs the grid
+  is re-sorted into the canonical TG order (c ≠ 0 first, largest first, …): tensor-grid indices,
+  views, ranges and `getTensorGridMIs()` results taken before are stale (Python's copies stay
+  valid but describe the old grid), and the cross-call operator data cache is cleared (as on every
+  closure change); a call that adds nothing changes nothing (`stats.addedTensorGrids == 0`).
+  A `DeltasSparseGrid` would need per-MI contributions of its delta TGs (every closure MI, also
+  c = 0, is a delta TG with its own operator data): `DeltasSparseGrid::refine` is R6 (WP-109),
+  `refine` then moves to `SparseGridBase`. Tests: `tests/dimension_adaptive_refinement/` (naive reference
   implementation in `dim_adapt_ref_test_tools.hpp`; hand-over of the nodes, point counts of huge
   tensor grids), `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
   `tests/multiindices/` (closure, coefficient strategies, order).
@@ -751,6 +765,26 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     first call that computes a whole closure (≤ 1 %). The batch gate (2048 points, tuned with one
     `exp`) costs 1.1–1.3x with cheap / 1 µs and 3.3–5.5x with 100 µs integrands vs. no gate (R8).
     No value store (owner D3).
+  - Usage notes (documentation backlog N, WP-106 / WP-107):
+    - Recommended for quadrature: `DimAdaptRefCompositeProductIndicator(DimAdaptRefQuadGainIndicator(cachedF),
+      DimAdaptRefNewPointsIndicator())` with a `CachedSourceFunc` (every point evaluated once,
+      across calls and later operator calls: `quadrature(cachedF, grid)` afterwards evaluates
+      nothing). Gain alone vs. gain × 1 / cost is case-dependent (which needs fewer evaluations
+      for an error depends on the function); cost indicators alone refine the cheapest TGs first,
+      independently of the function (baseline / warm-up; budgets only, no tolerance).
+    - `maxEvaluations` counts **requested** points (Σ nGP of the added TGs), not real evaluations:
+      with a cache the real ones are ≈ 35–55 % of it. A per-call budget below the points of the
+      best MI's candidates adds nothing (stop `MaxEvaluations`, `addedTensorGrids == 0`): the
+      root's bulk at d = 100 (CC, doubling, offset 1) requests 5 · d points; the examples use
+      20 000 per call.
+    - The first call of a gain indicator on a grid it has not seen (e.g. a complete grid) computes
+      Q_ℓ of the whole closure (also c = 0 MIs); later calls compute only new MIs.
+    - After an exception (of f, the indicator or the node generation) the indicator stays usable
+      (its kept values are valid; the failed batch is not stored), the grid may only be destroyed.
+    - Python (WP-107, `python-bindings.md`): the four built-ins, criteria, statistics, the closure
+      types and the regular strategy are bound; a Python callable that raises ends the call with
+      its exception (the binding throws a C++ exception after recording it); no Python indicators
+      (D2), context / batch not bound.
 
 ## Design rationale (thesis §5)
 
@@ -853,9 +887,9 @@ operation machinery.
 
 ## Known limitations (future work, thesis §8)
 
-- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` (WP-105) and the built-in
-  quadrature indicators (WP-106) exist; scalar functions only (vector values: R5), no Python
-  binding yet (WP-107; SWIG sees `refine` with opaque types, the built-ins are not wrapped),
+- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` (WP-105), the built-in
+  quadrature indicators (WP-106) and their Python bindings (WP-107; built-ins only, no Python
+  subclasses of `DimAdaptRefIndicator`) exist; scalar functions only (vector values: R5),
   `SparseGrid` only (DSG: WP-109), no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
   of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the

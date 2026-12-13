@@ -393,3 +393,5 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-106 batch gate override via `SGPP_DAR_GATE` (refinement feature benchmarks, 16 t): measurement only, reverted; gate 1
   best or within 5 % everywhere, 2048 costs 1.10–1.33x (cheap / 1 µs) and 3.3–5.5x (100 µs) → input for WP-128
   (`results/WP-106/feature/gate.md`).
+- WP-107 `%extend` constructors for the built-in indicators (Python bindings, indicator registry): the name-based
+  `%ignore` of the C++ constructors also hid the `%extend` ones → registration moved into the constructors' `%exception`.

@@ -1,0 +1,19 @@
+==193950== Memcheck, a memory error detector
+==193950== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==193950== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==193950== Command: .venv/bin/python /tmp/claude-1000/s/778855176624/scratchpad/vg_checks.py
+==193950== 
+  keep-alive: temporaries, parts deleted while in use, grids outlive indicators; callable reference count restored
+  exceptions: Python exceptions propagate through refine (gain, composite, cached), indicator reusable, operators re-raise
+  closures: construction, lookups, insertion checks, coefficients, set equality, instructions
+  strategies: RegularCTCoeffStrategy, get/setCTCoeffStrategy, closure constructors
+valgrind subset passed
+==193950== 
+==193950== HEAP SUMMARY:
+==193950==     in use at exit: 3,275,071 bytes in 20,702 blocks
+==193950==   total heap usage: 286,244 allocs, 265,542 frees, 70,656,294 bytes allocated
+==193950== 
+==193950== For a detailed leak analysis, rerun with: --leak-check=full
+==193950== 
+==193950== For lists of detected and suppressed errors, rerun with: -s
+==193950== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

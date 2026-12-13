@@ -1,0 +1,8 @@
+refcheck (1 thread(s)): 143 OK, 0 INFO, 3 WARN, 0 FAIL
+  WARN interp/dsg/equi/b0/d1/L6/cos-shifted: error grew at value 1: |ref-exact|=2.975e-13 |new-exact|=4.308e-13 (x1.45, noise allowance 1.1e-14)
+  WARN interp/sg/equi/b0/d2/L5/cos-shifted: error grew at value 3: |ref-exact|=1.625e-06 |new-exact|=3.797e-06 (x2.34, noise allowance 4.4e-14)
+  WARN interp/dsg/equi/b0/d2/L5/cos-shifted: error grew at value 5: |ref-exact|=4.900e-06 |new-exact|=7.165e-06 (x1.46, noise allowance 3.1e-14)
+refcheck (16 thread(s)): 143 OK, 0 INFO, 3 WARN, 0 FAIL
+  WARN interp/dsg/equi/b0/d1/L6/cos-shifted: error grew at value 1: |ref-exact|=2.975e-13 |new-exact|=4.308e-13 (x1.45, noise allowance 1.1e-14)
+  WARN interp/sg/equi/b0/d2/L5/cos-shifted: error grew at value 3: |ref-exact|=1.625e-06 |new-exact|=3.797e-06 (x2.34, noise allowance 4.4e-14)
+  WARN interp/dsg/equi/b0/d2/L5/cos-shifted: error grew at value 5: |ref-exact|=4.900e-06 |new-exact|=7.165e-06 (x1.46, noise allowance 3.1e-14)

@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-106 (2026-12-13; accepted, commit pending) · Next free WP number: 129 ·
+Last processed: WP-107 (2026-12-13; accepted, commit pending) · Next free WP number: 129 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -102,11 +102,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-107 | R4 Python + docs = **first usable release** (bindings of the closure types, criteria, statistics, built-in indicators; CLAUDE.md draft; indicator names final before the Python freeze) | ready · **owner-placed** (prompt waits for the owner's go) |
 | – | WP-128 | Review of all parallelism thresholds of the module: (1) needed, or drop the parallel path to simplify code; (2) values well chosen (refinement batch gate 2048 vs. 1: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; absorbs WP-114) (owner 12-13; from WP-106) | planned · **unranked** (owner: "for later") |
 | – | WP-127 | Refinement steps: merge new MIs into the canonical order instead of a full re-sort (sort ≈ 24 % of `refine_steps10` d100; + WP-121 options (a) / (b)) (owner 12-13; from WP-122) | planned · **owner-placed** (12-13: after WP-95, before WP-109) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked) |
-| then | WP-108, 95, 127, 109, 94, 110, 111 | R5 vector values → WP-95 (judged refinement cases) → WP-127 (merge re-sort) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
+| next | WP-108 | R5 vector values (design T inside the indicators, output norms, per-output tolerance; Python vector registry from WP-107) | **ready** · **owner-placed** (prompt waits for the owner's go) |
+| then | WP-95, 127, 109, 94, 110, 111 | WP-95 (judged refinement cases) → WP-127 (merge re-sort) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **merged into WP-128** (master 12-13; thresholds review covers it) |
 | – | WP-115 | Parallel `misc::DSGQuadIndex` construction (serial 105 ms at d = 100 / 22k MIs; rebuilt after every DSG refine call; from WP-103) | planned · **unranked** (owner places it; master: before / with WP-109) |
@@ -140,23 +140,17 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-107** (R4: Python + docs = first usable release; feature, owner-placed; dependency WP-106 accepted 12-13) — **ready**;
-the owner asked to wait before the prompt is issued. Before it: the owner may still rename the four built-in indicators
-(hygiene AA; names freeze with the Python API in WP-107).
+**WP-108** (R5: vector values; feature, owner-placed; dependency WP-107 accepted 12-13) — **ready**; prompt waits for the
+owner's go. WP-107 accepted 12-13 (commit pending; `nodes` → `nodeHandler` approved in-session).
 WP-123 unranked (owner 12-11). WP-128 (thresholds review) planned for later, unranked (owner 12-13).
 Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-**107 (R4, first usable release)** → 108 (R5) → WP-95 → WP-127 (owner 12-13) → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
+~~107 (R4)~~ (accepted 12-13) → **108 (R5)** → WP-95 → WP-127 (owner 12-13) → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115, 128 wait for the owner; WP-114 merged into WP-128. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
 
 ## Open decisions for the owner
 
-- **Before WP-107** (from WP-106): final names of the built-in indicators (`DimAdaptRefQuadGainIndicator`,
-  `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefNewPointsIndicator`, `DimAdaptRefCompositeProductIndicator`; provisional,
-  owner 12-13) — rename now (in WP-107 or a small WP) or keep; Python freezes them. Your staged review TODOs
-  (`DimAdaptRefContext::nodes` → `nodeHandler`; `quad_gain_tools.hpp` unify with the quadrature operator code) are in
-  hygiene AA: take the rename into WP-107 (context is C++-only) or leave it to the hygiene WPs?
 
 - Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103, R2 in WP-105): R7 / WP-110 D9; R8 / WP-111
   needs a 256-core machine (owner). WP-121's API items decided in-session (`results/WP-121/decisions.md`); MI-vector
@@ -169,6 +163,11 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   through the primitive) — possible extension, not planned. WP-115 (parallel `DSGQuadIndex`) placement (master: before / with WP-109).
 - Documentation concept (12-05): structure of the AI-agent docs (later); header-doc structure retroactively for existing
   code (hygiene A3 / WP-55 → clean-up WP, or new docs only)? Manual / wiki: no WP yet (owner places them).
+- WP-107 follow-ups (owner): (1) map `std::invalid_argument` → `ValueError` module-wide in Python (today every
+  `std::exception` → `RuntimeError`)? (2) a maintained Python test suite run by SCons (hygiene AB; 12 of 23 per-WP scripts
+  stale)? (3) refresh the recurring refcheck WARN `interp/dsg/equi/b0/d2/L5/cos-shifted` (4.90e-06 → 7.17e-06 since
+  WP-120; protected tolerance / reference)? (4) convenience `DimAdaptRefCriteria(**kwargs)` in Python? (5) docs hint
+  `OMP_NUM_THREADS=1` for cheap Python callables (= WP-34 option c'; refine d8 16 t ≈ 10x slower).
 - WP-09 (after its summary): adopt the proposed interface or not.
 - Placement: WP-123 (OpenBLAS exploration; unranked, owner 12-11), WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
@@ -190,7 +189,7 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 - Owner files outdated (backlog E): CLAUDE.md fixed (§6 `getQuadRule` in WP-85; §6 `tools::cross_operator_call`, §6
   TG-order gotcha replacing the O(nTG²) `operator==` line, §2 order remark: owner request 12-08, edited by the master;
   §5 no longer has the banner-build claim). WP-105's CLAUDE.md §6 items
-  ("not implemented: refinement", `refine` gotcha): owner 12-09 → with R4 (WP-107 entry). Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
+  ("not implemented: refinement", `refine` gotcha): done by WP-107 (owner D5). Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
   Boost / xxHash, LMDB, CI `liblmdb-dev`).
 - Case realism (WP-48): tiny SG interpolation grids (nTG = 1, e.g. d1; µs calls) are not in the suite;
   their overhead is WP-86 (on hold since 12-01). Owner: add a case, or leave it.
@@ -202,19 +201,18 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations since: **1** (WP-77: suite
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
-/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 / 125 / 121 / 126 / 122 / 106 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
+/ 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 / 125 / 121 / 126 / 122 / 106 / 107 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x; WP-125 1.000x; WP-121 0.989x = placement, no group ≥ 1.3x; WP-126 1.000x; WP-122 1.008x = noise; WP-106 1.000x, bitwise) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x; WP-125 1.000x; WP-121 0.989x = placement, no group ≥ 1.3x; WP-126 1.000x; WP-122 1.008x = noise; WP-106 1.000x, bitwise; WP-107 0.999x, C++ bitwise) do not count.
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-13 WP-106 **accepted** (owner; commit pending; feature, owner-placed; R3): 4 built-in indicators
-  (`DimAdaptRefQuadGainIndicator` (|Δ_ℓ Q|·|Ω|, Q per MI kept, `getIntegral()`), `…TGPointCountIndicator` (1/nGP),
-  `…NewPointsIndicator` (1/new points, generic bitwise count), `…CompositeProductIndicator`; owner in-session: ranking
-  convention option A = better MI ranks higher, names provisional), example, feature benchmarks; judged code bitwise, e2e
-  `^quad/sg/` 1.000x, memory 1.006 (0 flags), refinement micro ±3.5 % placement. Cached 33–57 % of plain evaluations;
-  0 cache duplicates from a root start; gauss d100 ε 1e-3: 2 865 evaluations vs. 20.8 M (complete). Owner 12-13: new
-  **WP-128** (review of all parallelism thresholds: drop or retune; for later, unranked; absorbs WP-114). PLAN: "From
-  WP-106" in WP-107 / 111 / 127 / 87, hygiene AA, Docs N; LESSONS: 2 dropped lines. WP-122 log line → HISTORY. WP-107
-  ready; prompt waits for the owner's go.
+- 2026-12-13 WP-107 **accepted** (owner; commit pending; feature, owner-placed; R4 = first usable release): Python bindings
+  of the closure types (copies, checked indices), `RegularCTCoeffStrategy`, criteria, statistics, the four built-ins
+  (keep-alive; indicator registry → `refine` re-raises Python exceptions); owner in-session D1–D5 (context / batch out of
+  the umbrella header, strategy bound, `MIView` unchanged, raising callable throws, CLAUDE.md §2 / §6 / §7 applied) +
+  `nodes` → `nodeHandler`; Python example. Python == C++ bitwise (1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010
+  (library floor). Python refine d8: 16 t ≈ 10x slower than 1 t (GIL). PLAN: "From WP-107" in WP-108 / 109 / 34,
+  hygiene AA / AB / E, Docs R; LESSONS: 1 dropped line; WP-107 follow-ups → open decisions. WP-106 log line → HISTORY.
+  **WP-108** ready; prompt waits for the owner's go.

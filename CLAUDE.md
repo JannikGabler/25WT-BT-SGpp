@@ -1,82 +1,86 @@
 # CLAUDE.md — Working on the SG++ /combigrid/ module
 
-Scope: editing, building and testing the Combination Technique (CT) module in
-[combigrid/](combigrid/). Other SG++ modules, bindings and framework internals matter only insofar as
-they affect `combigrid/`.
+Scope: editing, building and testing the Combination Technique (CT) module in [combigrid/](combigrid/).
+Other SG++ modules, bindings and framework internals matter only insofar as they affect `combigrid/`.
 
 Read on demand:
 
 | Topic | File |
 |---|---|
-| Directory layout, key classes (incl. DSG operators, cross-call operator data cache, source-function caching, node storage), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
-| SCons internals, flag sources, optional deps (Eigen/Armadillo/Dakota), test options, CI matrix, other pointers | [combigrid/claude/build-and-ci.md](combigrid/claude/build-and-ci.md) |
+| Directory layout, key classes (grids, operators, caches, node storage, MI sets, refinement), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
+| SCons internals, flag sources, optional deps (Eigen/Armadillo/Dakota), test options, CI matrix | [combigrid/claude/build-and-ci.md](combigrid/claude/build-and-ci.md) |
 | Python bindings (pysgpp) | [combigrid/claude/python-bindings.md](combigrid/claude/python-bindings.md) |
 | Thesis (math, proofs, algorithms, benchmarks) | [combigrid/claude/bachelor-thesis/README.md](combigrid/claude/bachelor-thesis/README.md) |
-| Development phase (optimizations, clean-ups, features; `combigrid/perf/`) | §8 |
+| Development phase (`combigrid/perf/`) | §8 |
 
 ---
 
 ## 1. Overview
 
-SG++ is a C++ HPC framework for **sparse grids** ([README.md](README.md)). This module implements
-the **dimensionally-adaptive sparse-grid combination technique**: `f ≈ Σ_ℓ c_ℓ · f_ℓ`, where `f_ℓ`
-lives on the (anisotropic) full tensor grid of level multi-index `ℓ` and `c_ℓ ∈ ℤ` is the CT
-coefficient. Only [base/](base/) is a dependency (`DataVector`, `DataMatrix`, exceptions); all other
-modules are irrelevant.
+SG++ is a C++ HPC framework for **sparse grids** ([README.md](README.md)). This module implements the
+**dimensionally-adaptive sparse-grid combination technique**: `f ≈ Σ_ℓ c_ℓ · f_ℓ`, `f_ℓ` on the
+(anisotropic) full tensor grid of level multi-index `ℓ`, CT coefficient `c_ℓ ∈ ℤ`. Only [base/](base/)
+is a dependency (`DataVector`, `DataMatrix`, exceptions).
 
-- Level multi-indices `ℓ ∈ ℕ^d` are **0-based**. Nodes per dimension come from `Lvl2GPCntFunc`;
-  `doublingLvl2GPCntFunction`: 2^{ℓ+1}−1 inner nodes.
-- **Complete sparse grid** (max level L): tensor grid ℓ kept iff `L−(d−1) ≤ |ℓ|₁ ≤ L`, coefficient
+- Level multi-indices `ℓ ∈ ℕ^d` are **0-based**; nodes per dimension from `Lvl2GPCntFunc`
+  (`doublingLvl2GPCntFunction`: 2^{ℓ+1}−1 inner nodes).
+- **Complete sparse grid** (max level L): ℓ kept iff `L−(d−1) ≤ |ℓ|₁ ≤ L`, coefficient
   `(−1)^{L−|ℓ|₁} · C(d−1, L−|ℓ|₁)`.
 - **Downwards-closed** MI set: every component-wise predecessor of a member is a member.
-  `MIVecSGGenInstr` always computes the closure.
 - The CT is **exact** on the span of the hierarchical increments of its tensor grids (thesis §2.4).
 
 ## 2. Module essentials
 
-Pipeline: a generation instruction (`CompleteSGGenInstr(maxLvl, nDim)` or `MIVecSGGenInstr(miVec)`
-for custom / adaptive MI sets) → `SparseGrid` (struct of arrays in `SparseGridBase`: the whole
-downwards closure with coefficients as a `CTCoeffMIClosure` (`getCTCoeffMIClosure()`, c ≠ 0 first;
-`getTensorGridMIs()` → `LvlMIVecView`, `getCoefficients()`; accessors take an optional
-`TGSelection {NonZeroCoeff, All}`, default = the grid type's: SG `NonZeroCoeff`, DSG `All`),
-`misc::SGNodeHandler` (one node kind, `update(attributes, maxLvls)`) = per (dim, level) a slot (span) into a shared 1D node line of
-a `NodeStorage`, on the domain and on [0,1] (on [0,1] the same line), a copy of the instruction's
-`SGCoreAttributes` (its base class: domain, node families,
-count functions, boundary offset, coefficient strategy (C++ only, default regular CT, closures
-get clones); `getCoreAttributes()`); TGs in a canonical largest-first order
-(sorted on every change, §6); tensor grid i is a view `TensorGridCTDataView {mi, coefficient, tensorGrid}` with domain or unit
-nodes: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges `domainTensorGrids()` /
-`unitTensorGrids()`, no default iteration; `toTensorGridCTData()` copies, sharing the node lines)
-→ operators `interpolate`, `interpolateLinear`, `quadrature`. A `DeltasSparseGrid` (nested nodes
-only) has its own overloads of all three operators that evaluate every grid point / distinct corner
-once per call (thread-count independent); the `SparseGrid` operators implement the standard CT.
-`textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear` (`SparseGrid` only,
-[operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)) are naive, serial
-per-tensor-grid reference versions for reading and as test oracles (same results within
-round-off, same evaluation points); not for production.
-User functions are wrapped in `SourceFunc` (f: Ω → ℝ^m: `VectorSourceFunc`); weights, basis values
-and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`), the source function is evaluated
-at the domain nodes (`getDomainNodes(dim, lvl)`, mapped with `tools::mapToDomain`, bitwise the points
-of all operators; `nNodes`, `maxLvl`, `getNodeStorage`). Everything public is also in Python. Details of the following in the module
-reference:
+Pipeline: generation instruction (`CompleteSGGenInstr(maxLvl, nDim)`, or `MIVecSGGenInstr(miVec)` for
+custom / adaptive MI sets; always closed) → grid → operators `interpolate`, `interpolateLinear`,
+`quadrature`. Everything public is also in Python (§7). Details of everything below: module
+reference.
+
+- **Grids** (`SparseGridBase`, struct of arrays): the whole downwards closure with coefficients as a
+  `CTCoeffMIClosure` (`getCTCoeffMIClosure()`), a `misc::SGNodeHandler` (per (dim, level) a span into
+  a shared 1D node line) and a copy of the instruction's `SGCoreAttributes` (domain, node families,
+  count functions, boundary offset, coefficient strategy (C++ only); `getCoreAttributes()`).
+  `SparseGrid` = standard CT; `DeltasSparseGrid` (nested nodes only) has own operator overloads that
+  evaluate every grid point / distinct corner once per call (thread-count independent). Accessors (`nTG()`, `getTensorGridMIs()`
+  → `LvlMIVecView`, `getCoefficients()`, ranges) take an optional `TGSelection {NonZeroCoeff, All}`
+  (default SG `NonZeroCoeff`, DSG `All`). Tensor grid i = view `TensorGridCTDataView {mi,
+  coefficient, tensorGrid}`: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges
+  `domainTensorGrids()` / `unitTensorGrids()` (no default iteration); `toTensorGridCTData()` copies
+  (sharing the node lines).
+- **Nodes**: weights, basis values and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`);
+  f is evaluated at `getDomainNodes(dim, lvl)` (via `tools::mapToDomain`, bitwise the points of all
+  operators). `NodeStorage` (default `getGlobalNodeStorage()`, process-wide, never destroyed; grids
+  take a `NodeStorage&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
+  (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
+  use valid. `NodeFamily` delta generators take counts (`genDeltaNodes*(n, m, …)`; span and
+  out-of-place overloads only).
+- **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
+  (`SparseGrid` only, [operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)): naive
+  serial reference versions and test oracles (same results within round-off, same evaluation
+  points); not for production.
+- **Source functions**: `SourceFunc`, `VectorSourceFunc` (f: Ω → ℝ^m). Caching: `CachedSourceFunc` /
+  `CachedVectorSourceFunc` on a shared `SourceFuncCache` (policies `MemoryOnly` (default),
+  `TemporaryStorage` / `PersistentStorage` (LMDB), `Adaptive`); needs Boost ≥ 1.81 + xxHash ≥ 0.8
+  (+ LMDB for storage), else the constructors throw `base::dependency_exception`.
 - **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls,
-  controlled by the operator's options (last, defaulted argument, field
-  `useCrossCallOperatorDataCache`; default on for the three DSG operators, off for `SparseGrid`
-  quadrature: `QuadratureOptions` vs. `DeltasSparseGridQuadratureOptions`; SG interpolations keep
-  nothing); public `clearCrossCallOperatorDataCache()`,
-  `getCrossCallOperatorDataCacheEntries()`, `getCrossCallOperatorDataCacheBytes()`.
-- **Source-function caching**: `CachedSourceFunc` / `CachedVectorSourceFunc` look points up in a
-  shared `SourceFuncCache` (`SourceFuncCacheConfig`; policies `MemoryOnly` (default),
-  `TemporaryStorage` / `PersistentStorage` (LMDB), `Adaptive`). Needs Boost ≥ 1.81 + xxHash ≥ 0.8 at
-  build time (LMDB for the storage policies), else the constructors throw
-  `base::dependency_exception`.
-- **Node storage**: `NodeStorage` (`getGlobalNodeStorage()` = process-wide, never destroyed) hands
-  out shared, lazily generated 1D node lines (`NodeLine`) keyed by `NodeLineKey` (family, inner
-  count, inner count of the coarser set (> 0: delta line), interval; no levels); retains small unit
-  lines, never domain lines; `clear()` keeps lines in use valid. Grids take their lines from it
-  (`SparseGrid` / `DeltasSparseGrid(genInstr, NodeStorage& = getGlobalNodeStorage())`) and hold
-  them. `NodeFamily` delta generators take counts: `genDeltaNodes*(n, m, …)`; the generators have
-  span and out-of-place overloads (no in-place `DataVector&` ones).
+  switched by the options' `useCrossCallOperatorDataCache` (last, defaulted argument; on for the
+  three DSG operators, off for SG `quadrature`; SG interpolations keep nothing);
+  `clearCrossCallOperatorDataCache()`, `getCrossCallOperatorDataCacheEntries()` / `…Bytes()`.
+- **MI sets**: `MIDownwardsClosure` (closure, lookups, maxima, `sameSet`), `CTCoeffMIClosure` (+
+  coefficients of a `CTCoeffStrategy`, default `RegularCTCoeffStrategy`); MI parameters are
+  `std::span<const LvlType>`, returned views `LvlMIView`.
+- **Dimension-adaptive refinement**: `SparseGrid::refine(indicator, criteria)` grows the grid in place
+  (Gerstner–Griebel, bulk marking) → `DimAdaptRefStatistics`. Built-in indicators (larger = refine
+  first): `DimAdaptRefQuadGainIndicator(f)` (|Δ_ℓ Q|, error contributions, `getIntegral()`),
+  `DimAdaptRefNewPointsIndicator` (1 / new points = cache misses), `DimAdaptRefTGPointCountIndicator`
+  (1 / points), `DimAdaptRefCompositeProductIndicator(first, second)`; recommended: gain(cached f) ×
+  new points. `DimAdaptRefCriteria`: tolerances (relative to the root's error contribution, per
+  output), per-call budgets (`maxTensorGrids`, `maxEvaluations` = requested points, `maxSeconds`;
+  never exceeded), `maxLevel`, bulk (`bulkThreshold`, `maxBulk`; 0 = 4 × threads, set it for
+  thread-count-independent results); at least one bounding criterion. Repeated calls (also with
+  another indicator) equal a grid built from the same MI set. Custom indicators: C++ only (subclass
+  `DimAdaptRefIndicator`; context / batch via `dim_adapt_ref_indicator.hpp`, not in the umbrella
+  header). The engine (`tools::dim_adapt_ref::DimAdaptRefEngine`) is grid-type independent.
 
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
@@ -89,8 +93,8 @@ const double val = interpolate(SourceFunc(myFunc), point, sg);
 ```
 
 Examples: [combigrid/examples/c++/](combigrid/examples/c++/). Umbrella header
-[combigrid/src/sgpp_combigrid.hpp](combigrid/src/sgpp_combigrid.hpp) = exactly the public
-(Python-bound) API; internal helpers are included directly. Parallelism thresholds:
+[combigrid/src/sgpp_combigrid.hpp](combigrid/src/sgpp_combigrid.hpp) = exactly the public (Python-bound)
+API; internal helpers are included directly. Parallelism thresholds:
 [constants.hpp](combigrid/src/sgpp/combigrid/constants.hpp); integer types:
 [type_defs.hpp](combigrid/src/sgpp/combigrid/type_defs.hpp).
 
@@ -99,65 +103,58 @@ Examples: [combigrid/examples/c++/](combigrid/examples/c++/). Umbrella header
 ## 3. Build
 
 SCons, combigrid only. Wrapper scripts in the repo root:
-- [compileDebug.sh](compileDebug.sh): `scons -j16 SG_ALL=0 SG_BASE=1 SG_COMBIGRID=1 OPT=0` —
-  **default** (asserts enabled).
-- [compileNormal.sh](compileNormal.sh): `OPT=1 ARCH=avx2 USE_EIGEN=1 USE_ARMADILLO=1` +
-  `-march=native -flto=auto` in `CPPFLAGS`/`LINKFLAGS` — for anything runtime-relevant.
+- [compileDebug.sh](compileDebug.sh): `scons -j16 SG_ALL=0 SG_BASE=1 SG_COMBIGRID=1 OPT=0` — **default**
+  (asserts enabled).
+- [compileNormal.sh](compileNormal.sh): `OPT=1 ARCH=avx2 USE_EIGEN=1 USE_ARMADILLO=1` + `-march=native
+  -flto=auto` in `CPPFLAGS` / `LINKFLAGS` — for anything runtime-relevant.
 - [compileASan.sh](compileASan.sh): debug + `-fsanitize=address -fno-omit-frame-pointer`.
 
 `VERBOSE=1` shows commands, `-c` cleans, `scons -h` lists all variables. `SG_ALL=0` needs both
-`SG_BASE=1` and `SG_COMBIGRID=1` ("You must enable at least one module"); `SG_ALL=1` builds every
-module. Libraries land in [lib/](lib/); run binaries with `export LD_LIBRARY_PATH=<repo>/lib:$LD_LIBRARY_PATH`.
+`SG_BASE=1` and `SG_COMBIGRID=1`. Libraries land in [lib/](lib/); run binaries with
+`export LD_LIBRARY_PATH=<repo>/lib:$LD_LIBRARY_PATH`.
 
-**Performance-relevant configuration** (judged): `compileNormal.sh` flags = `-O3 -DNDEBUG` (no
-asserts), GCC `-fno-semantic-interposition` (from `OPT=1`; inlining of exported functions despite
-`-fPIC`), LTO, `-march=native`, Eigen + Armadillo (= `combigrid/perf/scripts/perf.py build normal`),
-16 threads. Strict aliasing is on for all SG++ code (only the SWIG Java wrapper gets
-`-fno-strict-aliasing`): type punning via pointer casts is UB — use `std::bit_cast` / `memcpy`.
-Benchmarks must use this configuration. `ARCH=avx2` matches the benchmarking machine and may be
-missing elsewhere: optimizations for it are fine if they cost nothing significant on other
-architectures.
+**Performance configuration** (judged; benchmarks must use it; = `perf.py build normal`):
+`compileNormal.sh` = `-O3 -DNDEBUG`, GCC `-fno-semantic-interposition` (from `OPT=1`; inlining of
+exported functions despite `-fPIC`), LTO, `-march=native`, Eigen + Armadillo, 16 threads. Strict
+aliasing is on (only the SWIG Java wrapper gets `-fno-strict-aliasing`): no type punning via pointer
+casts — use `std::bit_cast` / `memcpy`. `ARCH=avx2` matches the benchmarking machine; optimizations for
+it are fine if they cost nothing significant elsewhere.
 
 ## 4. Testing
 
-Boost.Test; all of [combigrid/tests/](combigrid/tests/) builds into one executable that SCons runs
-after building (`RUN_BOOST_TESTS=0` to skip running, `COMPILE_BOOST_TESTS=0` to skip building).
-Re-run directly: `./combigrid/tests/test_combigrid_boost --log_level=test_suite`
-(`--run_test=Suite/Case`, `--list_content`).
+Boost.Test; all of [combigrid/tests/](combigrid/tests/) builds into one executable that SCons runs after
+building (`RUN_BOOST_TESTS=0` / `COMPILE_BOOST_TESTS=0` to skip). Re-run:
+`./combigrid/tests/test_combigrid_boost --log_level=test_suite` (`--run_test=Suite/Case`,
+`--list_content`).
 
 New test: a `*.cpp` in the matching subdirectory (picked up automatically) with
 `#define BOOST_TEST_DYN_LINK`, `#include <boost/test/unit_test.hpp>`, `BOOST_AUTO_TEST_SUITE` /
-`BOOST_AUTO_TEST_CASE`, the copyright banner; **no** `BOOST_TEST_MODULE` (defined in
+`BOOST_AUTO_TEST_CASE`, the copyright banner; **no** `BOOST_TEST_MODULE` (in
 [test_base.cpp](combigrid/tests/test_base.cpp)).
 
-**Portability**: tests must pass regardless of machine, architecture, compiler and build options
-(flags, optional libraries, ...) and should generally be portable (i.e. test in every environment). 
-Their scope or method may adapt to such characteristics where that helps (e.g. larger sizes only with 
-an FFT backend). Exceptions are tests of functionality that itself depends on a specific library or 
-build flag; where this is a case distinction (e.g. with / without a library), every branch must be 
-covered by tests.
+**Portability**: tests must pass on every machine, architecture, compiler and build option (flags,
+optional libraries) and should test in every environment; scope or method may adapt (e.g. larger sizes
+only with an FFT backend). Exception: functionality that itself depends on a library or flag — then
+every branch of the case distinction (e.g. with / without the library) is tested.
 
 ---
 
 ## 5. Conventions
 
-- **New files**: under the matching subdirectory of
-  [combigrid/src/sgpp/combigrid/](combigrid/src/sgpp/combigrid/) (picked up automatically). Public
-  API headers go into the umbrella header (required for Python exposure).
-- **Internal helpers** (style guideline, not a hard rule): a helper
-  with a single caller that is not worth exposing, stays small and can be defined TU-locally goes
-  into an anonymous namespace in the caller's `.cpp`. Otherwise (several callers, larger, hardly 
-  templated or worth exposing) it goes where it fits best: its own files under
-  [tools/](combigrid/src/sgpp/combigrid/tools/) (operator internals per operator, e.g.
-  [tools/operators/quadrature/](combigrid/src/sgpp/combigrid/tools/operators/quadrature/) for
-  `quadrature`) or `miscellaneous/`, or a class member of suitable visibility.
-- **C++23** (combigrid need not compile with older standards). `#pragma once`.
-- **Namespaces**: `sgpp::combigrid` (public), `::tools` (under `tools/`), `::misc` (under
-  `miscellaneous/`), `::constants`, per-operator namespaces for internals (e.g.
-  `tools::quadrature`), topic sub-namespaces under `tools/` where a directory groups related
-  helpers (e.g. `tools::numerics` in `tools/numerics/`), anonymous namespaces for TU-local
-  helpers (placement: "Internal helpers" above). No `using namespace` in headers.
-- **Copyright banner** — every `.cpp`/`.hpp` starts with exactly:
+- **New files** under the matching subdirectory of
+  [combigrid/src/sgpp/combigrid/](combigrid/src/sgpp/combigrid/) (picked up automatically); public API
+  headers go into the umbrella header (required for Python).
+- **Internal helpers** (guideline): single caller, small, not worth exposing → anonymous namespace in
+  the caller's `.cpp`. Otherwise its own files under [tools/](combigrid/src/sgpp/combigrid/tools/)
+  (operator internals per operator, e.g.
+  [tools/operators/quadrature/](combigrid/src/sgpp/combigrid/tools/operators/quadrature/)) or
+  `miscellaneous/`, or a class member of suitable visibility.
+- **C++23** (no older standards needed), `#pragma once`.
+- **Namespaces**: `sgpp::combigrid` (public), `::tools` (`tools/`), `::misc` (`miscellaneous/`),
+  `::constants`, per-operator namespaces for internals (e.g. `tools::quadrature`), topic
+  sub-namespaces for directories under `tools/` (e.g. `tools::numerics`), anonymous namespaces for
+  TU-local helpers. No `using namespace` in headers.
+- **Copyright banner** — every `.cpp` / `.hpp` starts with exactly:
   ```
   // Copyright (C) 2008-today The SG++ project
   // This file is part of the SG++ project. For conditions of distribution and
@@ -165,125 +162,125 @@ covered by tests.
   // sgpp.sparsegrids.org
   ```
 - **Includes**: angle brackets + absolute paths only (`#include <sgpp/combigrid/...>`); enforced.
-- **Formatting**: `.clang-format` (Google, `ColumnLimit: 100`, `IncludeBlocks: Preserve`); run
+- **Formatting**: `.clang-format` (Google, `ColumnLimit: 100`, `IncludeBlocks: Preserve`);
   `clang-format -i <file>`. cpplint runs in the build (line length 100).
-- **Doxygen**: Javadoc blocks (`/** */`, `@brief`, `@param`, `@return`, `@note`, `@f$…@f$`) for
-  public API; new files get `@file` + `@brief`.
-- **Comments stay general**: code comments / Doxygen (sources, tests, benchmarks, `.i`, examples)
-  are written for every SG++ reader. Optimization reasoning and measurements are welcome but
-  self-contained (what was compared, on what, the outcome); no WP- / RP- ids, "owner decided …",
-  session / summary / `perf/results/` references or decision dates — those belong in
-  `combigrid/perf/` and `combigrid/claude/`.
+- **Doxygen**: Javadoc blocks (`/** */`, `@brief`, `@param`, `@return`, `@note`, `@f$…@f$`) for public
+  API; new files get `@file` + `@brief`.
+- **Comments stay general** (sources, tests, benchmarks, `.i`, examples): written for every SG++
+  reader; optimization reasoning / measurements welcome but self-contained (what was compared, on
+  what, outcome); no WP- / RP- ids, owner decisions, session / summary / `perf/results/` references
+  or dates — those belong in `combigrid/perf/` and `combigrid/claude/`.
 - **Naming**: `PascalCase` types, `camelCase` functions / members (or trailing `_`),
   `SCREAMING_SNAKE_CASE` constexpr constants, `snake_case` files.
-- **Declarations / definitions** (guideline): documented declaration in the header, definition in
-  the `.cpp` (comments explain complex parts, not a copy of the docs). Header-inline only where
-  measurably faster even with LTO.
-- **One type per file** avoid multiple or nested structs, classes, etc. in a single file.
-- **Renames / moves**: rename or move tracked files with `git mv` (not delete + create) so the
-  history follows them; change the content afterwards.
+- **Declarations / definitions** (guideline): documented declaration in the header, definition in the
+  `.cpp` (comments explain complex parts, not a copy of the docs); header-inline only where measurably
+  faster even with LTO.
+- **One type per file**: no multiple or nested structs / classes in one file.
+- **Renames / moves** of tracked files with `git mv` (not delete + create); change content afterwards.
 - **Methods > 30 lines** get decomposed (rare exceptions for optimization).
-- **Extending existing code** (guideline, not a hard rule): when extending existing functionality
-  (e.g. adding a parameter to an operation), prefer adjusting the existing code over adding new code
-  on top of it whenever the new code would make the existing code obsolete / unnecessary (e.g. the
-  new code could completely replace the existing one).
-- **Errors**: `assert` for internal invariants; otherwise throw an exception
+- **Extending existing code** (guideline): prefer adjusting existing code over adding code on top
+  whenever the new code would make the old one obsolete.
+- **Errors**: `assert` for internal invariants; otherwise throw an exception.
 - **Parallelism**: OpenMP in the operator drivers and internally (gated by `constants.hpp`).
-- **Reproducibility** (guideline): results that do not depend on runtime environment factors such as
-  the number of threads or timing (bitwise equal across thread counts and runs) are appreciated, a
-  nice-to-have property, but not required. Suggest it where it is easy to achieve and / or important
-  to have; Document it where it does not hold.
+- **Reproducibility** (guideline, nice-to-have): results bitwise independent of thread count / timing.
+  Suggest it where easy or important; document where it does not hold.
 
 ## 6. Gotchas
 
-- `MIVecSGGenInstr` owns the downwards closure of its input (`explicit` ctors from a `LvlMIVec`,
-  closed once, or an `MIDownwardsClosure`); the input is not referenced afterwards. Grids copy only
-  the instruction's `SGCoreAttributes` (domain, node families, `Lvl2GPCntFunc`s, boundary level
-  offset, coefficient strategy; `getCoreAttributes()`) and depend on neither afterwards.
+Grids, MI sets, nodes:
+- `MIVecSGGenInstr` owns the closure of its input (`explicit` ctors from a `LvlMIVec`, closed once,
+  or an `MIDownwardsClosure`). Grids copy only the instruction's `SGCoreAttributes` and depend on
+  neither afterwards.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
-  `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same**
-  singleton.
+  `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same** singleton.
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
-- Both grid types store the whole downwards closure (also the c = 0 MIs); they differ in the
-  nodes (regular / delta) and the default `TGSelection` (what `nTG()`, the ranges,
-  `getTensorGridMIs()`, `getCoefficients()` and the operators cover: SG c ≠ 0, DSG all). The
-  closure's hash index (lookups by MI, maximal flags) is built lazily (thread-safe) at the first
-  lookup or refinement, then kept. The closure owns the coefficients (a strategy only computes
-  them; lazy ones at the next read, thread-safe) and the length of the c ≠ 0 prefix
-  (`nNonZeroPrefix()`); `closure[i]` = (MI, coefficient), `closure.getMI(i)` = the MI alone (never
-  computes coefficients), `getCoefficients()` / `getCoefficient(i)`.
-- Tensor-grid order: every change of the TGs sorts them into one canonical order
-  (`CTCoeffMIClosure::sortLargestFirst`), which is also the operators' processing order — c ≠ 0
-  first, then c = 0, each part: TGs with ≥ part total/4096 grid points first by decreasing point
-  count, the rest by |ℓ|₁, then lexicographically (dim 0 most significant). Index i is a position
-  in that order (the same TG in both selections), not in the generator's / caller's MI order, and
-  is not stable across changes (refinement). Same MI set → same sequence from any source;
-  `operator==` compares the closures as sequences (O(n·d)). Results do not depend on the input
-  order (DSG `interpolate`: round-off-level differences until it gets the compensated combination).
-- New grid types (derived from `SparseGridBase`, `SparseGrid`, …): a protected
-  `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids passes a
-  `misc::SGNodeHandler(storage, deltaNodes)` of its node kind and its default `TGSelection` to the
-  base; public constructors = that one + `getClosure() = genInstr.genCTCoeffMIClosure();` + its
-  own `updateClosureDependentData()` (qualified call). Every change of the closure (constructors,
-  refine) goes through the protected `getClosure()` and ends with the protected virtual
-  `updateClosureDependentData()` (cache cleared, `SGNodeHandler::update`, sort, meta values; a type
-  with own closure-dependent state overrides it and calls the parent's first; after an exception
-  the grid may only be destroyed or updated again). **Pitfall**: a derived type must pass
-  `static_cast<const SGCoreAttributes&>(genInstr)` to its parent — passing the instruction itself
-  selects the parent's public constructor, which already fills and updates the grid, so that
-  happens twice (correct results, double construction work, no warning).
-- A custom `NodeStorage` passed to a grid must outlive the grid (it is queried later, e.g. by
-  operator data; Python keeps it alive). Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes`
-  spans) point into the grid's node lines and are valid while the grid lives; a `TensorGrid` copy
-  (`toTensorGrid()`) holds handles of those lines (same node addresses) and stays valid after the
-  grid (and its storage) are gone.
-- Cross-call operator data cache: an operator touches it only with its option on (off = no read,
-  no write, no lock); per-grid data of a new operator goes through
-  `tools::cross_operator_call::getOperatorData` and reports `memoryBytes()`; results must not depend on the
-  option; hold the returned `shared_ptr` for the whole call.
-- Orphaned OpenMP worksharing (`#pragma omp for` outside the function's own `parallel`) must not
-  run on a serial path that skips the operator's parallel region: it would bind to a caller's
-  parallel region and split the call's work across the caller's team.
-- Never map work to `omp_get_thread_num()` assuming the team has the requested size
-  (`num_threads` / `omp_get_max_threads()` are only requests; inside a caller's parallel region
-  with nested parallelism off the team has one thread): distribute partitions with a worksharing
-  loop and store per-partition results by partition index (e.g. `populateMIVec` in
-  `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
-- An exception that leaves an OpenMP region (or a worksharing construct in it) calls
-  `std::terminate`: run every work item of a parallel region through
-  `tools::parallel::ParallelExceptionCapture` — `run(body)` per tensor grid / row / chunk (never
-  per point: no `try` in hot loops), per-thread scratch via `construct<T>(…)` (empty `optional`
-  if it threw), `rethrowIfFailed()` after the region. Every thread must still reach every
-  worksharing construct and barrier (no early `return` / `break` out of the region). Keep a
-  hot loop's body a named function, not a lambda inside `run`: GCC may stop inlining or change
-  FMA contraction there (compare `perf_reference` bitwise). Obtaining throwing inputs serially
-  before the region (e.g. quadrature rules) stays good practice.
+- Both grid types store the whole closure (also c = 0 MIs); they differ in nodes (regular / delta)
+  and default `TGSelection` (what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the
+  operators cover). The closure owns the coefficients (strategies only compute them; lazy ones at the
+  next read, thread-safe) and builds its hash index lazily (thread-safe) at the first lookup /
+  refinement. `closure[i]` = (MI, coefficient); `closure.getMI(i)` never computes coefficients.
+- **Tensor-grid order**: every TG change sorts into one canonical order
+  (`CTCoeffMIClosure::sortLargestFirst`) = the operators' processing order: c ≠ 0 first, then c = 0;
+  each part: TGs with ≥ part total/4096 points by decreasing point count, the rest by |ℓ|₁, then
+  lexicographically (dim 0 most significant). Index i = position in that order (same TG in both
+  selections), not the caller's order, not stable across refinement. Same MI set → same sequence;
+  `operator==` compares closures as sequences. Results do not depend on the input order (DSG
+  `interpolate`: round-off differences until it gets the compensated combination).
+- **New grid types**: a protected `(const SGCoreAttributes&, NodeStorage&)` constructor passes a
+  `misc::SGNodeHandler(storage, deltaNodes)` and its default `TGSelection` to the base; public
+  constructors = that one + `getClosure() = genInstr.genCTCoeffMIClosure();` + a qualified call of its
+  own `updateClosureDependentData()`. Every closure change goes through the protected `getClosure()`
+  and ends with the protected virtual `updateClosureDependentData()` (cache cleared, node update,
+  sort, meta values; overrides call the parent's first; after an exception the grid may only be
+  destroyed or updated again). **Pitfall**: pass `static_cast<const SGCoreAttributes&>(genInstr)` to
+  the parent — the instruction itself selects the parent's public constructor and builds the grid
+  twice (no warning). Refinable types with regular nodes hand `getNodeHandler()` to the engine; delta
+  types pass their own regular handler.
+- A custom `NodeStorage` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
+  `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
+  (`toTensorGrid()`) holds line handles and outlives grid and storage.
 - Operators get 1D quadrature rules from `NodeFamily::getQuadRule(n, includeBoundary)`
-  (`includeBoundary` = `lvl >= offset`; pure virtual). Every built-in family has a rule for the
-  node set with and without the boundary nodes (WP-84): equi composite Simpson (odd n) /
-  trapezoidal (even n), without boundary nodes with extended end panels; CC (= cheb2)
-  Clenshaw-Curtis / Fejér's second rule; cheb1 interpolatory / Fejér's first rule.
-- `.lint` / `.os` / `.gcda` files without a matching source are stale artifacts — do not resurrect
-  sources from them.
-- Combigrid is only built in CI's **linux-full** job.
-- The thesis predates refactors: never copy its code without checking the API (code wins).
-- Source-function cache: keys are the user-domain bit patterns → any new unit → domain mapping
-  must use `tools::mapToDomain`; every operator calls the virtual `finishOperatorCall()` of its
-  source function once at its end; cached functions are passed by reference (slicing into the base
-  class does not compile). It pays only for functions ≳ 0.3 µs.
+  (`includeBoundary` = `lvl >= offset`; pure virtual). Built-ins have rules with and without boundary
+  nodes: equi Simpson (odd n) / trapezoidal (even n), without boundary with extended end panels; CC (=
+  cheb2) Clenshaw–Curtis / Fejér 2; cheb1 interpolatory / Fejér 1.
+
+OpenMP:
+- Orphaned worksharing (`#pragma omp for` outside the function's own `parallel`) must not run on a
+  serial path that skips the operator's region: it would bind to a caller's region.
+- Never map work to `omp_get_thread_num()` assuming the requested team size (`num_threads` /
+  `omp_get_max_threads()` are requests; inside a caller's region without nesting the team has one
+  thread): distribute partitions with a worksharing loop, store results by partition index (e.g.
+  `populateMIVec` in `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
+- An exception leaving an OpenMP region calls `std::terminate`: run every work item through
+  `tools::parallel::ParallelExceptionCapture` — `run(body)` per TG / row / chunk (never per point),
+  per-thread scratch via `construct<T>(…)` (empty `optional` if it threw), `rethrowIfFailed()` after
+  the region. Every thread must reach every worksharing construct and barrier (no early `return` /
+  `break`). Keep hot loop bodies named functions, not lambdas inside `run` (GCC may stop inlining or
+  change FMA contraction; compare `perf_reference` bitwise). Obtain throwing inputs serially before
+  the region where possible.
+
+Caches, dependencies:
+- Cross-call operator data cache: an operator touches it only with its option on (off = no read, no
+  write, no lock); new per-grid data goes through `tools::cross_operator_call::getOperatorData` and
+  reports `memoryBytes()`; results must not depend on the option; hold the returned `shared_ptr` for
+  the whole call.
+- Source-function cache: keys are user-domain bit patterns → every unit → domain mapping uses
+  `tools::mapToDomain`; every operator calls its source function's virtual `finishOperatorCall()` once
+  at its end; cached functions are passed by reference (slicing does not compile). Pays only for
+  functions ≳ 0.3 µs.
 - Optional libraries (Boost.Unordered, xxHash, LMDB) are detected only in
   [tools/defines/dependencies_defines.hpp](combigrid/src/sgpp/combigrid/tools/defines/dependencies_defines.hpp);
-  public classes stay unconditional and throw without them, public headers include no library
-  header (details, fallback flags and the header check: build-and-ci.md).
-- Not implemented (details: module reference): dimension-adaptive refinement (caller builds the loop
-  on `MIVecSGGenInstr`), dimension-wise boundary offsets, Leja nodes.
+  public classes stay unconditional and throw without them; public headers include no library header
+  (build-and-ci.md).
+
+Refinement:
+- `refine` that adds MIs re-sorts the grid: views, ranges, iterators and TG indices become invalid
+  (node spans of kept (dim, level) pairs stay valid), the cross-call cache is cleared. A call that adds
+  nothing leaves the grid unchanged (`stats.addedTensorGrids`; e.g. `maxEvaluations` below the best
+  MI's candidates). Context indices are per call.
+- `refine` works in place: invalid criteria throw before any change; an exception of the indicator,
+  its source function, node generation or `bad_alloc` leaves a grid that may only be destroyed or
+  assigned again (the indicator stays usable).
+- Indicators: values ≥ 0, not NaN (else `runtime_error`), depending only on the MI and its backward
+  box (the engine re-asks: cache by content, `misc::dim_adapt_ref::MIRecordMap`); one virtual call per
+  batch, never per point; run batches through `tools::dim_adapt_ref::forEachInBatch` (work gate,
+  exception capture). Built-ins hold f and composites their parts **by reference** (must outlive the
+  indicator; no slicing of a `CachedSourceFunc`); a composite forwards every hook and calls its parts'
+  `adoptCoreAttributes` in `beginRefinement`.
+
+Misc:
+- `.lint` / `.os` / `.gcda` files without a matching source are stale — do not resurrect sources.
+- Combigrid is only built in CI's **linux-full** job.
+- The thesis predates refactors: never copy its code without checking the API (code wins).
+- Not implemented: `DeltasSparseGrid::refine` (WP-109), vector-valued refinement indicators (WP-108),
+  interpolation indicators (WP-110), dimension-wise boundary offsets, Leja nodes.
 
 ## 7. Python bindings (pysgpp)
 
 Read [combigrid/claude/python-bindings.md](combigrid/claude/python-bindings.md) before changing the
 bindings or a bound C++ API. Essentials:
-- SWIG interface in [combigrid/build/pysgpp/](combigrid/build/pysgpp/) (`combigrid.i`); one flat
-  module `pysgpp`, namespaces dropped, names as in C++.
+- SWIG interface in [combigrid/build/pysgpp/](combigrid/build/pysgpp/) (`combigrid.i`); one flat module
+  `pysgpp`, namespaces dropped, names as in C++.
 - Build: `scons -j8 OPT=0 SG_ALL=0 SG_BASE=1 SG_COMBIGRID=1 SG_PYTHON=1 COMPILE_BOOST_TESTS=0
   RUN_PYTHON_TESTS=0`, then `export LD_LIBRARY_PATH=<repo>/lib:$LD_LIBRARY_PATH` and
   `PYTHONPATH=<repo>/lib:<repo>/lib/pysgpp:$PYTHONPATH`; verify with
@@ -294,16 +291,23 @@ bindings or a bound C++ API. Essentials:
   `%extend` forwarders. Rebuild with `SG_PYTHON=1` after such changes.
 - **Never run clang-format on `.i` files** (also not format-on-save): SWIG then fails with
   `Unknown SWIG preprocessor directive`.
+- Refinement / closures (`DimensionAdaptiveRefinement.i`, `MIClosure.i`): `SparseGrid.refine` with the
+  four built-ins (proxies keep f / parts alive; no Python subclasses); closure types and
+  `RegularCTCoeffStrategy` with copies instead of views and checked indices. A function evaluating a
+  source function held by another object (`refine` via the indicator) needs a handler that finds it
+  (indicator registry).
+- A raising Python callable: the binding records the exception and throws
+  `python::PythonCallableError`; operators / `refine` pass it out of their parallel regions, the
+  handlers re-raise it. Forwarders that build Python objects must take the GIL (`swig -threads`) —
+  prefer returning wrapped containers (`std::vector` → tuple).
 
 ## 8. Development phase
 
-WPs are optimizations, refactorings / clean-ups, features, explorations or re-profilings. Performance is measured
-on every code change and should not regress significantly without the owner's consent. Only optimization WPs need a
-gain. Tooling keeps its names (`combigrid/perf/`, `perf.py`, skills `perf-master` / `perf-work`).
-
-Benchmarks (micro / phase / end-to-end), A/B comparisons, reference check, protected files and
-all commands: [combigrid/perf/README.md](combigrid/perf/README.md). Status and plan:
-[combigrid/perf/STATUS.md](combigrid/perf/STATUS.md), [PLAN.md](combigrid/perf/PLAN.md). The
-master session follows the skill `perf-master`, work sessions follow the skill `perf-work`.
-Protected files (baseline, reference results, tolerances, `perf.py`, the e2e/reference
-benchmarks, pre-existing benchmarks) must not be edited; a hook blocks it.
+WPs are optimizations, refactorings / clean-ups, features, explorations or re-profilings. Performance is
+measured on every code change and must not regress significantly without the owner's consent; only
+optimization WPs need a gain. Benchmarks (micro / phase / end-to-end), A/B comparisons, reference check,
+protected files and all commands: [combigrid/perf/README.md](combigrid/perf/README.md); status and plan:
+[STATUS.md](combigrid/perf/STATUS.md), [PLAN.md](combigrid/perf/PLAN.md). The master session follows the
+skill `perf-master`, work sessions follow `perf-work`. Protected files (baseline, reference results,
+tolerances, `perf.py`, the e2e / reference benchmarks, pre-existing benchmarks) must not be edited; a
+hook blocks it.

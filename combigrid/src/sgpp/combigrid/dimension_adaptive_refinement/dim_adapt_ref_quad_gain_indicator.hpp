@@ -71,8 +71,6 @@ namespace combigrid {
  * work item, largest first); the source function is called concurrently then. An exception of the
  * source function ends the call (see @c SparseGrid::refine for the grid); the values computed
  * before stay valid, so the indicator may be used further.
- *
- * @note C++ only for now (Python bindings follow).
  */
 class DimAdaptRefQuadGainIndicator : public DimAdaptRefIndicator {
  public:

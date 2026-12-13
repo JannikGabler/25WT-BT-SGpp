@@ -25,10 +25,10 @@
 //
 // The Python callable is held exactly as for SourceFunc / VectorSourceFunc (SourceFunc.i); the
 // cache sits in front of it in C++, so hits neither call Python nor take the GIL. An evaluation
-// that raises returns NaN, which the cache does not store, and the exception is re-raised after
-// the call: the cached functions are registered under their SourceFunc / VectorSourceFunc base
-// (the operators and the inherited evaluate receive the base pointer, which has the same
-// address). The cache is wrapped as std::shared_ptr proxy (%shared_ptr in combigrid.i): it lives
+// that raises throws (PythonCallableError, see SourceFunc.i; the cache stores nothing for it), and
+// the exception is re-raised after the call: the cached functions are registered under their
+// SourceFunc / VectorSourceFunc base (the operators and the inherited evaluate receive the base
+// pointer, which has the same address). The cache is wrapped as std::shared_ptr proxy (%shared_ptr in combigrid.i): it lives
 // as long as a Python reference or a cached function uses it.
 
 // The end-of-operator hook is an internal step of the operators.

@@ -22,10 +22,14 @@
 //    (PyGILState_Ensure). As a consequence, Python source functions are evaluated serially.
 //
 // 2. Exceptions: a Python exception cannot be propagated through an OpenMP region. The first
-//    exception raised by the callable is stored, the failing evaluation and all subsequent ones
-//    return NaN without calling Python again, and the stored exception is re-raised as soon as the
-//    wrapped C++ call (operator or SourceFunc::evaluate*) returns to Python. See
-//    COMBIGRID_SOURCE_FUNC_EXCEPTION below.
+//    exception raised by the callable is stored and the failing evaluation throws the C++
+//    exception PythonCallableError, as do all subsequent ones without calling Python again. The
+//    operators (and SparseGrid::refine) pass exceptions of source functions out of their parallel
+//    regions to the caller (as in C++), and the wrapper re-raises the stored Python exception as
+//    soon as the wrapped C++ call (operator or SourceFunc::evaluate*) returns to Python. See
+//    COMBIGRID_SOURCE_FUNC_EXCEPTION below. Throwing instead of returning NaN ends the call at
+//    the failure and keeps NaN out of data kept across calls (e.g. the values of a refinement
+//    indicator, which drops the values of a failed batch).
 //
 // 3. Lifetime: the Python callable is reference-counted by a PyCallableHolder that is shared by all
 //    copies of the std::function (and thus of the SourceFunc). Because SourceFunc::func is private,
@@ -41,6 +45,7 @@
 #include <atomic>
 #include <functional>
 #include <limits>
+#include <stdexcept>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -49,6 +54,14 @@
 namespace sgpp {
 namespace combigrid {
 namespace python {
+
+// Thrown by an evaluation of a Python callable that raised (now or before): the Python exception
+// itself is stored in the PyCallableHolder and re-raised by the wrapper's exception handler.
+class PythonCallableError : public std::runtime_error {
+ public:
+  PythonCallableError()
+      : std::runtime_error("the Python source function raised an exception") {}
+};
 
 // Owns a reference to a Python callable and the first exception it raised.
 class PyCallableHolder {
@@ -77,21 +90,23 @@ class PyCallableHolder {
   PyCallableHolder& operator=(const PyCallableHolder&) = delete;
 
   // Calls the Python callable with the coordinates of point as a tuple of floats and returns the
-  // float it returns (NaN if the call fails). May be called from any (OpenMP) thread, with or
-  // without the GIL.
+  // float it returns; throws PythonCallableError if the call fails. May be called from any
+  // (OpenMP) thread, with or without the GIL.
   double call(const sgpp::base::DataVector& point) {
     double value = 0.0;
-    const bool ok = invoke(point, [&value](PyObject* ret) { value = PyFloat_AsDouble(ret); });
-    return ok ? value : std::numeric_limits<double>::quiet_NaN();
+    if (!invoke(point, [&value](PyObject* ret) { value = PyFloat_AsDouble(ret); })) {
+      throw PythonCallableError();
+    }
+    return value;
   }
 
-  // Calls the Python callable like call and writes the values of the sequence it returns to out
-  // (all NaN if the call fails). A result that is not a sequence of exactly out.size() numbers
-  // raises a Python exception (ValueError for a wrong length, TypeError otherwise), which is
-  // recorded like an exception of the callable itself.
+  // Calls the Python callable like call and writes the values of the sequence it returns to out;
+  // throws PythonCallableError if the call fails. A result that is not a sequence of exactly
+  // out.size() numbers raises a Python exception (ValueError for a wrong length, TypeError
+  // otherwise), which is recorded like an exception of the callable itself.
   void callVector(const sgpp::base::DataVector& point, std::span<double> out) {
     if (!invoke(point, [out](PyObject* ret) { storeSequence(ret, out); })) {
-      std::ranges::fill(out, std::numeric_limits<double>::quiet_NaN());
+      throw PythonCallableError();
     }
   }
 
@@ -258,14 +273,19 @@ bool raisePendingSourceFuncError(const Func* sourceFunc) {
 // passed as its first argument (arg1; for the classes' own methods, arg1 is 'this'; the registry
 // is chosen by the type of arg1, so one handler serves the scalar and the vector overloads of an
 // operator). Replaces the global handler of
-// pysgpp.i for these functions: C++ exceptions are translated to RuntimeError as usual, and an
-// exception raised by the Python callable during the call is re-raised afterwards.
-// $action contains SWIG's RAII GIL release, so the GIL is held again when the check runs.
+// pysgpp.i for these functions: an exception raised by the Python callable during the call (it
+// arrives as PythonCallableError) is re-raised as it is, other C++ exceptions are translated to
+// RuntimeError as usual. The check after the try block catches an exception recorded by an
+// evaluation whose PythonCallableError did not reach the wrapper.
+// $action contains SWIG's RAII GIL release, so the GIL is held again when the checks run.
 %define COMBIGRID_SOURCE_FUNC_EXCEPTION(function)
 %exception function {
   try {
     $action
   } catch (const std::exception& e) {
+    if (sgpp::combigrid::python::raisePendingSourceFuncError(arg1)) {
+      SWIG_fail;
+    }
     SWIG_exception(SWIG_RuntimeError, e.what());
   }
   if (sgpp::combigrid::python::raisePendingSourceFuncError(arg1)) {

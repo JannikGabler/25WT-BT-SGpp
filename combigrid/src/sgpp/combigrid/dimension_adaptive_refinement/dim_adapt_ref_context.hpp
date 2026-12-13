@@ -50,8 +50,7 @@ struct DimAdaptRefContext {
   /// The multi-index set with its coefficients.
   const CTCoeffMIClosure& closure;
   /// Regular nodes of every (dimension, level) of the set.
-  // TODO: Rename to nodeHandler
-  const misc::SGNodeHandler& nodes;
+  const misc::SGNodeHandler& nodeHandler;
   /// Per multi-index: 1 if it is active (a candidate for refinement), else 0.
   std::span<const uint8_t> active;
   /// Per multi-index: the number of grid points of its tensor grid (the largest @c size_t if the
@@ -61,19 +60,19 @@ struct DimAdaptRefContext {
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes in domain coordinates
   /// (the points at which the operators evaluate the source function).
   TensorGridView getDomainTensorGrid(const size_t idx) const noexcept {
-    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
-                          nodes.domainSlots().data(), &nodes);
+    return TensorGridView(closure.getMI(idx), nodeHandler.firstSlotOfDim().data(),
+                          nodeHandler.domainSlots().data(), &nodeHandler);
   }
 
   /// @brief Returns the tensor grid of multi-index @p idx with its nodes on the unit interval
   /// (for weights, as the operators compute them).
   TensorGridView getUnitTensorGrid(const size_t idx) const noexcept {
-    return TensorGridView(closure.getMI(idx), nodes.firstSlotOfDim().data(),
-                          nodes.unitSlots().data(), &nodes);
+    return TensorGridView(closure.getMI(idx), nodeHandler.firstSlotOfDim().data(),
+                          nodeHandler.unitSlots().data(), &nodeHandler);
   }
 
   /// @brief Returns the node storage of the grid.
-  NodeStorage& getNodeStorage() const noexcept { return nodes.storage(); }
+  NodeStorage& getNodeStorage() const noexcept { return nodeHandler.storage(); }
 };
 
 }  // namespace combigrid

@@ -132,7 +132,7 @@ void DimAdaptRefQuadGainIndicator::computeValues(const DimAdaptRefContext& conte
 
 /// Weights and rules are obtained serially, before a parallel loop reads them (they may throw).
 void DimAdaptRefQuadGainIndicator::prepare(const DimAdaptRefContext& context) {
-  weights_.extend(context.coreAttributes, context.nodes, context.closure.maxLvls());
+  weights_.extend(context.coreAttributes, context.nodeHandler, context.closure.maxLvls());
   qOfIdx_.resize(context.closure.size(), UNKNOWN);
 }
 
