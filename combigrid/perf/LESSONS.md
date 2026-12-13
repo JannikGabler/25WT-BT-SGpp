@@ -387,3 +387,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-122 zeroed `std::vector` instead of `make_unique_for_overwrite` for the kept counts: 0.65 / 0.77x (zero-fill).
 - WP-122 engine point counts in O(d) per MI (dropping the level-0 product, as WP-119's lesson): `refine_steps10` d100
   0.80x, `refine_adds_nothing` 0.46x → the O(nnz) path stays.
+- WP-106 first-round cost indicators ranking by raw cost + `DimAdaptRefRatio` (gain / cost) (R3, SG refine): the cost
+  indicators ranked the most expensive MI first → unusable alone (owner's review) → option A (1 / cost, composite = product
+  of ranking values); refined sets, evaluations and results identical in all 74 root-start cases (`feature/v1-ratio/`).
+- WP-106 batch gate override via `SGPP_DAR_GATE` (refinement feature benchmarks, 16 t): measurement only, reverted; gate 1
+  best or within 5 % everywhere, 2048 costs 1.10–1.33x (cheap / 1 µs) and 3.3–5.5x (100 µs) → input for WP-128
+  (`results/WP-106/feature/gate.md`).

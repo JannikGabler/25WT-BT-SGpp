@@ -50,6 +50,7 @@ struct DimAdaptRefContext {
   /// The multi-index set with its coefficients.
   const CTCoeffMIClosure& closure;
   /// Regular nodes of every (dimension, level) of the set.
+  // TODO: Rename to nodeHandler
   const misc::SGNodeHandler& nodes;
   /// Per multi-index: 1 if it is active (a candidate for refinement), else 0.
   std::span<const uint8_t> active;

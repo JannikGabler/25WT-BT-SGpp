@@ -17,7 +17,9 @@ type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperC
 dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndicator (base class of
                        the indicators), DimAdaptRefContext (the indicator's read-only view of a
                        call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
-                       DimAdaptRefStopReason; the entry point is SparseGrid::refine
+                       DimAdaptRefStopReason; the entry point is SparseGrid::refine. Built-in
+                       indicators (WP-106): DimAdaptRefQuadGainIndicator, DimAdaptRefNewPointsIndicator,
+                       DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator
 functions/
   level_to_grid_point_count_functions/  linear / doubling growth (level → #inner nodes)
   source_functions/                     SourceFunc, VectorSourceFunc (m outputs; virtual
@@ -52,7 +54,10 @@ grids/
 miscellaneous/         (namespace misc)
   dimension_adaptive_refinement/  (misc::dim_adapt_ref) MIRecordMap<T> (per-MI records by content
                          for indicators: dense keys on MIHashIndex, lookups by (context, index) /
-                         dense MI)
+                         dense MI); data of the built-in indicators (WP-106): QuadWeightsPerLevel
+                         (1D quadrature weights per (dim, level), one list per (rule, count)),
+                         NewNodeCounts (per (dim, level) the nodes no lower level has, bitwise),
+                         QuadGainScratch (per-thread row loop + backward-box walk)
   sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
@@ -208,6 +213,12 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          linear_interpolation/ (linear_interpolation_tools, namespace
                          tools::lin_interpolation; dsg_linear_interpolation_tools, namespace
                          tools::dsg_lin_interpolation)
+  dimension_adaptive_refinement/  (tools::dim_adapt_ref) the engine DimAdaptRefEngine, ActiveQueue,
+                         criteria validation, the batch loop forEachInBatch (work gate) and the
+                         kernels of DimAdaptRefQuadGainIndicator (quad_gain_tools: tensorGridQuadrature =
+                         the SG quadrature kernel weighted_sum::sumOverRows with the indicator's
+                         weights; backwardBoxDifference = compensated Gray-code walk over the
+                         backward box)
   multiindex/, multiindex_view/   MI helpers; multiindex_vector/downwards_closedness (the check
   behind MIVecView::isDownwardsClosed: temporary MIHashIndex + misc::findNeighbourRow, d lookups
   per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY). WP-126 deleted the colex
@@ -702,6 +713,44 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   implementation in `dim_adapt_ref_test_tools.hpp`; hand-over of the nodes, point counts of huge
   tensor grids), `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
   `tests/multiindices/` (closure, coefficient strategies, order).
+- **Built-in refinement indicators** (WP-106; names and semantics owner 12-13,
+  `results/WP-106/decisions.md`; names may change in the hygiene backlog). Convention: every
+  indicator ranks the better MI higher (larger = refine first), so each is usable alone; cost
+  indicators rank the cheapest first (1 / cost) and a gain / cost profit is the product of both:
+  - `DimAdaptRefQuadGainIndicator(const SourceFunc&)`: ranking = error contribution = |Δ_ℓ Q| · |Ω|.
+    Q_ℓ (unit cube) per MI kept across calls in a `MIRecordMap<double>`; per call a dense
+    `qOfIdx_` (closure index → Q, NaN = unknown). `beginRefinement`: one record lookup per closure
+    MI, Q of all unknown ones in one parallel batch (largest first): the first call on a grid the
+    indicator has not seen computes its whole closure, also c = 0 MIs. `computeBatch`: Q of the
+    unknown batch members + Δ in one work item (a batch member is never in another's backward box,
+    so no ordering is needed), records inserted serially afterwards. Δ by a compensated Gray-code
+    walk over the backward box (2^nnz closure lookups with O(1) hash updates, like the incremental
+    CT coefficients). Q per TG = the SG quadrature kernel (`weighted_sum::sumOverRows`) on the
+    context's domain tensor grid with its own weights per (dim, level) (`QuadWeightsPerLevel`,
+    rules `getQuadRule(n, lvl >= offset)` serially before the region) → `getIntegral()` (Σ c_ℓ Q_ℓ,
+    compensated, in `endRefinement`, which also calls `finishOperatorCall`) equals `quadrature`
+    within round-off; values do not depend on the thread count. Exceptions of f: rethrown by
+    `forEachInBatch`; the kept records stay valid (the indicator stays usable; the grid may only
+    be destroyed, `SparseGrid::refine`).
+  - `DimAdaptRefTGPointCountIndicator`: ranking = 1 / `context.nGP` (saturated counts as 1.8e19).
+  - `DimAdaptRefNewPointsIndicator`: ranking = 1 / Π_k m_k(ℓ_k) (+inf if 0), m_k(l) = domain nodes of (k, l) not
+    bitwise present at a lower level of k (`NewNodeCounts`, recomputed per dimension when a level
+    is added; kept across calls). Owner decision (12-13): this generic count instead of
+    `isNested`-based n(ℓ) − n(ℓ−1) with a fallback / throw for non-nested families: equal for
+    nested families (equi / CC with doubling: their lines are bitwise nested at offsets 0 / 1 / 2,
+    unit and shifted domains), exact cache misses for every family / growth (cheb1 doubling shares
+    the middle node, the boundary nodes and the nodes of levels whose counts divide, e.g. 3 | 15).
+  - `DimAdaptRefCompositeProductIndicator(first, second)` (by reference): product of the ranking
+    values (0 if one factor is 0, also 0 · inf), forwards the first one's error contributions
+    (pass the gain first) and every hook to both; `beginRefinement` calls both parts'
+    `adoptCoreAttributes` (non-virtual) first. Alone, a cost indicator refines cheapest first
+    (function-independent; baseline or warm-up; budgets only, no error contributions).
+  - Evidence (`results/WP-106/`): with a `CachedSourceFunc` the refinement evaluates 33–37 % (d10) /
+    42–57 % (d100) of the plain function's evaluations (Genz, root start); new candidates of one round never share an
+    unevaluated point (their meet is older), so concurrent cache misses (WP-87) occur only in a
+    first call that computes a whole closure (≤ 1 %). The batch gate (2048 points, tuned with one
+    `exp`) costs 1.1–1.3x with cheap / 1 µs and 3.3–5.5x with 100 µs integrands vs. no gate (R8).
+    No value store (owner D3).
 
 ## Design rationale (thesis §5)
 
@@ -804,9 +853,10 @@ operation machinery.
 
 ## Known limitations (future work, thesis §8)
 
-- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` exist (WP-105), but no built-in
-  indicator yet (WP-106), no Python binding of it (WP-107; SWIG sees `refine` with opaque types),
-  `SparseGrid` only (DSG: WP-109). Doubling growth: refining one dimension deeply needs node lines
+- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` (WP-105) and the built-in
+  quadrature indicators (WP-106) exist; scalar functions only (vector values: R5), no Python
+  binding yet (WP-107; SWIG sees `refine` with opaque types, the built-ins are not wrapped),
+  `SparseGrid` only (DSG: WP-109), no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
   of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the
   `DataVector`-returning overloads of all three operators are bound, for `SparseGrid` and

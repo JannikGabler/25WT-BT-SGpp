@@ -101,6 +101,11 @@ class SparseGrid : public SparseGridBase {
    * const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
    * @endcode
    *
+   * Built-in indicators for quadrature: @c DimAdaptRefQuadGainIndicator (quadrature increment, with
+   * error contributions), the cost indicators @c DimAdaptRefNewPointsIndicator and
+   * @c DimAdaptRefTGPointCountIndicator (1 / cost: cheapest first), and
+   * @c DimAdaptRefCompositeProductIndicator (product of two ranking values, e.g. gain per cost).
+   *
    * @param indicator Ranks the candidates (keeps its data across calls; see
    *                  @c DimAdaptRefIndicator).
    * @param criteria  Stopping criteria and bulk parameters.

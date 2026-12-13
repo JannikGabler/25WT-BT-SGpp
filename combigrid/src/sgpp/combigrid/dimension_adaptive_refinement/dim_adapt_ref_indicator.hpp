@@ -31,6 +31,10 @@ namespace combigrid {
  * multi-index, e.g. in a @c misc::dim_adapt_ref::MIRecordMap): the engine numbers the
  * multi-indices anew in every call.
  *
+ * Built-in indicators (quadrature): @c DimAdaptRefQuadGainIndicator, the cost indicators
+ * @c DimAdaptRefNewPointsIndicator and @c DimAdaptRefTGPointCountIndicator (cheapest first) and the
+ * composite @c DimAdaptRefCompositeProductIndicator.
+ *
  * <b>Lifecycle of a call</b> (every operation is called serially by the engine; @ref computeBatch
  * may work in parallel inside):
  * 1. The engine compares the grid's core attributes with those of the indicator's previous call;
