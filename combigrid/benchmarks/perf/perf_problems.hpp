@@ -6,7 +6,8 @@
 /**
  * @file perf_problems.hpp
  * @brief Test problems of the combigrid performance suite: integrands with exact integrals,
- * interpolation targets, deterministic evaluation points and multi-index sets.
+ * interpolation targets, deterministic evaluation points, multi-index sets, expensive source
+ * functions and anisotropic Genz functions (dimension-adaptive refinement).
  *
  * PROTECTED FILE (see combigrid/perf/README.md): the end-to-end benchmarks and the reference
  * results are defined in terms of these problems. Uses the public API of the module only.
@@ -14,9 +15,12 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
@@ -25,6 +29,7 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -243,6 +248,128 @@ double expensive(const DataVector& x) {
   }
   burnChain(x[0], iterations);
   return value;
+}
+
+/*******************************************************************************
+Genz test functions (anisotropic: dimension-adaptive refinement)
+*******************************************************************************/
+
+/// @brief Largest dimension of the Genz functions.
+inline constexpr size_t GENZ_MAX_DIM = 256;
+
+/**
+ * @brief Coefficients a_k and shifts u_k (k < GENZ_MAX_DIM) of a Genz function:
+ * a_k = scale / (k + 1)^power (decaying: anisotropic, low effective dimension) and
+ * u_k = 0.2 + 0.6 frac(0.5 + 0.618... k + offset) in [0.2, 0.8]. They depend on k only, so one
+ * table serves every dimension.
+ */
+struct GenzCoefficients {
+  std::array<double, GENZ_MAX_DIM> a{};
+  std::array<double, GENZ_MAX_DIM> u{};
+};
+
+inline GenzCoefficients makeGenzCoefficients(const double scale, const double power,
+                                             const double offset) {
+  GenzCoefficients c;
+  for (size_t k = 0; k < GENZ_MAX_DIM; k++) {
+    const double kd = static_cast<double>(k);
+    c.a[k] = scale / std::pow(kd + 1.0, power);
+    c.u[k] = 0.2 + 0.6 * std::fmod(0.5 + 0.6180339887498949 * kd + offset, 1.0);
+  }
+  return c;
+}
+
+inline const GenzCoefficients GENZ_OSC = makeGenzCoefficients(4.0, 2.0, 0.0);
+inline const GenzCoefficients GENZ_GAUSS = makeGenzCoefficients(4.0, 1.5, 0.0);
+inline const GenzCoefficients GENZ_CONT = makeGenzCoefficients(4.0, 2.0, 0.0);
+
+/// @brief Maximum number of outputs of @ref genzGaussVector.
+inline constexpr size_t GENZ_MAX_OUTPUTS = 16;
+
+/// @brief Coefficients of output j of @ref genzGaussVector: those of @ref genzGauss with the
+/// shifts moved by 0.37 j (the outputs peak at different points; output 0 = @ref genzGauss).
+inline const std::array<GenzCoefficients, GENZ_MAX_OUTPUTS> GENZ_GAUSS_OUTPUTS = [] {
+  std::array<GenzCoefficients, GENZ_MAX_OUTPUTS> c;
+  for (size_t j = 0; j < GENZ_MAX_OUTPUTS; j++) {
+    c[j] = makeGenzCoefficients(4.0, 1.5, 0.37 * static_cast<double>(j));
+  }
+  return c;
+}();
+
+/// @brief Oscillatory Genz function cos(2 pi u_0 + sum_k a_k x_k), a_k = 4 / (k + 1)^2.
+inline double genzOsc(const DataVector& x) {
+  double sum = 2.0 * std::numbers::pi * GENZ_OSC.u[0];
+  for (size_t k = 0; k < x.size(); k++) sum += GENZ_OSC.a[k] * x[k];
+  return std::cos(sum);
+}
+
+/// @brief exp(-sum_k a_k^2 (x_k - u_k)^2) with the coefficients @p c.
+inline double genzGaussWith(const GenzCoefficients& c, const DataVector& x) {
+  double sum = 0.0;
+  for (size_t k = 0; k < x.size(); k++) {
+    const double t = c.a[k] * (x[k] - c.u[k]);
+    sum += t * t;
+  }
+  return std::exp(-sum);
+}
+
+/// @brief Gaussian Genz function exp(-sum_k a_k^2 (x_k - u_k)^2), a_k = 4 / (k + 1)^1.5.
+inline double genzGauss(const DataVector& x) { return genzGaussWith(GENZ_GAUSS, x); }
+
+/// @brief Continuous Genz function exp(-sum_k a_k |x_k - u_k|), a_k = 4 / (k + 1)^2 (a kink at
+/// u: the refinement needs deep levels).
+inline double genzCont(const DataVector& x) {
+  double sum = 0.0;
+  for (size_t k = 0; k < x.size(); k++) sum += GENZ_CONT.a[k] * std::abs(x[k] - GENZ_CONT.u[k]);
+  return std::exp(-sum);
+}
+
+/// @brief m = out.size() <= GENZ_MAX_OUTPUTS outputs: output j is the Gaussian Genz function with
+/// the coefficients @ref GENZ_GAUSS_OUTPUTS [j].
+inline void genzGaussVector(const DataVector& x, std::span<double> out) {
+  for (size_t j = 0; j < out.size(); j++) out[j] = genzGaussWith(GENZ_GAUSS_OUTPUTS[j], x);
+}
+
+inline void checkGenzDim(const size_t nDim) {
+  if (nDim > GENZ_MAX_DIM) throw std::invalid_argument("Genz functions: d > GENZ_MAX_DIM");
+}
+
+/// @brief Exact integral of @ref genzOsc over [0, 1]^d:
+/// Re(e^{2 pi i u_0} prod_k (e^{i a_k} - 1) / (i a_k)).
+inline double genzOscIntegral(const size_t nDim) {
+  checkGenzDim(nDim);
+  std::complex<long double> result =
+      std::polar(1.0L, 2.0L * std::numbers::pi_v<long double> * GENZ_OSC.u[0]);
+  for (size_t k = 0; k < nDim; k++) {
+    const std::complex<long double> ia(0.0L, GENZ_OSC.a[k]);
+    result *= (std::exp(ia) - 1.0L) / ia;
+  }
+  return static_cast<double>(result.real());
+}
+
+/// @brief Exact integral over [0, 1]^d of the Gaussian Genz function with the coefficients @p c:
+/// prod_k sqrt(pi) / (2 a_k) (erf(a_k (1 - u_k)) + erf(a_k u_k)).
+inline double genzGaussIntegral(const size_t nDim, const GenzCoefficients& c = GENZ_GAUSS) {
+  checkGenzDim(nDim);
+  long double result = 1.0L;
+  for (size_t k = 0; k < nDim; k++) {
+    const long double a = c.a[k], u = c.u[k];
+    result *= std::sqrt(std::numbers::pi_v<long double>) / (2.0L * a) *
+              (std::erf(a * (1.0L - u)) + std::erf(a * u));
+  }
+  return static_cast<double>(result);
+}
+
+/// @brief Exact integral of @ref genzCont over [0, 1]^d:
+/// prod_k (2 - e^{-a_k u_k} - e^{-a_k (1 - u_k)}) / a_k.
+inline double genzContIntegral(const size_t nDim) {
+  checkGenzDim(nDim);
+  long double result = 1.0L;
+  for (size_t k = 0; k < nDim; k++) {
+    const long double a = GENZ_CONT.a[k], u = GENZ_CONT.u[k];
+    result *= (2.0L - std::exp(-a * u) - std::exp(-a * (1.0L - u))) / a;
+  }
+  return static_cast<double>(result);
 }
 
 /*******************************************************************************

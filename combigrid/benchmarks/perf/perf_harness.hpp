@@ -12,8 +12,10 @@
  *
  * Two kinds of cases are supported:
  * - @b Pipeline cases (end-to-end and phase level): the case function is executed once per sample
- *   and times its phases via @ref PipelineRun::phase. The total wall time of the case function is
- *   recorded as metric @c total.
+ *   and times its phases via @ref PipelineRun::phase (or records durations it measured itself via
+ *   @ref PipelineRun::record). The total wall time of the case function is recorded as metric
+ *   @c total. An optional function set by @ref Suite::setBeforePipelineRun runs before every
+ *   execution, outside of the timed region.
  * - @b Micro cases: the case function prepares its data and passes the body to be measured to
  *   @ref MicroRun::measure, which calibrates a batch size (body calls per sample) such that a
  *   sample takes at least @c --min-sample-time seconds, and records the time per body call.
@@ -170,6 +172,15 @@ class PipelineRun {
     phases_.emplace_back(name, secondsSince(start));
   }
 
+  /**
+   * @brief Records @p seconds, measured by the case itself, under the metric @p name (e.g. a share
+   * of a phase that the library reports, such as the evaluation time inside a call). Call it at
+   * most once per metric and sample, like @ref phase.
+   */
+  void record(const std::string& name, const double seconds) {
+    phases_.emplace_back(name, seconds);
+  }
+
   /// @brief Records the numerical result of the case and its exact value (NaN if unknown).
   void setResult(const double value, const double exact = std::nan("")) {
     result_ = value;
@@ -282,6 +293,13 @@ class Suite {
     cases_.push_back({std::move(name), {}, std::move(func)});
   }
 
+  /**
+   * @brief Sets a function that runs before every execution (warm-up or sample) of a pipeline
+   * case, outside of the timed region; e.g. resets process-wide state such as caches so that
+   * every sample starts in the same (cold) state.
+   */
+  void setBeforePipelineRun(std::function<void()> func) { beforePipelineRun_ = std::move(func); }
+
   int main(const int argc, char** argv) {
     bool list = (argc <= 1);
     bool json = false;
@@ -357,6 +375,7 @@ class Suite {
   size_t warmups_;
   double minSampleTime_ = 0.05;
   std::vector<Case> cases_;
+  std::function<void()> beforePipelineRun_;
 
   std::string header(const std::string& caseName, const char* kind) const {
     return "{\"suite\":" + jsonString(name_) + ",\"case\":" + jsonString(caseName) +
@@ -383,6 +402,7 @@ class Suite {
   void runPipeline(const Case& c, const bool json) const {
     for (size_t w = 0; w < warmups_; w++) {
       PipelineRun run;
+      if (beforePipelineRun_) beforePipelineRun_();
       c.pipeline(run);
     }
 
@@ -392,6 +412,7 @@ class Suite {
 
     for (size_t s = 0; s < samples_; s++) {
       PipelineRun run;
+      if (beforePipelineRun_) beforePipelineRun_();
       const Clock::time_point start = Clock::now();
       c.pipeline(run);
       metricSamples[0].push_back(secondsSince(start));

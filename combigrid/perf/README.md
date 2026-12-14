@@ -31,11 +31,13 @@ combigrid/perf/
   scripts/toolchain.py, scripts/wrappers/   toolchain / flag variants (WP-11, WP-14, WP-20)
   .work/             git-ignored: snapshots, logs, raw runs, profiles, build stamp
 combigrid/benchmarks/perf/   (SCons builds them with the configuration flags, never runs them)
-  perf_harness.hpp   [protected] dependency-free harness (sampling, calibration, JSON output)
+  perf_harness.hpp   [protected] dependency-free harness (sampling, calibration, JSON output,
+                     per-run hook, recorded metrics; WP-95)
   perf_problems.hpp  [protected] integrands with exact integrals, points, multi-index sets,
-                     expensive source functions (perf::expensive, burnChain; WP-76)
+                     expensive source functions (perf::expensive, burnChain; WP-76),
+                     Genz functions gauss / osc / cont (+ vector-valued gauss; WP-95)
   perf_e2e.cpp       [protected] L3 end-to-end pipelines with L2 phase timings, public API only
-                     (incl. the group expensive/)
+                     (incl. the groups expensive/ and refine/)
   perf_reference.cpp [protected] reference outputs, public API only
   perf_micro.cpp     L1 micro-benchmarks of internals (extended/adapted by work packages)
   perf_cache_proto.hpp    micro/cache/...: WP-25 references (hash xxh3, table sol, flat-file disk
@@ -146,6 +148,51 @@ those judged numbers measure the operators' own work.
   `results/WP-76/history/`.
 - Details: `results/WP-76/plan.md`, `judged-cases.md`.
 
+**Group `refine/`** (WP-95, owner 2026-12-14): 12 e2e cases of the dimension-adaptive refinement.
+- Pipeline: `SparseGrid::refine` with the built-in quadrature indicators. Start grid: the root (or a complete grid,
+  `/L<l>/`); CC nodes, doubling growth, unit cube. The loop has `s` refine calls, each with `maxEvaluations` =
+  budget / s. `maxBulk = 64` is fixed, so the results do not depend on the thread count; budget stops only.
+- Names: `refine/sg/cc-<genz>[-m<m>]/b<b | none>/d<d>/<root | L<l>>/<gain | product>/s<calls>/n<budget>/<cost>[-cached]`:
+  - integrands: Genz `gauss`, `osc`, `cont` (kink: deep levels) from `perf_problems.hpp`; `-m<m>` = vector-valued
+    gauss with m outputs;
+  - `bnone` = no boundary nodes (offset `std::numeric_limits<LvlType>::max()`);
+  - `product` = gain × 1/new points (cached) or gain × 1/TG points (plain);
+  - cost: `cheap`, `c1us`, `c100us` (as `expensive/`).
+- Metrics: phases `setup`, `generation` (start grid) and `refine` (all calls). Recorded shares of `refine`, summed over
+  the calls (from `DimAdaptRefStatistics`):
+  - `indicator`: the indicator's batches, i.e. evaluations and their combination;
+  - `engine`: the rest of the calls, i.e. bookkeeping;
+  - `update`: the grid's update after each call (canonical re-sort, metadata).
+
+  `ab` shows `refine` and `update` by default; `--metrics total,refine,indicator,engine,update` shows all. `total`
+  includes the teardown (e.g. destroying a cache).
+- Cases (16 t, ≈ 2.8 s per pass):
+  - cheap: d100 10 calls / 1 call (n2M), d50 osc gain (n2M), d100 no boundary (n1M: the most bookkeeping-heavy),
+    low d with deep levels (cont d2 b0, d5 b1; n16M: few huge tensor grids per batch, d2 scales only 1.8x from 1 to
+    16 threads);
+  - expensive: d50 c1us cached (the recommended pipeline), d100 c1us plain, d10 from L3 c1us cached, d10 c100us plain
+    (n10k), d20 c100us cached (5 calls), d50 c1us cached with m = 4 outputs.
+  - The proposal with all measured candidates and the rejected variants (other node families, b2, other integrand
+    families) is `results/WP-95/proposal.md`.
+- Two sum lines of their own (not in the suite's line): `refine/` (cheap: bookkeeping; ranks refinement WPs such as
+  the grid update) and `refine/ expensive` (c1us / c100us: evaluations, load balance, work gates; cached cases
+  ranked). Filter `'^refine/'`.
+- Wait policy: judged runs keep the libgomp default. Refinement A/Bs at 16 t react to spin-waiting next to serial
+  engine code (WP-108: 0.991x default vs. 0.998x passive). For differences below ≈ 2 %, cross-check with
+  `OMP_WAIT_POLICY=passive python3 combigrid/perf/scripts/perf.py ab e2e A B --filter '^refine/'`. `perf.py` passes the
+  environment on, and the report's environment line shows the policy.
+
+**Per-run node-storage reset** (WP-95): `perf_e2e` clears the global `NodeStorage` before every warm-up and sample
+(harness hook, outside the timed region). Every run therefore starts cold, like a program's first grid, instead of
+finding small lines retained by the previous run (WP-91 / 92).
+- Measured effect on the generation metric (full A/B, 5 rounds): median +10 µs per case, at most +0.47 ms
+  (`quad/sg/cc-uq/b0/d2/L20`), at most 0.19 % of a case's total.
+- No effect on `total` or `operator`: same binary with vs. without the reset, 1.000x on the `cc-uq` cases.
+- History break of the generation metric: small (above). Comparisons across WP-95 must still use fresh snapshots
+  of both sides; the new `perf_e2e` binary also moves the integrands (code placement, ≈ 1 % on 3 `cc-uq` operator
+  cases).
+- Details: `results/WP-95/retention.md`, `results/WP-95/e2e.md`, `results/WP-95/hybrid/`.
+
 **Micro suite composition**: `perf_micro --list` had 305 cases at WP-40 (2026-11-02; 827 before
 the decided WP-24 / WP-25 prototypes were removed, their results stay in `results/WP-24..26/`),
 406 before WP-76 and 416 since (later WPs added cases at their spots); the groups:
@@ -175,6 +222,8 @@ cross-section for runtime-neutral changes was used by WP-11/13/14 and the WP-28 
 
 Warm runs: every pipeline runs `--warmups` times before the measured samples (first runs pay
 for OpenMP thread creation, page faults and the OpenBLAS thread pool that Armadillo pulls in).
+The global node storage is cleared before every run (see above), so "warm" refers to the process,
+not to the node lines.
 
 ## A/B methodology
 
@@ -242,11 +291,18 @@ waited-for grandchildren).
 
 ## Reference check
 
-`perf_reference` computes 146 cases (all operators; node families equi/cc/cheb1; boundary
-offsets 0/1; unit and shifted domains; d = 1–20; complete, deltas and MIVec grids) with exact
-solutions: 104 since the setup, 28 DSG interpolation cases (WP-45 / WP-47) and 14 `expensive/`
-cases (WP-76: the group's configurations at reduced sizes with the c1us integrands; the cached case
-records `cacheInserts` instead of `nEvals`, which varies with concurrent misses). `perf.py refcheck` compares a build against `reference/reference.jsonl` (recorded on
+`perf_reference` computes 155 cases with exact solutions:
+- coverage: all operators; node families equi / cc / cheb1; boundary offsets 0 / 1; unit and shifted domains;
+  d = 1–20; complete, deltas and MIVec grids;
+- 104 since the setup;
+- 28 DSG interpolation cases (WP-45 / WP-47);
+- 14 `expensive/` cases (WP-76): the group's configurations at reduced sizes with the c1us integrands; the cached case
+  records `cacheInserts` instead of `nEvals`, which varies with concurrent misses;
+- 9 `refine/` cases (WP-95): the group's configurations at budgets of 50k (d2: 200k) with cheap integrands:
+  - values = the gain's integrals;
+  - `ints` also hold the refined closure with its coefficients and the requested points: a different refined set
+    is a FAIL (functional change);
+  - bitwise equal at 1 and 16 threads. `perf.py refcheck` compares a build against `reference/reference.jsonl` (recorded on
 the unoptimized code) at 1 and 16 threads, using `reference/tolerances.json`:
 
 - the **error against the exact solution** may not grow: `|new − exact| ≤ 1.1·|ref − exact| + noise`

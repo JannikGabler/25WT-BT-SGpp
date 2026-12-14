@@ -1,0 +1,1130 @@
+{
+ "suite": "micro",
+ "snapshot": "WP-95-after",
+ "threads": 1,
+ "environment": {
+  "cpu": "AMD Ryzen 7 5825U with Radeon Graphics",
+  "n_cpus": 16,
+  "governor": "performance",
+  "epp": "performance",
+  "boost": "0",
+  "platform_profile": "performance",
+  "ac_online": "1",
+  "perf_event_paranoid": "1",
+  "kernel": "7.0.0-48-generic",
+  "compiler": "15.2.0",
+  "load_avg": [
+   "9.55",
+   "5.68",
+   "2.51"
+  ],
+  "omp_wait_policy": "default"
+ },
+ "records": [
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.008010973142857142,
+     0.008018106714285714
+    ]
+   },
+   "items": 4892,
+   "batch": 7,
+   "counters": {
+    "rounds": 45,
+    "requested_points": 4979479,
+    "engine_ms": 6.933937,
+    "indicator_ms": 0.7030879999999999
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_steps10/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0157580475,
+     0.01561597375
+    ]
+   },
+   "items": 4882,
+   "batch": 4,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00724429275,
+     0.007240067375
+    ]
+   },
+   "items": 4892,
+   "batch": 8,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_adds_nothing/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0007707434805194805,
+     0.0007685883896103897
+    ]
+   },
+   "items": 4892,
+   "batch": 77,
+   "counters": {
+    "preparation_ms": 0.217135,
+    "initial_batch": 2467
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006927668352941177,
+     0.0006945325764705883
+    ]
+   },
+   "items": 4795,
+   "batch": 85,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00015773919736842106,
+     0.00015713966842105263
+    ]
+   },
+   "items": 4795,
+   "batch": 380,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     1.8818343088418432e-05,
+     1.8701774906600248e-05
+    ]
+   },
+   "items": 4795,
+   "batch": 3212,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_insert/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00234592004,
+     0.0023424252
+    ]
+   },
+   "items": 4892,
+   "batch": 25,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_neighbours/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0020713693571428574,
+     0.0020704015714285715
+    ]
+   },
+   "items": 64797,
+   "batch": 28,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d10/n4892",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00234021828,
+     0.0023425174000000003
+    ]
+   },
+   "items": 4892,
+   "batch": 25,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0396247905,
+     0.0391640155
+    ]
+   },
+   "items": 17793,
+   "batch": 2,
+   "counters": {
+    "rounds": 52,
+    "requested_points": 2371976,
+    "engine_ms": 32.330509,
+    "indicator_ms": 2.4100670000000006
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.091017901,
+     0.090067227
+    ]
+   },
+   "items": 17760,
+   "batch": 1,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.023659257333333333,
+     0.023680302666666667
+    ]
+   },
+   "items": 17793,
+   "batch": 3,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_adds_nothing/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.004868691833333333,
+     0.004902343416666666
+    ]
+   },
+   "items": 17793,
+   "batch": 12,
+   "counters": {
+    "preparation_ms": 1.510238,
+    "initial_batch": 14795
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.006655534625,
+     0.006628611
+    ]
+   },
+   "items": 17700,
+   "batch": 8,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0018923215806451613,
+     0.001856583387096774
+    ]
+   },
+   "items": 17700,
+   "batch": 31,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00019174044585987263,
+     0.00019398958917197452
+    ]
+   },
+   "items": 17700,
+   "batch": 314,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_insert/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.010358373399999999,
+     0.010311133
+    ]
+   },
+   "items": 17793,
+   "batch": 5,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_neighbours/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0258975745,
+     0.0257099125
+    ]
+   },
+   "items": 938361,
+   "batch": 2,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d50/n17794",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0305101425,
+     0.0302122715
+    ]
+   },
+   "items": 17793,
+   "batch": 2,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.079984236,
+     0.080057219
+    ]
+   },
+   "items": 22027,
+   "batch": 1,
+   "counters": {
+    "rounds": 58,
+    "requested_points": 2285910,
+    "engine_ms": 63.599717,
+    "indicator_ms": 3.7950140000000006
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.156756004,
+     0.163401289
+    ]
+   },
+   "items": 21929,
+   "batch": 1,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/engine/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.045686311,
+     0.0459928775
+    ]
+   },
+   "items": 22027,
+   "batch": 2,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/refine_adds_nothing/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00794211,
+     0.007955309857142857
+    ]
+   },
+   "items": 22027,
+   "batch": 7,
+   "counters": {
+    "preparation_ms": 2.421522,
+    "initial_batch": 18624
+   }
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.014941486,
+     0.0149952285
+    ]
+   },
+   "items": 21960,
+   "batch": 4,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_sorted/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0053525037,
+     0.0053977675
+    ]
+   },
+   "items": 21960,
+   "batch": 10,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/assign_input_copy/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006735924074074074,
+     0.0007194485308641976
+    ]
+   },
+   "items": 21960,
+   "batch": 81,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_insert/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.019143954333333334,
+     0.019111105666666666
+    ]
+   },
+   "items": 22027,
+   "batch": 3,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/closure_neighbours/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.069416759,
+     0.069117771
+    ]
+   },
+   "items": 2258972,
+   "batch": 1,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/ct_coeffs_batch/cc/b1/d100/n22033",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.080090884,
+     0.07949563
+    ]
+   },
+   "items": 22027,
+   "batch": 1,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k2/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     6.049352180104839e-07,
+     6.040675797149754e-07
+    ]
+   },
+   "items": 64,
+   "batch": 99009,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k2/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     2.4108592634197224e-06,
+     2.4167545133595443e-06
+    ]
+   },
+   "items": 64,
+   "batch": 24926,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k2/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     2.419553662278931e-06,
+     2.4178334410078334e-06
+    ]
+   },
+   "items": 256,
+   "batch": 24766,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k2/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     4.231598760214145e-06,
+     4.227781065088758e-06
+    ]
+   },
+   "items": 256,
+   "batch": 14196,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k2/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     9.578959394904458e-06,
+     9.594973885350317e-06
+    ]
+   },
+   "items": 1024,
+   "batch": 6280,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k2/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     1.1390156665400683e-05,
+     1.1381217432586403e-05
+    ]
+   },
+   "items": 1024,
+   "batch": 5266,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k2/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     3.8182733630006355e-05,
+     3.814925619834711e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1573,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k2/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     3.9992455941255006e-05,
+     4.0014321762349797e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1498,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k2/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00015261359287531805,
+     0.0001527795776081425
+    ]
+   },
+   "items": 16384,
+   "batch": 393,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k2/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0001548387519379845,
+     0.00015493981395348837
+    ]
+   },
+   "items": 16384,
+   "batch": 387,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k8/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     2.4205842447233545e-06,
+     2.4201952459744137e-06
+    ]
+   },
+   "items": 256,
+   "batch": 24779,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k8/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     4.2806867709815075e-06,
+     4.274671266002845e-06
+    ]
+   },
+   "items": 256,
+   "batch": 14060,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k8/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     9.621674722087965e-06,
+     9.628920895762848e-06
+    ]
+   },
+   "items": 1024,
+   "batch": 6207,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k8/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     1.1481843743993849e-05,
+     1.1472863732462041e-05
+    ]
+   },
+   "items": 1024,
+   "batch": 5203,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k8/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     3.830508626198083e-05,
+     3.8285584025559105e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1565,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k8/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     4.0104558155080214e-05,
+     4.012883422459893e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1496,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k8/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.000152746547314578,
+     0.00015293856521739131
+    ]
+   },
+   "items": 16384,
+   "batch": 391,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k8/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.000154499834625323,
+     0.00015435455555555557
+    ]
+   },
+   "items": 16384,
+   "batch": 387,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k8/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006099912653061224,
+     0.0006101366530612245
+    ]
+   },
+   "items": 65536,
+   "batch": 98,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k8/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006135704329896907,
+     0.0006135639587628866
+    ]
+   },
+   "items": 65536,
+   "batch": 97,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k32/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     9.641935593220338e-06,
+     9.654753995157386e-06
+    ]
+   },
+   "items": 1024,
+   "batch": 6195,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k32/p32",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     1.162548672223299e-05,
+     1.164247644892421e-05
+    ]
+   },
+   "items": 1024,
+   "batch": 5159,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k32/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     3.857320450160772e-05,
+     3.854401028938907e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1555,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k32/p128",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     4.0501725118483416e-05,
+     4.0452547731888963e-05
+    ]
+   },
+   "items": 4096,
+   "batch": 1477,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k32/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.00015277834015345267,
+     0.0001528119232736573
+    ]
+   },
+   "items": 16384,
+   "batch": 391,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k32/p512",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0001550763238341969,
+     0.00015541901295336788
+    ]
+   },
+   "items": 16384,
+   "batch": 386,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k32/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006102513775510204,
+     0.0006103896326530613
+    ]
+   },
+   "items": 65536,
+   "batch": 98,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k32/p2048",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0006125516288659794,
+     0.0006118877731958762
+    ]
+   },
+   "items": 65536,
+   "batch": 97,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/serial/k32/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0024461577083333334,
+     0.0024421971666666667
+    ]
+   },
+   "items": 262144,
+   "batch": 24,
+   "counters": {}
+  },
+  {
+   "suite": "micro",
+   "case": "micro/dim_adapt_ref/batch_loop/parallel/k32/p8192",
+   "kind": "micro",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "call": [
+     0.0024475487083333333,
+     0.0024418421666666666
+    ]
+   },
+   "items": 262144,
+   "batch": 24,
+   "counters": {}
+  }
+ ],
+ "process_floor_kib": null
+}

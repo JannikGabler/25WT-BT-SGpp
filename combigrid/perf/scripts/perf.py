@@ -277,6 +277,8 @@ def environment_info():
         "compiler": subprocess.run(["g++", "-dumpfullversion"], capture_output=True,
                                    text=True).stdout.strip(),
         "load_avg": read_file("/proc/loadavg").split()[:3],
+        # Passed on to the benchmarks (refinement A/Bs are sensitive to it; judged: default)
+        "omp_wait_policy": os.environ.get("OMP_WAIT_POLICY", "default"),
     }
 
 
@@ -565,11 +567,15 @@ def fmt_mem(kib):
 
 # e2e case groups, summed separately (owner, WP-76): the cheap suite ranks the work packages; the
 # expensive source functions (expensive/, absolute seconds depend on the chosen cost level) and
-# their cached variants are reported beside it.
-CASE_GROUPS = ("suite", "expensive/", "expensive/ cached")
+# their cached variants are reported beside it. The dimension-adaptive refinement (owner, WP-95)
+# has two lines of its own: refine/ (cheap integrands: bookkeeping) and refine/ expensive
+# (c1us / c100us: evaluations, load balance; cached cases ranked).
+CASE_GROUPS = ("suite", "expensive/", "expensive/ cached", "refine/", "refine/ expensive")
 
 
 def case_group(case):
+    if case.startswith("refine/"):
+        return "refine/" if case.rsplit("/", 1)[-1].startswith("cheap") else "refine/ expensive"
     if not case.startswith("expensive/"):
         return "suite"
     return "expensive/ cached" if case.endswith("-cached") else "expensive/"
@@ -850,7 +856,7 @@ def cmd_ab(args):
         lines.append(f"**WARN: other processes used > {ForeignLoad.THRESHOLD:.0%} of the CPUs in "
                      "some rounds; the comparison may be distorted - find the cause and repeat.**")
     lines.append(f"Duration: {time.time() - start:.0f}s. Environment: "
-                 f"{json.dumps({k: v for k, v in environment_info().items() if k in ('governor', 'boost', 'ac_online')})}")
+                 f"{json.dumps({k: v for k, v in environment_info().items() if k in ('governor', 'boost', 'ac_online', 'omp_wait_policy')})}")
     report = "\n".join(lines)
     print("\n" + report)
     if args.noise_out:
@@ -1272,8 +1278,10 @@ def main():
             p.add_argument("a", help="snapshot A (before), or 'current'")
             p.add_argument("b", help="snapshot B (after), or 'current'")
             p.add_argument("--rounds", type=int, default=None)
-            p.add_argument("--metrics", default="total,operator,generation",
-                           help="pipeline metrics to report (default: total,operator,generation)")
+            p.add_argument("--metrics", default="total,operator,generation,refine,update",
+                           help="pipeline metrics to report where a case has them (default: "
+                                "total,operator,generation,refine,update; refine/ cases also "
+                                "record indicator, engine)")
             p.add_argument("--save", help="directory for the report (e.g. combigrid/perf/results/WP-03)")
             p.add_argument("--name", help="file stem of the report")
             p.add_argument("--noise-out", help="write the per-case std of the per-round log "

@@ -18,24 +18,39 @@
  * - @c floats: checksum of all node positions (relative tolerance),
  * - @c info:   informative data whose change is reported but allowed (number of evaluations).
  *
+ * Group refine/ (dimension-adaptive refinement): the configurations of the e2e group refine/ at
+ * smaller budgets with the cheap integrands; values = the gain indicator's integrals, ints also the
+ * refined closure with its coefficients and the requested points (a different refined set is a
+ * functional change).
+ *
  * Usage: perf_reference [--list] [--filter REGEX] [--threads N]
  * The check is performed by combigrid/perf/scripts/perf.py refcheck.
  */
 
 #include <omp.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <regex>
 #include <sgpp/base/datatypes/DataVector.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_tg_point_count_indicator.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
@@ -48,6 +63,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -57,9 +73,16 @@
 #include "perf_problems.hpp"
 
 using sgpp::combigrid::CachedSourceFunc;
+using sgpp::combigrid::CachedVectorSourceFunc;
 using sgpp::combigrid::CompleteSGGenInstr;
 using sgpp::combigrid::CTCoeffType;
 using sgpp::combigrid::DeltasSparseGrid;
+using sgpp::combigrid::DimAdaptRefCompositeProductIndicator;
+using sgpp::combigrid::DimAdaptRefCriteria;
+using sgpp::combigrid::DimAdaptRefIndicator;
+using sgpp::combigrid::DimAdaptRefNewPointsIndicator;
+using sgpp::combigrid::DimAdaptRefQuadGainIndicator;
+using sgpp::combigrid::DimAdaptRefTGPointCountIndicator;
 using sgpp::combigrid::HyperCubeArea;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
@@ -67,6 +90,7 @@ using sgpp::combigrid::MIVecSGGenInstr;
 using sgpp::combigrid::SGGenInstr;
 using sgpp::combigrid::SourceFunc;
 using sgpp::combigrid::SparseGrid;
+using sgpp::combigrid::VectorSourceFunc;
 using sgpp::combigrid::perf::DataVector;
 using sgpp::combigrid::perf::fmtDouble;
 using sgpp::combigrid::perf::jsonString;
@@ -416,6 +440,168 @@ void addExpensiveInterpCases(std::vector<std::pair<std::string, CaseFunc>>& case
   }
 }
 
+/// Order-independent hash of a closure with its coefficients (zero coefficients included).
+uint64_t closureCoeffHash(const sgpp::combigrid::CTCoeffMIClosure& closure) {
+  uint64_t hash = 0;
+  for (size_t i = 0; i < closure.size(); i++) {
+    const auto entry = closure[i];  // (multi-index, coefficient)
+    uint64_t h = 0x13198a2e03707344ULL;
+    for (const LvlType lvl : entry.first) h = mix(h ^ (static_cast<uint64_t>(lvl) + 1));
+    hash += mix(h ^ static_cast<uint64_t>(static_cast<int64_t>(entry.second) + (1LL << 32)));
+  }
+  return hash;
+}
+
+constexpr LvlType NO_BOUNDARY = std::numeric_limits<LvlType>::max();
+
+/// A refinement of the group refine/ (configuration as in perf_e2e, smaller budgets).
+struct RefineRef {
+  std::string genz;  // "gauss", "osc" or "cont"
+  size_t nDim;
+  LvlType boundary;  // NO_BOUNDARY: no boundary nodes
+  LvlType startLvl;
+  std::string indicator;  // "gain" or "product"
+  size_t calls;
+  size_t budget;
+  bool cached;
+  size_t nOutputs;  // > 1: perf::genzGaussVector
+};
+
+double genzExact(const RefineRef& r, const size_t output) {
+  if (r.genz == "osc") return perf::genzOscIntegral(r.nDim);
+  if (r.genz == "cont") return perf::genzContIntegral(r.nDim);
+  return perf::genzGaussIntegral(r.nDim, perf::GENZ_GAUSS_OUTPUTS[output]);
+}
+
+/// The source function of a refinement case (scalar or vector-valued, counted or cached) and its
+/// indicators (gain; product = gain x 1 / new points if cached, x 1 / tensor grid points else).
+struct RefineFunc {
+  explicit RefineFunc(const RefineRef& r) {
+    auto counter = count;
+    if (r.nOutputs > 1) {
+      auto func = [counter](const DataVector& x, std::span<double> out) {
+        counter->fetch_add(1, std::memory_order_relaxed);
+        perf::genzGaussVector(x, out);
+      };
+      if (r.cached) {
+        cachedVector = std::make_unique<CachedVectorSourceFunc>(func, r.nOutputs);
+        gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*cachedVector);
+      } else {
+        vectorFunc = std::make_unique<VectorSourceFunc>(func, r.nOutputs);
+        gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*vectorFunc);
+      }
+    } else {
+      double (*f)(const DataVector&) = r.genz == "osc"    ? perf::genzOsc
+                                       : r.genz == "cont" ? perf::genzCont
+                                                          : perf::genzGauss;
+      auto func = [counter, f](const DataVector& x) {
+        counter->fetch_add(1, std::memory_order_relaxed);
+        return f(x);
+      };
+      if (r.cached) {
+        cachedScalar = std::make_unique<CachedSourceFunc>(func);
+        gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*cachedScalar);
+      } else {
+        scalarFunc = std::make_unique<SourceFunc>(func);
+        gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*scalarFunc);
+      }
+    }
+    if (r.indicator == "product") {
+      if (r.cached) {
+        cost = std::make_unique<DimAdaptRefNewPointsIndicator>();
+      } else {
+        cost = std::make_unique<DimAdaptRefTGPointCountIndicator>();
+      }
+      product = std::make_unique<DimAdaptRefCompositeProductIndicator>(*gain, *cost);
+    }
+  }
+
+  DimAdaptRefIndicator& indicator() {
+    return product ? static_cast<DimAdaptRefIndicator&>(*product) : *gain;
+  }
+
+  /// Distinct points evaluated through a cache (cached functions only).
+  size_t cacheInserts() const {
+    return cachedScalar ? cachedScalar->statistics().inserts : cachedVector->statistics().inserts;
+  }
+
+  std::shared_ptr<std::atomic<size_t>> count = std::make_shared<std::atomic<size_t>>(0);
+  std::unique_ptr<SourceFunc> scalarFunc;
+  std::unique_ptr<CachedSourceFunc> cachedScalar;
+  std::unique_ptr<VectorSourceFunc> vectorFunc;
+  std::unique_ptr<CachedVectorSourceFunc> cachedVector;
+  std::unique_ptr<DimAdaptRefQuadGainIndicator> gain;
+  std::unique_ptr<DimAdaptRefIndicator> cost;
+  std::unique_ptr<DimAdaptRefCompositeProductIndicator> product;
+};
+
+/// Refinement from a complete start grid (cc, unit cube) in r.calls calls with a fixed bulk size
+/// (thread-count-independent sets): the integrals of the gain indicator and the structure of the
+/// refined grid (closure with coefficients).
+CaseFunc refineCase(const std::string& name, const RefineRef& r) {
+  return [=]() {
+    CompleteSGGenInstr genInstr(r.startLvl, r.nDim);
+    perf::configure(genInstr, "cc", r.boundary, perf::unitDomain(r.nDim));
+    SparseGrid grid(genInstr);
+    RefineFunc func(r);
+    DimAdaptRefCriteria criteria;
+    criteria.maxBulk = 64;
+    criteria.maxEvaluations = r.budget / r.calls;
+    size_t requested = 0;
+    for (size_t call = 0; call < r.calls; call++) {
+      requested += grid.refine(func.indicator(), criteria).requestedPoints;
+    }
+
+    Record record;
+    record.name = name;
+    record.op = "refine";
+    const DataVector integral = func.gain->getIntegral();
+    for (size_t j = 0; j < integral.size(); j++) {
+      record.values.push_back(integral[j]);
+      record.exact.push_back(genzExact(r, j));
+      record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
+    }
+    addStructure(record, grid);
+    const sgpp::combigrid::CTCoeffMIClosure& closure = grid.getCTCoeffMIClosure();
+    record.ints.emplace_back("closureSize", std::to_string(closure.size()));
+    record.ints.emplace_back("closureCoeffHash", hex(closureCoeffHash(closure)));
+    record.ints.emplace_back("requestedPoints", std::to_string(requested));
+    if (r.cached) {
+      record.info.emplace_back("cacheInserts", static_cast<double>(func.cacheInserts()));
+    } else {
+      record.info.emplace_back("nEvals", static_cast<double>(func.count->load()));
+    }
+    return record;
+  };
+}
+
+std::string refineRefName(const RefineRef& r) {
+  const std::string boundary = r.boundary == NO_BOUNDARY ? "none" : std::to_string(r.boundary);
+  const std::string start = r.startLvl > 0 ? "L" + std::to_string(r.startLvl) : "root";
+  return "refine/sg/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
+         r.indicator + "/s" + std::to_string(r.calls) + "/n" + std::to_string(r.budget) + "/" +
+         r.genz + (r.nOutputs > 1 ? "-m" + std::to_string(r.nOutputs) : "") +
+         (r.cached ? "-cached" : "");
+}
+
+/// Group refine/: the e2e configurations at budgets of 50 000 requested points (low d: 200 000).
+void addRefineCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
+  const std::vector<RefineRef> refs{
+      {"gauss", 100, 1, 0, "product", 10, 50000, false, 1},
+      {"gauss", 100, 1, 0, "product", 1, 50000, false, 1},
+      {"osc", 50, 1, 0, "gain", 10, 50000, false, 1},
+      {"gauss", 10, 1, 0, "product", 10, 50000, false, 1},
+      {"gauss", 100, NO_BOUNDARY, 0, "product", 10, 50000, false, 1},
+      {"cont", 2, 0, 0, "product", 10, 200000, false, 1},
+      {"gauss", 50, 1, 0, "product", 10, 50000, true, 1},
+      {"gauss", 10, 1, 3, "product", 1, 50000, true, 1},
+      {"gauss", 50, 1, 0, "product", 10, 50000, true, 16},
+  };
+  for (const RefineRef& r : refs) {
+    cases.emplace_back(refineRefName(r), refineCase(refineRefName(r), r));
+  }
+}
+
 std::vector<std::pair<std::string, CaseFunc>> allCases() {
   std::vector<std::pair<std::string, CaseFunc>> cases;
   auto add = [&](const std::string& name, CaseFunc func) { cases.emplace_back(name, func); };
@@ -481,6 +667,7 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
   }
   addExpensiveQuadCases(cases);
   addExpensiveInterpCases(cases);
+  addRefineCases(cases);
   return cases;
 }
 

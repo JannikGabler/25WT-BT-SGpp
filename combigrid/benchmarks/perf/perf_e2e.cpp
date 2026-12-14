@@ -33,17 +33,48 @@
  * operators), cost c1us / c100us, -ramp: cost factor 0.1-2.8 rising with x_0 (mean 1), -cached:
  * CachedSourceFunc with the default configuration (new cache per pipeline run).
  *
+ * Group refine/ (dimension-adaptive refinement): SparseGrid::refine with the built-in quadrature
+ * indicators from a complete start grid (CC nodes, doubling growth, unit cube) in a loop of refine
+ * calls with a fixed bulk size (results independent of the thread count) and budget stops only.
+ * Names: refine/sg/cc-<genz>[-m<outputs>]/b<b | none>/d<dim>/<root | L<level>>/<indicator>/
+ * s<calls>/n<budget>/<cost>[-cached] with the Genz functions gauss / osc / cont of
+ * perf_problems.hpp (-m: vector-valued, perf::genzGaussVector), boundary offset none = no boundary
+ * nodes, indicator gain (DimAdaptRefQuadGainIndicator) or product (gain x 1 / new points if cached,
+ * gain x 1 / tensor grid points otherwise), budget = maxEvaluations (requested points) summed over
+ * the calls, cost cheap (the function alone) / c1us / c100us (perf::expensive). Phases: setup,
+ * generation (start grid), refine (all calls); recorded shares of refine (sums over the calls):
+ * indicator (the indicator's batches: evaluations and their combination), engine (the rest of the
+ * calls: the engine's bookkeeping), update (the grid's update after each call: canonical order,
+ * metadata).
+ *
+ * Every pipeline run (warm-up or sample) starts with a cleared global node storage, so that node
+ * lines retained by an earlier run do not make the generation warm.
+ *
  * Usage: see perf_harness.hpp, normally driven by combigrid/perf/scripts/perf.py.
  */
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_tg_point_count_indicator.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -53,6 +84,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -60,14 +92,23 @@
 #include "perf_problems.hpp"
 
 using sgpp::combigrid::CachedSourceFunc;
+using sgpp::combigrid::CachedVectorSourceFunc;
 using sgpp::combigrid::CompleteSGGenInstr;
 using sgpp::combigrid::DeltasSparseGrid;
+using sgpp::combigrid::DimAdaptRefCompositeProductIndicator;
+using sgpp::combigrid::DimAdaptRefCriteria;
+using sgpp::combigrid::DimAdaptRefIndicator;
+using sgpp::combigrid::DimAdaptRefNewPointsIndicator;
+using sgpp::combigrid::DimAdaptRefQuadGainIndicator;
+using sgpp::combigrid::DimAdaptRefStatistics;
+using sgpp::combigrid::DimAdaptRefTGPointCountIndicator;
 using sgpp::combigrid::HyperCubeArea;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
 using sgpp::combigrid::MIVecSGGenInstr;
 using sgpp::combigrid::SourceFunc;
 using sgpp::combigrid::SparseGrid;
+using sgpp::combigrid::VectorSourceFunc;
 using sgpp::combigrid::perf::DataVector;
 using sgpp::combigrid::perf::PipelineRun;
 using sgpp::combigrid::perf::Suite;
@@ -403,6 +444,181 @@ void addExpensiveCases(Suite& suite) {
   addExpensiveInterpolation<SparseGrid>(suite, true, "sg", "equi", cached(EXP_1US), 1, 8, 4, 32);
 }
 
+/*******************************************************************************
+Group refine/: dimension-adaptive refinement
+*******************************************************************************/
+
+/// Boundary level offset "none": no boundary nodes on any level.
+constexpr LvlType NO_BOUNDARY = std::numeric_limits<LvlType>::max();
+
+/// Bulk size of every round: fixed (the default is 4 x threads) for thread-independent results.
+constexpr size_t REFINE_MAX_BULK = 64;
+
+/// A refinement pipeline: start grid, source function, indicator, a loop of refine calls.
+struct RefineSpec {
+  const char* genz;       // "gauss", "osc" or "cont" (perf::genzGauss, genzOsc, genzCont)
+  size_t nDim;            // dimension
+  LvlType boundary;       // boundary level offset (NO_BOUNDARY: none)
+  LvlType startLvl;       // start grid: the complete grid of this level (0: the root)
+  const char* indicator;  // "gain" or "product"
+  size_t calls;           // refine calls (a user loop), each with budget / calls
+  size_t budget;          // maxEvaluations (requested points) summed over the calls
+  const char* cost;       // "cheap", "c1us" or "c100us"
+  bool cached;            // CachedSourceFunc / CachedVectorSourceFunc
+  size_t nOutputs;        // 1: SourceFunc; > 1: VectorSourceFunc (perf::genzGaussVector)
+};
+
+std::string countName(const size_t n) {
+  if (n % 1000000 == 0) return std::to_string(n / 1000000) + "M";
+  if (n % 1000 == 0) return std::to_string(n / 1000) + "k";
+  return std::to_string(n);
+}
+
+std::string refineName(const RefineSpec& s) {
+  const std::string outputs = s.nOutputs > 1 ? "-m" + std::to_string(s.nOutputs) : "";
+  const std::string boundary = s.boundary == NO_BOUNDARY ? "none" : std::to_string(s.boundary);
+  const std::string start = s.startLvl > 0 ? "L" + std::to_string(s.startLvl) : "root";
+  return std::string("refine/sg/cc-") + s.genz + outputs + "/b" + boundary + "/d" +
+         std::to_string(s.nDim) + "/" + start + "/" + s.indicator + "/s" + std::to_string(s.calls) +
+         "/n" + countName(s.budget) + "/" + s.cost + (s.cached ? "-cached" : "");
+}
+
+using ScalarFunc = double (*)(const DataVector&);
+
+template <ScalarFunc F>
+ScalarFunc withCost(const std::string& cost) {
+  if (cost == "cheap") return F;
+  if (cost == "c1us") return perf::expensive<F, C1, CostShape::uniform>;
+  return perf::expensive<F, C100, CostShape::uniform>;
+}
+
+ScalarFunc refineScalarFunc(const RefineSpec& s) {
+  const std::string genz = s.genz;
+  if (genz == "osc") return withCost<perf::genzOsc>(s.cost);
+  if (genz == "cont") return withCost<perf::genzCont>(s.cost);
+  return withCost<perf::genzGauss>(s.cost);
+}
+
+/// perf::genzGaussVector with the cost of one evaluation (burned once for all outputs).
+std::function<void(const DataVector&, std::span<double>)> refineVectorFunc(const RefineSpec& s) {
+  const std::string cost = s.cost;
+  const uint64_t iterations = cost == "cheap" ? 0 : cost == "c1us" ? C1 : C100;
+  return [iterations](const DataVector& x, std::span<double> out) {
+    if (iterations > 0) perf::burnChain(x[0], iterations);
+    perf::genzGaussVector(x, out);
+  };
+}
+
+double refineExact(const RefineSpec& s) {
+  const std::string genz = s.genz;
+  if (genz == "osc") return perf::genzOscIntegral(s.nDim);
+  if (genz == "cont") return perf::genzContIntegral(s.nDim);
+  return perf::genzGaussIntegral(s.nDim);
+}
+
+/// Source function and indicators of a refinement pipeline (the indicators hold references).
+struct RefineSetup {
+  explicit RefineSetup(const RefineSpec& s) {
+    if (s.nOutputs > 1) {
+      auto func = refineVectorFunc(s);
+      vectorFunc = s.cached ? std::make_unique<CachedVectorSourceFunc>(func, s.nOutputs)
+                            : std::make_unique<VectorSourceFunc>(func, s.nOutputs);
+      gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*vectorFunc);
+    } else {
+      scalarFunc = s.cached ? std::make_unique<CachedSourceFunc>(refineScalarFunc(s))
+                            : std::make_unique<SourceFunc>(refineScalarFunc(s));
+      gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*scalarFunc);
+    }
+    if (std::string(s.indicator) == "product") {
+      if (s.cached) {
+        cost = std::make_unique<DimAdaptRefNewPointsIndicator>();
+      } else {
+        cost = std::make_unique<DimAdaptRefTGPointCountIndicator>();
+      }
+      product = std::make_unique<DimAdaptRefCompositeProductIndicator>(*gain, *cost);
+    }
+  }
+
+  DimAdaptRefIndicator& indicator() {
+    return product ? static_cast<DimAdaptRefIndicator&>(*product) : *gain;
+  }
+
+  std::unique_ptr<SourceFunc> scalarFunc;
+  std::unique_ptr<VectorSourceFunc> vectorFunc;
+  std::unique_ptr<DimAdaptRefQuadGainIndicator> gain;
+  std::unique_ptr<DimAdaptRefIndicator> cost;
+  std::unique_ptr<DimAdaptRefCompositeProductIndicator> product;
+};
+
+/// Shares of the refine calls of one pipeline run (sums over the calls) and statistics.
+struct RefineTimes {
+  double indicator = 0.0;  // the indicator's batches (evaluations of f and their combination)
+  double engine = 0.0;     // the rest of the calls (bookkeeping of the refinement engine)
+  double update = 0.0;     // the grid's update after each call (canonical order, metadata)
+  size_t requested = 0;
+  size_t rounds = 0;
+};
+
+void refineCalls(SparseGrid& grid, RefineSetup& setup, const RefineSpec& s, RefineTimes& times) {
+  DimAdaptRefCriteria criteria;
+  criteria.maxBulk = REFINE_MAX_BULK;
+  criteria.maxEvaluations = s.budget / s.calls;
+  for (size_t call = 0; call < s.calls; call++) {
+    const perf::Clock::time_point start = perf::Clock::now();
+    const DimAdaptRefStatistics stats = grid.refine(setup.indicator(), criteria);
+    const double wall = perf::secondsSince(start);
+    times.indicator += stats.indicatorSeconds;
+    times.engine += stats.seconds - stats.indicatorSeconds;
+    times.update += wall - stats.seconds;
+    times.requested += stats.requestedPoints;
+    times.rounds += stats.rounds;
+  }
+}
+
+void addRefinement(Suite& suite, const RefineSpec& s) {
+  suite.addPipeline(refineName(s), [s](PipelineRun& run) {
+    std::unique_ptr<RefineSetup> setup;
+    std::optional<CompleteSGGenInstr> genInstr;
+    std::optional<SparseGrid> grid;
+    RefineTimes times;
+
+    run.phase("setup", [&]() {
+      setup = std::make_unique<RefineSetup>(s);
+      genInstr.emplace(s.startLvl, s.nDim);
+      perf::configure(*genInstr, "cc", s.boundary, perf::unitDomain(s.nDim));
+    });
+    run.phase("generation", [&]() { grid.emplace(*genInstr); });
+    run.phase("refine", [&]() { refineCalls(*grid, *setup, s, times); });
+    run.record("indicator", times.indicator);
+    run.record("engine", times.engine);
+    run.record("update", times.update);
+
+    run.setResult(setup->gain->getIntegral()[0], refineExact(s));
+    run.setCounter("nMI", static_cast<double>(grid->getCTCoeffMIClosure().size()));
+    run.setCounter("nTG", static_cast<double>(grid->nTG()));
+    run.setCounter("requested", static_cast<double>(times.requested));
+    run.setCounter("rounds", static_cast<double>(times.rounds));
+  });
+}
+
+void addRefinementCases(Suite& suite) {
+  // Cheap integrands (bookkeeping: engine, grid update, indicator walk)
+  addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1});
+  addRefinement(suite, {"gauss", 100, 1, 0, "product", 1, 2000000, "cheap", false, 1});
+  addRefinement(suite, {"osc", 50, 1, 0, "gain", 10, 2000000, "cheap", false, 1});
+  addRefinement(suite, {"gauss", 100, NO_BOUNDARY, 0, "product", 10, 1000000, "cheap", false, 1});
+  // Low dimension, deep levels (few large tensor grids per batch)
+  addRefinement(suite, {"cont", 2, 0, 0, "product", 10, 16000000, "cheap", false, 1});
+  addRefinement(suite, {"cont", 5, 1, 0, "product", 10, 16000000, "cheap", false, 1});
+  // Expensive integrands (evaluations, load balance, caching, vector outputs)
+  addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 1});
+  addRefinement(suite, {"gauss", 100, 1, 0, "product", 1, 1000000, "c1us", false, 1});
+  addRefinement(suite, {"gauss", 10, 1, 3, "product", 1, 1000000, "c1us", true, 1});
+  addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1});
+  addRefinement(suite, {"gauss", 20, 1, 0, "product", 5, 20000, "c100us", true, 1});
+  addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 4});
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -469,6 +685,12 @@ int main(int argc, char** argv) {
 
   // Expensive source functions (group expensive/)
   addExpensiveCases(suite);
+
+  // Dimension-adaptive refinement (group refine/)
+  addRefinementCases(suite);
+
+  // Every run starts with a cold node storage (outside of the timed region)
+  suite.setBeforePipelineRun([]() { sgpp::combigrid::getGlobalNodeStorage().clear(); });
 
   return suite.main(argc, argv);
 }

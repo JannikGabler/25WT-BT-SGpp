@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-108 (2026-12-14; accepted, commit pending) · Next free WP number: 130 ·
+Last processed: WP-95 (2026-12-14; accepted, commit pending) · Next free WP number: 131 ·
 Last re-profiling: RP-6 (2026-11-18) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -14,7 +14,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
   cases 36.33 s, `expensive/` 17.77 s; others in HISTORY.md).
 - **Memory** (WP-15): e2e reports give each process's peak RSS (floor ≈ 10.2–10.5 MiB); `MEM±` =
   |B/A − 1| > 3 % without overlap of the rounds.
-- **Machine**: a reboot re-enables boost (`envcheck` fails → ask the owner). Full e2e A/B ≈ 25–30 min.
+- **Machine**: a reboot re-enables boost (`envcheck` fails → ask the owner). Full e2e A/B ≈ 20 min (WP-95: 19.5 min, `refine/` groups ≈ 1 min).
   More noise notes: LESSONS.md.
 - **Owner's rules**: acceptance by the owner only; minimal gains may be proposed (labelled, weighed
   against API / maintainability / readability); functional / interface / flag changes only after
@@ -66,6 +66,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     any order; visible order change of grids + `MIVecSGGenInstr` outputs agreed; DSG `interpolate` compensation → WP-09.
     Generation follow-ups (owner 12-08): adaptive "canonical + new" merge / parallel radix / small-grid head move =
     potential later optimizations, **not planned** (PLAN.md WP-117 entry); the merge revived as **WP-127** (owner 12-13).
+  - **Refinement groups (owner 12-14, WP-95; `results/WP-95/decisions.md` D1–D9)**: `refine/` (cheap, 6 cases) and
+    `refine/ expensive` (c1us / c100us, 6; cached ranked) with own sum lines, not in the suite's sum; SG only (DSG
+    variants with WP-109); metrics `refine` + recorded `indicator` / `engine` / `update` (`ab` defaults); per-run
+    `NodeStorage` reset outside the timed region (generation +10 µs median, history break); 9 reference cases (155
+    lines); no baseline values; `OMP_WAIT_POLICY` in the report, passive cross-check for refinement differences < ≈ 2 %.
   - Expensive group (WP-76, 11-17): `expensive/` (c1us / c100us FMA-chain integrands, `-ramp`,
     `-cached` unranked) has its own sum line; **ranking unchanged** (cheap-suite savings), its effects
     are reported separately; no baseline values (history in `results/WP-76/history/`).
@@ -107,11 +112,10 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | Rank | ID | Title | Status |
 |---|---|---|---|
 | – | WP-128 | Review of all parallelism thresholds of the module: (1) needed, or drop the parallel path to simplify code; (2) values well chosen (refinement batch gate 2048 vs. 1: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; absorbs WP-114) (owner 12-13; from WP-106) | planned · **unranked** (owner: "for later") |
-| – | WP-127 | Refinement steps: merge new MIs into the canonical order instead of a full re-sort (sort ≈ 24 % of `refine_steps10` d100; + WP-121 options (a) / (b)) (owner 12-13; from WP-122) | planned · **owner-placed** (12-13: after WP-95, before WP-109) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked) |
-| next | WP-95 | Benchmarks after the refinement: propose a suite extension (cheap + expensive f), decide with the owner in-session, then add it (protected files by patch) + per-sample `NodeStorage` reset | **in progress** (prompt 12-14) · **owner-placed** |
-| – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **unranked** (owner places it) |
-| then | WP-127, 109, 94, 110, 111 | WP-127 (merge re-sort) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → R8 tuning (256-core machine) | planned · **owner-placed** |
+| next | WP-127 | Refinement steps: merge new MIs into the canonical order instead of a full re-sort (sort ≈ 24 % of `refine_steps10` d100; judged `update` metric since WP-95: 10 steps 52 vs. 6 ms for one call; + WP-121 options (a) / (b)) (owner 12-13; from WP-122) | **ready** (prompt waits for the owner's go) · **owner-placed** (12-13: after WP-95, before WP-109) |
+| – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
+| then | RP-7, WP-109, 94, 110, 129, 111 | RP-7 (rule 7, if WP-127 is accepted) → R6 `DeltasSparseGrid::refine` → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → WP-129 (outputs of different magnitudes) → R8 tuning (256-core machine) | planned · **owner-placed** |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold too low (d6 L12 1.0 ms at 1 t vs. 2.5 ms at 16 t) → retune or drop the parallel population (from WP-113) | **merged into WP-128** (master 12-13; thresholds review covers it) |
 | – | WP-115 | Parallel `misc::DSGQuadIndex` construction (serial 105 ms at d = 100 / 22k MIs; rebuilt after every DSG refine call; from WP-103) | planned · **unranked** (owner places it; master: before / with WP-109) |
@@ -136,6 +140,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | 9 | WP-41 | Adaptive caching: disk rule weighted by active threads | planned (late) |
 | 10 | WP-42 | Adaptive caching: "keep" hint / non-myopic decisions | planned (late) |
 | 11 | WP-78 | Caching: `CachedSourceFunc` overhead at 1 µs × 16 t (WP-76: cached interplin/sg d8 efficiency 0.20) | planned (owner places it; master: size it soon, cached cases now count) |
+| – | WP-130 | Caching at high d: compact keys / arena (8d-byte keys: d100 ≈ 1 M entries 731 MiB; destruction ≈ 100 ns per entry; fresh-process first touch 188 vs. 129 ms) (from WP-95) | planned · **unranked** (owner places it; master: with / after WP-78) |
 | – | WP-87 | Caching: wait on in-flight keys (concurrent misses evaluate a key twice; WP-77: cached SG quad c100us 0.927, ≈ 7 k duplicate evaluations per call) | planned · optional, later (owner 11-25); WP-106: refinement from a root start has **0** duplicates, first whole-closure call 0.3–0.8 % → low priority |
 | – | WP-44 | DSG row loop light: single-pass row weights + inline `compRowWeights` (RP-6: 0.2–0.3 s at b0 d7/d10 ≈ 1.5–2 % of quad/dsg; S) | **on hold** (owner 12-01: only if simpler code or significant gain; was: planned (owner places it; master: ≈ rank 4)) |
 | – | WP-07 | Generic barycentric weights cache (≈ 0.003 s judged; may merge into WP-09) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low)) |
@@ -145,12 +150,13 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-95** (refinement suite extension + `NodeStorage` reset; exploration + implementation of the agreed cases,
-owner-placed) — **in progress** (prompt 12-14; owner: propose cheap + expensive refinement cases, decide together
-in-session, then implement). WP-108 accepted 12-14 (commit pending). WP-129 new (owner 12-14; unranked).
+**WP-127** (merge the new MIs into the canonical order instead of a full re-sort; optimization, owner-placed after
+WP-95, before WP-109) — **ready**; prompt waits for the owner's go. Judged cases now exist (WP-95: `refine/` metric
+`update`, R1 10 steps vs. R2 one call). If accepted → **RP-7** (rule 7) before WP-109. WP-95 accepted 12-14 (commit
+pending). New WP-130 (caching at high d; unranked). WP-129 placed after WP-110, before WP-111 (owner 12-14).
 WP-123 unranked (owner 12-11). WP-128 (thresholds review) planned for later, unranked (owner 12-13).
 Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → **WP-95** → WP-127 (owner 12-13) → 109 (R6) → WP-94 → 110 (R7) → 111 (R8). Small optimization
+~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → **WP-127** (owner 12-13) → RP-7 → 109 (R6) → WP-94 → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
 WPs on hold (owner 12-01) → the refinement sequence runs without interleaving. WPs 80, 81, 63, 112, 115, 128 wait for the owner; WP-114 merged into WP-128. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
@@ -174,7 +180,6 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   stale)? (3) refresh the recurring refcheck WARN `interp/dsg/equi/b0/d2/L5/cos-shifted` (4.90e-06 → 7.17e-06 since
   WP-120; protected tolerance / reference)? (4) convenience `DimAdaptRefCriteria(**kwargs)` in Python? (5) docs hint
   `OMP_NUM_THREADS=1` for cheap Python callables (= WP-34 option c'; refine d8 16 t ≈ 10x slower).
-- Placement of WP-129 (outputs of very different magnitudes; owner 12-14: WP wanted, propose fixes → discuss).
 - WP-09 (after its summary): adopt the proposed interface or not.
 - Placement: WP-123 (OpenBLAS exploration; unranked, owner 12-11), WP-80 (grid evaluation), WP-81 (visualization), WP-63 (optional count-based nestedness), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up). WP-94 (`basisValues` on spans; public interface): decision before WP-110 (R7).
@@ -210,17 +215,19 @@ Last: RP-6 (2026-11-18; rp-6 = 37a84e1af; accepted). Accepted optimizations sinc
 1.011x, `expensive/` 1.117x, no group ≥ 1.3x, no hot-spot shift). WP-79 / 83 / 61 / 48 / 35 / 88 / 89 / 90 / 91 / 92
 / 99 / 93 / 101 / 102 / 100 / 84 / 85 / 113 / 103 / 104 / 116 / 117 / 105 / 118 / 119 / 120 / 124 / 125 / 121 / 126 / 122 / 106 / 107 / 108 (features / functional / tests / refactoring / design, ≈ 1.000x; WP-92 1.002x, one case 1.125x; WP-99 0.988x =
 LTO placement; WP-93 1.001x; WP-84 1.000x; WP-85 1.010x =
-placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x; WP-125 1.000x; WP-121 0.989x = placement, no group ≥ 1.3x; WP-126 1.000x; WP-122 1.008x = noise; WP-106 1.000x, bitwise; WP-107 0.999x, C++ bitwise; WP-108 1.002x, bitwise, refinement pipelines 0.991x) do not count.
+placement; WP-113 1.002x; WP-104 1.001x; WP-117 0.999x, generation micro 0.80–0.95x; WP-105 1.001x; WP-119 0.999x; WP-120 1.011x, no group ≥ 1.3x; WP-124 1.000x; WP-125 1.000x; WP-121 0.989x = placement, no group ≥ 1.3x; WP-126 1.000x; WP-122 1.008x = noise; WP-106 1.000x, bitwise; WP-107 0.999x, C++ bitwise; WP-108 1.002x, bitwise, refinement pipelines 0.991x; WP-95 0.998x = placement of the new `perf_e2e`, library byte-identical) do not count.
+**RP-7 is due after WP-127** if it is accepted (2nd accepted optimization since RP-6); it also gives the first
+cumulative view of the `refine/` groups (no baseline values; reference point = `WP-95-after`).
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`, `expensive/` have no baseline
 values (`expensive/` history: `results/WP-76/history/`, `results/RP-6/e2e-expensive-rp-5-vs-rp-6.md`).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-14 WP-108 **accepted** (owner; commit pending; feature, owner-placed; R5): vector f in the gain indicator
-  (m contributions, one walk), `VectorNorm` + built-ins (`functions/norms/`), `setOutputNorm`, criteria `outputNorm`,
-  `getIntegral()` → `DataVector`, Python overload + `Norms.i`, examples, CLAUDE.md §2 / §6 / §7. Scalar bitwise; scalar
-  refinement 16 t 0.991x (0.998x passive wait); e2e 1.002x, memory 0.999 (0 flags); vector run vs. m scalar runs 2.3–11x.
-  Owner: hard / soft criteria + Python-callable norms not planned; asked about refinement cases in the judged suite and
-  per-output scaling (answered). PLAN: "From WP-108" in WP-95 / 111, Docs S; LESSONS: 2 dropped lines + wait-policy
-  note. WP-107 log line → HISTORY. Owner 12-14: WP-95 = propose a refinement suite extension (cheap + expensive f),
-  decide together, then implement; new **WP-129** (outputs of very different magnitudes; unranked). **WP-95** prompt
-  issued 12-14.
+- 2026-12-14 WP-95 **accepted** (owner; commit pending; exploration + implementation, benchmark; owner-placed):
+  in-session D1–D9 → 12 judged cases in `refine/` (cheap) and `refine/ expensive` (c1us / c100us, cached, vector m4),
+  incl. low d deep levels (`cc-cont` d2 / d5, D8) and no boundary nodes (d100, D9); 9 reference cases (146 → 155 lines);
+  per-run `NodeStorage` reset (retention solved; generation +10 µs median); metrics `refine` + `indicator` / `engine` /
+  `update`; noise entries 63 → 75 from an 8-round A/A (all within noise); `OMP_WAIT_POLICY` in reports. Library
+  byte-identical; old cases A/A 0.998x (3 SLOWER `cc-uq` = placement of the new `perf_e2e`, hybrid-checked), memory 1.006
+  (0 flags); refcheck old lines bitwise. PLAN: "From WP-95" in WP-127 / 128 / 111 / 109 / 123, new **WP-130** (caching
+  at high d; unranked), hygiene AC, Docs T; LESSONS: 1 dropped line, 2 measurement notes. WP-108 log line → HISTORY.
+  Next: **WP-127** (prompt waits for the owner).

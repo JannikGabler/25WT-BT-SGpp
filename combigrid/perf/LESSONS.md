@@ -9,7 +9,17 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - **Refinement A/Bs at 16 threads** (WP-108): libgomp's default spin-waiting after parallel batches slows the serial
   engine code on the SMT sibling → scalar dar pipelines 0.991x default vs. 0.998x with `OMP_WAIT_POLICY=passive`; small
   refinement differences need both, or callgrind instruction counts (`results/WP-108/scalar-overhead-analysis.md`).
-  `perf_dimension_adaptive_refinement` is outside `perf.py` snapshots: interleaved A/Bs via `results/WP-108/tools/ab_dar.py`.
+  Since WP-95 the judged groups `refine/` and `refine/ expensive` sit in the e2e harness (`ab e2e --filter '^refine/'`;
+  report line shows `OMP_WAIT_POLICY`): for differences below ≈ 2 % add an `OMP_WAIT_POLICY=passive` run.
+  `results/WP-108/tools/ab_dar.py` is obsolete for judged A/Bs (`perf_dimension_adaptive_refinement` stays a feature
+  benchmark outside the snapshots).
+
+- **Per-run `NodeStorage` reset** (WP-95): `perf_e2e` clears the global storage before every warm-up / sample (outside
+  the timed region) → generation is cold in every sample; history break +10 µs median per case, max +0.47 ms
+  (`quad/sg/cc-uq/b0/d2/L20`). WP-95's `perf_e2e` edit moved the `uq` integrand: `cc-uq` quad cases 0.987–0.996 in a
+  hybrid (same libraries, other binary) → cross-snapshot ratios spanning WP-95 carry ≈ ±1 % on `uq` cases.
+  `mivec/sg/cc-exp/b1/d15|d20`: 60–110 ms generation spikes in the first sample of ≈ 1 in 3 processes (with and without
+  the reset; bimodal, see WP-123) → single-round `mivec` d15 / d20 ratios are unreliable.
 
 - **TG-index-based micro cases** (WP-117): `micro/dsg/sub_tries`, `dsg/process_delta_tgs`, `dsg/row_loop` pick every k-th TG
   by storage index → any change of the TG order makes them process other TGs (WP-117 A/B −15…+10 % meaningless); compare
@@ -405,3 +415,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   one walk for scalar and vector kept.
 - WP-108 tuned glibc allocator as the explanation of the scalar slowdown (refinement engine micro d100): gap stays
   (0.976) → not allocator state (rather serial engine code next to spinning SMT siblings, see measurement notes).
+- WP-95 refinement suite candidates not chosen (prototype, 16 t; `results/WP-95/proposal.md` §2 / §9): d10 cheap (12 ms,
+  CV 13 %: too noisy), d100 cheap-cached (580 ms, 731 MiB; caching a cheap f is not a recommended use), m16 cheap-cached,
+  d100 c1us-cached, d50 c100us-cached (no new information vs. the chosen set), other node families (cc / equi / cheb1
+  within ±4 %), b2 (≈ no boundary), ppeak / isotropic exp, b0 at d ≥ 8 (3^d root, degenerate), gauss at low d (converges
+  to round-off, then refines noise into level-19 lines: fragile reference) → owner in-session D2 / D8 / D9.
