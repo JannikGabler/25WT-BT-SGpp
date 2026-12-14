@@ -48,6 +48,12 @@ struct DimAdaptRefStatistics {
   /// The root's error contributions, per output (reference of the relative tolerance; empty if
   /// the indicator provides none).
   std::vector<double> rootErrorContributions;
+  /// @c DimAdaptRefCriteria::outputNorm of @ref errorEstimate: the value the tolerance compares (0
+  /// if the indicator provides no error contributions).
+  double errorEstimateNorm = 0.0;
+  /// @c DimAdaptRefCriteria::outputNorm of @ref rootErrorContributions: the reference of the
+  /// relative tolerance (0 if the indicator provides no error contributions).
+  double rootErrorNorm = 0.0;
   /// Largest ranking value of the active multi-indices after the call.
   double maxRankingValue = 0.0;
 

@@ -7,7 +7,7 @@
  * @file mi_record_map_test.cpp
  * @brief Boost.Test cases for @c misc::dim_adapt_ref::MIRecordMap: insert, overwrite, lookup by
  * (context, index) and by dense multi-index, the same records from another numbering of the same
- * multi-indices, other dimensionalities, clear.
+ * multi-indices, other dimensionalities, clear; records of several values.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -24,6 +24,7 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <vector>
 
 using sgpp::combigrid::CTCoeffMIClosure;
@@ -111,6 +112,41 @@ BOOST_AUTO_TEST_CASE(record_map) {
   // After clear another dimensionality may be used
   map.insert(viewOf(MI{1, 2}), 3.0);
   BOOST_CHECK_EQUAL(*map.find(viewOf(MI{1, 2})), 3.0);
+}
+
+BOOST_AUTO_TEST_CASE(record_map_with_several_values_per_record) {
+  const std::vector<MI> order = boxOrder();
+  CTCoeffMIClosure closure(4);
+  for (const MI& mi : order) closure.insert(viewOf(mi));
+  const ContextOf set(closure);
+
+  const size_t width = 3;
+  MIRecordMap<double> map(width);
+  BOOST_CHECK_EQUAL(map.recordWidth(), width);
+  for (size_t idx = 0; idx < closure.size(); idx += 3) {
+    const std::vector<double> record{1.0 * idx, 2.0 * idx, -3.0 * idx};
+    const double* stored = map.insert(set.context, idx, std::span<const double>(record));
+    BOOST_CHECK(std::ranges::equal(std::span(stored, width), record));
+  }
+  BOOST_CHECK_EQUAL(map.size(), (closure.size() + 2) / 3);
+  for (size_t idx = 0; idx < closure.size(); idx++) {
+    const double* record = map.find(set.context, idx);
+    BOOST_CHECK_EQUAL(record != nullptr, idx % 3 == 0);
+    if (record == nullptr) continue;
+    BOOST_CHECK_EQUAL(record[0], 1.0 * idx);
+    BOOST_CHECK_EQUAL(record[1], 2.0 * idx);
+    BOOST_CHECK_EQUAL(record[2], -3.0 * idx);
+    BOOST_CHECK_EQUAL(map.find(closure.getMI(idx)), record);
+  }
+  // Overwrite keeps the size; the memory covers width values per record
+  const std::vector<double> other{7.0, 8.0, 9.0};
+  map.insert(set.context, 3, std::span<const double>(other));
+  BOOST_CHECK(std::ranges::equal(std::span(map.find(set.context, 3), width), other));
+  BOOST_CHECK_EQUAL(map.size(), (closure.size() + 2) / 3);
+  BOOST_CHECK_GE(map.memoryBytes(), map.size() * width * sizeof(double));
+  map.clear();
+  BOOST_CHECK_EQUAL(map.size(), 0U);
+  BOOST_CHECK_EQUAL(map.recordWidth(), width);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

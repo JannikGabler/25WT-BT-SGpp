@@ -1,0 +1,12 @@
+WP-108 python checks (OMP_NUM_THREADS=1)
+  C++ == Python: 7 records (MI sets, coefficients, integrals, statistics incl. norms); cached quadrature after refine: 0 new evaluations
+  API: norms (factories, call, invalid ones), criteria.outputNorm, setOutputNorm, constructor overloads, getIntegral DataVector, statistics norms
+  exceptions: Python exceptions of vector functions propagate through refine (gain, composite, cached), indicator reusable
+  keep-alive: temporary and deleted vector functions stay alive in the indicator; callable reference count restored
+WP-108 python checks passed
+WP-108 python checks (OMP_NUM_THREADS=16)
+  C++ == Python: 7 records (MI sets, coefficients, integrals, statistics incl. norms); cached quadrature after refine: 0 new evaluations
+  API: norms (factories, call, invalid ones), criteria.outputNorm, setOutputNorm, constructor overloads, getIntegral DataVector, statistics norms
+  exceptions: Python exceptions of vector functions propagate through refine (gain, composite, cached), indicator reusable
+  keep-alive: temporary and deleted vector functions stay alive in the indicator; callable reference count restored
+WP-108 python checks passed

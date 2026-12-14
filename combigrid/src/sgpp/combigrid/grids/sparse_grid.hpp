@@ -81,9 +81,9 @@ class SparseGrid : public SparseGridBase {
    * - Invalid criteria throw before any change (the grid is unchanged).
    * - Reproducibility: with an explicit @c maxBulk and no time limit, the result depends only on
    *   the grid, the criteria and the indicator's values (not on the number of threads).
-   * @warning If the indicator or the node generation throws (or an allocation fails), the grid
-   * may only be destroyed: the call works on the grid itself (the indicator may keep the values
-   * it computed).
+   * @warning If the indicator, the criteria's output norm or the node generation throws (or an
+   * allocation fails), the grid may only be destroyed: the call works on the grid itself (the
+   * indicator may keep the values it computed).
    *
    * The refinement works on the grid's downwards closure (@c SparseGridBase::getCTCoeffMIClosure),
    * in place: its maximal multi-indices are the active ones (candidates), the others old. Each
@@ -105,6 +105,8 @@ class SparseGrid : public SparseGridBase {
    * error contributions), the cost indicators @c DimAdaptRefNewPointsIndicator and
    * @c DimAdaptRefTGPointCountIndicator (1 / cost: cheapest first), and
    * @c DimAdaptRefCompositeProductIndicator (product of two ranking values, e.g. gain per cost).
+   * Vector-valued functions: the gain indicator ranks by a norm over the outputs, the tolerance
+   * compares norms (@c VectorNorm).
    *
    * @param indicator Ranks the candidates (keeps its data across calls; see
    *                  @c DimAdaptRefIndicator).
@@ -112,8 +114,8 @@ class SparseGrid : public SparseGridBase {
    * @return Statistics of the call.
    * @throws std::invalid_argument for inconsistent criteria (see @c DimAdaptRefCriteria; the grid
    *         is unchanged);
-   *         @c std::runtime_error if the indicator returns a negative or NaN value; whatever the
-   *         indicator or the node generation throw.
+   *         @c std::runtime_error if the indicator or the output norm returns a negative or NaN
+   *         value; whatever the indicator, the output norm or the node generation throw.
    */
   DimAdaptRefStatistics refine(DimAdaptRefIndicator& indicator,
                                const DimAdaptRefCriteria& criteria = DimAdaptRefCriteria());

@@ -13,18 +13,26 @@ a matching source are stale build artifacts):
 constants.hpp          parallelism thresholds per subsystem (mi_vec, sg_gen_instr, ct_coefficients,
                        dim_adapt_ref batch gate); source_func_cache (shards, arena chunk, default limits,
                        spill batch, records per LMDB transaction, ADAPTIVE_* factors / windows)
-type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperCubeArea
+type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperCubeArea,
+                       VectorNorm (WP-108: std::function<double(std::span<const double>)>)
 dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndicator (base class of
                        the indicators), DimAdaptRefContext (the indicator's read-only view of a
                        call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
                        DimAdaptRefStopReason; the entry point is SparseGrid::refine. Built-in
                        indicators (WP-106): DimAdaptRefQuadGainIndicator, DimAdaptRefNewPointsIndicator,
                        DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator.
+                       Vector-valued functions (WP-108): ranking / tolerance norms are VectorNorms
+                       (type_defs.hpp, built-ins in functions/norms/).
                        Context and batch are C++-only extension types (for own indicators): not in
                        the umbrella header since WP-107 (owner), reached through
                        dim_adapt_ref_indicator.hpp; everything else is Python-bound (WP-107)
 functions/
   level_to_grid_point_count_functions/  linear / doubling growth (level → #inner nodes)
+  norms/                                default_norms: the built-in VectorNorms maxNorm, sumNorm,
+                                        euclideanNorm, weightedMaxNorm(w) (WP-108; owner: general
+                                        concept, not refinement-specific; of absolute values,
+                                        owner; a single non-negative value is returned bitwise
+                                        unchanged)
   source_functions/                     SourceFunc, VectorSourceFunc (m outputs; virtual
                                         end-of-operator hook); caching/ (always compiled):
                                         SourceFuncCache, SourceFuncCacheConfig, CachePolicy,
@@ -57,10 +65,12 @@ grids/
 miscellaneous/         (namespace misc)
   dimension_adaptive_refinement/  (misc::dim_adapt_ref) MIRecordMap<T> (per-MI records by content
                          for indicators: dense keys on MIHashIndex, lookups by (context, index) /
-                         dense MI); data of the built-in indicators (WP-106): QuadWeightsPerLevel
-                         (1D quadrature weights per (dim, level), one list per (rule, count)),
+                         dense MI; a record = recordWidth values of T, WP-108); data of the
+                         built-in indicators (WP-106): QuadWeightsPerLevel (1D quadrature
+                         weights per (dim, level), one list per (rule, count)),
                          NewNodeCounts (per (dim, level) the nodes no lower level has, bitwise),
-                         QuadGainScratch (per-thread row loop + backward-box walk)
+                         QuadGainScratch (per-thread row loop + backward-box walk; m compensated
+                         sums, value buffer for m outputs)
   sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
@@ -224,8 +234,8 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          criteria validation, the batch loop forEachInBatch (work gate) and the
                          kernels of DimAdaptRefQuadGainIndicator (quad_gain_tools: tensorGridQuadrature =
                          the SG quadrature kernel weighted_sum::sumOverRows with the indicator's
-                         weights; backwardBoxDifference = compensated Gray-code walk over the
-                         backward box)
+                         weights, scalar and vector overload; backwardBoxDifference = compensated
+                         Gray-code walk over the backward box, m values per MI, one walk)
   multiindex/, multiindex_view/   MI helpers; multiindex_vector/downwards_closedness (the check
   behind MIVecView::isDownwardsClosed: temporary MIHashIndex + misc::findNeighbourRow, d lookups
   per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY). WP-126 deleted the colex
@@ -699,8 +709,13 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   (n_k(ℓ+1) / n_k(ℓ), saturating) and inserted all-or-nothing (budget exceeded → it stays active,
   the call stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
   component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
-  = error estimate (Σ of the active MIs' error contributions per output ≤ max(rel · root's, abs);
-  owner 12-08: no tolerance on ranking values), `maxSeconds` between rounds; nodes extended after a
+  ‖η‖ ≤ max(rel · ‖e_root‖, abs) with η = Σ of the active MIs' error contributions per output and
+  ‖·‖ = `criteria.outputNorm` (WP-108, owner D4: a criteria field, default max; until WP-108 every
+  output separately, which the max norm reproduces when the outputs scale like the root; owner
+  12-08: no tolerance on ranking values; the norm is checked like an indicator value and called on
+  nErr zeros in the validation, so a wrong-size `weightedMaxNorm` throws before any change;
+  statistics `errorEstimateNorm` / `rootErrorNorm` = the compared values), `maxSeconds` between
+  rounds; nodes extended after a
   round that raised a maximum level (no headroom); counts of new levels from the count functions +
   boundary rule (no nodes needed). `DimAdaptRefContext` (WP-122, owner: plain struct; C++ only —
   Python gets built-in indicators, owner D2 11-30) = public fields `coreAttributes`, `closure`
@@ -725,25 +740,37 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   c = 0, is a delta TG with its own operator data): `DeltasSparseGrid::refine` is R6 (WP-109),
   `refine` then moves to `SparseGridBase`. Tests: `tests/dimension_adaptive_refinement/` (naive reference
   implementation in `dim_adapt_ref_test_tools.hpp`; hand-over of the nodes, point counts of huge
-  tensor grids), `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
+  tensor grids; WP-108: `vector_refinement_test.cpp`; the norms: `tests/functions/norms/`),
+  `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
   `tests/multiindices/` (closure, coefficient strategies, order).
 - **Built-in refinement indicators** (WP-106; names and semantics owner 12-13,
   `results/WP-106/decisions.md`; names may change in the hygiene backlog). Convention: every
   indicator ranks the better MI higher (larger = refine first), so each is usable alone; cost
   indicators rank the cheapest first (1 / cost) and a gain / cost profit is the product of both:
-  - `DimAdaptRefQuadGainIndicator(const SourceFunc&)`: ranking = error contribution = |Δ_ℓ Q| · |Ω|.
-    Q_ℓ (unit cube) per MI kept across calls in a `MIRecordMap<double>`; per call a dense
-    `qOfIdx_` (closure index → Q, NaN = unknown). `beginRefinement`: one record lookup per closure
+  - `DimAdaptRefQuadGainIndicator(const SourceFunc&)` / `(const VectorSourceFunc&)` (WP-108, owner
+    D1: overloads; also the cached variants): error contributions e_k = |Δ_ℓ Q_k| · |Ω| per output
+    (`nErrorContributions()` = m, 1 for a scalar f), ranking = `setOutputNorm` norm of (e_k)
+    (default max; owner D3: a `std::function` with built-ins, set by a setter; validated at once on
+    m zeros; takes effect at the next call), so for m = 1 ranking = error contribution with every
+    built-in. Q_ℓ (unit cube, m values) per MI kept across calls in a `MIRecordMap<double>` with
+    record width m; per call a dense `qOfIdx_` (closure index × m → Q, NaN in slot 0 = unknown). `beginRefinement`: one record lookup per closure
     MI, Q of all unknown ones in one parallel batch (largest first): the first call on a grid the
     indicator has not seen computes its whole closure, also c = 0 MIs. `computeBatch`: Q of the
     unknown batch members + Δ in one work item (a batch member is never in another's backward box,
-    so no ordering is needed), records inserted serially afterwards. Δ by a compensated Gray-code
+    so no ordering is needed; one dispatch scalar / vector per TG, the per-point loops are the
+    scalar / vector kernels), then serially the ranking norm per MI (user norms need not be
+    thread-safe) and the record inserts. Δ by a compensated Gray-code
     walk over the backward box (2^nnz closure lookups with O(1) hash updates, like the incremental
     CT coefficients). Q per TG = the SG quadrature kernel (`weighted_sum::sumOverRows`) on the
     context's domain tensor grid with its own weights per (dim, level) (`QuadWeightsPerLevel`,
-    rules `getQuadRule(n, lvl >= offset)` serially before the region) → `getIntegral()` (Σ c_ℓ Q_ℓ,
-    compensated, in `endRefinement`, which also calls `finishOperatorCall`) equals `quadrature`
-    within round-off; values do not depend on the thread count. Exceptions of f: rethrown by
+    rules `getQuadRule(n, lvl >= offset)` serially before the region; vector f: the kernel of the
+    vector `quadrature`, `misc::VectorValues`) → `getIntegral()` (`base::DataVector` of m values,
+    owner D2: always a vector, also for scalar f; Σ c_ℓ Q_ℓ per output, compensated, in
+    `endRefinement`, which also calls `finishOperatorCall`; NaN before the first call) equals
+    `quadrature` (scalar / vector) within round-off; values do not depend on the thread count.
+    Output k equals the scalar indicator on output k within round-off (the vector and scalar row
+    loops may differ in the last bits under FMA contraction); for m = 1 the walk does the same
+    additions as before (scalar refinement bitwise unchanged, WP-108 digest). Exceptions of f: rethrown by
     `forEachInBatch`; the kept records stay valid (the indicator stays usable; the grid may only
     be destroyed, `SparseGrid::refine`).
   - `DimAdaptRefTGPointCountIndicator`: ranking = 1 / `context.nGP` (saturated counts as 1.8e19).
@@ -784,7 +811,19 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     - Python (WP-107, `python-bindings.md`): the four built-ins, criteria, statistics, the closure
       types and the regular strategy are bound; a Python callable that raises ends the call with
       its exception (the binding throws a C++ exception after recording it); no Python indicators
-      (D2), context / batch not bound.
+      (D2), context / batch not bound. WP-108: vector functions, the built-in norms (no norms from
+      Python callables).
+    - Vector-valued functions (WP-108; examples `vector_func_dimension_adaptive_quadrature.{cpp,py}`):
+      one evaluation serves all m outputs (`CachedVectorSourceFunc` + new points recommended as for
+      scalar f). The default max norm judges every output at the scale of the largest: a small
+      output (e.g. 1e-4 of the largest) gets only an absolute accuracy of relTol · ‖e_root‖ (example:
+      relative error 3.4e-6 vs. 1.2e-7 with `weightedMaxNorm(1 / magnitude)`). Use weights
+      when the magnitudes differ; a unit weight vector reproduces the scalar run of one output.
+      Ranking and tolerance norm are independent (indicator setter vs. criteria field).
+    - Increments near round-off: with large budgets the deep increments reach |Δ_ℓ Q| ≈ 1e-16 · |Q|
+      (cancellation of Q values of similar size); their ranking is then round-off. Runs that differ
+      only in the last bits of Q (e.g. scalar vs. vector kernel, other compilers) may then pick
+      other MIs; runs stopped by a tolerance well above round-off agree (WP-108 tests).
 
 ## Design rationale (thesis §5)
 
@@ -889,7 +928,8 @@ operation machinery.
 
 - **Dimension-adaptive refinement**: engine + `SparseGrid::refine` (WP-105), the built-in
   quadrature indicators (WP-106) and their Python bindings (WP-107; built-ins only, no Python
-  subclasses of `DimAdaptRefIndicator`) exist; scalar functions only (vector values: R5),
+  subclasses of `DimAdaptRefIndicator`) exist; scalar and vector-valued functions (WP-108; norms
+  over the outputs: built-ins only from Python, no per-output automatic scaling),
   `SparseGrid` only (DSG: WP-109), no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
   of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the

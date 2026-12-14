@@ -47,6 +47,9 @@
 // Level-to-grid-point-count (growth) functions
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 
+// Vector norms
+#include <sgpp/combigrid/functions/norms/default_norms.hpp>
+
 // Node families and their singleton getters
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>

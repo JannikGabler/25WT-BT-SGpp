@@ -6,6 +6,11 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Refinement A/Bs at 16 threads** (WP-108): libgomp's default spin-waiting after parallel batches slows the serial
+  engine code on the SMT sibling → scalar dar pipelines 0.991x default vs. 0.998x with `OMP_WAIT_POLICY=passive`; small
+  refinement differences need both, or callgrind instruction counts (`results/WP-108/scalar-overhead-analysis.md`).
+  `perf_dimension_adaptive_refinement` is outside `perf.py` snapshots: interleaved A/Bs via `results/WP-108/tools/ab_dar.py`.
+
 - **TG-index-based micro cases** (WP-117): `micro/dsg/sub_tries`, `dsg/process_delta_tgs`, `dsg/row_loop` pick every k-th TG
   by storage index → any change of the TG order makes them process other TGs (WP-117 A/B −15…+10 % meaningless); compare
   them across an order change only after they select TGs by MI (hygiene W). `floats.nodeChecksum` in `perf_reference` sums
@@ -395,3 +400,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   (`results/WP-106/feature/gate.md`).
 - WP-107 `%extend` constructors for the built-in indicators (Python bindings, indicator registry): the name-based
   `%ignore` of the C++ constructors also hid the `%extend` ones → registration moved into the constructors' `%exception`.
+- WP-108 v2 separate scalar Gray-code walk (compensated sum in a register; scalar refinement pipelines, cheap d50 /
+  d100, 16 t): 0.975 vs. v1's 0.980 (noise); LTO stopped inlining `find` into `isAdmissible` (+0.9 M instructions) →
+  one walk for scalar and vector kept.
+- WP-108 tuned glibc allocator as the explanation of the scalar slowdown (refinement engine micro d100): gap stays
+  (0.976) → not allocator state (rather serial engine code next to spinning SMT siblings, see measurement notes).

@@ -40,8 +40,17 @@ constexpr size_t SATURATED = std::numeric_limits<size_t>::max();
 /// Throws if an indicator value is negative or NaN.
 void checkIndicatorValue(const double value) {
   if (!(value >= 0.0)) {
-    throw std::runtime_error("Returned a negative or NaN value");
+    throw std::runtime_error("Returned a negative or NaN value.");
   }
+}
+
+/// The output norm of @p values (checked like an indicator value).
+double normOf(const VectorNorm& norm, const std::span<const double> values) {
+  const double value = norm(values);
+  if (!(value >= 0.0)) {
+    throw std::runtime_error("DimAdaptRefCriteria::outputNorm returned a negative or NaN value.");
+  }
+  return value;
 }
 
 /// Throws if @p closure cannot be refined (empty) and validates @p criteria.
@@ -223,11 +232,13 @@ bool DimAdaptRefEngine::toleranceReached() const {
     return false;
   }
 
-  const std::vector<double> estimate = errorEstimate();
-  for (size_t out = 0; out < nErr_; out++) {
-    if (estimate[out] > std::max(rel * errors_[root_ * nErr_ + out], abs)) return false;
-  }
-  return true;
+  return normOf(criteria_.outputNorm, errorEstimate()) <= std::max(rel * rootErrorNorm(), abs);
+}
+
+/// Recomputed per check (the root's contributions are fixed within a call; one norm call per
+/// round).
+double DimAdaptRefEngine::rootErrorNorm() const {
+  return normOf(criteria_.outputNorm, std::span(errors_).subspan(root_ * nErr_, nErr_));
 }
 
 /// Summed in index order.
@@ -474,6 +485,8 @@ void DimAdaptRefEngine::finishStatistics(const DimAdaptRefStopReason reason) {
     stats_.errorEstimate = errorEstimate();
     stats_.rootErrorContributions.assign(errors_.begin() + root_ * nErr_,
                                          errors_.begin() + (root_ + 1) * nErr_);
+    stats_.errorEstimateNorm = normOf(criteria_.outputNorm, stats_.errorEstimate);
+    stats_.rootErrorNorm = rootErrorNorm();
   }
 
   stats_.maxRankingValue = maxActiveRankingValue();

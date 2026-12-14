@@ -10,8 +10,8 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <limits>
+#include <sgpp/combigrid/functions/norms/default_norms.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
 
@@ -33,6 +33,7 @@ namespace combigrid {
  *   @ref maxTensorGrids and @ref maxEvaluations are never exceeded: a selected multi-index whose
  *   refinement would exceed one is not refined, and the call stops.
  * - @ref minTensorGrids only delays the tolerance stop; the budgets always stop.
+ * - Vector-valued functions: the tolerance compares norms over the outputs (@ref outputNorm).
  *
  * @code
  * DimAdaptRefCriteria criteria;
@@ -43,17 +44,23 @@ namespace combigrid {
  */
 struct DimAdaptRefCriteria {
   /// @name Tolerance (0: off)
-  /// The call stops when, for every output, the error estimate (the sum of the error
-  /// contributions of the active multi-indices) is at most
-  /// @f$\max(\mathrm{relTolerance} \cdot e_{\vec{0}}, \mathrm{absTolerance})@f$, where
-  /// @f$e_{\vec{0}}@f$ is the root's error contribution of that output (the first increment).
-  /// Needs an indicator with error contributions (@c DimAdaptRefIndicator::nErrorContributions).
+  /// The call stops when @f$\|\eta\| \leq \max(\mathrm{relTolerance} \cdot \|e_{\vec{0}}\|,
+  /// \mathrm{absTolerance})@f$: @f$\eta@f$ is the error estimate per output (the sum of the error
+  /// contributions of the active multi-indices), @f$e_{\vec{0}}@f$ the root's error contributions
+  /// (the first increment) and @f$\|\cdot\|@f$ the @ref outputNorm (the identity for one output,
+  /// e.g. a scalar function; the default maximum stops when every output meets the threshold of
+  /// the largest). Needs an indicator with error contributions
+  /// (@c DimAdaptRefIndicator::nErrorContributions).
   /// @{
 
   /// Relative tolerance (relative to the root's error contribution).
   double relTolerance = 0.0;
   /// Absolute tolerance (the threshold is the larger of both).
   double absTolerance = 0.0;
+  /// Norm over the outputs of the error estimate and of the root's contributions (not empty; it
+  /// must accept @c nErrorContributions values; see @c VectorNorm). Also gives
+  /// @c DimAdaptRefStatistics::errorEstimateNorm / @c rootErrorNorm.
+  VectorNorm outputNorm = maxNorm();
 
   /// @}
 

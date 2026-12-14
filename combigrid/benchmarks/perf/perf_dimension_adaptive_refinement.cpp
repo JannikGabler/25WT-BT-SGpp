@@ -29,6 +29,7 @@
  *   the complete CT (levels 0, 1, ...) and four refinement variants (gain / product, plain /
  *   cached) grown by refine calls with doubling budgets; cumulative real evaluations and wall
  *   time, |error| against the exact integral.
+ * - Vector-valued pipeline cases @c dar/vec/... vs. @c dar/scalar_x_m/... (see addVectorCases).
  *
  * Genz functions on [0, 1]^d with decaying coefficients a_k (anisotropic, low effective
  * dimension) and shifts u_k in [0.2, 0.8]; exact integrals in long double:
@@ -101,6 +102,8 @@ double genzPPeak(const base::DataVector& x) {
 
 using Func = double (*)(const base::DataVector&);
 
+double exactIntegral(const std::string& genz, const GenzParams& params);
+
 /// Sets the parameters of @p genz for @p nDim dimensions; returns the exact integral.
 double setGenz(const std::string& genz, const size_t nDim) {
   const double scale = genz == "ppeak" ? 6.0 : 4.0;
@@ -113,10 +116,16 @@ double setGenz(const std::string& genz, const size_t nDim) {
     genzParams.u[k] = 0.2 + 0.6 * frac;
   }
 
-  std::complex<long double> osc = std::polar(1.0L, 2.0L * M_PIl * genzParams.u[0]);
+  return exactIntegral(genz, genzParams);
+}
+
+/// The exact integral of @p genz with the parameters @p params over the unit cube.
+double exactIntegral(const std::string& genz, const GenzParams& params) {
+  const size_t nDim = params.a.size();
+  std::complex<long double> osc = std::polar(1.0L, 2.0L * M_PIl * params.u[0]);
   long double product = 1.0L;
   for (size_t k = 0; k < nDim; k++) {
-    const long double a = genzParams.a[k], u = genzParams.u[k];
+    const long double a = params.a[k], u = params.u[k];
     const std::complex<long double> ia(0.0L, a);
     osc *= (std::exp(ia) - 1.0L) / ia;
     if (genz == "gauss") {
@@ -313,7 +322,7 @@ void runCase(PipelineRun& run, const CaseSpec& spec) {
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
   setCounters(run, stats, wall, probe, setup);
-  run.setResult(setup.gain.getIntegral(), exact);
+  run.setResult(setup.gain.getIntegral()[0], exact);
 }
 
 std::string caseName(const CaseSpec& s) {
@@ -344,6 +353,155 @@ void addCases(Suite& suite) {
   for (const auto& [nDim, startLvl] : {std::pair<size_t, LvlType>{10, 3}, {50, 2}}) {
     const CaseSpec spec{"product", "gauss", "c1us", "cached", nDim, 100000, startLvl};
     suite.addPipeline(caseName(spec), [spec](PipelineRun& run) { runCase(run, spec); });
+  }
+}
+
+/*******************************************************************************
+Vector-valued cases: one refinement with m outputs vs. m scalar refinements
+*******************************************************************************/
+
+/**
+ * @c dar/vec/<genz>/<cost>/<cache>/d<d>/m<m>/n<budget>: one refine call from the root with a
+ * VectorSourceFunc of m outputs (output k: the Genz function with the shifts of the scalar cases
+ * moved by 0.37 k, so the outputs peak at different points) and the indicator product (gain with
+ * the default maximum norm times 1 / new points (cached) or 1 / TG points (plain)), maxEvaluations
+ * = budget. An evaluation burns the integrand cost once for all m outputs (a simulation with m
+ * quantities of interest). @c dar/scalar_x_m/... : m such refine calls, one per output, each with
+ * a scalar function (cost per evaluation as above) and the same budget. Counters: evaluations,
+ * requested points and multi-indices (summed over the m calls), max_rel_error = the largest
+ * relative error of the m integrals.
+ */
+struct VecSpec {
+  std::string genz, cost, cache;
+  size_t nDim, m, budget;
+  bool vector;
+};
+
+std::vector<GenzParams> outputParams;  ///< Per output of the current vector case.
+
+/// Sets the parameters of the m outputs; returns their exact integrals.
+std::vector<double> setGenzOutputs(const std::string& genz, const size_t nDim, const size_t m) {
+  setGenz(genz, nDim);
+  outputParams.assign(m, genzParams);
+  std::vector<double> exact(m);
+  for (size_t k = 0; k < m; k++) {
+    for (size_t j = 0; j < nDim; j++) {
+      const double frac = std::fmod(
+          0.5 + 0.6180339887498949 * static_cast<double>(j) + 0.37 * static_cast<double>(k), 1.0);
+      outputParams[k].u[j] = 0.2 + 0.6 * frac;
+    }
+    exact[k] = exactIntegral(genz, outputParams[k]);
+  }
+  return exact;
+}
+
+double genzWith(const std::string& genz, const GenzParams& p, const base::DataVector& x) {
+  if (genz == "osc") {
+    double sum = 2.0 * M_PI * p.u[0];
+    for (size_t k = 0; k < x.size(); k++) sum += p.a[k] * x[k];
+    return std::cos(sum);
+  }
+  double result = genz == "gauss" ? 0.0 : 1.0;
+  for (size_t k = 0; k < x.size(); k++) {
+    const double t = p.a[k] * (x[k] - p.u[k]);
+    result = genz == "gauss" ? result + t * t : result / (1.0 + t * t);
+  }
+  return genz == "gauss" ? std::exp(-result) : result;
+}
+
+uint64_t costIterations(const std::string& cost) {
+  return cost == "cheap" ? 0 : cost == "c1us" ? COST_1US_ITERATIONS : COST_100US_ITERATIONS;
+}
+
+/// Output k of the current vector case as a scalar function (counted, with the cost).
+std::function<double(const base::DataVector&)> scalarOutput(const VecSpec& spec, const size_t k) {
+  const uint64_t iterations = costIterations(spec.cost);
+  const std::string genz = spec.genz;
+  return [=](const base::DataVector& x) {
+    evalCounts[static_cast<size_t>(omp_get_thread_num()) % MAX_THREADS].value++;
+    if (iterations > 0) burnChain(x[0], iterations);
+    return genzWith(genz, outputParams[k], x);
+  };
+}
+
+/// All m outputs (counted, with the cost once per evaluation).
+std::function<void(const base::DataVector&, std::span<double>)> vectorOutputs(const VecSpec& spec) {
+  const uint64_t iterations = costIterations(spec.cost);
+  const std::string genz = spec.genz;
+  return [=](const base::DataVector& x, std::span<double> out) {
+    evalCounts[static_cast<size_t>(omp_get_thread_num()) % MAX_THREADS].value++;
+    if (iterations > 0) burnChain(x[0], iterations);
+    for (size_t k = 0; k < out.size(); k++) out[k] = genzWith(genz, outputParams[k], x);
+  };
+}
+
+/// One refinement of @p f (product indicator as in the scalar cases); returns the integrals.
+template <typename Func>
+std::vector<double> refineOnce(const Func& f, const VecSpec& spec, DimAdaptRefStatistics& stats) {
+  SparseGrid grid = startGrid(spec.nDim);
+  DimAdaptRefQuadGainIndicator gain(f);
+  DimAdaptRefNewPointsIndicator newPoints;
+  DimAdaptRefTGPointCountIndicator allPoints;
+  DimAdaptRefCompositeProductIndicator productNew(gain, newPoints), productAll(gain, allPoints);
+  DimAdaptRefCriteria criteria;
+  criteria.maxEvaluations = spec.budget;
+  stats = grid.refine(spec.cache == "cached" ? productNew : productAll, criteria);
+  const base::DataVector integral = gain.getIntegral();
+  return std::vector<double>(integral.begin(), integral.end());
+}
+
+void runVecCase(PipelineRun& run, const VecSpec& spec) {
+  const std::vector<double> exact = setGenzOutputs(spec.genz, spec.nDim, spec.m);
+  const bool cached = spec.cache == "cached";
+  std::vector<double> integrals;
+  size_t requested = 0, mis = 0;
+  resetCounts();
+  run.phase("refine", [&]() {
+    DimAdaptRefStatistics stats;
+    if (spec.vector) {
+      const auto func = vectorOutputs(spec);
+      integrals = cached ? refineOnce(CachedVectorSourceFunc(func, spec.m), spec, stats)
+                         : refineOnce(VectorSourceFunc(func, spec.m), spec, stats);
+      requested = stats.requestedPoints;
+      mis = stats.nMI;
+      return;
+    }
+    integrals.clear();
+    requested = mis = 0;
+    for (size_t k = 0; k < spec.m; k++) {
+      const auto func = scalarOutput(spec, k);
+      integrals.push_back(cached ? refineOnce(CachedSourceFunc(func), spec, stats)[0]
+                                 : refineOnce(SourceFunc(func), spec, stats)[0]);
+      requested += stats.requestedPoints;
+      mis += stats.nMI;
+    }
+  });
+  double maxRelError = 0.0;
+  for (size_t k = 0; k < spec.m; k++) {
+    maxRelError = std::max(maxRelError, std::abs(integrals[k] - exact[k]) / std::abs(exact[k]));
+  }
+  run.setCounter("evaluations", static_cast<double>(totalCount()));
+  run.setCounter("requested", static_cast<double>(requested));
+  run.setCounter("mis", static_cast<double>(mis));
+  run.setCounter("max_rel_error", maxRelError);
+  run.setResult(integrals[0], exact[0]);
+}
+
+void addVectorCases(Suite& suite) {
+  for (const auto& [nDim, budget] : {std::pair<size_t, size_t>{10, 100000}, {50, 200000}}) {
+    for (const std::string cost : {"cheap", "c1us"}) {
+      for (const std::string cache : {"plain", "cached"}) {
+        for (const size_t m : {1, 4, 16}) {
+          for (const bool vector : {true, false}) {
+            const VecSpec spec{"gauss", cost, cache, nDim, m, budget, vector};
+            const std::string name = std::string("dar/") + (vector ? "vec" : "scalar_x_m") +
+                                     "/gauss/" + cost + "/" + cache + "/d" + std::to_string(nDim) +
+                                     "/m" + std::to_string(m) + "/n" + std::to_string(budget);
+            suite.addPipeline(name, [spec](PipelineRun& run) { runVecCase(run, spec); });
+          }
+        }
+      }
+    }
   }
 }
 
@@ -395,8 +553,8 @@ void traceRefinement(const CaseSpec& spec, const size_t maxEvaluations, const do
     const auto start = std::chrono::steady_clock::now();
     const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
     seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    printStep(variant, step, static_cast<double>(totalCount()), seconds, setup.gain.getIntegral(),
-              exact, stats.nMI);
+    printStep(variant, step, static_cast<double>(totalCount()), seconds,
+              setup.gain.getIntegral()[0], exact, stats.nMI);
     // A budget below the candidates of the best multi-index adds nothing: double it and go on
     if (stats.stopReason == DimAdaptRefStopReason::NoCandidates) break;
   }
@@ -433,5 +591,6 @@ int main(int argc, char** argv) {
 
   Suite suite("dimension_adaptive_refinement", /*defaultSamples=*/3, /*defaultWarmups=*/1);
   dar::addCases(suite);
+  dar::addVectorCases(suite);
   return suite.main(argc, argv);
 }

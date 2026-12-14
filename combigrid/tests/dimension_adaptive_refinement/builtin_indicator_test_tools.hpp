@@ -125,15 +125,16 @@ inline void checkIntegral(const sgpp::combigrid::DimAdaptRefQuadGainIndicator& g
   const SourceFunc func(smoothFunc);
   const double q = sgpp::combigrid::quadrature(func, grid);
   const double tol = 1e-13 * std::max(1.0, std::abs(q));
-  BOOST_CHECK_SMALL(gain.getIntegral() - q, tol);
-  BOOST_CHECK_SMALL(gain.getIntegral() - sgpp::combigrid::textbookQuadrature(func, grid), 10 * tol);
+  BOOST_CHECK_SMALL(gain.getIntegral()[0] - q, tol);
+  BOOST_CHECK_SMALL(gain.getIntegral()[0] - sgpp::combigrid::textbookQuadrature(func, grid),
+                    10 * tol);
 
   if (isNested(settings)) {
     sgpp::combigrid::MIVecSGGenInstr genInstr(
         dim_adapt_ref_test::toMIVec(dim_adapt_ref_test::closureOf(grid), grid.nDim()));
     configure(genInstr, settings);
     const sgpp::combigrid::DeltasSparseGrid dsg(genInstr);
-    BOOST_CHECK_SMALL(gain.getIntegral() - sgpp::combigrid::quadrature(func, dsg), 10 * tol);
+    BOOST_CHECK_SMALL(gain.getIntegral()[0] - sgpp::combigrid::quadrature(func, dsg), 10 * tol);
   }
 }
 
@@ -197,7 +198,8 @@ inline size_t distinctPointCount(const SparseGrid& grid) {
   return all.size();
 }
 
-/// Wraps an indicator (as a composite does) and records its ranking values per multi-index.
+/// Wraps an indicator (as a composite does) and records its ranking values and error contributions
+/// per multi-index.
 class Recorder : public DimAdaptRefIndicator {
  public:
   explicit Recorder(DimAdaptRefIndicator& inner) : inner_(inner) {}
@@ -212,6 +214,9 @@ class Recorder : public DimAdaptRefIndicator {
     for (size_t pos = 0; pos < batch.mis.size(); pos++) {
       const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
       values[MI(mi.begin(), mi.end())] = batch.rankingValues[pos];
+      const size_t nErr = inner_.nErrorContributions();
+      const auto contributions = batch.errorContributions.subspan(pos * nErr, nErr);
+      errors[MI(mi.begin(), mi.end())].assign(contributions.begin(), contributions.end());
     }
   }
   void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) override {
@@ -224,7 +229,8 @@ class Recorder : public DimAdaptRefIndicator {
   void endRefinement(const DimAdaptRefContext& context) override { inner_.endRefinement(context); }
   void clear() override { inner_.clear(); }
 
-  std::map<MI, double> values;       ///< Ranking value per multi-index (the last one computed).
+  std::map<MI, double> values;  ///< Ranking value per multi-index (the last one computed).
+  std::map<MI, std::vector<double>> errors;  ///< Error contributions per multi-index (the last).
   std::vector<double> markedValues;  ///< Ranking values of the refined MIs, in refinement order.
 
  private:

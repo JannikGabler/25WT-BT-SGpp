@@ -13,7 +13,6 @@
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
-#include <string>
 #include <vector>
 
 namespace sgpp {
@@ -27,7 +26,9 @@ namespace {
 constexpr LvlType UNLIMITED_LEVEL = std::numeric_limits<LvlType>::max();
 
 void require(const bool condition, const char* message) {
-  if (!condition) throw std::invalid_argument(std::string("DimAdaptRefCriteria: ") + message);
+  if (!condition) {
+    throw std::invalid_argument(message);
+  }
 }
 
 bool hasTolerance(const DimAdaptRefCriteria& criteria) {
@@ -39,6 +40,7 @@ bool isBounded(const DimAdaptRefCriteria& criteria, const size_t nDim) {
   const std::vector<LvlType> maxLevel = maxLevelPerDim(criteria, nDim);
   const bool levelsBounded =
       std::ranges::none_of(maxLevel, [](const LvlType lvl) { return lvl == UNLIMITED_LEVEL; });
+
   return hasTolerance(criteria) || criteria.maxTensorGrids != std::numeric_limits<size_t>::max() ||
          criteria.maxEvaluations != std::numeric_limits<size_t>::max() ||
          std::isfinite(criteria.maxSeconds) || levelsBounded;
@@ -49,18 +51,22 @@ bool isBounded(const DimAdaptRefCriteria& criteria, const size_t nDim) {
 void validateCriteria(const DimAdaptRefCriteria& criteria, const size_t nDim,
                       const size_t nErrorContributions) {
   require(criteria.relTolerance >= 0.0 && criteria.absTolerance >= 0.0,
-          "tolerances must be non-negative numbers");
+          "Tolerances must be non-negative numbers");
   require(criteria.bulkThreshold >= 0.0 && criteria.bulkThreshold <= 1.0,
-          "bulkThreshold must be in [0, 1]");
+          "Attribute 'bulkThreshold' must be in [0, 1]");
   require(criteria.minTensorGrids <= criteria.maxTensorGrids,
-          "minTensorGrids must not exceed maxTensorGrids");
+          "Attribute 'minTensorGrids' must not exceed maxTensorGrids");
   require(criteria.maxSeconds >= 0.0, "maxSeconds must be a non-negative number");
   require(criteria.maxLevel.size() <= 1 || criteria.maxLevel.size() == nDim,
-          "maxLevel needs 0, 1 or nDim entries");
+          "Attribute 'maxLevel' needs 0, 1 or nDim entries");
   require(!hasTolerance(criteria) || nErrorContributions > 0,
-          "a tolerance needs an indicator with error contributions");
+          "A tolerance needs an indicator with error contributions");
   require(isBounded(criteria, nDim),
-          "no criterion bounds the call (set a tolerance, a budget or a finite maxLevel)");
+          "No criterion bounds the call (set a tolerance, a budget or a finite maxLevel)");
+  require(static_cast<bool>(criteria.outputNorm), "outputNorm must not be empty");
+  if (nErrorContributions > 0) {  // e.g. weightedMaxNorm for another number of outputs
+    criteria.outputNorm(std::vector<double>(nErrorContributions, 0.0));
+  }
 }
 
 std::vector<LvlType> maxLevelPerDim(const DimAdaptRefCriteria& criteria, const size_t nDim) {

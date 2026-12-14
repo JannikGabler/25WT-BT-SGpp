@@ -311,7 +311,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | accepted (11-29, 45640c71f) | architecture: nodes bitwise; suite 1.002x, `expensive/` 1.002x; `MEM−` sg equi d2 L20 131 → 102 MiB, cc-uq 199 → 179 MiB; generation sg d2 L20 1.2–2.4x; costs: `quad/sg/cc-uq/b0/d2/L20` operator 0.933 (→ WP-96), small shifted grids generation +10 … 95 µs (→ WP-97) |
 | – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | accepted (11-30) | architecture: bitwise unchanged (1 / 16 t); e2e (30 cases) 1.001x, memory 1.005 (0 flags); `TensorGrid` copies without node copies (sg d2 L20 largest TG ≈ 16 MiB → 56 B); micro `tg/iterate_mutable` 1.042x; row-loop micro 0.85–0.96 = placement (body byte-identical; → WP-100) |
 | – | WP-94 | `InterpolationMethod::basisValues` on spans (no per-TG node copy in SG `fillBasisValues`) (from WP-90) | planned · needs decision (public interface; WP-92 accepted) · WP-102: before WP-110 (R7) | unsized (measure first); also lets `DSGGlobalInterpIndex` hold lines instead of copies (completes D5) |
-| – | WP-95 | Benchmarks after the refinement: judged refinement cases + per-sample `NodeStorage` reset in the e2e harness (protected files by patch) (owner 2026-11-28) | planned · **owner-placed** (WP-102: after WP-108, before WP-109) | none (measurement quality, coverage) |
+| next | WP-95 | Benchmarks after the refinement: proposal of a suite extension for the refinement (cheap + expensive f), agreed with the owner in-session, then added (protected files by patch) + per-sample `NodeStorage` reset in the e2e harness (owner 2026-11-28 / 12-14) | **in progress** (prompt 2026-12-14) · **owner-placed** | none (measurement quality, coverage) |
 | – | WP-99 | Clean-up / simplification after WP-92 (owner's 7 points: `SGNodesHandler` rename, spans / references instead of raw pointers, `NodeSlot` → `std::span`?, one `nodesInDim`, `collectDeltaNodes`) (owner 2026-11-29; refactoring / API) | accepted (11-29, commit pending) | refactoring: bitwise unchanged (1 / 16 t), instructions identical; e2e 0.988x = LTO placement of the DSG row loop (all `quad/dsg/` 0.964–0.977, `endbr64` / 16 B shift; → WP-100); `MEM−` interplin/dsg b1 d2 L16 22.9 → 18.5 MiB |
 | – | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq integrand only) + `MEM+` interplin/dsg b1 d2 L16 +0.9 MiB (from WP-92; measurement) | dropped (12-01): merged into WP-100 (owner) | recover ≈ 17 ms (operator 361 → 378 ms) if the cause is fixable; else documented as placement |
 | – | WP-97 | Grid generation of small grids: `MIN_NODES_FOR_CONCURRENCY` counts only own lines (cc d2 L12 serial) + per-construction cost of never-retained domain lines (from WP-92) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: planned (low; judged ≈ 0)) | small shifted grids generation +10 … 95 µs back (≤ 0.12 % of their totals); e.g. `interp/sg/cc/b0/d2/L12` 310 → ≈ 215 µs |
@@ -323,8 +323,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-104 | Refinement R1: protected `SparseGridBase::assignTensorGrids` (replace levels / coefficients / slots / meta values, clear cross-call cache; strong guarantee), shared with the constructor (judged code; scope `results/WP-103/plan.md` §6) (from WP-102 / WP-103); owner re-scoped in-session: protected **virtual** `assignTensorGrids(mis)` per grid type, protected `(SGCoreAttributes, NodeStorage&)` constructors, simple code over exception guarantees | accepted (2026-12-05; f4f749d20; preparatory structure) | measured: judged 1.001x (26 cases), micro `gen/` 1.003x, memory geomean 1.001 (0 flags; +8 B vptr per grid); 145 / 146 reference cases bitwise, `quad/dsg/cc/b0/d2/L10/uq-unit` 1 ulp (LTO codegen in the untouched CC-weight FFT) |
 | – | WP-105 | Refinement R2: engine core (old WP-64): state, admissibility, incremental coefficients, bulk marking, criteria (tolerance (i) / (ii): owner in-session), indicator interface, `refine` (from WP-102) | **in progress** (prompt 2026-12-08) · **owner-placed** | new code path; micro vs. WP-62 §2.3 (10.5 / 28 / 47.5 ns per evaluation at d = 10 / 50 / 100) |
 | – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; 2e09b7c97; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
-| – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; commit pending; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
-| next | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | **ready** (WP-107 accepted 12-13) · **owner-placed** (prompt waits for the owner's go) | vector vs. m scalar runs |
+| – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; da2a4a678; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
+| – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | accepted (2026-12-14; commit pending; feature) · owner-placed | feature: vector run vs. m scalar runs 2.3–11x; scalar bitwise, scalar refinement 16 t 0.991x (owner D8: acceptable); e2e 1.002x, memory 0.999 |
+| – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implementation (owner 2026-12-14; from WP-108) | planned · **unranked** (owner places it) | small outputs relative instead of absolute accuracy (WP-108 example: rel. error 3.4e-6 → ≈ 1.2e-7) |
 | – | WP-109 | Refinement R6: `DeltasSparseGrid::refine` (same engine, stored zero coefficients) (from WP-102 / WP-103) | planned · **owner-placed** (after WP-95) | – |
 | – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | planned · **owner-placed** (after WP-94) | error vs. points |
 | – | WP-111 | Refinement R8: tuning θ / maxBulk / chunking / work gate at 16 and 256 threads (end) (from WP-102) | planned · **owner-placed** (last of the refinement) | unsized (256-core machine) |
@@ -613,8 +614,17 @@ later, unranked); WP-114 merged into it (master). LESSONS: 2 dropped lines. Numb
 After WP-107 (accepted 2026-12-13; feature, first usable release; judged C++ bitwise, e2e 0.999x, no rule-7 count):
 "From WP-107" in WP-108 (vector registry / bindings, GIL), WP-109 (Python refine on `SparseGridBase`), WP-34 (refine
 GIL numbers); hygiene AA (`nodeHandler` done, owner approved in-session), AB new (maintained Python test suite), E
-(CLAUDE.md R4 text applied); Documentation backlog R new. LESSONS: 1 dropped line. Numbered ranks unchanged. WP-108
-**ready**; prompt waits for the owner's go.
+(CLAUDE.md R4 text applied); Documentation backlog R new. LESSONS: 1 dropped line. Numbered ranks unchanged. WP-107
+committed da2a4a678; WP-108 prompt issued 2026-12-13.
+After WP-108 (accepted 2026-12-14; feature, R5; scalar bitwise, refinement 16 t 0.991x accepted (owner D8), e2e 1.002x,
+no rule-7 count): "From WP-108" in WP-95 (refinement benchmark as source of judged cases, `ab_dar.py`, wait policy) and
+WP-111 (vector indicator memory, spin-wait); Documentation backlog S new. Owner 2026-12-14: hard / soft criteria split
+(D7) and Python-callable norms not planned; asked whether refinement cases belong in the judged suite (master: yes, small
+set in WP-95) and about per-output scaling (master: convenience, backlog). LESSONS: 2 dropped lines + wait-policy note.
+Numbered ranks unchanged. WP-95 next (prompt waits for the owner).
+Owner 2026-12-14: WP-95 procedure = propose a refinement suite extension (cheap + expensive f), decide together, then
+implement (entry updated); new **WP-129** (outputs of very different magnitudes: propose fixes, discuss, implement;
+unranked). WP-95 prompt issued 2026-12-14.
 
 ---
 
@@ -4759,6 +4769,20 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   planned" → open decision), v6 (grid keeps point counts: `refine_steps10` 1.07–1.10x, but DSG generation 16 t
   0.76–0.81x from first-touch of later allocations, 4 MEM+; a `SparseGrid`-only hand-over needs a per-type switch).
   Refinement test suites ≈ 4.5 s debug (`matches_reference…` 2.8 s). Micro `reconstruct` renamed `refine_adds_nothing`.
+- **Owner 2026-12-14 (procedure, replaces the master's "small set" proposal)**: the session **proposes** an extension of
+  the benchmark suite for the dimension-adaptive refinement covering **cheaper and more expensive source functions**;
+  the owner and the session then **decide together in-session** what goes into the suite; only then is it implemented
+  (protected files by patch, the owner applies and rehashes). **Type**: exploration + implementation of the agreed
+  cases (benchmark / measurement) — success = proposal (cases, metrics, rationale, run time, noise / stability numbers,
+  reference cases if deterministic) agreed with the owner, the agreed cases added, the `NodeStorage` retention problem
+  solved, old cases comparable (A/A), refcheck unchanged for old cases.
+- **From WP-108** (accepted 2026-12-14): `perf_dimension_adaptive_refinement` (unprotected; 74 scalar + 48 vector cases:
+  gain / product, cheap / c1us, plain / cached, d10 … d100) is the natural source of the judged refinement cases; it is
+  outside `perf.py` snapshots today — WP-108 A/B'd it with `results/WP-108/tools/ab_dar.py` (interleaved), which becomes
+  unnecessary once refinement cases sit in the e2e harness. Refinement A/Bs at 16 t
+  are sensitive to libgomp spin-waiting next to serial engine code (0.991x default vs. 0.998x passive): judged runs keep
+  the default policy (what users get); report the passive number where differences are small. Tests / examples read
+  `getIntegral()[0]` (now a `DataVector`).
 
 ## WP-99 — Clean-up / simplification after WP-92 (owner 2026-11-29; refactoring / API)
 - **Source**: owner 2026-11-29, points noticed while reading WP-92's top-level code. **Placement**: owner —
@@ -5143,7 +5167,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   `python-bindings.md`, module reference (refinement remarks: TG order, DSG per-MI contributions, cross-call cache).
   **Files**: `combigrid.i` (+ new `.i`), `examples/python/`. **Tests**: fresh Python check script (results == C++,
   exceptions, cached f → 0 extra calls). **Benchmarks**: evaluation counts with Python callables (GIL, WP-34).
-- **Dependencies**: WP-106 (accepted 12-13). **Risk**: low. **Type**: feature. **Status**: **accepted** (2026-12-13; commit pending) · owner-placed.
+- **Dependencies**: WP-106 (accepted 12-13). **Risk**: low. **Type**: feature. **Status**: **accepted** (2026-12-13; da2a4a678) · owner-placed.
 - **Result** (summary `summaries/WP-107-python-and-docs.md`, decisions `results/WP-107/decisions.md`): `MIClosure.i` (closure
   types with copies instead of views, checked indices, `RegularCTCoeffStrategy` as `%shared_ptr` with a concrete-class
   `out` typemap — a new built-in strategy needs an entry), `DimensionAdaptiveRefinement.i` (criteria, statistics, four
@@ -5193,7 +5217,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Scope**: design T inside the indicators; output norms (default max of the relative increments); per-output
   tolerance. **Tests**: component k == scalar run k (round-off); norms. **Benchmarks**: vector vs. m scalar runs.
 - **Dependencies**: WP-107 (accepted 12-13; interface vector-ready since WP-105). **Risk**: low–medium. **Type**: feature.
-  **Status**: **ready** · owner-placed (prompt waits for the owner's go).
+  **Status**: **accepted** (2026-12-14; commit pending) · owner-placed. Result: summary WP-108 / HISTORY.md. Follow-ups
+  hard / soft criteria + pluggable termination checker (D7) and Python-callable norms: **not planned** (owner 12-14).
 - **From WP-107** (accepted 12-13): Python — register `VectorSourceFunc`s in the indicator registry (the template
   `raisePendingSourceFuncError` already handles them) and bind the vector variants like the scalar built-ins
   (`DimensionAdaptiveRefinement.i`); extend `results/WP-107/python_checks.py`-style checks (C++ == Python bitwise,
@@ -5250,6 +5275,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   faster at d50 / d100 (call 1.02–1.10x), d10 cheap calls 0.81–0.94x (`results/WP-106/feature/threads-and-waitpolicy.md`);
   indicator memory ≈ 600 B per MI at d100 (dense keys) → sparse keys; batch gate itself → WP-128 (whichever runs first
   takes it; reuse `perf_dimension_adaptive_refinement` + the env-override technique).
+- **From WP-108**: the gain indicator keeps m doubles per MI for vector f (+ the dense keys above); spin-wait again
+  visible (scalar pipelines 0.991x default vs. 0.998x passive) → reducing serial work right after parallel batches helps
+  both; vector cases (m = 4 / 16) in `perf_dimension_adaptive_refinement` for the tuning runs.
 
 ## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
 - **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
@@ -5852,6 +5880,28 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-106** (real indicators, 16 t): grid update after a refine call (per-step sort + meta) 0.4–6 % at d10, 3–11 % at
   d50, **4–17 %** at d100 (`results/WP-106/feature/pipelines-t16.md`).
 
+## WP-129 — Vector refinement: outputs of very different magnitudes (owner 2026-12-14; from WP-108)
+- **Source**: WP-108 summary (follow-up "automatic per-output scaling"); owner 2026-12-14: plan a WP targeted at the
+  problem; it proposes possible fixes, then the implementation is discussed with the owner.
+- **Problem**: the ranking and the tolerance use a norm of the m absolute error contributions abs(Δ_ℓ Q_k) · vol(Ω)
+  (default max). Outputs of much larger magnitude dominate; small outputs get only absolute accuracy (WP-108 example:
+  rel. error 3.4e-6 with the max norm vs. 1.2e-7 with `weightedMaxNorm(1 / magnitude)`). Realistic for UQ / physics
+  outputs (moments, quantities with different units). Today's workaround: `weightedMaxNorm(1 / abs(Q_k))` with
+  magnitudes known in advance or from a pilot `refine` call (`getIntegral()`).
+- **Constraints found in WP-108**: `VectorNorm` = `std::function<double(std::span<const double>)>`, stateless, one
+  argument; output norms must not depend on the call history and are run serially (ranking after the batch's parallel
+  loop; tolerance in the engine); scalar results bitwise (a single value is returned unchanged); no Python-callable
+  norms. An automatic scaling needs a reference per output (e.g. the root's increment, or the current integral), a
+  floor for outputs ≈ 0, and a stable definition across repeated `refine` calls (re-asked indicator values,
+  `MIRecordMap` cache by content).
+- **Procedure** (owner): (1) analyse, propose possible fixes with pros / cons (e.g. scaling inside the gain indicator by
+  the root's per-output contribution or the current Q_k, a two-argument / contextual norm, a relative-norm option in
+  the criteria, documentation-only), effect on the WP-108 example and on bitwise scalar results, API and Python impact;
+  (2) discuss with the owner; (3) implementation as agreed (same or follow-up session, owner decides).
+- **Type**: exploration (then feature by decision). **Expected gain**: functional (relative accuracy per output without
+  prior knowledge); performance neutral. **Risk**: low–medium (semantics of the tolerance; repeated calls).
+- **Dependencies**: WP-108 (accepted). **Status**: planned · **unranked** (owner places it).
+
 ## WP-128 — Review of all parallelism thresholds of the module (owner 2026-12-13; from WP-106)
 - **Source**: WP-106 summary ("Parallelism thresholds"); owner 2026-12-13: plan a WP for later that looks at **all**
   thresholds for parallelism in the module and judges (1) whether each is necessary or could be dropped to simplify code
@@ -6239,3 +6289,11 @@ source in brackets and, where known, the target (manual level: new user / advanc
   Python callables are GIL-bound (refine d8: 16 t ≈ 10x slower than 1 t → `OMP_NUM_THREADS=1` hint for cheap callables);
   cached f after refine: quadrature needs 0 new evaluations; context / batch and user-defined indicators are C++ only
   (outside the umbrella header) (manual: user (Python) + developer (registry, typemaps); `python-bindings.md`; example).
+- **S. Vector-valued refinement and output norms** [WP-108]: one vector run (m outputs) replaces m scalar runs (2.3–11x,
+  evaluations 1 vs. m budgets); ranking = norm of the m contributions abs(Δ_ℓ Q_k) · vol(Ω), tolerance on the same norm
+  (`criteria.outputNorm`; was per output before); `VectorNorm` is a general concept (`functions/norms/`; built-ins take
+  absolute values, return a single value unchanged); the default max norm gives small outputs only absolute accuracy
+  (example: rel. error 3.4e-6 vs. 1.2e-7 with `weightedMaxNorm(1 / magnitude)`); deep increments reach ≈ 1e-16 abs(Q),
+  so with large budgets the ranking is round-off; `getIntegral()` is a `DataVector` also for scalar f; no Python-callable
+  norms (manual: user (vector UQ outputs, choosing a norm) + developer; header; module reference; examples
+  `vector_func_dimension_adaptive_quadrature.{cpp,py}`).

@@ -8,15 +8,21 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
+#include <sgpp/combigrid/functions/norms/default_norms.hpp>
+#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_gain_scratch.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <span>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace sgpp {
@@ -29,6 +35,31 @@ namespace {
 constexpr double UNKNOWN = std::numeric_limits<double>::quiet_NaN();
 
 }  // namespace
+
+DimAdaptRefQuadGainIndicator::DimAdaptRefQuadGainIndicator(const SourceFunc& sourceFunc)
+    : scalarFunc_(&sourceFunc),
+      nOutputs_(1),
+      rankingNorm_(maxNorm()),
+      values_(1),
+      integral_(1, UNKNOWN) {}
+
+DimAdaptRefQuadGainIndicator::DimAdaptRefQuadGainIndicator(const VectorSourceFunc& sourceFunc)
+    : vectorFunc_(&sourceFunc),
+      nOutputs_(sourceFunc.nOutputs()),
+      rankingNorm_(maxNorm()),
+      values_(sourceFunc.nOutputs()),
+      integral_(sourceFunc.nOutputs(), UNKNOWN) {}
+
+/// Called once on m zeros: a norm for another number of outputs throws here, not in a refinement.
+void DimAdaptRefQuadGainIndicator::setOutputNorm(VectorNorm norm) {
+  if (!norm) {
+    throw std::invalid_argument("DimAdaptRefQuadGainIndicator: empty output norm");
+  }
+
+  const std::vector<double> zeros(nOutputs_, 0.0);
+  norm(zeros);
+  rankingNorm_ = std::move(norm);
+}
 
 /// Largest tensor grids first, for the dynamic schedule of the batch loop.
 void DimAdaptRefQuadGainIndicator::beginRefinement(const DimAdaptRefContext& context) {
@@ -45,48 +76,55 @@ void DimAdaptRefQuadGainIndicator::beginRefinement(const DimAdaptRefContext& con
 
 /**
  * Only the new multi-indices of a round need Q (their backward boxes are older: computed at the
- * start or in an earlier round). Q and the increment are computed in one work item; the increment
+ * start or in an earlier round). Q and the increments are computed in one work item; the increment
  * reads only values that no work item of the batch writes (a batch member is never in the
- * backward box of another: its backward neighbours are old, the batch members active).
+ * backward box of another: its backward neighbours are old, the batch members active). The ranking
+ * norm runs serially afterwards (a user norm need not be thread-safe; O(batch size * m)).
  */
 void DimAdaptRefQuadGainIndicator::computeBatch(const DimAdaptRefContext& context,
                                                 const DimAdaptRefBatch& batch) {
   prepare(context);
   fresh_.clear();
   for (const size_t idx : batch.mis) {
-    if (std::isnan(qOfIdx_[idx])) fresh_.push_back(idx);
+    if (unknown(idx)) fresh_.push_back(idx);
   }
 
+  const size_t m = nOutputs_;
+  // TODO: Simplify call code for better readability (e.g. define the arguments as variables before
+  // the call)
   tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
       context, batch.mis,
       [&](const size_t pos, QuadGainScratch& scratch) {
         const size_t idx = batch.mis[pos];
-        if (std::isnan(qOfIdx_[idx])) {
-          qOfIdx_[idx] = tools::dim_adapt_ref::tensorGridQuadrature(
-              sourceFunc_, context.getDomainTensorGrid(idx), weights_, scratch.rows);
-        }
-        const double delta =
-            tools::dim_adapt_ref::backwardBoxDifference(context.closure, idx, qOfIdx_, scratch);
-        batch.rankingValues[pos] = volume_ * std::abs(delta);
-        batch.errorContributions[pos] = volume_ * std::abs(delta);
+        if (unknown(idx)) computeQ(context, idx, scratch);
+        computeErrors(context, idx, scratch, batch.errorContributions.subspan(pos * m, m));
       },
-      context.closure.nDim());
+      context.closure.nDim(), vectorFunc_ != nullptr ? m : 0);
 
-  for (const size_t idx : fresh_) {
-    values_.insert(context, idx, qOfIdx_[idx]);
+  for (size_t pos = 0; pos < batch.mis.size(); pos++) {
+    batch.rankingValues[pos] = rankingNorm_(batch.errorContributions.subspan(pos * m, m));
   }
+  keepValues(context, fresh_);
 }
 
 /// The engine computed the coefficients before the last batch (serially), so reading them here is
 /// safe for lazy strategies too.
 void DimAdaptRefQuadGainIndicator::endRefinement(const DimAdaptRefContext& context) {
-  assert(qOfIdx_.size() == context.closure.size());
+  assert(qOfIdx_.size() == context.closure.size() * nOutputs_);
 
-  integral_ = volume_ * tools::numerics::compensatedDotProduct<double>(
-                            context.closure.getCoefficients(), qOfIdx_);
+  base::DataVector integral(nOutputs_);
+  tools::numerics::compensatedDotProducts<double>(context.closure.getCoefficients(), qOfIdx_,
+                                                  std::span<double>(integral.data(), nOutputs_));
+  for (double& value : integral) value *= volume_;
+  integral_ = std::move(integral);
+
   std::vector<double>().swap(qOfIdx_);
 
-  sourceFunc_.finishOperatorCall();
+  if (vectorFunc_ != nullptr) {
+    vectorFunc_->finishOperatorCall();
+  } else {
+    scalarFunc_->finishOperatorCall();
+  }
 }
 
 size_t DimAdaptRefQuadGainIndicator::memoryBytes() const {
@@ -99,7 +137,7 @@ void DimAdaptRefQuadGainIndicator::clear() {
   weights_.clear();
   std::vector<double>().swap(qOfIdx_);
   std::vector<size_t>().swap(fresh_);
-  integral_ = UNKNOWN;
+  integral_.setAll(UNKNOWN);
 }
 
 void DimAdaptRefQuadGainIndicator::gatherKnownValues(const DimAdaptRefContext& context) {
@@ -108,7 +146,7 @@ void DimAdaptRefQuadGainIndicator::gatherKnownValues(const DimAdaptRefContext& c
   for (size_t idx = 0; idx < context.closure.size(); idx++) {
     const double* const value = values_.find(context, idx);
     if (value != nullptr) {
-      qOfIdx_[idx] = *value;
+      std::copy_n(value, nOutputs_, qOfIdx_.begin() + idx * nOutputs_);
     } else {
       fresh_.push_back(idx);
     }
@@ -119,21 +157,46 @@ void DimAdaptRefQuadGainIndicator::computeValues(const DimAdaptRefContext& conte
                                                  const std::span<const size_t> mis) {
   tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
       context, mis,
-      [&](const size_t pos, QuadGainScratch& scratch) {
-        qOfIdx_[mis[pos]] = tools::dim_adapt_ref::tensorGridQuadrature(
-            sourceFunc_, context.getDomainTensorGrid(mis[pos]), weights_, scratch.rows);
-      },
-      context.closure.nDim());
+      [&](const size_t pos, QuadGainScratch& scratch) { computeQ(context, mis[pos], scratch); },
+      context.closure.nDim(), vectorFunc_ != nullptr ? nOutputs_ : 0);
 
+  keepValues(context, mis);
+}
+
+/// One dispatch per tensor grid; the per-point loops are the scalar / vector kernels.
+void DimAdaptRefQuadGainIndicator::computeQ(const DimAdaptRefContext& context, const size_t idx,
+                                            QuadGainScratch& scratch) {
+  if (vectorFunc_ != nullptr) {
+    // TODO: Simplify call code for better readability (e.g. define the arguments as variables
+    // before the call)
+    tools::dim_adapt_ref::tensorGridQuadrature(
+        *vectorFunc_, context.getDomainTensorGrid(idx), weights_, scratch.rows,
+        std::span<double>(qOfIdx_).subspan(idx * nOutputs_, nOutputs_));
+  } else {
+    qOfIdx_[idx] = tools::dim_adapt_ref::tensorGridQuadrature(
+        *scalarFunc_, context.getDomainTensorGrid(idx), weights_, scratch.rows);
+  }
+}
+
+void DimAdaptRefQuadGainIndicator::computeErrors(const DimAdaptRefContext& context,
+                                                 const size_t idx, QuadGainScratch& scratch,
+                                                 const std::span<double> errors) const {
+  tools::dim_adapt_ref::backwardBoxDifference(context.closure, idx, qOfIdx_, scratch, errors);
+  for (double& error : errors) error = volume_ * std::abs(error);
+}
+
+void DimAdaptRefQuadGainIndicator::keepValues(const DimAdaptRefContext& context,
+                                              const std::span<const size_t> mis) {
   for (const size_t idx : mis) {
-    values_.insert(context, idx, qOfIdx_[idx]);
+    values_.insert(context, idx,
+                   std::span<const double>(qOfIdx_).subspan(idx * nOutputs_, nOutputs_));
   }
 }
 
 /// Weights and rules are obtained serially, before a parallel loop reads them (they may throw).
 void DimAdaptRefQuadGainIndicator::prepare(const DimAdaptRefContext& context) {
   weights_.extend(context.coreAttributes, context.nodeHandler, context.closure.maxLvls());
-  qOfIdx_.resize(context.closure.size(), UNKNOWN);
+  qOfIdx_.resize(context.closure.size() * nOutputs_, UNKNOWN);
 }
 
 }  // namespace combigrid

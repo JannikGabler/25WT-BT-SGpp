@@ -52,8 +52,11 @@ namespace combigrid {
  * refine first. An exception leaves the grid unchanged; keeping the values computed so far is
  * allowed (they stay valid).
  *
- * <b>Vector-valued functions.</b> The ranking value is a scalar (e.g. a norm over the outputs);
- * error contributions are per output (@ref nErrorContributions), so a tolerance holds per output.
+ * <b>Vector-valued functions.</b> The ranking value is a scalar: a norm over the outputs chosen
+ * by the indicator (@c DimAdaptRefQuadGainIndicator::setOutputNorm). Error contributions are per
+ * output (@ref nErrorContributions); the engine sums them per output and the tolerance compares
+ * the @c DimAdaptRefCriteria::outputNorm of that estimate with the norm of the root's
+ * contributions.
  *
  * <b>Implementing an indicator.</b> No virtual call per grid point: one call per batch / hook;
  * keep per-point loops templates inside the indicator. Composite indicators (e.g. gain / cost)

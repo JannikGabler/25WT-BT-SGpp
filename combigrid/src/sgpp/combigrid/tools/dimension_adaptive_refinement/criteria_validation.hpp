@@ -24,8 +24,9 @@ namespace dim_adapt_ref {
  * @brief Throws @c std::invalid_argument if @p criteria are inconsistent: negative or NaN
  * tolerances, @c bulkThreshold outside [0, 1], @c minTensorGrids > @c maxTensorGrids,
  * @c maxSeconds negative or NaN, @c maxLevel with neither 0, 1 nor @p nDim entries, a tolerance
- * without error contributions (@p nErrorContributions = 0), or no
- * criterion that bounds the call.
+ * without error contributions (@p nErrorContributions = 0), no criterion that bounds the call, or
+ * an empty @c outputNorm; calls the @c outputNorm once on @p nErrorContributions zeros (if any), so
+ * a norm for another number of outputs throws here (whatever it throws).
  */
 void validateCriteria(const DimAdaptRefCriteria& criteria, size_t nDim, size_t nErrorContributions);
 

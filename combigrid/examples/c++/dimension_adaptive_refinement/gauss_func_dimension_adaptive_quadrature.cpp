@@ -118,7 +118,7 @@ int main() {
   for (size_t call = 1; call <= 30; call++) {
     const DimAdaptRefStatistics stats = grid.refine(profit, criteria);
     std::printf("%4zu  %12zu  %11zu  %14.3e  %17.3e\n", call, stats.nMI, evaluations.load(),
-                stats.errorEstimate[0], std::abs(gain.getIntegral() - exact));
+                stats.errorEstimate[0], std::abs(gain.getIntegral()[0] - exact));
     if (stats.stopReason != DimAdaptRefStopReason::MaxEvaluations) break;
   }
 
@@ -126,7 +126,7 @@ int main() {
   const size_t before = evaluations.load();
   const double q = quadrature(*f, grid);
   std::printf("quadrature(f, grid) - indicator: %.3e, new evaluations: %zu\n",
-              q - gain.getIntegral(), evaluations.load() - before);
+              q - gain.getIntegral()[0], evaluations.load() - before);
 
   // A complete sparse grid with at least as many evaluations, for comparison
   for (LvlType lvl = 1; lvl <= 10; lvl++) {

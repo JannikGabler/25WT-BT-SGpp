@@ -51,6 +51,7 @@ namespace std {
 // ---------------------------------------------------------------------------
 
 %include "Functions.i"
+%include "Norms.i"
 %include "SourceFunc.i"
 %include "VectorSourceFunc.i"
 // Always wrapped; without Boost >= 1.81 and xxHash >= 0.8 the constructors raise RuntimeError

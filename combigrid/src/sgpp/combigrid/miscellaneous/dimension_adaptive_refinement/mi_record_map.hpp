@@ -10,10 +10,12 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/miscellaneous/hashing/mi_hash_index.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
@@ -32,6 +34,10 @@ namespace dim_adapt_ref {
  * @brief Insert-only map from level multi-indices to records of type @p T, keyed by the content
  * of the multi-index (the refinement engine numbers the multi-indices anew in every call).
  *
+ * A record is one @p T, or a fixed number of them (the record width, e.g. one value per output of
+ * a vector-valued function; set at construction): the records lie contiguously, key after key, and
+ * a lookup returns a pointer to the first value of the record.
+ *
  * Keys are stored densely with their additive hash (@c tools::mi::hashOf) in a @c MIHashIndex (the
  * keys of different calls and grids are not downwards closed together, so this is not a closure): a
  * lookup of a multi-index of a refinement call (@ref find(const DimAdaptRefContext&, size_t) const)
@@ -41,13 +47,21 @@ namespace dim_adapt_ref {
  * called concurrently; @ref insert and @ref clear need exclusive access (e.g. compute the records
  * of a batch in parallel into a buffer, insert them serially afterwards).
  *
- * @tparam T Record type (e.g. the tensor-grid quadrature value per output).
+ * @tparam T Record type (e.g. the tensor-grid quadrature value).
  */
 template <typename T>
 class MIRecordMap {
  public:
-  /// @brief Returns the number of records.
-  size_t size() const noexcept { return records_.size(); }
+  /// @brief Creates an empty map with @p recordWidth values of @p T per key (at least 1).
+  explicit MIRecordMap(const size_t recordWidth = 1) : width_(recordWidth) {
+    assert(recordWidth > 0);  // TODO: Change to an exception?
+  }
+
+  /// @brief Returns the number of records (keys).
+  size_t size() const noexcept { return records_.size() / width_; }
+
+  /// @brief Returns the number of values of @p T per record.
+  size_t recordWidth() const noexcept { return width_; }
 
   /// @brief Returns the record of multi-index @p idx of @p context, or @c nullptr.
   const T* find(const DimAdaptRefContext& context, const size_t idx) const noexcept {
@@ -65,19 +79,30 @@ class MIRecordMap {
   }
 
   /**
-   * @brief Inserts or overwrites the record of multi-index @p idx of @p context.
+   * @brief Inserts or overwrites the record of multi-index @p idx of @p context (record width 1).
    * @return The stored record (valid until the next insertion).
    */
   T& insert(const DimAdaptRefContext& context, const size_t idx, T record) {
-    return insertKey(context.closure.getMI(idx), hashOf(context, idx), std::move(record));
+    assert(width_ == 1);
+    return *insertKey(context.closure.getMI(idx), hashOf(context, idx), std::span(&record, 1));
   }
 
-  /// @brief Inserts or overwrites the record of the multi-index @p mi.
+  /**
+   * @brief Inserts or overwrites the record of multi-index @p idx of @p context: copies the
+   * @ref recordWidth values of @p record.
+   * @return The first value of the stored record (valid until the next insertion).
+   */
+  T* insert(const DimAdaptRefContext& context, const size_t idx, const std::span<const T> record) {
+    return insertKey(context.closure.getMI(idx), hashOf(context, idx), record);
+  }
+
+  /// @brief Inserts or overwrites the record of the multi-index @p mi (record width 1).
   T& insert(const std::span<const LvlType> mi, T record) {
-    return insertKey(mi, tools::mi::hashOf(mi), std::move(record));
+    assert(width_ == 1);
+    return *insertKey(mi, tools::mi::hashOf(mi), std::span(&record, 1));
   }
 
-  /// @brief Removes all records.
+  /// @brief Removes all records (the record width stays).
   void clear() noexcept {
     nDim_ = 0;
     keys_.clear();
@@ -104,28 +129,36 @@ class MIRecordMap {
     });
   }
 
-  T& insertKey(const std::span<const LvlType> mi, const uint64_t hash, T record) {
+  /// Moves the values of @p record into the record of @p mi (@p U = const T: copies them).
+  template <typename U>
+  T* insertKey(const std::span<const LvlType> mi, const uint64_t hash, const std::span<U> record) {
+    assert(record.size() == width_);
     const size_t pos = findKey(mi, hash);
-    if (pos != MIHashIndex::NOT_FOUND) return records_[pos] = std::move(record);
+    if (pos != MIHashIndex::NOT_FOUND) {
+      std::move(record.begin(), record.end(), records_.begin() + pos * width_);
+      return &records_[pos * width_];
+    }
     if (records_.empty()) nDim_ = mi.size();
     assert(mi.size() == nDim_);
     keys_.insert(keys_.end(), mi.begin(), mi.end());
     index_.append(hash);
-    records_.push_back(std::move(record));
-    return records_.back();
+    records_.insert(records_.end(), std::make_move_iterator(record.begin()),
+                    std::make_move_iterator(record.end()));
+    return &records_[records_.size() - width_];
   }
 
   const T* recordOrNull(const size_t pos) const noexcept {
-    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos];
+    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos * width_];
   }
   T* recordOrNull(const size_t pos) noexcept {
-    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos];
+    return pos == MIHashIndex::NOT_FOUND ? nullptr : &records_[pos * width_];
   }
 
+  size_t width_;               ///< Values of T per record.
   size_t nDim_ = 0;            ///< Dimensionality of the keys (0 while empty).
   std::vector<LvlType> keys_;  ///< Keys, multi-index after multi-index (key i: record i).
   MIHashIndex index_;          ///< Hashes and the lookup table of the keys.
-  std::vector<T> records_;     ///< The records.
+  std::vector<T> records_;     ///< The records, @ref width_ values each (key i: from i * width_).
 };
 
 }  // namespace dim_adapt_ref

@@ -16,9 +16,11 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector_view.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -106,6 +108,15 @@ using Lvl2GPCntFunc = GPCntType (*)(LvlType);
  * TODO: Document
  */
 using NodeIdxLvlMapFunc = GPCntType (*)(GPCntType, LvlType, LvlType);
+
+/**
+ * @brief A norm on vectors of values: maps a vector (e.g. the m per-output values of a
+ * vector-valued function) to one value @f$\geq 0@f$.
+ *
+ * Built-in norms: @c maxNorm, @c sumNorm, @c euclideanNorm, @c weightedMaxNorm
+ * (@c functions/norms/default_norms.hpp); any callable with this signature can be used.
+ */
+using VectorNorm = std::function<double(std::span<const double>)>;
 
 }  // namespace combigrid
 }  // namespace sgpp

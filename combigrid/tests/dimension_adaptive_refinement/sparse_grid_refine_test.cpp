@@ -21,6 +21,7 @@
 #include <boost/test/tools/context.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -32,6 +33,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
+#include <sgpp/combigrid/functions/norms/default_norms.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -315,10 +317,30 @@ BOOST_AUTO_TEST_CASE(tolerance_holds_per_output_at_the_end) {
     BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::Tolerance);
     BOOST_REQUIRE_EQUAL(stats.errorEstimate.size(), 2U);
     BOOST_REQUIRE_EQUAL(stats.rootErrorContributions.size(), 2U);
+    // Default maximum norm; output 1 is half of output 0, so every output meets its own threshold
+    BOOST_CHECK_EQUAL(stats.errorEstimateNorm, stats.errorEstimate[0]);
+    BOOST_CHECK_EQUAL(stats.rootErrorNorm, stats.rootErrorContributions[0]);
     for (size_t out = 0; out < 2; out++) {
       const double reference = relative ? stats.rootErrorContributions[out] : 1.0;
       BOOST_CHECK_LE(stats.errorEstimate[out], 1e-3 * reference);
     }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(tolerance_uses_the_output_norm_of_the_criteria) {
+  // Sum norm: estimate_0 + estimate_1 <= 1e-3 * (root_0 + root_1) is reached later than the max
+  for (const bool sum : {false, true}) {
+    DimAdaptRefCriteria criteria;
+    criteria.relTolerance = 1e-3;
+    if (sum) criteria.outputNorm = sgpp::combigrid::sumNorm();
+    SparseGrid grid = rootGrid(3, CC_B1);
+    SyntheticIndicator indicator(2);
+    const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
+    BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::Tolerance);
+    const double expected = sum ? stats.errorEstimate[0] + stats.errorEstimate[1]
+                                : std::max(stats.errorEstimate[0], stats.errorEstimate[1]);
+    BOOST_CHECK_EQUAL(stats.errorEstimateNorm, expected);
+    BOOST_CHECK_LE(stats.errorEstimateNorm, 1e-3 * stats.rootErrorNorm);
   }
 }
 

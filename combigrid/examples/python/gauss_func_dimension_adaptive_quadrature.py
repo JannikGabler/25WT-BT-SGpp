@@ -104,14 +104,14 @@ print("call  tensor grids  evaluations  error estimate  |integral - exact|")
 for call in range(1, 31):
   stats = grid.refine(profit, criteria)
   print(f"{call:4d}  {stats.nMI:12d}  {evaluations:11d}  {stats.errorEstimate[0]:14.3e}  "
-        f"{abs(gain.getIntegral() - exact):17.3e}")
+        f"{abs(gain.getIntegral()[0] - exact):17.3e}")
   if stats.stopReason != pysgpp.DimAdaptRefStopReason_MaxEvaluations:
     break
 
 # The operators work on the refined grid as on any other (with the cache: no new evaluation)
 before = evaluations
 q = pysgpp.quadrature(f, grid)
-print(f"quadrature(f, grid) - indicator: {q - gain.getIntegral():.3e}, "
+print(f"quadrature(f, grid) - indicator: {q - gain.getIntegral()[0]:.3e}, "
       f"new evaluations: {evaluations - before}")
 
 # A complete sparse grid with at least as many evaluations, for comparison

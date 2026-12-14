@@ -112,8 +112,10 @@ class DimAdaptRefEngine {
   /// @{
   /// @brief The reason to stop before the next round, if any.
   std::optional<DimAdaptRefStopReason> checkStop() const;
-  /// @brief Whether the tolerance holds for every output.
+  /// @brief Whether the tolerance holds (norm of the error estimate against the root's).
   bool toleranceReached() const;
+  /// @brief The output norm of the root's error contributions.
+  double rootErrorNorm() const;
   /// @brief Per output: the sum of the error contributions of the active multi-indices.
   std::vector<double> errorEstimate() const;
   /// @brief The largest ranking value of an active multi-index (0 if none).

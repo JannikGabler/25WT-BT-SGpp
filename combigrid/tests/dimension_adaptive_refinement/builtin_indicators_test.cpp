@@ -92,7 +92,7 @@ BOOST_AUTO_TEST_CASE(quad_gain_integral_equals_the_quadrature_of_the_refined_gri
             DimAdaptRefIndicator& indicator = kind == 0   ? static_cast<DimAdaptRefIndicator&>(gain)
                                               : kind == 1 ? byNew
                                                           : byAll;
-            BOOST_CHECK(std::isnan(gain.getIntegral()));
+            BOOST_CHECK(std::isnan(gain.getIntegral()[0]));
 
             for (const size_t budget : {600, 3000}) {
               grid.refine(indicator, smallCriteria(nDim, budget));
@@ -127,7 +127,7 @@ BOOST_AUTO_TEST_CASE(tolerance_stops_on_the_quadrature_increments) {
     BOOST_CHECK_LE(stats.errorEstimate[0], 1e-10 * stats.rootErrorContributions[0]);
     BOOST_CHECK_CLOSE_FRACTION(stats.rootErrorContributions[0],
                                std::abs(smoothFunc(DataVector(nDim, 0.5))), 1e-14);
-    BOOST_CHECK_SMALL(gain.getIntegral() - exact, 1e-8);
+    BOOST_CHECK_SMALL(gain.getIntegral()[0] - exact, 1e-8);
     checkIntegral(gain, grid, CC_B1);
   }
 }
@@ -346,7 +346,7 @@ BOOST_AUTO_TEST_CASE(values_do_not_depend_on_the_thread_count) {
     criteria.maxBulk = 8;
     const DimAdaptRefStatistics stats = grid.refine(profit, criteria);
     sets.push_back(closureOf(grid));
-    integrals.push_back(std::bit_cast<uint64_t>(gain.getIntegral()));
+    integrals.push_back(std::bit_cast<uint64_t>(gain.getIntegral()[0]));
     estimates.push_back(std::bit_cast<uint64_t>(stats.errorEstimate[0]));
   }
   for (size_t i = 1; i < sets.size(); i++) {
@@ -374,7 +374,7 @@ BOOST_AUTO_TEST_CASE(source_function_exception_propagates_and_the_indicator_stay
         {
           SparseGrid grid = completeGrid(startLvl, 2, CC_B1);
           BOOST_CHECK_THROW(grid.refine(profit, smallCriteria(2, 5000)), std::runtime_error);
-          BOOST_CHECK(std::isnan(gain.getIntegral()));
+          BOOST_CHECK(std::isnan(gain.getIntegral()[0]));
         }  // the grid may only be destroyed (SparseGrid::refine)
 
         fail = false;

@@ -1,0 +1,8 @@
+max           10801 evaluations,  172 tensor grids, stop tolerance
+  output 0: integral 3.1364880986e-01, relative error 2.44e-08, error estimate 1.84e-07
+  output 1: integral 3.9515198565e-03, relative error 4.12e-07, error estimate 8.44e-08
+  output 2: integral 3.6401221536e-05, relative error 3.44e-06, error estimate 5.91e-09
+weighted      16017 evaluations,  214 tensor grids, stop tolerance
+  output 0: integral 3.1364882360e-01, relative error 6.82e-08, error estimate 4.76e-07
+  output 1: integral 3.9515214767e-03, relative error 1.69e-09, error estimate 7.13e-09
+  output 2: integral 3.6401351350e-05, relative error 1.24e-07, error estimate 6.23e-11
