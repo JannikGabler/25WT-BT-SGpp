@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -157,11 +158,17 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
    * (@c tools::sparse_grid::largestFirstOrder, with the part's own total of grid points and the
    * level sums of the set). Equal sets with equal coefficients and point counts get the same
    * sequence.
-   * @param nGP Grid points of the tensor grid of every multi-index, by index (scratch: its
-   *            content afterwards is unspecified).
+   *
+   * Incremental after insertions: the closure remembers the sum-lex tails of the order this
+   * function last established (valid through insertions, which append; reset by @ref permute).
+   * Their multi-indices keep their relative order, only the others (the former heads and the
+   * inserted multi-indices) are sorted and merged in, whatever the new coefficients and point
+   * counts (e.g. a sparse grid after a refinement step). A set in that order already is only
+   * checked (no permutation).
+   * @param nGP Grid points of the tensor grid of every multi-index, by index.
    * @return The number of multi-indices with a non-zero coefficient (@ref nNonZeroPrefix).
    */
-  size_t sortLargestFirst(std::span<size_t> nGP);
+  size_t sortLargestFirst(std::span<const size_t> nGP);
 
   /**
    * @brief Returns the number of multi-indices with a non-zero coefficient, which come first
@@ -201,9 +208,14 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   /// @brief Computes the coefficients with the strategy, once (see <b>Lazy coefficients</b>).
   void computeCoefficients() const;
 
-  /// @brief Moves the multi-indices with a non-zero coefficient (stably) before those with
-  /// coefficient 0 unless they are, and @p nGP with them; returns their number.
-  size_t partitionByCoefficient(std::span<size_t> nGP);
+  /// @brief Returns whether the multi-indices are in the order of @ref sortLargestFirst (with
+  /// @p nNonZero non-zero coefficients) and then writes the number of heads of each part.
+  bool isLargestFirst(std::span<const size_t> nGP, size_t nNonZero,
+                      std::array<size_t, 2>& nHeads) const;
+
+  /// @brief Permutes the multi-indices into the order of @ref sortLargestFirst (with @p nNonZero
+  /// non-zero coefficients); returns the number of heads of each part.
+  std::array<size_t, 2> permuteLargestFirst(std::span<const size_t> nGP, size_t nNonZero);
 
   std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes the coefficients.
   /// Per multi-index: its coefficient (lazy: valid iff @ref coefficientsCurrent_ is set).
@@ -211,6 +223,9 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   /// Whether @ref coefficients_ belong to the current set.
   mutable misc::CopyableOnceFlag coefficientsCurrent_;
   size_t nNonZeroPrefix_ = UNSORTED;  ///< See @ref nNonZeroPrefix.
+  /// The index ranges of the sum-lex tails of both parts as of the last @ref sortLargestFirst
+  /// (empty if none or after a @ref permute; insertions append behind them).
+  std::array<std::pair<size_t, size_t>, 2> sumLexRanges_{};
 };
 
 }  // namespace combigrid

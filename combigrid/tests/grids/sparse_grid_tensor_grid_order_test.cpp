@@ -17,7 +17,8 @@
  * grid and tensor grids of equal size; the same set assigned in a shuffled or reversed order (as a
  * refinement may pass it) gives the same grid: levels, coefficients, @c operator== and operator
  * results bitwise (incl. @c interpolate on a deltas sparse grid, whose combination is not
- * compensated).
+ * compensated); a grid's closure grown by insertions and assigned back gives the grid of the grown
+ * set (both grid types).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -30,6 +31,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <numeric>
 #include <random>
 #include <sgpp/base/datatypes/DataVector.hpp>
@@ -40,6 +42,7 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
@@ -100,6 +103,10 @@ class AssignableSG : public SparseGrid {
     getClosure() = sgpp::combigrid::CTCoeffMIClosure(mis.first);  // Coefficients recomputed
     updateClosureDependentData();
   }
+  void assignClosure(sgpp::combigrid::CTCoeffMIClosure closure) {
+    getClosure() = std::move(closure);
+    updateClosureDependentData();
+  }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
     return generatedMIs(genInstr, /*nonZeroOnly=*/true);
   }
@@ -111,6 +118,10 @@ class AssignableDSG : public DeltasSparseGrid {
   using DeltasSparseGrid::DeltasSparseGrid;
   void assign(const MIsWithCoeffs& mis) {
     getClosure() = sgpp::combigrid::CTCoeffMIClosure(mis.first);  // Coefficients recomputed
+    updateClosureDependentData();
+  }
+  void assignClosure(sgpp::combigrid::CTCoeffMIClosure closure) {
+    getClosure() = std::move(closure);
     updateClosureDependentData();
   }
   static MIsWithCoeffs misOf(const SGGenInstr& genInstr) {
@@ -334,6 +345,52 @@ const std::vector<NodeFamily*>& allFamilies() {
 /// Every level has a single inner node: all tensor grids of a grid have the same size.
 GPCntType oneNodePerLvl(LvlType) { return 1; }
 
+/// Inserts up to @p n random new multi-indices with levels up to @p maxLvl into @p closure
+/// (forward neighbours of random members whose backward neighbours are all present).
+void insertRandomForwardNeighbours(sgpp::combigrid::CTCoeffMIClosure& closure, const size_t n,
+                                   const LvlType maxLvl, std::mt19937& rng) {
+  std::vector<LvlType> mi(closure.nDim());
+  for (size_t added = 0, draw = 0; added < n && draw < 100 * n; draw++) {
+    const size_t idx = std::uniform_int_distribution<size_t>(0, closure.size() - 1)(rng);
+    const size_t dim = std::uniform_int_distribution<size_t>(0, closure.nDim() - 1)(rng);
+    if (closure.forwardNeighbour(idx, dim) != sgpp::combigrid::CTCoeffMIClosure::NOT_FOUND)
+      continue;
+    const sgpp::combigrid::LvlMIView row = closure.getMI(idx);
+    std::copy(row.begin(), row.end(), mi.begin());
+    if (++mi[dim] > maxLvl) continue;
+    bool admissible = true;
+    for (size_t k = 0; k < mi.size() && admissible; k++) {
+      if (mi[k] == 0) continue;
+      mi[k]--;
+      admissible = closure.find(mi) != sgpp::combigrid::CTCoeffMIClosure::NOT_FOUND;
+      mi[k]++;
+    }
+    if (!admissible) continue;
+    closure.insert(mi);
+    added++;
+  }
+}
+
+/**
+ * The closure of a grid of @p genInstr grown by insertions (as a refinement step grows it) and
+ * assigned back gives the grid of the grown set (the canonical order of a full sort): steps of 0,
+ * 1, a few and many multi-indices.
+ */
+template <typename Assignable, typename Grid>
+void checkGrownClosures(const SGGenInstr& genInstr, const Settings& settings, std::mt19937& rng) {
+  Assignable grid(genInstr);
+  for (const size_t step : {1, 5, 0, 60, 1, 400}) {
+    sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
+    insertRandomForwardNeighbours(closure, step, /*maxLvl=*/5, rng);  // bounds the node lines
+    const LvlMIVec mis(closure.getMIs());
+    grid.assignClosure(std::move(closure));
+    MIVecSGGenInstr freshInstr(mis);
+    configure(freshInstr, settings);
+    checkSameGrid<Grid>(grid, Grid(freshInstr), /*withResults=*/grid.nTG() <= 300);
+    checkContract(grid);
+  }
+}
+
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(SparseGridBase_tensor_grid_order)
@@ -433,6 +490,21 @@ BOOST_AUTO_TEST_CASE(Equal_Sizes_In_Sum_Lex_Order) {
   const size_t last = grid.nTG() - 1;
   BOOST_CHECK(levels(0, 0) == 0 && levels(0, 1) == 0 && levels(0, 2) == 1);
   BOOST_CHECK(levels(last, 0) == 3 && levels(last, 1) == 0 && levels(last, 2) == 0);
+}
+
+BOOST_AUTO_TEST_CASE(Grown_Closures_Equal_Fresh_Grids) {
+  std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
+  for (const Settings& settings : {Settings{sgpp::combigrid::getEquidistantNodes(), 1, true},
+                                   Settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, false}}) {
+    for (const auto& [nDim, maxLvl] :
+         std::vector<std::pair<size_t, LvlType>>{{1, 3}, {4, 3}, {9, 2}}) {
+      BOOST_TEST_CONTEXT("family " << settings.nodeFamily << ", d " << nDim) {
+        const CompleteSGGenInstr genInstr = completeInstr(maxLvl, nDim, settings);
+        checkGrownClosures<AssignableSG, SparseGrid>(genInstr, settings, rng);
+        checkGrownClosures<AssignableDSG, DeltasSparseGrid>(genInstr, settings, rng);
+      }
+    }
+  }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

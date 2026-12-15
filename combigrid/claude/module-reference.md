@@ -312,20 +312,30 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   sequences, O(n·d) + nodes per (dim, level) slot unless the lines are shared); indices are not
   stable across changes. Sorted in `updateClosureDependentData` →
   `computeMetaValues` → `CTCoeffMIClosure::sortLargestFirst(nGP)` (WP-126: renamed from
-  `sortTensorGrids`; the level sums come from the closure) (WP-121, owner: a stable partition
-  c ≠ 0 / c = 0 by `permute` only if a c = 0 MI precedes a c ≠ 0 one (complete grids are
-  partitioned by their generator; MIVec closures, refinements are not), then
-  `tools::sparse_grid::largestFirstOrder` per part on its contiguous rows (empty = in order
-  already), combined into one `permute` (virtual, cycle walk; levels, built hashes / table remap /
-  maximal flags, coefficients; WP-126: `tools::permuteRows(order, visited, arrays...)` moves several
-  arrays in one walk — the closure's levels, level sums and maximal flags together, which made
-  the extra level-sum array cheap: shuffled DSG assignment d20 tuned 0.875x with a separate walk
-  → 0.961x))
-  ([tools/sparse_grid/tensor_grid_order.hpp](../src/sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp)):
-  parallel check (on the stored rows of the part) whether the tail (TGs below the floor) is already sum-lex (complete grids are:
-  their generator emits sum-lex), else an LSD radix sort (digits = levels of dims d−1 … 0, then
-  |ℓ|₁; consecutive digits share a counting pass up to `RADIX_MAX_BUCKETS` = 4096 buckets) applied
-  as a permutation; then the head (< 2·4096 TGs) is sorted exactly and moved to the front. Why this order
+  `sortTensorGrids`; the level sums come from the closure). WP-127 (incremental re-sort):
+  first a check whether the closure is in order already (c ≠ 0 prefix, then per part
+  `tools::sparse_grid::headCountIfLargestFirst` on its contiguous rows: heads in front in their
+  order, tail sum-lex by the parallel 64-chunk check) → nothing to do (complete grids whose
+  generator emits the parts with the heads in front, an unchanged grid). Otherwise one order of the whole set:
+  the indices of both parts (stable partition by coefficient, no separate permute), each part
+  ordered by `tools::sparse_grid::largestFirstOrder(mis, nGP, sums, sumLexRanges, part)` (in
+  place on the index list), then one `permute` (virtual, cycle walk; levels, level sums, built
+  hashes / table remap / maximal flags, coefficients in one `tools::permuteRows` walk).
+  `largestFirstOrder`: (1) sum-lex order of the part — the closure remembers the index ranges of
+  both parts' sum-lex tails from its last sort (`sumLexRanges_`; kept through insertions, which
+  append; reset by `permute`; copied with the closure); members of those ranges keep their
+  relative order, the others (former heads, inserted MIs; all of them for a fresh closure) are
+  checked (parallel chunk check) and else LSD-radix-sorted (digits = levels of dims d−1 … 0, then
+  |ℓ|₁; consecutive digits share a counting pass up to `RADIX_MAX_BUCKETS` = 4096 buckets;
+  keys per position of the index list), then merged (`std::inplace_merge`, segment by segment);
+  (2) heads (≥ part total/4096) moved to the front, tails keep their order, heads stable-sorted
+  by decreasing nGP (ties stay sum-lex). Coefficient changes (MIs moving between the parts) and
+  floor crossings need no special handling: filtering a sorted run keeps it sorted. Measured
+  (WP-127, 1 t micro): `refine_steps10` 1.06 / 1.24–1.31 / 1.30x (d10 / 50 / 100), e2e `update`
+  1.6–1.9x on the step-wise `refine/` cases; MI-vector generation 1.06–1.08x (one permute instead of
+  partition + order); costs: complete SG grids whose heads are not in front 0.96–0.98x (+5–60 µs:
+  two O(n) passes), shuffled DSG assignment 0.91–0.96x (radix through the index list instead of a
+  physically partitioned part). Why this order
   (WP-116, 22 e2e-like cases, `results/WP-116/`): largest first balances the dynamic schedules; the
   floor + sum-lex tail keep the many tiny delta TGs of high-d DSGs with their neighbours (shared
   node rows / coefficient paths): colex tail +3.5 %, all sorted by size +1.8 % on DSG b1 d20 L6.

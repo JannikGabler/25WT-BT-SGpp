@@ -11,7 +11,8 @@
  * grid; budgets, maxLevel, minTensorGrids, relative and absolute tolerances, bulk parameters); the
  * refined grid equals a fresh grid of the same set (sequence, nodes, operator results bitwise) for
  * all node families, boundary level offsets 0 / 1 / 2 and non-unit domains; budgets are never
- * exceeded; repeated calls reuse the indicator's data; an explicit maxBulk makes the result
+ * exceeded; step-wise calls give the fresh grid of the set after every call; repeated calls reuse
+ * the indicator's data; an explicit maxBulk makes the result
  * thread-count independent; the engine keeps every multi-index for grids that store their whole
  * set (deltas sparse grid).
  */
@@ -362,6 +363,37 @@ BOOST_AUTO_TEST_CASE(repeated_calls_reuse_the_indicator_data) {
   BOOST_CHECK_GT(second.indicatorMemoryBytes, 0U);
   // A further call matches the reference from the grown grid
   refineAndCompare(grid, criteria, CC_B1);
+}
+
+// Many calls of different sizes (one multi-index to thousands; the grid crosses the thresholds of
+// the parallel passes of its sort): after every call the grid equals a fresh grid of its set (the
+// sequence, i.e. the canonical order, and the coefficients); a call that adds nothing keeps it.
+BOOST_AUTO_TEST_CASE(step_wise_calls_equal_fresh_grids) {
+  for (const size_t nDim : {2, 7}) {
+    BOOST_TEST_CONTEXT("d" << nDim) {
+      SparseGrid grid = rootGrid(nDim, CC_B1);
+      SyntheticIndicator indicator;
+      for (const size_t step : {1, 3, 0, 40, 1, 700, 2, 5000, 6000}) {
+        DimAdaptRefCriteria criteria;
+        criteria.maxBulk = 16;
+        criteria.maxTensorGrids = step;
+        criteria.maxLevel = {nDim == 2 ? LvlType{12} : LvlType{6}};  // point counts fit size_t
+        const sgpp::combigrid::LvlMIVec before(grid.getTensorGridMIs());
+        const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
+        if (stats.addedTensorGrids == 0) {
+          BOOST_CHECK(grid.getTensorGridMIs() == before.getView());
+          continue;
+        }
+        MIVecSGGenInstr genInstr(toMIVec(closureOf(grid), nDim));
+        configure(genInstr, CC_B1);
+        const SparseGrid fresh(genInstr);
+        BOOST_CHECK(grid == fresh);
+        BOOST_CHECK(std::ranges::equal(grid.getCoefficients(), fresh.getCoefficients()));
+      }
+      BOOST_TEST_MESSAGE("d" << nDim << ": " << grid.nTG(sgpp::combigrid::TGSelection::All)
+                             << " multi-indices");
+    }
+  }
 }
 
 BOOST_AUTO_TEST_CASE(explicit_max_bulk_is_thread_count_independent) {

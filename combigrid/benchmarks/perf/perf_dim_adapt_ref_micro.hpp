@@ -24,7 +24,9 @@
  * - assign_{unsorted,sorted}: the final grid's replacement of its closure (getClosure, then
  *   updateClosureDependentData; until WP-125 assignTensorGrids) with the engine's output order /
  *   the canonical order (difference = the canonical sort; since WP-120 the input is the whole
- *   closure incl. its built index), assign_input_copy: copying the input;
+ *   closure incl. its built index), assign_input_copy: copying the input; assign_grown: the
+ *   same with the closure of the grid refined to 90 % of the set grown to the whole set by the
+ *   engine (the update after a refinement step: canonical order + appended multi-indices);
  * - closure_insert: inserting the final set into a CTCoeffMIClosure in refinement order
  *   (incremental coefficients and maximal flags included; WP-105's mi_set_insert measured the same
  *   on its MISet); closure_neighbours: forward lookups in every dimension and backward lookups in
@@ -200,6 +202,28 @@ inline void addAssignCases(Suite& suite, const size_t nDim, const size_t nMI) {
   }
 }
 
+/// The grid's update after a refinement step: the closure of the grid refined to 90 % of the set
+/// (canonical order), grown by the engine to the whole set (the last 10 % appended), replaces the
+/// grid's closure (copying the input included, as in assign_unsorted).
+inline void addAssignGrownCase(Suite& suite, const size_t nDim, const size_t nMI) {
+  suite.addMicro(name("assign_grown", nDim, nMI), [=](MicroRun& run) {
+    AssignableSG grid(rootInstr(nDim));
+    SyntheticProfitIndicator indicator;
+    grid.refine(indicator, criteria(nMI - nMI / 10));
+    CTCoeffMIClosure input = grid.getCTCoeffMIClosure();  // canonical order
+    DimAdaptRefCriteria step = criteria(nMI);
+    step.maxTensorGrids = nMI - input.size();
+    AssignableSG::runEngine(grid, input, indicator, step);  // appends the new multi-indices
+    grid.assign(input);
+    run.setItems(static_cast<double>(input.size()));
+    run.measure([&]() {
+      auto copy = input;
+      grid.assign(std::move(copy));
+      doNotOptimize(grid.nTG());
+    });
+  });
+}
+
 /// Per-call work on the final grid: a call that adds nothing, replacement (with / without the
 /// sort).
 inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
@@ -219,6 +243,7 @@ inline void addPerCallCases(Suite& suite, const size_t nDim, const size_t nMI) {
     run.setCounter("initial_batch", static_cast<double>(stats.initialBatchSize));
   });
   addAssignCases(suite, nDim, nMI);
+  addAssignGrownCase(suite, nDim, nMI);
 }
 
 /// The final set in refinement order (the root first, then the added multi-indices).

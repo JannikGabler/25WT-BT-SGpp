@@ -12,8 +12,10 @@
  * levels, hashes, the table, the maximal flags and the coefficients together (built and unbuilt
  * index);
  * @c CTCoeffMIClosure::sortLargestFirst puts the non-zero coefficients first, each part in the
- * canonical order, independent of the input order; equality of sequences; insertion after a
- * permutation.
+ * canonical order, independent of the input order, and a sorted closure grown by insertions sorts
+ * into the order of a full sort of its set (coefficients turning zero / non-zero, tensor grids
+ * crossing the floor of their part, copies, permuted closures); equality of sequences; insertion
+ * after a permutation.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -22,12 +24,14 @@
 #include <boost/test/unit_test.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <numeric>
 #include <random>
 #include <set>
+#include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
@@ -98,9 +102,154 @@ std::vector<size_t> pointsOf(const MIDownwardsClosure& c) {
   return nGP;
 }
 
+/**
+ * Point counts of @p c, by index, from a function of the multi-index (the same multi-index gets
+ * the same count in every closure): @p seed 0 gives 2^{min(|l|_1, 40)}; otherwise 2^e with e a
+ * hash of the multi-index and @p seed in 0 ... 23 (a heavy tail: about a fifth of the tensor grids
+ * are at or above the floor of the largest-first order, and another @p seed moves many of them
+ * across it).
+ */
+std::vector<size_t> pointsOf(const MIDownwardsClosure& c, const uint64_t seed) {
+  std::vector<size_t> nGP(c.size());
+  for (size_t idx = 0; idx < c.size(); idx++) {
+    if (seed == 0) {
+      nGP[idx] = size_t{1} << std::min<size_t>(c.getLvlSum(idx), 40);
+      continue;
+    }
+    uint64_t h = seed * 0x9E3779B97F4A7C15ULL;
+    for (const LvlType lvl : c.getMI(idx)) h = (h ^ lvl) * 0x100000001B3ULL + 0x632BE59BD9B4E019ULL;
+    nGP[idx] = size_t{1} << ((h >> 29) % 24);
+  }
+  return nGP;
+}
+
+/// Per multi-index of @p c: whether it is at or above the floor of its part (the multi-indices
+/// with a non-zero coefficient resp. those with coefficient 0; any order).
+std::vector<uint8_t> headFlags(const CTCoeffMIClosure& c, const std::vector<size_t>& nGP) {
+  std::array<size_t, 2> totals{0, 0};
+  for (size_t idx = 0; idx < c.size(); idx++) totals[c.getCoefficient(idx) != 0] += nGP[idx];
+  std::vector<uint8_t> flags(c.size());
+  for (size_t idx = 0; idx < c.size(); idx++) {
+    const size_t floorPts =
+        totals[c.getCoefficient(idx) != 0] /
+        sgpp::combigrid::constants::sparse_grid_storage::SMALL_TG_POINT_SHARE_DIVISOR;
+    flags[idx] = nGP[idx] >= floorPts ? 1 : 0;
+  }
+  return flags;
+}
+
+/// The closure of the multi-indices of @p c in a shuffled order, sorted with the counts of
+/// @p seed (a full sort of the set: the reference of an incremental one).
+CTCoeffMIClosure freshlySorted(const CTCoeffMIClosure& c, const uint64_t seed, std::mt19937& rng,
+                               size_t& nNonZero) {
+  std::vector<size_t> perm(c.size());
+  std::iota(perm.begin(), perm.end(), size_t{0});
+  std::ranges::shuffle(perm, rng);
+  LvlMIVec mis(c.nDim(), 0);
+  for (const size_t i : perm) mis.push_back(c.getMI(i));
+  CTCoeffMIClosure fresh(std::move(mis), /*assumeDownwardsClosed=*/true);
+  std::vector<size_t> nGP = pointsOf(fresh, seed);
+  nNonZero = fresh.sortLargestFirst(nGP);
+  return fresh;
+}
+
+/// Counts of the moves an incremental sort has to handle (summed over all steps of a test).
+struct Moves {
+  size_t partChanges = 0;     ///< Multi-indices whose coefficient turned zero or non-zero.
+  size_t floorCrossings = 0;  ///< Multi-indices that crossed the floor of their part.
+};
+
+/**
+ * Grows @p closure (sorted) by the multi-indices @p seq[from, to), sorts it with the counts of
+ * @p seed and checks it against a full sort of the same set; counts the moves.
+ */
+void growSortAndCheck(CTCoeffMIClosure& closure, const std::vector<MI>& seq, const size_t from,
+                      const size_t to, const uint64_t seed, std::mt19937& rng, Moves& moves) {
+  std::vector<size_t> nGP = pointsOf(closure, seed);
+  const std::vector<uint8_t> wasHead = headFlags(closure, nGP);
+  std::vector<uint8_t> wasNonZero(closure.size());
+  for (size_t idx = 0; idx < closure.size(); idx++) {
+    wasNonZero[idx] = closure.getCoefficient(idx) != 0 ? 1 : 0;
+  }
+  const LvlMIVec old(closure.getMIs());
+  for (size_t i = from; i < to; i++) closure.insert(seq[i]);
+
+  nGP = pointsOf(closure, seed);
+  const size_t nNonZero = closure.sortLargestFirst(nGP);
+  size_t nNonZeroFresh = 0;
+  BOOST_CHECK(closure == freshlySorted(closure, seed, rng, nNonZeroFresh));
+  BOOST_CHECK_EQUAL(nNonZero, nNonZeroFresh);
+  BOOST_CHECK_EQUAL(closure.nNonZeroPrefix(), nNonZero);
+
+  nGP = pointsOf(closure, seed);
+  const std::vector<uint8_t> isHead = headFlags(closure, nGP);
+  for (size_t i = 0; i < old.size(); i++) {
+    const size_t idx = closure.find(old[i]);
+    moves.partChanges += wasNonZero[i] != (closure.getCoefficient(idx) != 0 ? 1 : 0);
+    moves.floorCrossings += wasHead[i] != isHead[idx];
+  }
+}
+
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(mi_closure_order)
+
+// A sorted closure grown by insertions (as a refinement step grows a grid) and sorted again equals
+// the full sort of its set: steps of 0, 1, a few and many multi-indices, coefficients turning zero
+// and non-zero, tensor grids crossing the floor of their part (other counts per step), d = 1,
+// a copy of a grown closure, a permuted closure.
+BOOST_AUTO_TEST_CASE(sort_after_insertions_equals_full_sort) {
+  std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
+  Moves moves;
+  for (const size_t nDim : {1, 2, 5, 12}) {
+    for (const bool varyCounts : {false, true}) {
+      BOOST_TEST_CONTEXT("d = " << nDim << ", counts vary " << varyCounts) {
+        const std::vector<MI> seq = randomAdmissibleSequence(nDim, 1500, rng);
+        CTCoeffMIClosure closure(nDim);
+        size_t pos = 0;
+        for (const size_t step : {1, 0, 1, 3, 40, 1, 0, 7, 300, 2, 600, 1, 5, 539}) {
+          const uint64_t seed = varyCounts ? 1 + rng() % 1000 : 0;
+          growSortAndCheck(closure, seq, pos, pos + step, seed, rng, moves);
+          pos += step;
+        }
+        BOOST_REQUIRE_EQUAL(pos, seq.size());
+      }
+    }
+  }
+  BOOST_CHECK_GT(moves.partChanges, 100U);
+  BOOST_CHECK_GT(moves.floorCrossings, 100U);
+
+  // A copy keeps the sorted state of its source; a permuted closure is sorted again from scratch
+  const std::vector<MI> seq = randomAdmissibleSequence(4, 600, rng);
+  CTCoeffMIClosure closure(4);
+  growSortAndCheck(closure, seq, 0, 200, 0, rng, moves);
+  CTCoeffMIClosure copy = closure;
+  growSortAndCheck(copy, seq, 200, 400, 0, rng, moves);
+  std::vector<size_t> order(copy.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::ranges::shuffle(order, rng);
+  copy.permute(order);
+  growSortAndCheck(copy, seq, 400, 600, 0, rng, moves);
+}
+
+// Large closures (above the thresholds of the parallel passes of the sort), grown in a few steps.
+BOOST_AUTO_TEST_CASE(sort_after_insertions_equals_full_sort_large) {
+  std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
+  const std::vector<MI> seq = randomAdmissibleSequence(6, 24000, rng);
+  Moves moves;
+  for (const bool varyCounts : {false, true}) {
+    BOOST_TEST_CONTEXT("counts vary " << varyCounts) {
+      CTCoeffMIClosure closure(6);
+      size_t pos = 0;
+      for (const size_t step : {12000, 1, 3000, 8999}) {
+        growSortAndCheck(closure, seq, pos, pos + step, varyCounts ? 7 + pos : 0, rng, moves);
+        pos += step;
+      }
+    }
+  }
+  BOOST_CHECK_GT(moves.partChanges, 0U);
+  BOOST_CHECK_GT(moves.floorCrossings, 0U);
+}
 
 BOOST_AUTO_TEST_CASE(closed_set_builds_its_index_lazily) {
   std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));

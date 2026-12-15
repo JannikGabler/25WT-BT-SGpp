@@ -142,6 +142,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - WP-122 (12-13): **a long-lived array changes later allocations' cost**: keeping one n-entry array per grid made the
   following large allocations of 16-t DSG generation fault in fresh pages (+2–3 ms, 0.76–0.81x); freeing it after use
   (diagnostic v7) restored 1.00x. Judge new per-grid arrays by e2e generation at 16 t, not only by 1-t micro cases.
+- WP-127 (12-15): **micro A/Bs and the foreign-load WARN**: with 1-s rounds a single blip (midnight logrotate, one round
+  at 2.1–2.5 %) trips the 2 % WARN → repeat the affected micro A/B (repeats were consistent within ±2 %); avoid runs
+  around midnight. Tooling change (two flagged rounds / longer window) is an open owner question.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -400,6 +403,20 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   0.955x; bound from level sums outside the pass neutral; engine-side check against a product of maxima far too
   conservative (`refine_adds_nothing` 0.46x). Moot with v8 (`sat-study-*`, `e2e-sat.md`).
 - WP-122 zeroed `std::vector` instead of `make_unique_for_overwrite` for the kept counts: 0.65 / 0.77x (zero-fill).
+- WP-127 v1 heads ordered by a full comparison sort (size, then sum-lex) from storage order + separate member / order
+  vectors (complete SG generation micro `sg/equi/b1/d10/L7`, `b0/d5/L10`, 1 t): 0.47–0.51x (many equal sizes →
+  lexicographic comparisons; extra n-sized allocations → page faults) → sum-lex first, then a stable sort by size (as
+  before), order computed in place on the index list.
+- WP-127 radix gather fused into the last counting pass (needs a copy of the input instead; refinement / generation
+  micro): 1.00x vs. the simple gather → simple gather kept.
+- WP-127 contiguous radix path when a part is contiguous (to recover shuffled DSG assignment d15 / d20 0.91–0.96x, the
+  index-list radix reads levels indirectly, +5 % instructions in `radixKeys`): not done — a dispatch, and realistic
+  inputs (complete, MI-vector, refinement) do not hit it.
+- WP-127 `largestFirstOrder` on contiguous sub-views instead of an index list (owner question 12-15): needs a partition
+  permute first (the remembered ranges would have to be remapped: per-MI range ids, + n bytes permuted along) or
+  gathered n·d copies (WP-121 option (b)'s default-allocator 0.86–0.92x) → index list kept. WP-121 option (a)
+  (instruction keeps its closure sorted) skipped (owner 12-15): after WP-127 ≤ 0.8 ms per grid at d10 (radix + order
+  ≈ 9 %, permutes ≈ 7 % of `gen/mivec_sg` d10), pays only when one instruction builds several grids.
 - WP-122 engine point counts in O(d) per MI (dropping the level-0 product, as WP-119's lesson): `refine_steps10` d100
   0.80x, `refine_adds_nothing` 0.46x → the O(nnz) path stays.
 - WP-106 first-round cost indicators ranking by raw cost + `DimAdaptRefRatio` (gain / cost) (R3, SG refine): the cost

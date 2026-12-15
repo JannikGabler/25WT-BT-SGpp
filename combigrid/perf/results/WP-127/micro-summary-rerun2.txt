@@ -1,0 +1,4 @@
+default   micro/gen/dsg_assign_generated/equi/b1/d20/L6            12.31ms    12.32ms   1.000   [0.997, 1.004]   ~ (noise) 
+tuned     micro/gen/dsg_assign_generated/equi/b1/d20/L6            12.56ms    12.42ms   1.004   [0.990, 1.019]   ~ (noise) 
+default   micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794      86.64ms    66.39ms   1.302   [1.292, 1.311]   faster 
+tuned     micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794      82.30ms    66.43ms   1.240   [1.229, 1.251]   faster 

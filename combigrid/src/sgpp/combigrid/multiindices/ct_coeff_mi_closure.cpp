@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numeric>
+#include <optional>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
@@ -62,7 +62,8 @@ CTCoeffMIClosure::CTCoeffMIClosure(const CTCoeffMIClosure& other)
       strategy_(other.strategy_->clone()),
       coefficients_(other.coefficients_),
       coefficientsCurrent_(other.coefficientsCurrent_),
-      nNonZeroPrefix_(other.nNonZeroPrefix_) {}
+      nNonZeroPrefix_(other.nNonZeroPrefix_),
+      sumLexRanges_(other.sumLexRanges_) {}
 
 /// Copies into temporaries first, so an exception leaves this object unchanged.
 CTCoeffMIClosure& CTCoeffMIClosure::operator=(const CTCoeffMIClosure& other) {
@@ -79,56 +80,67 @@ void CTCoeffMIClosure::computeCoefficients() const {
   coefficientsCurrent_.callOnce([this]() { strategy_->compute(*this, coefficients_); });
 }
 
-/// A stable partition first if a multi-index with coefficient 0 precedes one with a non-zero
-/// coefficient (not for generated complete grids: their generator emits the parts in order).
-size_t CTCoeffMIClosure::sortLargestFirst(const std::span<size_t> nGP) {
+/// Checked first (complete grids are generated in order; a sort of a sorted set permutes
+/// nothing); the sum-lex ranges of the new order are recorded for the next call.
+size_t CTCoeffMIClosure::sortLargestFirst(const std::span<const size_t> nGP) {
   assert(nGP.size() == size());
 
-  const size_t nNonZero = partitionByCoefficient(nGP);
-  const std::array<size_t, 3> bounds{0, nNonZero, size()};
-  std::vector<size_t> order;  // empty: identity
+  const size_t nNonZero = static_cast<size_t>(
+      std::ranges::count_if(getCoefficients(), [](const CTCoeffType c) { return c != 0; }));
+  std::array<size_t, 2> nHeads{};
 
-  for (size_t part = 0; part < 2; part++) {
-    const size_t begin = bounds[part], n = bounds[part + 1] - begin;
-    const std::vector<size_t> partOrder = tools::sparse_grid::largestFirstOrder(
-        getMIs().subview(begin, n), nGP.subspan(begin, n), getLvlSums().subspan(begin, n));
-
-    if (!partOrder.empty()) {
-      if (order.empty()) {
-        order.resize(size());
-        std::iota(order.begin(), order.end(), size_t{0});
-      }
-
-      for (size_t i = 0; i < n; i++) {
-        order[begin + i] = begin + partOrder[i];
-      }
-    }
+  if (!isLargestFirst(nGP, nNonZero, nHeads)) {
+    nHeads = permuteLargestFirst(nGP, nNonZero);
   }
 
-  if (!order.empty()) permute(order);
   nNonZeroPrefix_ = nNonZero;
+  sumLexRanges_ = {std::pair{nHeads[0], nNonZero}, std::pair{nNonZero + nHeads[1], size()}};
   return nNonZero;
 }
 
-/// Stable: each part keeps the relative order of its multi-indices.
-size_t CTCoeffMIClosure::partitionByCoefficient(const std::span<size_t> nGP) {
-  const std::span<const CTCoeffType> coeffs = getCoefficients();
-  const auto isNonZero = [](const CTCoeffType c) { return c != 0; };
-  const auto nNonZero = static_cast<size_t>(std::ranges::count_if(coeffs, isNonZero));
-
-  if (std::ranges::all_of(coeffs.first(nNonZero), isNonZero)) {
-    return nNonZero;
+/// The non-zero coefficients first, then each part's rows (contiguous) checked on their own.
+bool CTCoeffMIClosure::isLargestFirst(const std::span<const size_t> nGP, const size_t nNonZero,
+                                      std::array<size_t, 2>& nHeads) const {
+  const std::span<const CTCoeffType> coeffs = currentCoefficients();
+  if (!std::ranges::all_of(coeffs.first(nNonZero), [](const CTCoeffType c) { return c != 0; })) {
+    return false;
   }
 
+  const std::array<size_t, 3> bounds{0, nNonZero, size()};
+  for (size_t part = 0; part < 2; part++) {
+    const size_t begin = bounds[part], n = bounds[part + 1] - begin;
+    const std::optional<size_t> heads = tools::sparse_grid::headCountIfLargestFirst(
+        getMIs().subview(begin, n), nGP.subspan(begin, n), getLvlSums().subspan(begin, n));
+
+    if (!heads.has_value()) {
+      return false;
+    }
+
+    nHeads[part] = *heads;
+  }
+  return true;
+}
+
+/// One order of the whole set: the indices of each part (stable partition by coefficient), each
+/// part ordered with the sum-lex ranges of the previous order, then one permutation.
+std::array<size_t, 2> CTCoeffMIClosure::permuteLargestFirst(const std::span<const size_t> nGP,
+                                                            const size_t nNonZero) {
+  const std::span<const CTCoeffType> coeffs = currentCoefficients();
   std::vector<size_t> order(size());
   for (size_t idx = 0, nonZero = 0, zero = nNonZero; idx < size(); idx++) {
-    order[isNonZero(coeffs[idx]) ? nonZero++ : zero++] = idx;
+    order[coeffs[idx] != 0 ? nonZero++ : zero++] = idx;
   }
-  permute(order);
 
-  std::vector<uint8_t> visited;
-  tools::permuteRows(order, visited, nGP);
-  return nNonZero;
+  const std::array<size_t, 3> bounds{0, nNonZero, size()};
+  std::array<size_t, 2> nHeads{};
+  for (size_t part = 0; part < 2; part++) {
+    const size_t begin = bounds[part], n = bounds[part + 1] - begin;
+    nHeads[part] = tools::sparse_grid::largestFirstOrder(getMIs(), nGP, getLvlSums(), sumLexRanges_,
+                                                         std::span(order).subspan(begin, n));
+  }
+
+  permute(order);
+  return nHeads;
 }
 
 /// An outdated set stays outdated (the strategy is not asked; the next read computes everything);
@@ -154,6 +166,7 @@ void CTCoeffMIClosure::permute(const std::span<const size_t> order) {
   }
 
   nNonZeroPrefix_ = UNSORTED;
+  sumLexRanges_ = {};
 }
 
 bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {

@@ -1,0 +1,14 @@
+profile of `gen/mivec_sg/cc/b1/d10/S12` (micro, 1 threads, self time)
+    48.39%  perf_micro  libsgppcombigrid.so   [.] unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>
+     5.95%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::compute
+     4.41%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     4.39%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::largestFirstOrder
+     4.26%  perf_micro  libsgppcombigrid.so   [.] void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>
+     2.47%  perf_micro  libc.so.6             [.] __memcmp_avx2_movbe
+     2.44%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::MIHashIndex::permute
+     1.68%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues
+     1.52%  perf_micro  libsgppcombigrid.so   [.] memcmp@plt
+     1.41%  perf_micro  libc.so.6             [.] __memmove_avx_unaligned_erms
+     1.28%  perf_micro  [unknown]             [k] 0xffffffffaad26a31
+     1.12%  perf_micro  [unknown]             [k] 0xffffffffa96011b2
+     0.83%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::CTCoeffMIClosure::permute

@@ -1,0 +1,15 @@
+default | micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033 | call | 15.95ms | 15.26ms | 1.042 | [1.014, 1.071] | faster |
+tuned | micro/dim_adapt_ref/assign_unsorted/cc/b1/d100/n22033 | call | 16.04ms | 15.25ms | 1.043 | [0.977, 1.113] | ~ (noise) |
+default | micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794 | call | 6.68ms | 5.90ms | 1.127 | [1.106, 1.149] | faster |
+tuned | micro/dim_adapt_ref/assign_unsorted/cc/b1/d50/n17794 | call | 6.65ms | 5.89ms | 1.116 | [1.082, 1.151] | faster |
+default | micro/dim_adapt_ref/refine_adds_nothing/cc/b1/d50/n17794 | call | 4.91ms | 4.89ms | 1.003 | [0.999, 1.008] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine_adds_nothing/cc/b1/d50/n17794 | call | 4.91ms | 4.90ms | 1.003 | [0.996, 1.011] | ~ (noise) |
+default | micro/dim_adapt_ref/refine/cc/b1/d10/n4892 | call | 7.98ms | 8.01ms | 1.014 | [0.974, 1.056] | ~ (noise) |
+tuned | micro/dim_adapt_ref/refine/cc/b1/d10/n4892 | call | 7.28ms | 6.97ms | 1.036 | [1.017, 1.056] | faster |
+default | micro/dim_adapt_ref/refine_steps10/cc/b1/d50/n17794 | call | 87.17ms | 66.69ms | 1.307 | [1.284, 1.332] | faster |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 29.26ms | 31.50ms | 0.913 | [0.903, 0.924] | SLOWER |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d15/L7 | call | 28.88ms | 30.95ms | 0.934 | [0.921, 0.947] | SLOWER |
+default | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 53.99ms | 54.93ms | 0.959 | [0.940, 0.979] | SLOWER |
+tuned | micro/gen/dsg_assign_shuffled/equi/b1/d20/L6 | call | 46.69ms | 49.85ms | 0.941 | [0.924, 0.958] | SLOWER |
+default | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 10.45ms | 9.74ms | 1.071 | [1.067, 1.075] | faster |
+tuned | micro/gen/mivec_dsg/cc/b1/d10/S12/n1000 | call | 9.20ms | 8.49ms | 1.081 | [1.067, 1.095] | faster |

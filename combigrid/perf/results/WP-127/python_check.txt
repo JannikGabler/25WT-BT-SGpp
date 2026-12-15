@@ -1,0 +1,1 @@
+SG_PYTHON=1 build OK; combigrid/examples/python: 14/14 OK; python_checks.py: WP-127 python checks OK, 71 multi-indices

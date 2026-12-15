@@ -200,7 +200,6 @@ lower ranks are low / unsized (see their entries).
 | – | WP-44 | 0.2–0.3 s (quad/dsg b0 d7 / d10 ≈ 1.5–2 %) | small (integrand-bound) | meas. (instructions, not e2e) | < 1 | S (+≈ 5 lines) | same files as WP-21 / WP-51 | – | **owner places it** | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | 11 | WP-78 | – | cached c1us × 16 t efficiency 0.20 → large relative potential, unsized | guess | 1 | M | – | – | **owner places it** | master's view: size it soon; cached cases now count like the others |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
-| next | WP-127 | `refine/`: `update` metric of the step-wise cases (R1 d100 10 steps: update 52 of 195 ms vs. 6 ms for one call; N1 bnone: update 74 of 299 ms) → ≈ 0.02–0.07 s per pass; old suite / generation neutral expected | refinement calls: sort ≈ 24 % of `refine_steps10` d100 (WP-122), 3 / 10 / 12–16 % of a refine call at d10 / 50 / 100 (WP-105) → up to ≈ 1.1–1.3x per refinement step; MI-vector generation −≈ 1 ms with option (a) | meas. (profile shares) + model (merge cost) | 1 | S–M (sorted-run detection + merge; partition / head changes) | after WP-95 (judged cases); before WP-109 (DSG refine sorts too); interacts with WP-121 options (a) / (b) | ≈ 0 (reused scratch) | **owner 12-13: WP wanted, after WP-95** | refinement is the module's new main workflow; the per-step full sort is its largest single bookkeeping cost |
 | – | WP-128 | ≈ 0 known on judged cases (to be measured per threshold) | refinement (unjudged before WP-95): batch gate 2048 → ≤ 256 / cost-aware: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; generation ms (WP-114) | meas. (WP-106 gate study, WP-113) + guess (others) | 1–2 | S (retune) · negative where a parallel path is dropped | WP-111 (R8 work gate: whichever runs first takes the refinement gate); WP-123 (OpenBLAS window distorts short regions); WP-86 / 97 (small-call gates, on hold) | – | **owner 12-13: for later, unranked** | owner's request; simplification counts as much as the values |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
@@ -273,7 +272,8 @@ lower ranks are low / unsized (see their entries).
 | – | WP-123 | OpenBLAS thread pool vs. combigrid's OpenMP regions: exploration (why some regions fall into its busy-wait window, who needs Armadillo / OpenBLAS, options with numbers; revisits WP-10 / D-3 on new evidence) (from WP-120; owner 2026-12-10) | ready · **unranked** (owner 2026-12-11: leave unranked) | judged mivec/sg b1 d15 / d20 5–11x in affected processes (intermittent); first-call latency +63…+130 ms per process (RP-3); user-facing short programs / Python scripts |
 | – | WP-124 | Pre-cleanup: the owner's biggest clean-up points (stated in-session), before WP-121 / 122 (owner 2026-12-10) | accepted (2026-12-11; 7b8be9c95; refactoring; owner point 1: generation builds the closure) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.002 (0 flags); src +291 −398; `ct_coeffs_batch` d50 / d100 0.98x (lvalue closing ctor, no judged user) |
 | – | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124), before WP-121 / 122 (owner 2026-12-11) | accepted (2026-12-11; 6ad876c88; refactoring; owner point 2: one closure-update path, `SGNodeHandler::update`, coefficients in the closure, `DimAdaptRefEngine` finished) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.003 (0 flags); `refine_steps10` tuned 0.998 / 1.009 / 1.016x; single `refine` / `engine` calls tuned 0.97–0.98x (+≈ 100 instructions per insert → WP-122) |
-| next | WP-127 | Refinement steps: merge the new MIs into the canonical order instead of a full re-sort after every step (+ WP-121 options (a) / (b) as owner decisions) (owner 2026-12-13; from WP-122 / WP-117) | **ready** (2026-12-14; prompt waits for the owner) · **owner-placed** (2026-12-13: after WP-95, before WP-109) | refinement steps up to ≈ 1.1–1.3x at d50 / d100 (sort ≈ 24 % of `refine_steps10` d100); judged suite neutral |
+| – | WP-127 | Refinement steps: merge the new MIs into the canonical order instead of a full re-sort after every step (+ WP-121 options (a) / (b) as owner decisions) (owner 2026-12-13; from WP-122 / WP-117) | accepted (2026-12-15; commit pending; optimization; owner: option (b) kept as the index order, (a) skipped) · owner-placed | measured: `refine/` 1.094 → 1.020 s (1.072x; 8 rounds 1.088x), grid `update` 1.58–1.83x, micro `refine_steps10` d50 / d100 1.30x; MI-vector generation 1.06–1.18x; suite 1.001x; memory 0.999 (1 MEM−); generation micro 0.96–0.98x, shuffled DSG assignment 0.91–0.96x; bitwise |
+| next | RP-7 | Re-profiling after WP-77 / WP-127 (rule 7; + cumulative memory; first cumulative view and profiles of the `refine/` groups; re-size the refinement and caching WPs; re-rank) | **ready** (2026-12-15; prompt waits for the owner's go) | measurement only |
 | – | WP-128 | Review of all parallelism thresholds of the module: per threshold (1) needed, or drop the parallel path to simplify code; (2) value well chosen (owner 2026-12-13; from WP-106; absorbs WP-114) | planned · **unranked** (owner: for later) | refinement batches 1.1–1.33x (cheap / 1 µs) and 3.3–5.5x (100 µs) with gate 1 instead of 2048; complete-SG population 1–2 ms (WP-114); simpler code where a parallel path goes |
 | – | WP-126 | Pre-cleanup 3: the owner's further clean-up points (stated in-session, as WP-124 / 125), before WP-122 (owner 2026-12-12) | accepted (2026-12-12; d5c75b9a5; refactoring; owner point 3: `MIVec` = list, `MIDownwardsClosure` = set) · owner-placed | measured: src −991 lines; results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.007 (2 MEM+ ≈ +0.6 MiB, level sums); complete-grid generation micro 1.15–1.22x (d15 / d20); `dsg_assign_shuffled` 0.96x tuned; refinement 0.975–1.015x tuned |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
@@ -312,7 +312,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | accepted (11-29, 45640c71f) | architecture: nodes bitwise; suite 1.002x, `expensive/` 1.002x; `MEM−` sg equi d2 L20 131 → 102 MiB, cc-uq 199 → 179 MiB; generation sg d2 L20 1.2–2.4x; costs: `quad/sg/cc-uq/b0/d2/L20` operator 0.933 (→ WP-96), small shifted grids generation +10 … 95 µs (→ WP-97) |
 | – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | accepted (11-30) | architecture: bitwise unchanged (1 / 16 t); e2e (30 cases) 1.001x, memory 1.005 (0 flags); `TensorGrid` copies without node copies (sg d2 L20 largest TG ≈ 16 MiB → 56 B); micro `tg/iterate_mutable` 1.042x; row-loop micro 0.85–0.96 = placement (body byte-identical; → WP-100) |
 | – | WP-94 | `InterpolationMethod::basisValues` on spans (no per-TG node copy in SG `fillBasisValues`) (from WP-90) | planned · needs decision (public interface; WP-92 accepted) · WP-102: before WP-110 (R7) | unsized (measure first); also lets `DSGGlobalInterpIndex` hold lines instead of copies (completes D5) |
-| – | WP-95 | Benchmarks after the refinement: proposal of a suite extension for the refinement (cheap + expensive f), agreed with the owner in-session, then added (protected files by patch) + per-sample `NodeStorage` reset in the e2e harness (owner 2026-11-28 / 12-14) | accepted (2026-12-14; commit pending; exploration + implementation) · owner-placed | coverage: 12 judged refinement cases (`refine/`, `refine/ expensive`), 9 reference cases, per-run reset; library byte-identical, old cases A/A 0.998x (placement) |
+| – | WP-95 | Benchmarks after the refinement: proposal of a suite extension for the refinement (cheap + expensive f), agreed with the owner in-session, then added (protected files by patch) + per-sample `NodeStorage` reset in the e2e harness (owner 2026-11-28 / 12-14) | accepted (2026-12-14; 7277f0da4; exploration + implementation) · owner-placed | coverage: 12 judged refinement cases (`refine/`, `refine/ expensive`), 9 reference cases, per-run reset; library byte-identical, old cases A/A 0.998x (placement) |
 | – | WP-99 | Clean-up / simplification after WP-92 (owner's 7 points: `SGNodesHandler` rename, spans / references instead of raw pointers, `NodeSlot` → `std::span`?, one `nodesInDim`, `collectDeltaNodes`) (owner 2026-11-29; refactoring / API) | accepted (11-29, commit pending) | refactoring: bitwise unchanged (1 / 16 t), instructions identical; e2e 0.988x = LTO placement of the DSG row loop (all `quad/dsg/` 0.964–0.977, `endbr64` / 16 B shift; → WP-100); `MEM−` interplin/dsg b1 d2 L16 22.9 → 18.5 MiB |
 | – | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq integrand only) + `MEM+` interplin/dsg b1 d2 L16 +0.9 MiB (from WP-92; measurement) | dropped (12-01): merged into WP-100 (owner) | recover ≈ 17 ms (operator 361 → 378 ms) if the cause is fixable; else documented as placement |
 | – | WP-97 | Grid generation of small grids: `MIN_NODES_FOR_CONCURRENCY` counts only own lines (cc d2 L12 serial) + per-construction cost of never-retained domain lines (from WP-92) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: planned (low; judged ≈ 0)) | small shifted grids generation +10 … 95 µs back (≤ 0.12 % of their totals); e.g. `interp/sg/cc/b0/d2/L12` 310 → ≈ 215 µs |
@@ -325,7 +325,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-105 | Refinement R2: engine core (old WP-64): state, admissibility, incremental coefficients, bulk marking, criteria (tolerance (i) / (ii): owner in-session), indicator interface, `refine` (from WP-102) | **in progress** (prompt 2026-12-08) · **owner-placed** | new code path; micro vs. WP-62 §2.3 (10.5 / 28 / 47.5 ns per evaluation at d = 10 / 50 / 100) |
 | – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; 2e09b7c97; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
 | – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; da2a4a678; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
-| – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | accepted (2026-12-14; commit pending; feature) · owner-placed | feature: vector run vs. m scalar runs 2.3–11x; scalar bitwise, scalar refinement 16 t 0.991x (owner D8: acceptable); e2e 1.002x, memory 0.999 |
+| – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | accepted (2026-12-14; 0b21dfceb; feature) · owner-placed | feature: vector run vs. m scalar runs 2.3–11x; scalar bitwise, scalar refinement 16 t 0.991x (owner D8: acceptable); e2e 1.002x, memory 0.999 |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implementation (owner 2026-12-14; from WP-108) | planned · **owner-placed** (2026-12-14: after WP-110 (R7), before WP-111 (R8)) | small outputs relative instead of absolute accuracy (WP-108 example: rel. error 3.4e-6 → ≈ 1.2e-7) |
 | – | WP-109 | Refinement R6: `DeltasSparseGrid::refine` (same engine, stored zero coefficients) (from WP-102 / WP-103) | planned · **owner-placed** (after WP-95) | – |
 | – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | planned · **owner-placed** (after WP-94) | error vs. points |
@@ -631,8 +631,14 @@ judged groups `refine/` + `refine/ expensive` (12 cases, own sum lines) and 9 re
 (judged `update` metric; ranking-inputs row now with judged seconds), WP-128 (gate cases E4 / E5), WP-111 (low-d
 indicator scaling, per-call engine preparation), WP-109 (DSG cases by patch), WP-123 (mivec first-sample spikes); new
 **WP-130** (caching at high d: compact keys; unranked, owner places it); hygiene AC; Documentation backlog T. LESSONS:
-1 dropped line, 2 measurement notes. Numbered ranks unchanged. Next: **WP-127** (ready; prompt waits for the owner);
+1 dropped line, 2 measurement notes. Numbered ranks unchanged. WP-127 prompt issued 2026-12-14 (owner's go);
 rule 7: RP-7 after an accepted WP-127, before WP-109.
+After WP-127 (accepted 2026-12-15; optimization, `refine/` 1.07–1.09x, `update` 1.6–1.8x, suite 1.001x, bitwise; owner:
+WP-121 option (b) kept as the index order, (a) skipped): "From WP-127" in WP-111 (meta pass now the largest grid-side
+item → incremental meta pass candidate) and WP-109 (DSG benefits, test exists); ranking-inputs row removed; new **RP-7**
+entry (rule 7: 2nd accepted optimization since RP-6) → next, before WP-109; Documentation backlog U. LESSONS: 4 dropped
+lines + micro foreign-load note; tooling question (micro WARN on single blips) → STATUS open decisions. Numbered ranks
+unchanged. WP-95 committed 7277f0da4, WP-108 0b21dfceb (hashes filled in).
 
 ---
 
@@ -5230,7 +5236,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Scope**: design T inside the indicators; output norms (default max of the relative increments); per-output
   tolerance. **Tests**: component k == scalar run k (round-off); norms. **Benchmarks**: vector vs. m scalar runs.
 - **Dependencies**: WP-107 (accepted 12-13; interface vector-ready since WP-105). **Risk**: low–medium. **Type**: feature.
-  **Status**: **accepted** (2026-12-14; commit pending) · owner-placed. Result: summary WP-108 / HISTORY.md. Follow-ups
+  **Status**: **accepted** (2026-12-14; 0b21dfceb) · owner-placed. Result: summary WP-108 / HISTORY.md. Follow-ups
   hard / soft criteria + pluggable termination checker (D7) and Python-callable norms: **not planned** (owner 12-14).
 - **From WP-107** (accepted 12-13): Python — register `VectorSourceFunc`s in the indicator registry (the template
   `raisePendingSourceFuncError` already handles them) and bind the vector variants like the scalar built-ins
@@ -5258,7 +5264,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   and make the refine `%exception` (registry re-raise) per grid class.
 - **From WP-95**: the judged `refine/` groups are SG-only; add DSG refinement cases (+ reference cases) by protected
   patch in this WP (procedure of WP-95: patch, owner applies and rehashes; noise entries from an A/A).
-- **Dependencies**: WP-107 (WP-108), WP-95 before it (owner order); WP-115 interacts (before or with it). **Decisions**:
+- **From WP-127**: the incremental re-sort lives in `CTCoeffMIClosure::sortLargestFirst` (remembered sum-lex ranges,
+  kept through insertions) → DSG refine benefits without extra work; the test `SparseGridBase_tensor_grid_order/
+  Grown_Closures_Equal_Fresh_Grids` already covers grown closures assigned back to a DSG. Any `permute` of the closure
+  drops the ranges (next sort = full sort).
+- **Dependencies**: WP-107 (WP-108), WP-95 before it (owner order); RP-7 before it (rule 7); WP-115 interacts (before or with it). **Decisions**:
   D4 (done in WP-103). **Risk**: medium. **Status**: planned · owner-placed.
 
 ### WP-110 — R7: interpolation indicators (old WP-67)
@@ -5298,6 +5308,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   10x at d5 (L1) → candidate: intra-TG parallelism of the gain kernel for large TGs (fits "chunking of large TGs").
   Step-wise refinement (10 calls vs. one, gauss d100): engine 93 vs. 51 ms = per-call preparation → the "engine state
   kept in the cross-call cache" option above has a judged case (R1 vs. R2).
+- **From WP-127** (accepted 2026-12-15): `refine_steps10` d100 (1 t) after the incremental re-sort: sort 24 → 8 %; the
+  grid's meta pass (`computeMetaValues`: point counts of all MIs per step) 10.9 % is now the largest grid-side item →
+  candidate: incremental meta pass (only new / changed MIs; WP-122 v6 "grid keeps point counts" was dropped for
+  first-touch effects, see LESSONS); engine items next (`pointCount`, `storeBatchValues`, `isAdmissible`, candidate
+  `memcmp`). RP-7 sizes them.
 
 ## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
 - **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
@@ -5904,8 +5919,15 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   d100, R1 vs. R2): update 52 vs. 6 ms, engine 93 vs. 51 ms (the engine's per-call preparation is not this WP's target →
   WP-111); no boundary nodes (N1, d100): engine 170 + update 74 of 299 ms. ab filter `^refine/` (+ `^(quad/sg|mivec)/`
   for generation neutrality); refinement differences < ≈ 2 %: add an `OMP_WAIT_POLICY=passive` run.
-  **Status** (2026-12-14): **ready** (prompt waits for the owner's go). Rule 7: an accepted WP-127 is the 2nd accepted
-  optimization since RP-6 → RP-7 before WP-109.
+  **Status** (2026-12-15): **accepted** (commit pending; summary `summaries/WP-127-merge-resort.md`, result HISTORY.md).
+  Rule 7: 2nd accepted optimization since RP-6 → **RP-7** before WP-109.
+- **Result**: the closure remembers its sum-lex ranges (`sumLexRanges_`; kept through insertions, reset by `permute`);
+  `sortLargestFirst` checks, else builds one index order of the whole set (partition as indices, kept ranges + radix-sorted
+  rest, `std::inplace_merge`, heads stable-sorted by size) and permutes once. `refine/` 1.072–1.088x, `update` 1.58–1.83x,
+  bitwise. Owner 12-15: WP-121 option (b) kept in this form (no n·d gather, no scratch owner), option (a) skipped; index
+  list instead of sub-views (sub-views need a partition permute + range remapping). Costs accepted: complete-SG
+  generation micro 0.96–0.98x (heads not in front: two extra O(n) passes), `dsg_assign_shuffled` 0.91–0.96x (index-list
+  radix; contiguous special path not done: dispatch, unrealistic input).
 
 ## WP-129 — Vector refinement: outputs of very different magnitudes (owner 2026-12-14; from WP-108)
 - **Source**: WP-108 summary (follow-up "automatic per-output scaling"); owner 2026-12-14: plan a WP targeted at the
@@ -6011,6 +6033,35 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   plain `SourceFunc` cases untouched. **Risk**: medium (cache internals, disk format). **Complexity**: S–M.
 - **Interactions**: WP-78 (same insert path; size together or after), WP-87 (in-flight keys), WP-39 (disk log).
 - **Status**: planned · **unranked** (owner places it).
+
+## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
+- **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
+- **Source**: rule 7: two accepted optimizations since RP-6 (WP-77: largest-first TG order, suite 1.011x, `expensive/`
+  1.117x; WP-127: incremental re-sort, `refine/` 1.07–1.09x, `update` 1.6–1.8x, profile shift in `refine_steps10`).
+  Since RP-6 (37a84e1af, 2026-11-18) many refactorings / features changed storage and order (WP-92 node storage,
+  WP-117 canonical order, WP-120 closure storage, WP-121 … 126 clean-ups) and added the refinement (WP-104 … 108) and
+  its judged groups (WP-95), each ≈ 1.000x on the suite.
+- **Content** (no source changes): `calibrate`; snapshots `baseline` (if missing: `--commit fed2cdb4e`), `rp-6` (if
+  missing: `--commit 37a84e1af`) and `rp-7` (HEAD after the owner's WP-127 commit); `ab e2e baseline rp-7` (cumulative
+  progress and peak memory; groups without baseline values absolute) and `ab e2e rp-6 rp-7` per group (benchmark-binary
+  placement caveat: `perf_e2e.cpp` changed in WP-95; its per-run `NodeStorage` reset adds ≈ +10 µs generation median =
+  history break); `refine/` groups vs. `WP-95-after` (if missing: `--commit 7277f0da4`; `OMP_WAIT_POLICY=passive`
+  cross-check for differences < ≈ 2 %); `refcheck`; `profile` of the top cases by absolute time (high d first, ≥ 1 per
+  operator group, + `refine/` d100 step-wise / bnone, d50 osc, cont d2 / d5, `refine/ expensive` load-balance case);
+  micro runs of the hot spots; section "Re-profiling RP-7" in ANALYSIS.md; summary with re-ranked savings and new /
+  changed WP proposals; refresh PLAN.md's "Ranking inputs" group totals (rp-7).
+- **Questions**: (1) suite total, group sums, `expensive/`, cached, `refine/` + `refine/ expensive`; did any operator
+  group's hot-spot ranking shift since RP-6 (storage / order refactorings)? (2) Refinement: shares of engine /
+  indicator / update per case and thread count; size the WP-111 items (per-call engine preparation, R1 vs. R2 93 vs.
+  51 ms; incremental meta pass, 10.9 % of `refine_steps10` d100 after WP-127; spin-wait after parallel batches), the
+  batch gate (WP-128) and WP-115 (DSG quad index rebuild, for WP-109). (3) Caching: cached-case overhead at 1 µs × 16 t
+  (WP-78) and high-d key memory / destruction (WP-130) — sizes and suggested order. (4) WP-123: mivec first-sample
+  spikes / OpenBLAS window still present? (5) On-hold small WPs (owner 12-01): only report one that became significant
+  (≥ ≈ 0.2 s or ≥ 10 % of a group) or simplifies code; any new lever of that size. (6) Memory: cumulative baseline →
+  rp-7 per case, largest remaining peaks, cached refinement d100.
+- **Notes**: avoid A/B rounds around midnight (logrotate tripped micro foreign-load WARNs in WP-127); full e2e A/B ≈ 20
+  min + refinement groups ≈ 1 min.
+- **Dependencies**: WP-127 accepted and committed. **Status**: **ready** (2026-12-15; prompt waits for the owner's go).
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -6357,3 +6408,8 @@ source in brackets and, where known, the target (manual level: new user / advanc
   hold 8d bytes of key per point (d100 ≈ 1 M entries 731 MiB; destruction ≈ 100 ns per entry) → memory note; judged
   refinement A/Bs: wait-policy cross-check (manual: user (choosing the boundary offset, caching memory) + developer
   (benchmarking); header docs of `SourceFuncCache`).
+- **U. Incremental re-sort of grown closures** [WP-127]: the closure remembers its sum-lex ranges from the last
+  `sortLargestFirst`; insertions keep them, so a copy of a grid's closure grown by insertions and assigned back re-sorts
+  incrementally (merge instead of a full radix sort); any `permute` drops that knowledge (next sort = full sort); the
+  order contract is unchanged (manual: developer (grid update, refinement cost); header docs done; module reference
+  updated by WP-127).
