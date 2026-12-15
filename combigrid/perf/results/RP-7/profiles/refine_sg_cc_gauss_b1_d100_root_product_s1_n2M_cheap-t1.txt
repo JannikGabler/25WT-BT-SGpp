@@ -1,0 +1,16 @@
+profile of `^refine/sg/cc-gauss/b1/d100/root/product/s1/n2M/cheap$` (e2e, 1 threads, self time)
+    74.84%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::genzGauss
+     2.86%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     2.59%  perf_e2e  libm.so.6             [.] exp@@GLIBC_2.29
+     2.47%  perf_e2e  libm.so.6             [.] __ieee754_exp_fma
+     1.40%  perf_e2e  libc.so.6             [.] __memcmp_avx2_movbe
+     1.10%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+     0.94%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     0.93%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::weighted_sum::setUpIterDims
+     0.83%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::insert
+     0.61%  perf_e2e  [unknown]             [k] 0xffffffff908011b2
+     0.60%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::inserted
+     0.55%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     0.55%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+
+samples per process: 1 warm-up + 3

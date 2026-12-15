@@ -1,0 +1,64 @@
+samples: 27932
+
+## per dso
+ 54.19 %  libm.so.6
+ 17.91 %  libsgppcombigrid.so
+ 15.67 %  perf_e2e
+  6.31 %  libgomp.so.1.0.0
+  3.49 %  libopenblasp-r0.3.32.so
+  1.57 %  [unknown]
+  0.82 %  libc.so.6
+  0.02 %  ld-linux-x86-64.so.2
+  0.01 %  libsgppbase.so
+
+## per symbol
+ 54.19 %  __cos_fma  [libm.so.6]
+ 14.81 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+ 13.50 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  6.30 %  [unknown]  [libgomp.so.1.0.0]
+  3.49 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.78 %  cos@plt  [perf_e2e]
+  1.57 %  [unknown]  [[unknown]]
+  1.42 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+  0.67 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.47 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+  0.39 %  std::_Function_handler<double   [perf_e2e]
+  0.34 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::allocBlock  [libsgppcombigrid.so]
+  0.29 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::appendProjectedChildren  [libsgppcombigrid.so]
+  0.18 %  memset@plt  [libsgppcombigrid.so]
+  0.12 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::childBlock  [libsgppcombigrid.so]
+  0.09 %  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::TensorGridView::nGP  [libsgppcombigrid.so]
+  0.04 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::blockWidth  [libsgppcombigrid.so]
+  0.04 %  _mid_memalign  [libc.so.6]
+  0.04 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.03 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  [libsgppcombigrid.so]
+  0.02 %  void sgpp::combigrid::tools::dsg_global_interpolation::  [libsgppcombigrid.so]
+  0.02 %  __posix_memalign  [libc.so.6]
+  0.01 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  0.01 %  _int_free_merge_chunk  [libc.so.6]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  operator new  [libsgppbase.so]
+  0.01 %  sgpp::combigrid::tools::dsg_global_interpolation::fillBasisValuesOfRow  [libsgppcombigrid.so]
+  0.01 %  _int_malloc  [libc.so.6]
+  0.01 %  std::vector<unsigned long, std::allocator<unsigned long> >::reserve  [libsgppcombigrid.so]
+  0.01 %  _int_free_maybe_trim  [libc.so.6]
+  0.01 %  sgpp::combigrid::global_interpolation::OptBarycentricFormula::basisValues  [libsgppcombigrid.so]
+  0.00 %  _dl_map_new_object  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_runtime_resolve_xsavec  [ld-linux-x86-64.so.2]
+  0.00 %  GOMP_loop_ull_nonmonotonic_dynamic_start  [libgomp.so.1.0.0]
+  0.00 %  memmove@plt  [libsgppcombigrid.so]
+  0.00 %  operator delete  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::misc::CrossCallOperatorDataCache::find  [libsgppcombigrid.so]
+  0.00 %  _int_memalign  [libc.so.6]
+  0.00 %  operator delete  [libsgppbase.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  5.98 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::updateCoeffSums
+  3.46 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::compRowWeights
+  3.03 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::
+  1.69 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.79 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  0.49 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  0.39 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  0.36 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::appendProjectedChildren

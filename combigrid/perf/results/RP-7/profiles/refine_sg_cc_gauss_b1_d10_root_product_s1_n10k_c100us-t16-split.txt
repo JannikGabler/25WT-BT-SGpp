@@ -1,0 +1,28 @@
+samples: 7634
+
+## per dso
+ 51.73 %  perf_e2e
+ 24.35 %  libopenblasp-r0.3.32.so
+ 21.17 %  libgomp.so.1.0.0
+  2.61 %  [unknown]
+  0.07 %  ld-linux-x86-64.so.2
+  0.05 %  libsgppcombigrid.so
+  0.01 %  libm.so.6
+  0.01 %  libc.so.6
+
+## per symbol
+ 51.69 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+ 24.35 %  [unknown]  [libopenblasp-r0.3.32.so]
+ 21.17 %  [unknown]  [libgomp.so.1.0.0]
+  2.61 %  [unknown]  [[unknown]]
+  0.04 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.03 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.03 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.03 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.01 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::runRound  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::dim_adapt_ref::ActiveQueue::push  [libsgppcombigrid.so]
+  0.01 %  __ieee754_exp_fma  [libm.so.6]
+  0.01 %  std::_Function_handler<double   [perf_e2e]
+  0.01 %  __printf_fp_buffer_1.isra.0  [libc.so.6]
+
+## per symbol / innermost helper (combigrid + base only)

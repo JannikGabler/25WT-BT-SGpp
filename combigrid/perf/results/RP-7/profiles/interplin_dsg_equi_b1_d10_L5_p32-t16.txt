@@ -1,0 +1,12 @@
+profile of `^interplin/dsg/equi/b1/d10/L5/p32$` (e2e, 16 threads, self time)
+    58.77%  perf_e2e  libm.so.6                [.] __cos_fma
+     9.11%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     6.19%  perf_e2e  libsgppcombigrid.so      [.] void sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::evaluateChunk<sgpp::combigrid::misc::ScalarValues>
+     5.56%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+     5.02%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     3.91%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     3.26%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     1.78%  perf_e2e  perf_e2e                 [.] cos@plt
+     1.72%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+
+samples per process: 1 warm-up + 4

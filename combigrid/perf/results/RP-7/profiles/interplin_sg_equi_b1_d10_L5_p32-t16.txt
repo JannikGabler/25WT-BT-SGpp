@@ -1,0 +1,8 @@
+profile of `^interplin/sg/equi/b1/d10/L5/p32$` (e2e, 16 threads, self time)
+    76.04%  perf_e2e  libm.so.6                [.] __cos_fma
+    11.84%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     6.20%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>
+     2.48%  perf_e2e  perf_e2e                 [.] cos@plt
+     1.03%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+
+samples per process: 1 warm-up + 2

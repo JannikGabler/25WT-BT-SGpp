@@ -1,0 +1,8 @@
+profile of `^expensive/interplin/sg/equi-exp/b1/d5/L5/p16/c100us-ramp$` (e2e, 16 threads, self time)
+    92.26%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+     2.36%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     1.79%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.21%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     0.63%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+
+samples per process: 1 warm-up + 1

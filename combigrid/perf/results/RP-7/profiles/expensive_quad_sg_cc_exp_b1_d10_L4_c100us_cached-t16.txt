@@ -1,0 +1,5 @@
+profile of `^expensive/quad/sg/cc-exp/b1/d10/L4/c100us-cached$` (e2e, 16 threads, self time)
+    92.92%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+     4.30%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+
+samples per process: 1 warm-up + 1

@@ -1,0 +1,29 @@
+samples: 30897
+
+## per dso
+ 94.14 %  perf_e2e
+  3.29 %  libopenblasp-r0.3.32.so
+  1.24 %  [unknown]
+  1.24 %  libgomp.so.1.0.0
+  0.05 %  libm.so.6
+  0.03 %  libsgppcombigrid.so
+  0.01 %  ld-linux-x86-64.so.2
+  0.00 %  libstdc++.so.6.0.35
+
+## per symbol
+ 94.08 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  3.29 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.24 %  [unknown]  [[unknown]]
+  1.24 %  [unknown]  [libgomp.so.1.0.0]
+  0.05 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.04 %  __ieee754_exp_fma  [libm.so.6]
+  0.02 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  std::numpunct<wchar_t>::_M_initialize_numpunct  [libstdc++.so.6.0.35]
+  0.00 %  raits<char>, std::allocator<char> > > > >, std::__cxx11::regex_traits<char>, true>::_M_dfs  [perf_e2e]
+  0.00 %  sgpp::combigrid::NodeStorage::getLines  [libsgppcombigrid.so]
+  0.00 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.00 %  bool sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.00 %  std::_Function_handler<double   [perf_e2e]
+
+## per symbol / innermost helper (combigrid + base only)

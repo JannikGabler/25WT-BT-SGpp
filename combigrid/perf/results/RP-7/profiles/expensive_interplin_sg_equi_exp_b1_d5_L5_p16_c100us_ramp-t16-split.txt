@@ -1,0 +1,29 @@
+samples: 36826
+
+## per dso
+ 92.02 %  perf_e2e
+  3.97 %  libgomp.so.1.0.0
+  2.79 %  libopenblasp-r0.3.32.so
+  1.13 %  [unknown]
+  0.05 %  libm.so.6
+  0.01 %  ld-linux-x86-64.so.2
+  0.01 %  libsgppcombigrid.so
+  0.00 %  libc.so.6
+
+## per symbol
+ 91.99 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  3.97 %  [unknown]  [libgomp.so.1.0.0]
+  2.79 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.13 %  [unknown]  [[unknown]]
+  0.04 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.03 %  __ieee754_exp_fma  [libm.so.6]
+  0.02 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.01 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.00 %  memset  [ld-linux-x86-64.so.2]
+  0.00 %  strcmp  [ld-linux-x86-64.so.2]
+  0.00 %  exp@plt  [perf_e2e]
+  0.00 %  _IO_cleanup  [libc.so.6]
+
+## per symbol / innermost helper (combigrid + base only)

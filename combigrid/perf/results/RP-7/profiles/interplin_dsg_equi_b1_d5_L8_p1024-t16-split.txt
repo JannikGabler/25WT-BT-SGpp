@@ -1,0 +1,69 @@
+samples: 19904
+
+## per dso
+ 28.91 %  libsgppcombigrid.so
+ 27.81 %  libgomp.so.1.0.0
+ 25.92 %  libm.so.6
+  6.95 %  perf_e2e
+  4.97 %  [unknown]
+  4.83 %  libopenblasp-r0.3.32.so
+  0.51 %  libc.so.6
+  0.05 %  ld-linux-x86-64.so.2
+  0.05 %  libsgppbase.so
+
+## per symbol
+ 27.69 %  [unknown]  [libgomp.so.1.0.0]
+ 25.92 %  __cos_fma  [libm.so.6]
+ 20.38 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  [libsgppcombigrid.so]
+  5.88 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  5.71 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  4.97 %  [unknown]  [[unknown]]
+  4.83 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.03 %  sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  0.80 %  cos@plt  [perf_e2e]
+  0.48 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformDimension  [libsgppcombigrid.so]
+  0.33 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.27 %  std::_Function_handler<double   [perf_e2e]
+  0.11 %  GOMP_loop_ull_nonmonotonic_dynamic_start  [libgomp.so.1.0.0]
+  0.06 %  sgpp::combigrid::tools::dsg_lin_interpolation::prepareDimension  [libsgppcombigrid.so]
+  0.06 %  sgpp::combigrid::tools::dsg_lin_interpolation::evaluateChunks<sgpp::combigrid::SourceFunc>  [libsgppcombigrid.so]
+  0.06 %  _mid_memalign  [libc.so.6]
+  0.05 %  sgpp::combigrid::tools::dsg_lin_interpolation::lowerBoundFrom  [libsgppcombigrid.so]
+  0.04 %  sgpp::base::DataVector::DataVector  [libsgppbase.so]
+  0.04 %  memset@plt  [libsgppcombigrid.so]
+  0.04 %  void sgpp::combigrid::  [libsgppcombigrid.so]
+  0.03 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  0.02 %  std::vector<unsigned long, std::allocator<unsigned long> >::vector  [libsgppcombigrid.so]
+  0.02 %  __posix_memalign  [libc.so.6]
+  0.02 %  _int_memalign  [libc.so.6]
+  0.02 %  _int_free_merge_chunk  [libc.so.6]
+  0.02 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.02 %  _int_malloc  [libc.so.6]
+  0.01 %  __GI___clone3  [libc.so.6]
+  0.01 %  GOMP_parallel  [libgomp.so.1.0.0]
+  0.01 %  open_path  [ld-linux-x86-64.so.2]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  check_match  [ld-linux-x86-64.so.2]
+  0.01 %  strcmp  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_runtime_resolve_xsavec  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_fixup  [ld-linux-x86-64.so.2]
+  0.01 %  GOMP_loop_end_nowait  [libgomp.so.1.0.0]
+  0.01 %    [perf_e2e]
+  0.01 %  sgpp::base::DataVector::DataVector  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::misc::ClosureTrie::addChild  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::SourceFunc::finishOperatorCall  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  9.96 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+  6.78 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  pushToIds
+  3.57 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  ombigrid::tools::dsg_lin_interpolation::evaluateBlock<sgpp::combigrid::misc::ScalarValues>
+  1.39 %  sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::tools::dsg_lin_interpolation::
+  1.36 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::SourceFunc::evaluate
+  1.10 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  sgpp::combigrid::misc::DSGLinInterpIndex::fiberBlocks
+  0.92 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  slotOfId
+  0.73 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  transformDim0Fiber
+  0.70 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  sgpp::combigrid::misc::SGNodeHandler::slotIdx
+  0.47 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformDimension  <=  sgpp::combigrid::tools::dsg_lin_interpolation::transformDimension
+  0.35 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  void sgpp::combigrid::tools::dsg_lin_interpolation::
+  0.31 %  sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::misc::SGNodeHandler::slotIdx
+  0.24 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::misc::ScalarValues::addScaled

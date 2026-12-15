@@ -1,0 +1,6 @@
+rp-6                         dsg_row_loop    0x938c0 size=0xf57 lto_priv endbr=Y loop 0x941de (+0x91e) %32=30 %64=30 %4K=0x1de len=279 hash=7c4708679a
+rp-6                         sg_sumOverRows  0x96600 size=0x71d -        endbr=Y loop 0x967f8 (+0x1f8) %32=24 %64=56 %4K=0x7f8 len=211 hash=a1ce206d69
+WP-95-after                  dsg_row_loop    0xbcd00 size=0xf47 -        endbr=n loop 0xbd60e (+0x90e) %32=14 %64=14 %4K=0x60e len=279 hash=336ec53162
+WP-95-after                  sg_sumOverRows  0xd5820 size=0x71d -        endbr=Y loop 0xd5a18 (+0x1f8) %32=24 %64=24 %4K=0xa18 len=211 hash=a1ce206d69
+rp-7                         dsg_row_loop    0xbd200 size=0xf47 -        endbr=n loop 0xbdb0e (+0x90e) %32=14 %64=14 %4K=0xb0e len=279 hash=336ec53162
+rp-7                         sg_sumOverRows  0xd1090 size=0x71d -        endbr=Y loop 0xd1288 (+0x1f8) %32= 8 %64= 8 %4K=0x288 len=211 hash=a1ce206d69

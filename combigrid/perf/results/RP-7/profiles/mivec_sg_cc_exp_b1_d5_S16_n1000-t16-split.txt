@@ -1,0 +1,40 @@
+samples: 33311
+
+## per dso
+ 47.02 %  libm.so.6
+ 30.97 %  perf_e2e
+ 16.32 %  libsgppcombigrid.so
+  3.18 %  libopenblasp-r0.3.32.so
+  1.40 %  libgomp.so.1.0.0
+  1.07 %  [unknown]
+  0.02 %  libc.so.6
+  0.01 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 24.30 %  sgpp::combigrid::perf::expSum  [perf_e2e]
+ 23.69 %  __ieee754_exp_fma  [libm.so.6]
+ 20.87 %  exp@@GLIBC_2.29  [libm.so.6]
+ 16.29 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  4.24 %  exp@plt  [perf_e2e]
+  3.18 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.46 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  2.44 %  std::_Function_handler<double   [perf_e2e]
+  1.40 %  [unknown]  [libgomp.so.1.0.0]
+  1.07 %  [unknown]  [[unknown]]
+  0.02 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::quadrature::getWeights  [libsgppcombigrid.so]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  blas_thread_init  [libopenblasp-r0.3.32.so]
+  0.00 %  raits<char>, std::allocator<char> > > > >, std::__cxx11::regex_traits<char>, true>::_M_dfs  [perf_e2e]
+  0.00 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  0.00 %  __tls_get_addr@plt  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::MIDownwardsClosure::appendRow  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+ 10.27 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  3.81 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  1.96 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

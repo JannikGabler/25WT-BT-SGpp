@@ -1,0 +1,40 @@
+== rp-6 quad/dsg/equi-exp/b0/d7/L10
+511740881350,,instructions:u,110935143758,100.00,,
+217444382784,,cycles:u,110935143758,100.00,,
+306092589,,op_cache_hit_miss.op_cache_miss,110935143758,100.00,,
+76491875085,,op_cache_hit_miss.all_op_cache_accesses,110935143758,100.00,,
+== rp-7 quad/dsg/equi-exp/b0/d7/L10
+511618955484,,instructions:u,114372032723,100.00,,
+224343150222,,cycles:u,114372032723,100.00,,
+446718559,,op_cache_hit_miss.op_cache_miss,114372032723,100.00,,
+79955387921,,op_cache_hit_miss.all_op_cache_accesses,114372032723,100.00,,
+== rp-6 quad/dsg/equi-exp/b0/d7/L10
+511713392516,,instructions:u,110939217412,100.00,,
+217503198250,,cycles:u,110939217412,100.00,,
+306071657,,op_cache_hit_miss.op_cache_miss,110939217412,100.00,,
+76455618872,,op_cache_hit_miss.all_op_cache_accesses,110939217412,100.00,,
+== rp-7 quad/dsg/equi-exp/b0/d7/L10
+511584353525,,instructions:u,114391563942,100.00,,
+224138949637,,cycles:u,114391563942,100.00,,
+443431920,,op_cache_hit_miss.op_cache_miss,114391563942,100.00,,
+79949939480,,op_cache_hit_miss.all_op_cache_accesses,114391563942,100.00,,
+== rp-6 quad/dsg/equi-exp/b1/d15/L7
+444165638731,,instructions:u,109326961193,100.00,,
+213913310834,,cycles:u,109326961193,100.00,,
+537563739,,op_cache_hit_miss.op_cache_miss,109326961193,100.00,,
+62902852320,,op_cache_hit_miss.all_op_cache_accesses,109326961193,100.00,,
+== rp-7 quad/dsg/equi-exp/b1/d15/L7
+444080613196,,instructions:u,112065485947,100.00,,
+219250436160,,cycles:u,112065485947,100.00,,
+668625080,,op_cache_hit_miss.op_cache_miss,112065485947,100.00,,
+64951736260,,op_cache_hit_miss.all_op_cache_accesses,112065485947,100.00,,
+== rp-6 quad/dsg/equi-exp/b1/d15/L7
+444145821418,,instructions:u,109232119043,100.00,,
+213699525400,,cycles:u,109232119043,100.00,,
+538503822,,op_cache_hit_miss.op_cache_miss,109232119043,100.00,,
+62907935697,,op_cache_hit_miss.all_op_cache_accesses,109232119043,100.00,,
+== rp-7 quad/dsg/equi-exp/b1/d15/L7
+444064770709,,instructions:u,111936613859,100.00,,
+219035405574,,cycles:u,111936613859,100.00,,
+666898286,,op_cache_hit_miss.op_cache_miss,111936613859,100.00,,
+64898818780,,op_cache_hit_miss.all_op_cache_accesses,111936613859,100.00,,

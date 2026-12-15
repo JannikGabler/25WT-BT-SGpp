@@ -1,0 +1,40 @@
+samples: 33885
+
+## per dso
+ 68.68 %  libm.so.6
+ 14.00 %  perf_e2e
+  6.97 %  libsgppcombigrid.so
+  5.52 %  libgomp.so.1.0.0
+  2.97 %  libopenblasp-r0.3.32.so
+  1.50 %  [unknown]
+  0.35 %  libc.so.6
+  0.01 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 68.68 %  __cos_fma  [libm.so.6]
+ 11.31 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  6.87 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  5.52 %  [unknown]  [libgomp.so.1.0.0]
+  2.97 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.24 %  cos@plt  [perf_e2e]
+  1.50 %  [unknown]  [[unknown]]
+  0.45 %  std::_Function_handler<double   [perf_e2e]
+  0.35 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.07 %  memset@plt  [libsgppcombigrid.so]
+  0.02 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  strcmp  [ld-linux-x86-64.so.2]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+  0.00 %  _int_free_merge_chunk  [libc.so.6]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::childBlock  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::appendProjectedChildren  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::allocBlock  [libsgppcombigrid.so]
+  0.00 %  _mid_memalign  [libc.so.6]
+  0.00 %  raits<char>, std::allocator<char> > > > >, std::__cxx11::regex_traits<char>, true>::_M_dfs  [perf_e2e]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.20 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::updateCoeffSums
+  1.94 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::
+  1.63 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::compRowWeights
+  0.73 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.29 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::addScaled

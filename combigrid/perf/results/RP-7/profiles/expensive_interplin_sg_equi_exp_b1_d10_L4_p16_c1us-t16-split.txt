@@ -1,0 +1,38 @@
+samples: 35544
+
+## per dso
+ 87.95 %  perf_e2e
+  4.00 %  libm.so.6
+  2.85 %  libsgppcombigrid.so
+  2.68 %  libopenblasp-r0.3.32.so
+  1.32 %  libgomp.so.1.0.0
+  1.20 %  [unknown]
+  0.01 %  ld-linux-x86-64.so.2
+  0.00 %  libc.so.6
+
+## per symbol
+ 78.64 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  8.90 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 490ul,   [perf_e2e]
+  2.75 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  2.68 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.51 %  __ieee754_exp_fma  [libm.so.6]
+  1.32 %  [unknown]  [libgomp.so.1.0.0]
+  1.20 %  [unknown]  [[unknown]]
+  1.13 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.35 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.22 %  std::_Function_handler<double   [perf_e2e]
+  0.19 %  exp@plt  [perf_e2e]
+  0.09 %  sgpp::combigrid::tools::lin_interpolation::prepareCorners  [libsgppcombigrid.so]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.00 %  __getrandom_early_init  [libc.so.6]
+  0.00 %  GOMP_loop_ull_nonmonotonic_dynamic_next  [libgomp.so.1.0.0]
+  0.00 %  sgpp::combigrid::tools::complete_sg_gen::populateMIVecSerial  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::interpolateLinear  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  1.08 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  <=  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>
+  0.85 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::tools::lin_interpolation::moveToCorner
+  0.44 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.34 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

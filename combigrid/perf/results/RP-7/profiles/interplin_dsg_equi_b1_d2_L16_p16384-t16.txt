@@ -1,0 +1,21 @@
+profile of `^interplin/dsg/equi/b1/d2/L16/p16384$` (e2e, 16 threads, self time)
+    28.41%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+    14.32%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+    10.13%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     7.81%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+     5.27%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     4.90%  perf_e2e  libsgppcombigrid.so      [.] void sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::evaluateChunk<sgpp::combigrid::misc::ScalarValues>
+     4.58%  perf_e2e  libm.so.6                [.] __cos_fma
+     1.82%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dsg_lin_interpolation::prepareDimension
+     1.77%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.77%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     1.66%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c0
+     1.60%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::prepareBlock
+     1.50%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     1.05%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dsg_lin_interpolation::lowerBoundFrom
+     0.96%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     0.80%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     0.76%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::DSGLinInterpIndex::countNewCoords
+     0.66%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4bb
+
+samples per process: 1 warm-up + 8

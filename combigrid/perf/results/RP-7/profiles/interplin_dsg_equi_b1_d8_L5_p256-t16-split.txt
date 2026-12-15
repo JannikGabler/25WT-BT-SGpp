@@ -1,0 +1,57 @@
+samples: 21452
+
+## per dso
+ 46.99 %  libm.so.6
+ 18.43 %  libgomp.so.1.0.0
+ 16.13 %  libsgppcombigrid.so
+ 10.00 %  perf_e2e
+  4.85 %  libopenblasp-r0.3.32.so
+  3.04 %  [unknown]
+  0.52 %  libc.so.6
+  0.02 %  libsgppbase.so
+  0.01 %  ld-linux-x86-64.so.2
+  0.00 %  libstdc++.so.6.0.35
+
+## per symbol
+ 46.99 %  __cos_fma  [libm.so.6]
+ 18.43 %  [unknown]  [libgomp.so.1.0.0]
+  9.46 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  [libsgppcombigrid.so]
+  8.40 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  6.05 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  4.85 %  [unknown]  [libopenblasp-r0.3.32.so]
+  3.04 %  [unknown]  [[unknown]]
+  1.41 %  cos@plt  [perf_e2e]
+  0.48 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.41 %  sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  0.18 %  std::_Function_handler<double   [perf_e2e]
+  0.16 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformDimension  [libsgppcombigrid.so]
+  0.01 %  start_thread  [libc.so.6]
+  0.01 %  sgpp::base::DataVector::DataVector  [libsgppbase.so]
+  0.01 %  memset@plt  [libsgppcombigrid.so]
+  0.01 %  _mid_memalign  [libc.so.6]
+  0.01 %  void sgpp::combigrid::  [libsgppcombigrid.so]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  [unknown]  [libstdc++.so.6.0.35]
+  0.00 %  sgpp::combigrid::misc::DSGLinInterpIndex::collectFibers  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::dsg_lin_interpolation::prepareDimension  [libsgppcombigrid.so]
+  0.00 %  bool sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.00 %  _int_free_maybe_trim  [libc.so.6]
+  0.00 %  sgpp::combigrid::tools::dsg_lin_interpolation::evaluateChunks<sgpp::combigrid::SourceFunc>  [libsgppcombigrid.so]
+  0.00 %  posix_memalign@plt  [libsgppbase.so]
+  0.00 %  std::vector<unsigned long, std::allocator<unsigned long> >::vector  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::MIDownwardsClosure::permute  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::dsg_lin_interpolation::lowerBoundFrom  [libsgppcombigrid.so]
+  0.00 %  std::_Sp_counted_base<  [perf_e2e]
+  0.00 %  _int_memalign  [libc.so.6]
+  0.00 %  std::_Function_handler<bool   [perf_e2e]
+
+## per symbol / innermost helper (combigrid + base only)
+  4.89 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  ombigrid::tools::dsg_lin_interpolation::evaluateBlock<sgpp::combigrid::misc::ScalarValues>
+  4.69 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+  3.74 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  pushToIds
+  0.84 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.35 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  sgpp::combigrid::misc::DSGLinInterpIndex::fiberBlocks
+  0.31 %  sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::tools::dsg_lin_interpolation::
+  0.28 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  0.28 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  <=  transformDim0Fiber

@@ -1,0 +1,36 @@
+samples: 38750
+
+## per dso
+ 86.83 %  perf_e2e
+  6.26 %  libm.so.6
+  2.77 %  libopenblasp-r0.3.32.so
+  2.12 %  libsgppcombigrid.so
+  1.11 %  [unknown]
+  0.91 %  libgomp.so.1.0.0
+  0.01 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 79.39 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  7.02 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 490ul,   [perf_e2e]
+  4.74 %  __ieee754_exp_fma  [libm.so.6]
+  2.77 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.08 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  1.17 %  exp@@GLIBC_2.29  [libm.so.6]
+  1.11 %  [unknown]  [[unknown]]
+  0.91 %  [unknown]  [libgomp.so.1.0.0]
+  0.36 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.28 %  exp@plt  [perf_e2e]
+  0.14 %  std::_Function_handler<double   [perf_e2e]
+  0.02 %  sgpp::combigrid::tools::quadrature::estimateTensorGrids  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  sgpp::combigrid::tools::complete_sg_gen::populateMIVecSerial  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  0.00 %  bool sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::quadrature::getWeights  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  0.96 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  0.70 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.22 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

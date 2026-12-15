@@ -1,0 +1,16 @@
+profile of `^interplin/sg/equi/b1/d5/L8/p1024$` (e2e, 16 threads, self time)
+    57.86%  perf_e2e  libm.so.6                [.] __cos_fma
+    13.85%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     8.32%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>
+     4.89%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::lin_interpolation::prepareCorners
+     2.91%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     2.03%  perf_e2e  perf_e2e                 [.] cos@plt
+     1.81%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.51%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     1.07%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     1.04%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     0.91%  perf_e2e  perf_e2e                 [.] std::_Function_handler<double 
+     0.64%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     0.52%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+
+samples per process: 1 warm-up + 4

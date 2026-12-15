@@ -1,0 +1,15 @@
+profile of `^refine/sg/cc-cont/b0/d2/root/product/s10/n16M/cheap$` (e2e, 1 threads, self time)
+    37.83%  perf_e2e  libm.so.6             [.] __ieee754_exp_fma
+    17.19%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+    13.40%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::genzCont
+    10.84%  perf_e2e  libm.so.6             [.] exp@@GLIBC_2.29
+     3.96%  perf_e2e  perf_e2e              [.] std::_Function_handler<double 
+     2.73%  perf_e2e  libm.so.6             [.] __cos_fma
+     2.31%  perf_e2e  libsgppcombigrid.so   [.] Eigen::internal::kiss_cpx_fft<double>::bfly4
+     1.40%  perf_e2e  libm.so.6             [.] __sincos_fma
+     0.83%  perf_e2e  libsgppcombigrid.so   [.] void Eigen::internal::kiss_cpx_fft<double>::work<std::complex<double> >
+     0.74%  perf_e2e  perf_e2e              [.] exp@plt
+     0.66%  perf_e2e  libm.so.6             [.] __exp_finite@GLIBC_2.15@plt
+     0.58%  perf_e2e  [unknown]             [k] 0xffffffff91036a6a
+
+samples per process: 1 warm-up + 1

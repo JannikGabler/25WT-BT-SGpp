@@ -1,0 +1,21 @@
+profile of `^refine/sg/cc-gauss/b1/d100/root/product/s10/n2M/cheap$` (e2e, 1 threads, self time)
+    62.73%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::genzGauss
+     3.57%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     2.97%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues
+     2.24%  perf_e2e  libc.so.6             [.] __memcmp_avx2_movbe
+     1.74%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     1.57%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues
+     1.55%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::pointCount
+     1.54%  perf_e2e  libm.so.6             [.] exp@@GLIBC_2.29
+     1.48%  perf_e2e  libm.so.6             [.] __ieee754_exp_fma
+     1.24%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+     1.16%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::DimAdaptRefQuadGainIndicator::gatherKnownValues
+     0.93%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::weighted_sum::setUpIterDims
+     0.87%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::find
+     0.80%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+     0.74%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     0.66%  perf_e2e  libsgppcombigrid.so   [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<std::ranges::__detail::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch
+     0.62%  perf_e2e  libc.so.6             [.] __memmove_avx_unaligned_erms
+     0.56%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::largestFirstOrder
+
+samples per process: 1 warm-up + 2

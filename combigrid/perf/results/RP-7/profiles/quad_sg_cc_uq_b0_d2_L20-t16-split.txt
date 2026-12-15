@@ -1,0 +1,52 @@
+samples: 15957
+
+## per dso
+ 36.60 %  libm.so.6
+ 27.80 %  perf_e2e
+ 13.84 %  libsgppcombigrid.so
+ 10.24 %  libopenblasp-r0.3.32.so
+  6.87 %  libgomp.so.1.0.0
+  4.52 %  [unknown]
+  0.09 %  libc.so.6
+  0.03 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 23.31 %  sgpp::combigrid::perf::uqIntegrand  [perf_e2e]
+ 17.77 %  __ieee754_exp_fma  [libm.so.6]
+ 14.31 %  exp@@GLIBC_2.29  [libm.so.6]
+ 10.24 %  [unknown]  [libopenblasp-r0.3.32.so]
+  9.97 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  6.87 %  [unknown]  [libgomp.so.1.0.0]
+  4.52 %  [unknown]  [[unknown]]
+  2.76 %  exp@plt  [perf_e2e]
+  1.77 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  1.72 %  std::_Function_handler<double   [perf_e2e]
+  1.54 %  Eigen::internal::kiss_cpx_fft<double>::bfly4  [libsgppcombigrid.so]
+  1.41 %  __cos_fma  [libm.so.6]
+  1.38 %  void Eigen::internal::kiss_cpx_fft<double>::work<std::complex<double> >  [libsgppcombigrid.so]
+  0.91 %  __sincos_fma  [libm.so.6]
+  0.43 %  __cexp  [libm.so.6]
+  0.26 %  sgpp::combigrid::tools::quadrature::genClenshawCurtisWeightsFFT  [libsgppcombigrid.so]
+  0.22 %  sgpp::combigrid::tools::fourier::forwardRealDFT  [libsgppcombigrid.so]
+  0.17 %  sgpp::combigrid::node_families::SecondTypeChebyshevNodes::genNodesWithoutBoundary  [libsgppcombigrid.so]
+  0.13 %  Eigen::internal::kissfft_impl<double>::fwd  [libsgppcombigrid.so]
+  0.11 %  Eigen::internal::kissfft_impl<double>::get_plan  [libsgppcombigrid.so]
+  0.08 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.04 %  cos@plt  [libsgppcombigrid.so]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  strcmp  [ld-linux-x86-64.so.2]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  memset  [ld-linux-x86-64.so.2]
+  0.01 %  sincos@plt  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::quadrature::estimateTensorGrids  [libsgppcombigrid.so]
+  0.01 %  __sincos_ifunc@plt  [libm.so.6]
+  0.01 %  cexp@plt  [libsgppcombigrid.so]
+  0.01 %  free@plt  [libc.so.6]
+
+## per symbol / innermost helper (combigrid + base only)
+  6.26 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  2.33 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  1.54 %  Eigen::internal::kiss_cpx_fft<double>::bfly4  <=  Eigen::internal::kiss_cpx_fft<double>::bfly4
+  1.07 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  1.05 %  void Eigen::internal::kiss_cpx_fft<double>::work<std::complex<double> >  <=  void Eigen::internal::kiss_cpx_fft<double>::work<std::complex<double> >
+  0.33 %  void Eigen::internal::kiss_cpx_fft<double>::work<std::complex<double> >  <=  Eigen::internal::kiss_cpx_fft<double>::bfly2

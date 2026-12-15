@@ -1,0 +1,21 @@
+profile of `^expensive/interplin/sg/equi-exp/b1/d8/L4/p32/c1us-cached$` (e2e, 16 threads, self time)
+    18.52%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+    18.16%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::find
+    14.58%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     8.42%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>
+     4.28%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::insert
+     3.83%  perf_e2e  libsgppcombigrid.so      [.] std::_Function_handler<double 
+     3.30%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     2.61%  perf_e2e  [unknown]                [k] 0xffffffff908001bd
+     2.04%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     1.89%  perf_e2e  libsgppcombigrid.so      [.] XXH_INLINE_XXH3_64bits.lto_priv.0
+     1.14%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c0
+     1.08%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.04%  perf_e2e  libc.so.6                [.] __memmove_avx_unaligned_erms
+     1.03%  perf_e2e  libsgppcombigrid.so      [.] boost::unordered::detail::foa::table_core<boost::unordered::detail::foa::flat_set_types<unsigned int>, boost::unordered::detail::foa::group15<boost::unordered::detail::foa::plain_integral>, boost::unordered::detail::foa::table_arrays, boost::unordered::detail::foa::plain_size_control, sgpp::combigrid::misc::boost_point_value_table::RecordHash, sgpp::combigrid::misc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash
+     0.86%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     0.69%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     0.62%  perf_e2e  libc.so.6                [.] __memcmp_avx2_movbe
+     0.59%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+
+samples per process: 1 warm-up + 2

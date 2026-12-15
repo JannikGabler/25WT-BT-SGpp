@@ -1,0 +1,9 @@
+profile of `^refine/sg/cc-cont/b1/d5/root/product/s10/n16M/cheap$` (e2e, 1 threads, self time)
+    46.68%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::genzCont
+    27.85%  perf_e2e  libm.so.6             [.] __ieee754_exp_fma
+    10.31%  perf_e2e  libm.so.6             [.] exp@@GLIBC_2.29
+     9.22%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     1.78%  perf_e2e  libm.so.6             [.] __exp_finite@GLIBC_2.15@plt
+     0.85%  perf_e2e  perf_e2e              [.] std::_Function_handler<double 
+
+samples per process: 1 warm-up + 2

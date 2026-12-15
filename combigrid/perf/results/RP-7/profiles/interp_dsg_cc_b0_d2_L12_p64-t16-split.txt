@@ -1,0 +1,65 @@
+samples: 24423
+
+## per dso
+ 39.05 %  libgomp.so.1.0.0
+ 27.27 %  libm.so.6
+ 13.01 %  libsgppcombigrid.so
+ 12.44 %  perf_e2e
+  4.24 %  libopenblasp-r0.3.32.so
+  2.18 %  libc.so.6
+  1.33 %  [unknown]
+  0.46 %  libsgppbase.so
+  0.02 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 39.02 %  [unknown]  [libgomp.so.1.0.0]
+ 27.27 %  __cos_fma  [libm.so.6]
+ 10.74 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+ 10.49 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  4.24 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.63 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  1.33 %  [unknown]  [[unknown]]
+  1.09 %  cos@plt  [perf_e2e]
+  0.69 %  sgpp::combigrid::global_interpolation::OptBarycentricFormula::basisValues  [libsgppcombigrid.so]
+  0.61 %  std::_Function_handler<double   [perf_e2e]
+  0.54 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+  0.43 %  sgpp::base::DataVector::DataVector  [libsgppbase.so]
+  0.40 %  sgpp::combigrid::tools::dsg_global_interpolation::fillBasisValuesOfRow  [libsgppcombigrid.so]
+  0.40 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  [libsgppcombigrid.so]
+  0.27 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.16 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::allocBlock  [libsgppcombigrid.so]
+  0.08 %  _mid_memalign  [libc.so.6]
+  0.08 %  memset@plt  [libsgppcombigrid.so]
+  0.06 %  void sgpp::combigrid::tools::dsg_global_interpolation::  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid  [libsgppcombigrid.so]
+  0.05 %  _int_malloc  [libc.so.6]
+  0.03 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  0.03 %  __posix_memalign  [libc.so.6]
+  0.02 %  sgpp::combigrid::TensorGridView::nGP  [libsgppcombigrid.so]
+  0.02 %  operator new  [libsgppbase.so]
+  0.02 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::blockWidth  [libsgppcombigrid.so]
+  0.02 %  _int_free_maybe_trim  [libc.so.6]
+  0.02 %  GOMP_loop_ull_nonmonotonic_dynamic_start  [libgomp.so.1.0.0]
+  0.02 %  _int_free_merge_chunk  [libc.so.6]
+  0.02 %  unlink_chunk.isra.0  [libc.so.6]
+  0.01 %  std::vector<unsigned long, std::allocator<unsigned long> >::reserve  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::childBlock  [libsgppcombigrid.so]
+  0.01 %  _int_memalign  [libc.so.6]
+  0.01 %  std::vector<double, std::allocator<double> >::vector  [libsgppcombigrid.so]
+  0.01 %  GOMP_loop_ull_nonmonotonic_dynamic_start@plt  [libsgppcombigrid.so]
+  0.01 %  posix_memalign@plt  [libsgppbase.so]
+  0.01 %  _int_free_chunk  [libc.so.6]
+  0.01 %  sgpp::combigrid::misc::DSGGlobalInterpIndex::addRowsOfDim  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::misc::DeltaWeightedSumScratch::DeltaWeightedSumScratch  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::node_families::SecondTypeChebyshevNodes::genNodesWithoutBoundary  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.54 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::compRowWeights
+  2.53 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::updateCoeffSums
+  2.20 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::SourceFunc::evaluate
+  1.97 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::
+  0.87 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  0.42 %  sgpp::base::DataVector::DataVector  <=  double* std::uninitialized_fill_n<double*, unsigned long, double>
+  0.37 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::evaluate
+  0.21 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  0.20 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  <=  sgpp::combigrid::tools::nearlyEqual

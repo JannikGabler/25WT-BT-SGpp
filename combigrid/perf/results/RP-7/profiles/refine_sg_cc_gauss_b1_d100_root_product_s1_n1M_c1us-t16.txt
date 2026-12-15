@@ -1,0 +1,13 @@
+profile of `^refine/sg/cc-gauss/b1/d100/root/product/s1/n1M/c1us$` (e2e, 16 threads, self time)
+    38.03%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+    17.14%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+    13.57%  perf_e2e  perf_e2e                 [.] double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 490ul, 
+    11.51%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     5.97%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     3.84%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     1.73%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     1.05%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     0.97%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     0.53%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+
+samples per process: 1 warm-up + 10

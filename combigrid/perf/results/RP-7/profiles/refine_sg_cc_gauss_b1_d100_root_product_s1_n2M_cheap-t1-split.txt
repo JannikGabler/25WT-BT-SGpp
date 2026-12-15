@@ -1,0 +1,66 @@
+samples: 1832
+
+## per dso
+ 74.62 %  perf_e2e
+ 11.90 %  libsgppcombigrid.so
+  6.55 %  [unknown]
+  5.08 %  libm.so.6
+  1.69 %  libc.so.6
+  0.11 %  ld-linux-x86-64.so.2
+  0.05 %  libgomp.so.1.0.0
+
+## per symbol
+ 74.24 %  sgpp::combigrid::perf::genzGauss  [perf_e2e]
+  6.55 %  [unknown]  [[unknown]]
+  2.84 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  2.57 %  exp@@GLIBC_2.29  [libm.so.6]
+  2.46 %  __ieee754_exp_fma  [libm.so.6]
+  1.36 %  __memcmp_avx2_movbe  [libc.so.6]
+  1.09 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  [libsgppcombigrid.so]
+  0.93 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  [libsgppcombigrid.so]
+  0.93 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.82 %  sgpp::combigrid::MIDownwardsClosure::insert  [libsgppcombigrid.so]
+  0.60 %  sgpp::combigrid::RegularCTCoeffStrategy::inserted  [libsgppcombigrid.so]
+  0.55 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates  [libsgppcombigrid.so]
+  0.55 %  sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.49 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  0.38 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.33 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeQ  [libsgppcombigrid.so]
+  0.33 %  unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>  [libsgppcombigrid.so]
+  0.27 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues  [libsgppcombigrid.so]
+  0.27 %  sgpp::combigrid::MIDownwardsClosure::find  [libsgppcombigrid.so]
+  0.22 %  l::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch  [libsgppcombigrid.so]
+  0.22 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.22 %  exp@plt  [perf_e2e]
+  0.22 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::keepValues  [libsgppcombigrid.so]
+  0.16 %  std::_Function_handler<double   [perf_e2e]
+  0.16 %  sgpp::combigrid::tools::dim_adapt_ref::ActiveQueue::pop  [libsgppcombigrid.so]
+  0.11 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.11 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.11 %  sgpp::combigrid::CTCoeffMIClosure::insert  [libsgppcombigrid.so]
+  0.11 %  sgpp::combigrid::CTCoeffMIClosure::permute  [libsgppcombigrid.so]
+  0.11 %  sgpp::combigrid::MIDownwardsClosure::appendRow  [libsgppcombigrid.so]
+  0.05 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.05 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.05 %  __ieee754_pow_fma  [libm.so.6]
+  0.05 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::refineOne  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::misc::  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::misc::MIHashIndex::rehash  [libsgppcombigrid.so]
+  0.05 %  memcmp@plt  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::RegularCTCoeffStrategy::addToBackwardBox  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::misc::MIHashIndex::append  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::DimAdaptRefTGPointCountIndicator::computeBatch  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  1.53 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  1.04 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.71 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+  0.55 %  sgpp::combigrid::RegularCTCoeffStrategy::inserted  <=  sgpp::combigrid::RegularCTCoeffStrategy::collectSupport
+  0.49 %  sgpp::combigrid::SparseGridBase::computeMetaValues  <=  sgpp::combigrid::SparseGridBase::computeMetaValues
+  0.38 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  <=  sgpp::combigrid::TensorGridView::slot
+  0.38 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  <=  sgpp::combigrid::tools::weighted_sum::setUpIterDims
+  0.33 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+  0.27 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isRefinable
+  0.27 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  <=  sgpp::combigrid::tools::mi::componentHash
+  0.22 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  <=  sgpp::combigrid::tools::mi::componentHash
+  0.22 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  <=  radixPass

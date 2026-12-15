@@ -1,0 +1,16 @@
+profile of `^refine/sg/cc-gauss/b1/d100/root/product/s1/n2M/cheap$` (e2e, 16 threads, self time)
+    30.98%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+    20.83%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+    17.72%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::genzGauss
+     9.82%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     3.25%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     2.94%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     1.62%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     1.38%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     1.17%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.03%  perf_e2e  libm.so.6                [.] exp@@GLIBC_2.29
+     0.81%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     0.52%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::weighted_sum::setUpIterDims
+     0.52%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+
+samples per process: 1 warm-up + 15

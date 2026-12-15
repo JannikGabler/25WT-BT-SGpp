@@ -1,0 +1,13 @@
+profile of `^refine/sg/cc-gauss/b1/d10/root/product/s1/n10k/c100us$` (e2e, 16 threads, self time)
+    52.75%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+    21.06%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     6.08%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     4.09%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     3.98%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     2.72%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     2.03%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     1.35%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     1.17%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c0
+     0.57%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c70
+
+samples per process: 1 warm-up + 3

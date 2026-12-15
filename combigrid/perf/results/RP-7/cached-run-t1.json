@@ -1,0 +1,94 @@
+{
+ "suite": "e2e",
+ "snapshot": "rp-7",
+ "threads": 1,
+ "environment": {
+  "cpu": "AMD Ryzen 7 5825U with Radeon Graphics",
+  "n_cpus": 16,
+  "governor": "performance",
+  "epp": "performance",
+  "boost": "0",
+  "platform_profile": "performance",
+  "ac_online": "1",
+  "perf_event_paranoid": "1",
+  "kernel": "7.0.0-48-generic",
+  "compiler": "15.2.0",
+  "load_avg": [
+   "1.84",
+   "3.50",
+   "2.97"
+  ],
+  "omp_wait_policy": "default"
+ },
+ "records": [
+  {
+   "suite": "e2e",
+   "case": "expensive/interplin/sg/equi-exp/b1/d10/L4/p16/c1us",
+   "kind": "pipeline",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     14.870744393,
+     14.856208401
+    ],
+    "setup": [
+     8.59e-06,
+     9.848e-06
+    ],
+    "generation": [
+     0.000145897,
+     0.000170622
+    ],
+    "operator": [
+     14.870554705,
+     14.855993641
+    ]
+   },
+   "result": 243.47918595867858,
+   "exact": 243.4427679283338,
+   "counters": {
+    "nTG": 1001,
+    "sumGP": 244361
+   },
+   "peak_rss_kib": 11168
+  },
+  {
+   "suite": "e2e",
+   "case": "expensive/interplin/sg/equi-exp/b1/d8/L4/p32/c1us-cached",
+   "kind": "pipeline",
+   "threads": 1,
+   "samples": 2,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     1.006661942,
+     1.005901724
+    ],
+    "setup": [
+     1.7391e-05,
+     1.5365e-05
+    ],
+    "generation": [
+     9.4425e-05,
+     9.2051e-05
+    ],
+    "operator": [
+     1.00212298,
+     1.001323442
+    ]
+   },
+   "result": 255.18646512167396,
+   "exact": 255.1543086425544,
+   "counters": {
+    "nTG": 495,
+    "sumGP": 99311
+   },
+   "peak_rss_kib": 59540
+  }
+ ],
+ "process_floor_kib": 10540
+}
