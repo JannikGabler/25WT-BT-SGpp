@@ -43,6 +43,7 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
@@ -53,6 +54,7 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -142,8 +144,35 @@ inline void updateCoeffSums(misc::DeltaWeightedSumScratch& scratch, const size_t
 /**
  * @brief Computes the global weights of the current row of grid points (all @p nGP0 node indices
  * of dimension @c scratch.projDims[0]) into @c scratch.rowWeights.
+ *
+ * @note Defined in the header for inlining.
  */
-void compRowWeights(misc::DeltaWeightedSumScratch& scratch, GPCntType nGP0);
+inline void compRowWeights(misc::DeltaWeightedSumScratch& scratch, const GPCntType nGP0) {
+  double* const rowWeights = scratch.rowWeights.data();
+  const std::vector<misc::ProjectedTrieNode>& nodes = scratch.trieNodes[0];
+
+  if (nodes.empty()) {  // All projected coefficients are 0
+    std::fill_n(rowWeights, nGP0, 0.0);
+    return;
+  }
+
+  // The first node initializes the weights (one pass, no zeroing first)
+  const double firstCoeffSum = nodes[0].coeffSum;
+  const double* const firstWeights = nodes[0].weights;
+
+  for (GPCntType idx0 = 0; idx0 < nGP0; idx0++) {
+    rowWeights[idx0] = firstCoeffSum * firstWeights[idx0];
+  }
+
+  for (size_t node = 1; node < nodes.size(); node++) {
+    const double coeffSum = nodes[node].coeffSum;
+    const double* const weights = nodes[node].weights;
+
+    for (GPCntType idx0 = 0; idx0 < nGP0; idx0++) {
+      rowWeights[idx0] += coeffSum * weights[idx0];
+    }
+  }
+}
 
 /**
  * @brief Calls @p func(gp, globalWeight) for every grid point of the delta tensor grid
@@ -155,9 +184,10 @@ void compRowWeights(misc::DeltaWeightedSumScratch& scratch, GPCntType nGP0);
  *
  * @note Aligned to 64 bytes, the fetch window of the op cache, in order to reduce op-cache misses.
  * Not inlined, since inlined into its caller, the loop loses the alignment.
+ * @note @c gnu::used pins the code placement of the loop
  */
 template <typename Func>
-[[gnu::noinline, gnu::aligned(64)]] void forEachGPWithGlobalWeight(
+[[gnu::noinline, gnu::aligned(64), gnu::used]] void forEachGPWithGlobalWeight(
     const misc::GenericDSGOperatorContext& context, const TensorGridCTDataView& deltaTGData,
     misc::DeltaWeightedSumScratch& scratch, Func&& func) {
   if (deltaTGData.tensorGrid.nGP() == 0) {

@@ -97,7 +97,12 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   commit / patch / flag set: `results/WP-100/variant.py`. `sumOverRows` is exported → always `endbr64`, stable.
   RP-7: HEAD (since before WP-95) sits at offset 14 again → all 7 large `quad/dsg/` cases 0.969–0.988x vs. rp-6 (+0.42 s,
   identical instructions, op-cache misses ×1.24–1.46) → run `placement.py` before attributing any `quad/dsg/` shift;
-  pin revived inside WP-44 (owner 2026-12-15).
+  pin revived inside WP-44 (owner 2026-12-15). **WP-44 (accepted 2026-12-16)**: `[[gnu::used]]` adopted (pin −0.49 s);
+  with Part 2 the inner loop sits at offset 39 (fast), robust vs. 0.4 / 9.8 KB dead-code perturbations; WP-100's 1-t
+  micro bimodality did not occur in 20 processes. Other hot *local* functions flip their entry `endbr64` between rp-6 and
+  rp-7 too (`lin_interpolation::sumOverRows<ScalarValues>`, 8.4 % of interplin profiles, Y → n;
+  `ProjectedSubTrieBuilder::build` n → Y) → check them with `results/WP-44/hot_symbols.py` before attributing an
+  interplin / DSG-builder shift (owner 12-16: no pin WP, note only).
 - **Refinement profiles at 16 t** (RP-7): 67–81 % libgomp (spinning pool threads hide the serial engine) → profile the
   engine / bookkeeping at 1 t; the 16-t serial engine is also slower than at 1 / 4 t (spin-wait), check with
   `OMP_WAIT_POLICY=passive`.
@@ -309,7 +314,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   ±3 %; e2e cross-section + `^quad/dsg/` 5 rounds, `results/WP-100/`): source pin `[[gnu::used]]` (always `endbr64`,
   offset 30) 1.012–1.037x on `quad/dsg/` (−447 ms), bitwise, robust vs. the WP-99 pair, micro row_loop b0 d10 0.729
   (bimodal) — not adopted: owner 12-02 kept the code unchanged (findings only); revivable if placement noise hampers a
-  DSG WP. **Revived 2026-12-15** (RP-7: HEAD at the slow offset, +0.42 s) → folded into WP-44. `[[gnu::nocf_check]]` (never `endbr64`) pins today's code, 1.000x — not adopted (same decision).
+  DSG WP. **Revived 2026-12-15** (RP-7: HEAD at the slow offset, +0.42 s) → folded into WP-44, **adopted** there
+  (accepted 2026-12-16). `[[gnu::nocf_check]]` (never `endbr64`) pins today's code, 1.000x — not adopted (same decision).
 - WP-100 alternatives (same context, vs. default): asm `.p2align 5` before the loop 1.024x (nops per row, asm in source,
   micro 0.916); `-flto-partition=one` 0.992x, full build +70 %, incremental 15 → 40 s; `--param=lto-partitions=8` does
   not pin (old commit still flips); `-flto-partition=1to1` 1.023x but 3 SG quad 0.981–0.986; `-falign-loops=32` 1.023x,

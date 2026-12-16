@@ -198,7 +198,6 @@ lower ranks are low / unsized (see their entries).
 | – | WP-51 | ≤ 0.04 s (dsg d3, interp/dsg cc d2) | not sized | guess | 1 | M | WP-77 accepted (order part done) → re-measure first | – | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | – | WP-57 | ≈ 0 | – | meas. | < 1 | S | same session as WP-60 possible | dsg b0 d3 −19 % RSS | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | – | WP-60 | ≤ 0.02 s | – | meas. | < 1 | S | with WP-57; reduces retained cross-call cache bytes | ↓ retained index | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
-| next | WP-44 | **pin ≈ 0.42–0.45 s** (quad/dsg 0.969–0.988x placement loss since before WP-95; WP-100 pin −0.447 s) + row weights 0.2–0.3 s (b0 d7 / d10) = ≈ 0.6–0.7 s (≈ 3.5 % of quad/dsg) | small (integrand-bound) | meas. (pin: WP-100 e2e; row weights: instructions, not e2e) | < 1 | S (one attribute + ≈ 5 lines) | same files as WP-21 / WP-51; pin first → stable `quad/dsg/` A/Bs for every later WP | – | **owner 12-15: revived with the WP-100 pin folded in; placement = master recommendation (owner to confirm)** | largest judged-suite gain of the open candidates for a short session; stops placement flips from blurring WP-128's / WP-109's suite checks |
 | 11 | WP-78 | – | RP-7: cached c1us interplin d8 efficiency 0.43 (was 0.20); `find` 18.2 % ≈ integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s | meas. (RP-7 profiles) | 1 | M | RP-7: one session with WP-130 (same insert path), after WP-128 | ↓ with WP-130 | **owner places it** | master's view: WP-78 + WP-130 as one caching session after WP-128 |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
 | then | WP-128 | ≈ 0 known on the suite (to be measured per threshold) | RP-7: batch gate **≈ −0.7…−0.8 s on `refine/ expensive`** (45 % of 1.65 s; c100us 1 → 16 t only 1.87x / 1.71x); WP-106: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; generation ms (WP-114) | meas. (WP-106 gate study, RP-7, WP-113) + guess (others) | 1–2 | S (retune) · negative where a parallel path is dropped | WP-111 (R8 work gate: WP-128 takes the refinement gate now); WP-123 (OpenBLAS window distorts short regions); WP-86 / 97 (small-call gates, on hold); before WP-109 (DSG refine gets the right gate) | – | **owner 12-15: before WP-109** | largest measured lever after RP-7 (refinement groups) |
@@ -305,7 +304,7 @@ lower ranks are low / unsized (see their entries).
 | 10 | WP-42 | Adaptive caching: "keep" hint / non-myopic decisions (from WP-27) | planned (late; owner 2026-11-03; a hint is API → decision in-session) | Adaptive callers only: h = 0 call then reuse (DSG → SG at 1 µs) 182 vs. 92 ns warm |
 | – | WP-130 | Caching at high d: compact keys / arena for `SourceFuncCache` (8d-byte keys; d100 ≈ 1 M entries 731 MiB, destruction ≈ 100 ns per entry) (from WP-95) | planned · **unranked** (owner places it; master / RP-7: one session with WP-78, after WP-128) | memory of cached high-d refinement (`refine/ expensive` cached cases 195–205 MiB at d50); destruction ≈ 0.1 s per 1 M entries |
 | 11 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
-| next | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **ready** (owner 2026-12-15: revived with the pin; placement first = master recommendation, owner to confirm) | pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
+| – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
 | – | WP-07 | Generic barycentric formula: cache the weights | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (demoted by RP-4: ≈ 0 judged)) | RP-4: ≈ 0.003 s judged (cheb1 d5 generic weights 1.1 % of 117 ms; dsg equi d3 ≈ 13 % of 6.5 ms); value only for generic-family users at higher levels; may merge into WP-09 |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: planned (low; tiny grids untracked)) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important; WP-106: refinement from a root start 0 duplicates, whole-closure first call 0.3–0.8 % → low priority) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
@@ -640,6 +639,11 @@ item → incremental meta pass candidate) and WP-109 (DSG benefits, test exists)
 entry (rule 7: 2nd accepted optimization since RP-6) → next, before WP-109; Documentation backlog U. LESSONS: 4 dropped
 lines + micro foreign-load note; tooling question (micro WARN on single blips) → STATUS open decisions. Numbered ranks
 unchanged. WP-95 committed 7277f0da4, WP-108 0b21dfceb (hashes filled in).
+After WP-44 (accepted 2026-12-16; optimization, `quad/dsg` 1.066x = −1.13 s, ≈ 2x the plan; bitwise, memory 0.999; RP-7
+committed be42203ff): ranking-inputs row removed; "From WP-44" in WP-51 (re-measure on the pinned loop); Documentation
+backlog W (placement pin mechanism + check tools; owner: backlog note only, no WP for pinning other hot local functions).
+LESSONS: placement note updated (pin adopted, second flipping local functions). Rule 7: 1 accepted optimization since
+RP-7. Next: WP-128 (owner 12-15: before WP-109; prompt waits for the owner).
 
 ---
 
@@ -2392,7 +2396,18 @@ unchanged. WP-95 committed 7277f0da4, WP-108 0b21dfceb (hashes filled in).
     placement after it (the change moves code).
   - Expected: ≈ 0.6–0.7 s on `quad/dsg/` (≈ 3.5 % of 18.13 s); `expensive/` small (integrand-bound).
 - **Placement**: master recommendation (2026-12-15) = first, before WP-128 (short session; later A/Bs of WP-128 / WP-109
-  no longer see placement flips of the DSG row loop) — **owner to confirm**. **Status**: **ready**.
+  no longer see placement flips of the DSG row loop) — **confirmed by the owner 2026-12-15**. **Status**: **accepted**
+  (owner 2026-12-16; commit pending).
+- **Result** (WP-44 summary, 2026-12-16): Part 1 `[[gnu::used]]` on `forEachGPWithGlobalWeight` (always `endbr64`,
+  inner loop offset 30; `@note` in the header) `quad/dsg` −0.49 s (1.026x); Part 2 single-pass `compRowWeights`, header
+  `inline` (empty projected sub-trie → `std::fill_n`) −0.70 s (1.039x; instructions −2.9 %, store-forwarding failures
+  827 → 102 M), loop now at offset 39 (fast, pinned). Together `quad/dsg` 18.136 → 17.008 s (1.066x, b0 d5 / d7 1.10x,
+  d10 1.077x, b1 d15 / d20 1.054 / 1.037x), `interp/dsg` cc d2 / d3 1.03x, suite −1.14 s attributable (1.037x incl.
+  `mivec` spikes), `expensive/` / `refine/` neutral; micro `row_loop` b0 1.25–1.40x (spread of the d7 cases gone);
+  bitwise (`perf_reference` 0 lines); memory 0.999 (0 flags); +39 / −16 lines. Robust vs. 0.4 / 9.8 KB perturbations.
+  Follow-up (owner 2026-12-16: **backlog note only**, no WP): other hot local functions flip their entry `endbr64`
+  between commits too (`lin_interpolation::sumOverRows<ScalarValues>` Y → n, `ProjectedSubTrieBuilder::build` n → Y;
+  `results/WP-44/hot_symbols.py`) → Documentation backlog W, LESSONS measurement note.
 
 ## WP-29 — Vector-valued source functions: implementation (WP-29a–d)
 - **Source**: owner, 2026-10-29; design decided 2026-10-30 on WP-24 (design **T**).
@@ -3071,6 +3086,9 @@ unchanged. WP-95 committed 7277f0da4, WP-108 0b21dfceb (hashes filled in).
 - **Risk**: chunk sums change summation order (refcheck; results must stay bitwise thread-count
   independent as WP-45's); the row loop is `[[gnu::aligned(64)]]` and placement sensitive
   (WP-04, WP-17: do not touch its body without A/B).
+- **From WP-44** (accepted 2026-12-16): the row loop is now pinned (`[[gnu::used]]`, inner loop offset 39) and
+  `compRowWeights` is single-pass / header-inline → re-measure on that code; re-check the placement after any change
+  (`results/WP-44/hot_symbols.py`, `results/WP-100/placement.py`).
 - **Tests**: `dsg_global_interpolation/*` (serial == parallel bitwise), `quadratureDelta_*`,
   `vector_delta_quadrature`. **Micro**: `micro/interp/dsg/*`, `micro/dsg/*`.
 - **E2E filter**: `^(quad/dsg|interp/dsg)/` · **Functional change**: none.
@@ -6037,7 +6055,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   lever after RP-7. OpenBLAS pool 20–24 % of the samples in the c100us refinement processes (WP-123 window; check the
   sweeps with `OPENBLAS_NUM_THREADS=1` too). Complete-SG population / generation thresholds: no new numbers.
 - **Placement** (owner 2026-12-15): **before WP-109** (was "for later"); WP-128 takes the refinement batch gate (not
-  WP-111). Order: WP-44 (master recommendation, owner to confirm) → WP-128 → WP-109.
+  WP-111). Order: WP-44 (confirmed 2026-12-15) → WP-128 → WP-109.
 
 ## WP-123 — OpenBLAS thread pool vs. combigrid's OpenMP regions (exploration; from WP-120; owner 2026-12-10)
 - **Type**: exploration.
@@ -6486,3 +6504,11 @@ source in brackets and, where known, the target (manual level: new user / advanc
   at d50 holds ≈ 160 MiB after 1 M requested points and needs ≈ 30 ms to destroy; the DSG quadrature of a refined d100
   set pays ≈ 65 ms (serial) for its index on the first call (until WP-109 / 115 changes it) (manual: user (performance
   tips, caching memory) + developer; header docs of `SourceFuncCache` / `refine`).
+- **W. Code placement and the row-loop pin** [WP-44]: with LTO, a local hot function gets an entry `endbr64`
+  (`-fcf-protection`) only if it is promoted to a cross-partition symbol, which depends on the code size of unrelated
+  code → its inner loop shifts by 4–16 B within the 64-byte op-cache window (`quad/dsg` ±3 % with identical
+  instructions); `[[gnu::used]]` makes the function count as referenced from outside → always `endbr64`, stable placement
+  (applied to `forEachGPWithGlobalWeight`, `@note` there); other hot local functions still flip
+  (`lin_interpolation::sumOverRows<ScalarValues>`, `ProjectedSubTrieBuilder::build`); check tools
+  `results/WP-100/placement.py`, `results/WP-44/hot_symbols.py` (manual: developer (benchmarking pitfalls, placement);
+  perf README Pitfalls / AI-agent docs).

@@ -118,20 +118,6 @@ void prepareDeltaTensorGrid(const GenericDSGOperatorContext& context,
   scratch.nodesOfProjDepth[0] = scratch.rowNodes.data();
 }
 
-void compRowWeights(misc::DeltaWeightedSumScratch& scratch, const GPCntType nGP0) {
-  double* const rowWeights = scratch.rowWeights.data();
-  std::fill_n(rowWeights, nGP0, 0.0);
-
-  for (const misc::ProjectedTrieNode& node : scratch.trieNodes[0]) {
-    const double coeffSum = node.coeffSum;
-    const double* const weights = node.weights;
-
-    for (GPCntType idx0 = 0; idx0 < nGP0; idx0++) {
-      rowWeights[idx0] += coeffSum * weights[idx0];
-    }
-  }
-}
-
 }  // namespace dsg_weighted_sum
 }  // namespace tools
 

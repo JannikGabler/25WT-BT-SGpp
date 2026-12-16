@@ -1,0 +1,5 @@
+perf_reference outputs (155 cases), diff line counts vs WP-44-before:
+  WP-44-part1 t1: 0
+  WP-44-part1 t16: 0
+  WP-44-after t1: 0
+  WP-44-after t16: 0

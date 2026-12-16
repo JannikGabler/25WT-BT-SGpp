@@ -1,0 +1,22 @@
+WP-44-before                 dsg_row_loop    0xbd200 size=0xf47 -        endbr=n loop 0xbdb0e (+0x90e) %32=14 %64=14 %4K=0xb0e len=279 hash=336ec53162
+WP-44-before                 sg_sumOverRows  0xd1090 size=0x71d -        endbr=Y loop 0xd1288 (+0x1f8) %32= 8 %64= 8 %4K=0x288 len=211 hash=a1ce206d69
+WP-44-part1                  dsg_row_loop    0xbd640 size=0xf57 -        endbr=Y loop 0xbdf5e (+0x91e) %32=30 %64=30 %4K=0xf5e len=279 hash=7c4708679a
+WP-44-part1                  sg_sumOverRows  0xd10d0 size=0x71d -        endbr=Y loop 0xd12c8 (+0x1f8) %32= 8 %64= 8 %4K=0x2c8 len=211 hash=a1ce206d69
+WP-44-after                  dsg_row_loop    0xbd280 size=0x130e -        endbr=Y loop 0xbdda7 (+0xb27) %32= 7 %64=39 %4K=0xda7 len=300 hash=78c0fb3a34
+WP-44-after                  sg_sumOverRows  0xd1410 size=0x71d -        endbr=Y loop 0xd1608 (+0x1f8) %32= 8 %64= 8 %4K=0x608 len=211 hash=a1ce206d69
+rp-6                         dsg_row_loop    0x938c0 size=0xf57 lto_priv endbr=Y loop 0x941de (+0x91e) %32=30 %64=30 %4K=0x1de len=279 hash=7c4708679a
+rp-6                         sg_sumOverRows  0x96600 size=0x71d -        endbr=Y loop 0x967f8 (+0x1f8) %32=24 %64=56 %4K=0x7f8 len=211 hash=a1ce206d69
+rp-7                         dsg_row_loop    0xbd200 size=0xf47 -        endbr=n loop 0xbdb0e (+0x90e) %32=14 %64=14 %4K=0xb0e len=279 hash=336ec53162
+rp-7                         sg_sumOverRows  0xd1090 size=0x71d -        endbr=Y loop 0xd1288 (+0x1f8) %32= 8 %64= 8 %4K=0x288 len=211 hash=a1ce206d69
+v44-rp6-used                 dsg_row_loop    0x938c0 size=0xf57 lto_priv endbr=Y loop 0x941de (+0x91e) %32=30 %64=30 %4K=0x1de len=279 hash=7c4708679a
+v44-rp6-used                 sg_sumOverRows  0x96600 size=0x71d -        endbr=Y loop 0x967f8 (+0x1f8) %32=24 %64=56 %4K=0x7f8 len=211 hash=a1ce206d69
+v44-def-plarge               dsg_row_loop    0xbff80 size=0xf47 -        endbr=n loop 0xc088e (+0x90e) %32=14 %64=14 %4K=0x88e len=279 hash=336ec53162
+v44-def-plarge               sg_sumOverRows  0xd3f10 size=0x71d -        endbr=Y loop 0xd4108 (+0x1f8) %32= 8 %64= 8 %4K=0x108 len=211 hash=a1ce206d69
+v44-p1-plarge                dsg_row_loop    0xc03c0 size=0xf57 -        endbr=Y loop 0xc0cde (+0x91e) %32=30 %64=30 %4K=0xcde len=279 hash=7c4708679a
+v44-p1-plarge                sg_sumOverRows  0xd3f50 size=0x71d -        endbr=Y loop 0xd4148 (+0x1f8) %32= 8 %64= 8 %4K=0x148 len=211 hash=a1ce206d69
+v44-p1-psmall                dsg_row_loop    0xbd840 size=0xf57 -        endbr=Y loop 0xbe15e (+0x91e) %32=30 %64=30 %4K=0x15e len=279 hash=7c4708679a
+v44-p1-psmall                sg_sumOverRows  0xd12d0 size=0x71d -        endbr=Y loop 0xd14c8 (+0x1f8) %32= 8 %64= 8 %4K=0x4c8 len=211 hash=a1ce206d69
+v44-p2-plarge                dsg_row_loop    0xbffc0 size=0x130e -        endbr=Y loop 0xc0ae7 (+0xb27) %32= 7 %64=39 %4K=0xae7 len=300 hash=78c0fb3a34
+v44-p2-plarge                sg_sumOverRows  0xd4250 size=0x71d -        endbr=Y loop 0xd4448 (+0x1f8) %32= 8 %64= 8 %4K=0x448 len=211 hash=a1ce206d69
+v44-p2-psmall                dsg_row_loop    0xbda40 size=0x130e -        endbr=Y loop 0xbe567 (+0xb27) %32= 7 %64=39 %4K=0x567 len=300 hash=78c0fb3a34
+v44-p2-psmall                sg_sumOverRows  0xd1bd0 size=0x71d -        endbr=Y loop 0xd1dc8 (+0x1f8) %32= 8 %64= 8 %4K=0xdc8 len=211 hash=a1ce206d69
