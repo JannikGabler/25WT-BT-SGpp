@@ -22,7 +22,6 @@
 using sgpp::combigrid::misc::DSGGlobalInterpIndex;
 using sgpp::combigrid::tools::dsg_global_interpolation::evaluateInterpolant;
 using sgpp::combigrid::tools::dsg_global_interpolation::getIndex;
-using sgpp::combigrid::tools::dsg_global_interpolation::runInParallel;
 
 namespace sgpp {
 namespace combigrid {
@@ -39,7 +38,7 @@ double interpolate(const SourceFunc& sourceFunc, const base::DataVector& point,
     const DSGGlobalInterpIndex& index = *indexPtr;
     const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
     result = evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
-                                 sourceFunc, runInParallel(index));
+                                 sourceFunc);
   }
 
   sourceFunc.finishOperatorCall();
@@ -62,7 +61,7 @@ void interpolate(const VectorSourceFunc& sourceFunc, const base::DataVector& poi
     const DSGGlobalInterpIndex& index = *indexPtr;
     const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
     evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
-                        sourceFunc, runInParallel(index), result);
+                        sourceFunc, result);
   }
 
   sourceFunc.finishOperatorCall();

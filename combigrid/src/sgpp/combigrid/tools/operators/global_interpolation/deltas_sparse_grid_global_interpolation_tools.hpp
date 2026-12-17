@@ -49,12 +49,6 @@ std::shared_ptr<const misc::DSGGlobalInterpIndex> getIndex(const DeltasSparseGri
                                                            bool useCache);
 
 /**
- * @brief Returns whether a call runs in parallel: the grid has at least
- * @c constants::global_interpolation::DSG_PARALLEL_MIN_GRID_POINTS grid points.
- */
-bool runInParallel(const misc::DSGGlobalInterpIndex& index);
-
-/**
  * @brief Computes the basis values of the 1D interpolant of row @p row (dimension j, level l) at
  * @c normPoint[j] (@c InterpolationMethod::basisValues on the regular nodes) and writes them in
  * delta order to the row's entries of @p weights.
@@ -90,14 +84,11 @@ misc::FlatNestedVec<double, 3> compBasisValues(const misc::DSGGlobalInterpIndex&
  * @param deltasSparseGrid Deltas sparse grid.
  * @param normPoint        Query point in normalized @f$[0,1]^d@f$ coordinates.
  * @param sourceFunc       Source function.
- * @param parallel         Whether to run in parallel (one parallel region; else on the calling
- *                         thread, without a parallel region); the result is the same.
  * @return The interpolated value.
  */
 double evaluateInterpolant(const misc::DSGGlobalInterpIndex& index,
                            const DeltasSparseGrid& deltasSparseGrid,
-                           const base::DataVector& normPoint, const SourceFunc& sourceFunc,
-                           bool parallel);
+                           const base::DataVector& normPoint, const SourceFunc& sourceFunc);
 
 /**
  * @brief @ref evaluateInterpolant for a vector-valued source function (m outputs; the global
@@ -107,13 +98,12 @@ double evaluateInterpolant(const misc::DSGGlobalInterpIndex& index,
  * @param deltasSparseGrid Deltas sparse grid.
  * @param normPoint        Query point in normalized @f$[0,1]^d@f$ coordinates.
  * @param sourceFunc       Vector-valued source function.
- * @param parallel         Whether to run in parallel; the result is the same.
  * @param result           Output: the m interpolated values.
  */
 void evaluateInterpolant(const misc::DSGGlobalInterpIndex& index,
                          const DeltasSparseGrid& deltasSparseGrid,
                          const base::DataVector& normPoint, const VectorSourceFunc& sourceFunc,
-                         bool parallel, std::span<double> result);
+                         std::span<double> result);
 
 }  // namespace dsg_global_interpolation
 }  // namespace tools

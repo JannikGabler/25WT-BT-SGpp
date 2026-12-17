@@ -1,0 +1,32 @@
+== WP-128-before
+   45.9%  local           endbr=Y  void sgpp::combigrid::tools::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::
+   22.6%  global          endbr=Y  sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows
+   20.9%  global          endbr=Y  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+   18.2%  global          endbr=Y  sgpp::combigrid::misc::BoostPointValueTable::find
+   12.4%  local           endbr=n  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+    8.4%  local           endbr=n  sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOve
+    6.3%  local           endbr=Y  std::_Function_handler<double
+    6.2%  (not found)  void sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::evaluateChunk<sgpp::combigrid:
+    5.8%  global          endbr=Y  sgpp::combigrid::misc::BoostPointValueTable::insert
+    4.9%  global          endbr=Y  sgpp::combigrid::tools::lin_interpolation::prepareCorners
+    2.8%  global          endbr=Y  sgpp::combigrid::tools::barycentricFormulaWeights
+    2.7%  local           endbr=n  XXH3_hashLong_64b_default.constprop.0
+    2.4%  local           endbr=Y  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build
+    2.4%  local  lto_priv endbr=Y  XXH_INLINE_XXH3_64bits.lto_priv.0
+    2.1%  (not found)  sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::prepareBlock
+== WP-128-after
+   45.9%  local           endbr=Y  void sgpp::combigrid::tools::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::
+   22.6%  global          endbr=Y  sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows
+   20.9%  global          endbr=Y  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber
+   18.2%  global          endbr=Y  sgpp::combigrid::misc::BoostPointValueTable::find
+   12.4%  local           endbr=n  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+    8.4%  local           endbr=n  sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOve
+    6.3%  local           endbr=Y  std::_Function_handler<double
+    6.2%  (not found)  void sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::evaluateChunk<sgpp::combigrid:
+    5.8%  global          endbr=Y  sgpp::combigrid::misc::BoostPointValueTable::insert
+    4.9%  global          endbr=Y  sgpp::combigrid::tools::lin_interpolation::prepareCorners
+    2.8%  global          endbr=Y  sgpp::combigrid::tools::barycentricFormulaWeights
+    2.7%  local           endbr=n  XXH3_hashLong_64b_default.constprop.0
+    2.4%  local           endbr=Y  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build
+    2.4%  local  lto_priv endbr=Y  XXH_INLINE_XXH3_64bits.lto_priv.0
+    2.1%  (not found)  sgpp::combigrid::tools::dsg_lin_interpolation::{anon}::prepareBlock

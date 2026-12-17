@@ -342,32 +342,39 @@ BOOST_AUTO_TEST_CASE(Vector_Outputs_Equal_Scalar_Interpolation) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(Serial_Path_Equals_Parallel_Path) {
-  // Bitwise: the sums of the delta tensor grids are added in the grid's order in both paths
+BOOST_AUTO_TEST_CASE(Small_Grids_Are_Thread_Count_Independent) {
+  // Every call runs in one parallel region (no work gate), also on grids of a few points; bitwise
+  // equal at every thread count and inside a caller's parallel region (team of one thread): the
+  // sums of the delta tensor grids are added in the grid's order
+  const int defaultThreads = omp_get_max_threads();
   for (const Config& config :
-       {Config{"cc", 0, false, 3, false, 4}, Config{"equi", 1, true, 2, true}}) {
+       {Config{"cc", 0, false, 1, false, 1}, Config{"cc", 0, true, 2, false, 1},
+        Config{"equi", 1, true, 2, true}, Config{"cc", 0, false, 3, false, 4}}) {
     LvlMIVec miVec(config.nDim, 0);
     const std::unique_ptr<SGGenInstr> genInstr = makeGenInstr(config, miVec);
     const DeltasSparseGrid dsg(*genInstr);
-    const misc::DSGGlobalInterpIndex& index = *tools::dsg_global_interpolation::getIndex(dsg, true);
+    const SourceFunc f(testFunc);
+    const VectorSourceFunc vecFunc(testFuncVec, 3);
 
     for (const DataVector& point : testPoints(genInstr->getDomain())) {
-      const DataVector normPoint = tools::normalizeDataVector(point, genInstr->getDomain());
-      const SourceFunc f(testFunc);
-      const double serial =
-          tools::dsg_global_interpolation::evaluateInterpolant(index, dsg, normPoint, f, false);
-      const double parallel =
-          tools::dsg_global_interpolation::evaluateInterpolant(index, dsg, normPoint, f, true);
-      BOOST_CHECK_EQUAL(serial, parallel);
+      BOOST_TEST_CONTEXT(describe(config, 0)) {
+        omp_set_num_threads(1);
+        const double reference = interpolate(f, point, dsg);
+        const DataVector referenceVec = interpolate(vecFunc, point, dsg);
+        BOOST_CHECK_SMALL(referenceVec[0] - reference, 1e-13 * (1.0 + std::abs(reference)));
+        for (const int nThreads : {3, 16}) {
+          omp_set_num_threads(nThreads);
+          BOOST_CHECK_EQUAL(interpolate(f, point, dsg), reference);
+          const DataVector vec = interpolate(vecFunc, point, dsg);
+          for (size_t k = 0; k < 3; k++) BOOST_CHECK_EQUAL(vec[k], referenceVec[k]);
+        }
+        omp_set_num_threads(defaultThreads);
 
-      const VectorSourceFunc vecFunc(testFuncVec, 3);
-      std::vector<double> serialVec(3), parallelVec(3);
-      tools::dsg_global_interpolation::evaluateInterpolant(index, dsg, normPoint, vecFunc, false,
-                                                           serialVec);
-      tools::dsg_global_interpolation::evaluateInterpolant(index, dsg, normPoint, vecFunc, true,
-                                                           parallelVec);
-      for (size_t k = 0; k < 3; k++) BOOST_CHECK_EQUAL(serialVec[k], parallelVec[k]);
-      BOOST_CHECK_SMALL(serialVec[0] - serial, 1e-13 * (1.0 + std::abs(serial)));
+        std::vector<double> inRegion(4);
+#pragma omp parallel for num_threads(4)
+        for (size_t i = 0; i < inRegion.size(); i++) inRegion[i] = interpolate(f, point, dsg);
+        for (const double value : inRegion) BOOST_CHECK_EQUAL(value, reference);
+      }
     }
   }
 }
@@ -425,9 +432,6 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Match_Quadrature_Layout) {
           tools::dsg_global_interpolation::compBasisValues(index, DataVector(3, 0.37));
 
       BOOST_TEST_CONTEXT(nodes << " b" << boundary) {
-        size_t nGridPoints = 0;
-        for (const auto& tgData : dsg.domainTensorGrids()) nGridPoints += tgData.tensorGrid.nGP();
-        BOOST_CHECK_EQUAL(index.nGridPoints(), nGridPoints);
         BOOST_CHECK_EQUAL(basisValues.size(), weights.size());
         for (size_t dim = 0; dim < 3; dim++) {
           BOOST_REQUIRE_EQUAL(weights[dim].size(), size_t{index.maxLvl(dim)} + 1);

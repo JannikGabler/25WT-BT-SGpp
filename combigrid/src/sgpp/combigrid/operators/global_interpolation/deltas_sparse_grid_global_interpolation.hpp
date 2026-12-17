@@ -43,9 +43,9 @@ namespace combigrid {
  * tensor grid, the projected sub-trie of the deltas sparse grid quadrature (memory: one double
  * per node of every level, plus the per-thread scratch of the quadrature). It needs an index of the
  * grid (the trie of the combination coefficients and the nodes of every level), which it keeps
- * across calls by default (see the note). Grids with fewer than
- * @c constants::global_interpolation::DSG_PARALLEL_MIN_GRID_POINTS grid points are processed on
- * the calling thread.
+ * across calls by default (see the note). Every call runs in parallel, also on small grids (no
+ * work gate: it cannot see the cost of the source function; a cheap function on a tiny grid pays
+ * a few microseconds for the parallel region).
  *
  * @note As on a @c SparseGrid, a non-finite value (inf, NaN) of @p sourceFunc at any grid point
  * makes the result non-finite (points with a global weight of 0 enter as well), also if

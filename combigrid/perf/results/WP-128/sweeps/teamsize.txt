@@ -1,0 +1,39 @@
+--- CSG serial, TG varies
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=271.4 min_us=263.4
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=315.8 min_us=311.0
+--- CSG default(1000), TG varies
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=1279.1 min_us=1199.2
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=301.4 min_us=294.7
+--- CSG default, TG varies, no prime
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=1251.6 min_us=1107.5
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=289.4 min_us=263.2
+--- no proc bind, CSG default
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=1322.5 min_us=1170.7
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=274.3 min_us=237.9
+--- no proc bind, CSG serial
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=268.7 min_us=265.3
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=316.2 min_us=312.0
+=== sweep2 build: full team (default) vs nPartitions team (SGPP_GATE_CSGTEAM=1); sg d10 L5, TG gate 1000
+--- CSGTEAM=0
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=4 size=3003 median_us=237.4 min_us=216.1
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=219.0 min_us=214.4
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=4 size=3003 median_us=283.1 min_us=269.9
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=266.7 min_us=264.2
+--- CSGTEAM=1
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=4 size=3003 median_us=218.8 min_us=214.6
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000 t=16 size=3003 median_us=1337.9 min_us=1250.4
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=4 size=3003 median_us=274.3 min_us=270.0
+sg d10 L5 n0 cheap SGPP_GATE_TG gate=1000000000000 t=16 size=3003 median_us=298.6 min_us=290.0
+=== csg alone, full team
+csg d6 L8 n0 cheap SGPP_GATE_CSG gate=1000 t=4 size=3003 median_us=58.9 min_us=55.7
+csg d6 L8 n0 cheap SGPP_GATE_CSG gate=1000 t=16 size=3003 median_us=55.0 min_us=54.4
+csg d6 L8 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=4 size=3003 median_us=86.0 min_us=83.4
+csg d6 L8 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=16 size=3003 median_us=83.9 min_us=83.2
+csg d6 L12 n0 cheap SGPP_GATE_CSG gate=1000 t=4 size=18564 median_us=187.6 min_us=168.7
+csg d6 L12 n0 cheap SGPP_GATE_CSG gate=1000 t=16 size=18564 median_us=109.0 min_us=98.3
+csg d6 L12 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=4 size=18564 median_us=360.0 min_us=344.2
+csg d6 L12 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=16 size=18564 median_us=342.6 min_us=323.2
+csg d10 L8 n0 cheap SGPP_GATE_CSG gate=1000 t=4 size=43758 median_us=530.3 min_us=504.5
+csg d10 L8 n0 cheap SGPP_GATE_CSG gate=1000 t=16 size=43758 median_us=225.0 min_us=199.0
+csg d10 L8 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=4 size=43758 median_us=1141.9 min_us=1135.3
+csg d10 L8 n0 cheap SGPP_GATE_CSG gate=1000000000000 t=16 size=43758 median_us=1155.8 min_us=1033.3

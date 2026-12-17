@@ -172,7 +172,7 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
                          false) takes the buffer, drops duplicates (WP-121), appends the missing backward neighbours in one
                          pass (index built), or with true takes a closed set over (asserted; index
                          lazy); either way one O(n d) pass over the final set for the maxima and level
-                         sums (parallel from MIN_TG_FOR_CONCURRENCY MIs, exact max reduction). Possible extension: inserting
+                         sums (parallel from MIN_TG_FOR_CONCURRENCY = 1000 MIs (WP-128; was 10 000), exact max reduction). Possible extension: inserting
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119; Python-bound since WP-107, as is
                          RegularCTCoeffStrategy): subclass owning the CT coefficients (WP-125: its
@@ -238,7 +238,7 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          Gray-code walk over the backward box, m values per MI, one walk)
   multiindex/, multiindex_view/   MI helpers; multiindex_vector/downwards_closedness (the check
   behind MIVecView::isDownwardsClosed: temporary MIHashIndex + misc::findNeighbourRow, d lookups
-  per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY). WP-126 deleted the colex
+  per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY = 256; WP-128: was 10 000). WP-126 deleted the colex
   closure generator genMIVecDownwardsClosure, paretoMaxima (incl. the pairwise algorithm for
   non-closed lists), the component-wise max helpers, the dead multiindex_bounding_box_generation /
   multiindex_domination and misc::MIVecNeighbourIndex
@@ -272,8 +272,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `RegularCTCoeffStrategy` type, any other strategy computes), MIVec =
   the instruction's closure (WP-121) + batch d sweeps of `RegularCTCoeffStrategy` (the old
   `tools::computeCTCoeffs` was removed in WP-121); each sweep parallel above
-  `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY`, index built serially before: a serial sweep
-  cost +2 ms generation at 16 t on `mivec/sg` d15), `getTensorGridMIs()` (`LvlMIVecView`, was `getLevels()`), `getCoefficients()`;
+  `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY` (256 since WP-128, was 1000), index built
+  serially before: a serial sweep cost +2 ms generation at 16 t on `mivec/sg` d15), `getTensorGridMIs()` (`LvlMIVecView`, was `getLevels()`), `getCoefficients()`;
   selections (WP-120, owner): `nTG`, the ranges, `getTensorGridMIs`, `getCoefficients` and the
   by-MI lookups take an optional `TGSelection {NonZeroCoeff, All}`; without it they cover the grid
   type's default (`getDefaultTGSelection()`: SG `NonZeroCoeff`, DSG `All`; overloads, not default
@@ -395,7 +395,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   the DSG quadrature's kernel with the basis values as 1D weights);
   the delta-TG sums are added in grid order (plain sum, not compensated: the only operator whose
   bits depend on the storage order; compensation planned with WP-09) (bitwise independent of the thread count — matters for
-  high-Lebesgue rules, e.g. equidistant d2 L5); serial below `DSG_PARALLEL_MIN_GRID_POINTS`.
+  high-Lebesgue rules, e.g. equidistant d2 L5); always parallel (WP-128 dropped the 128-point gate
+  and the serial path: expensive functions on tiny grids up to 4.7x faster, cheap ones +3–6 µs).
   Nested nodes only (the DSG constructor throws otherwise; cheb1 is not nested). Per-TG sums are
   not formed (refinement indicators would need the `SparseGrid` operator).
   The grid keeps the tensor grids of the whole downwards closure, including those with
@@ -610,8 +611,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `clear()` drops only the storage's references (lines in use stay valid and findable); the
   threshold setters re-classify. Batches (`getLines`): unit lines of the domain keys first, then one
   lock pass (create missing lines; duplicates share), own lines generated outside the lock (OpenMP,
-  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY`, serial inside a parallel
-  region; per-line
+  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY` (4096 since WP-128, was
+  16384; gate 0 measured worse: worker-arena line placement), serial inside a parallel region;
+  per-line
   `exception_ptr`, failed lines removed, first error rethrown), then waiting (`atomic::wait`) for
   lines other callers generate. Deadlock rule: generation never queries the storage or waits.
   `getGlobalNodeStorage()`: function-local `static NodeStorage*`, never destroyed. Tests:
@@ -737,8 +739,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `runtime_error`) / `markedOld` / `endRefinement` (not on exceptions, like `finishOperatorCall`),
   `memoryBytes` / `clear`; `adoptCoreAttributes` (non-virtual) clears the indicator's data when
   the grid's core attributes change. Context indices are per call (data across calls keyed by
-  content: `MIRecordMap`). Batch helper `tools::dim_adapt_ref::forEachInBatch` (parallel above
-  `constants::dim_adapt_ref::MIN_BATCH_POINTS_FOR_CONCURRENCY` grid points, dynamic, per-thread
+  content: `MIRecordMap`). Batch helper `tools::dim_adapt_ref::forEachInBatch` (always one parallel
+  region, no work gate since WP-128 (`refine/ expensive` 1.64 → 0.82 s), dynamic, per-thread
   scratch, `ParallelExceptionCapture`). Exceptions (owner D4, WP-120): invalid criteria throw
   before any change; an exception of the indicator or the node generation leaves a grid that may
   only be destroyed or assigned again (it works in place). After a call that added MIs the grid

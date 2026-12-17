@@ -27,6 +27,7 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "mi_closure_test_tools.hpp"
@@ -229,24 +230,29 @@ BOOST_AUTO_TEST_CASE(RandomTimeSeededSet) {
   }
 }
 
-/// The maxima and level sums of a set above the parallel threshold, at several thread counts.
+/// The maxima and level sums of sets below and above the parallel threshold, at several thread
+/// counts.
 BOOST_AUTO_TEST_CASE(MaxLvlsAndLvlSumsIndependentOfThreadCount) {
-  const LvlMIVec complete(CompleteSGGenInstr(12, 6).genCTCoeffMIClosure().getMIs());
-  BOOST_REQUIRE_GE(complete.size(),
-                   sgpp::combigrid::constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY);
+  const size_t threshold = sgpp::combigrid::constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY;
   const int maxThreads = omp_get_max_threads();
+  for (const auto& [maxLvl, nDim] : {std::pair<LvlType, size_t>{4, 6}, {12, 6}}) {
+    const LvlMIVec complete(CompleteSGGenInstr(maxLvl, nDim).genCTCoeffMIClosure().getMIs());
+    BOOST_TEST_CONTEXT(complete.size() << " multi-indices, threshold " << threshold) {
+      BOOST_CHECK((complete.size() < threshold) == (maxLvl == 4));
 
-  omp_set_num_threads(1);
-  const MIDownwardsClosure serial(complete, /*assumeDownwardsClosed=*/true);
-  omp_set_num_threads(3);
-  const MIDownwardsClosure three(complete, /*assumeDownwardsClosed=*/true);
-  omp_set_num_threads(maxThreads);
-  const MIDownwardsClosure all(complete, /*assumeDownwardsClosed=*/true);
+      omp_set_num_threads(1);
+      const MIDownwardsClosure serial(complete, /*assumeDownwardsClosed=*/true);
+      omp_set_num_threads(3);
+      const MIDownwardsClosure three(complete, /*assumeDownwardsClosed=*/true);
+      omp_set_num_threads(maxThreads);
+      const MIDownwardsClosure all(complete, /*assumeDownwardsClosed=*/true);
 
-  checkMaxLvlsAndLvlSums(serial);
-  for (const MIDownwardsClosure* other : {&three, &all}) {
-    BOOST_CHECK(std::ranges::equal(other->maxLvls(), serial.maxLvls()));
-    BOOST_CHECK(std::ranges::equal(other->getLvlSums(), serial.getLvlSums()));
+      checkMaxLvlsAndLvlSums(serial);
+      for (const MIDownwardsClosure* other : {&three, &all}) {
+        BOOST_CHECK(std::ranges::equal(other->maxLvls(), serial.maxLvls()));
+        BOOST_CHECK(std::ranges::equal(other->getLvlSums(), serial.getLvlSums()));
+      }
+    }
   }
 }
 

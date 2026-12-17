@@ -12,13 +12,17 @@
 #include <sgpp/combigrid/tools/concurrency.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
+#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
 #include <vector>
 
+// TODO: Simplify (the whole tool)? -> Complete re-write
+// Example: populateMIVec
 namespace sgpp {
 namespace combigrid {
+
 namespace tools {
 
 /// Part 1 (c != 0): the sums [lo, maxLvl], part 2 (c = 0): [0, lo - 1]; each part by increasing
@@ -180,7 +184,10 @@ std::vector<size_t> getBarPosOfMIIdx(const size_t miIdx, const std::vector<size_
 }
 
 /*
-Based on the mathematical stars and bars concept
+Based on the mathematical stars and bars concept. The partitions go to the whole team (a
+num_threads clause with fewer threads would make libgomp end the surplus threads of its pool,
+which the next full-team region then creates again); each partition starts from the bar positions
+of its first multi-index, so the result does not depend on the partitioning.
 */
 void populateMIVec(LvlMIVec& miVec, const size_t offset, const LvlType minSum, const LvlType maxSum,
                    const std::vector<size_t>& nMIs) {
@@ -190,10 +197,15 @@ void populateMIVec(LvlMIVec& miVec, const size_t offset, const LvlType minSum, c
       constants::sg_gen_instr::FSG_MIN_MI_PER_THREAD);
   const size_t nPartitions = part.size() - 1;
 
-#pragma omp parallel for num_threads(nPartitions) schedule(static) if (nPartitions > 1)
+  parallel::ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
+
+#pragma omp parallel for schedule(static) if (nPartitions > 1)
   for (size_t partIdx = 0; partIdx < nPartitions; partIdx++) {
-    populateMIVecSerial(miVec, offset, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
+    exceptions.run([&]() {
+      populateMIVecSerial(miVec, offset, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
+    });
   }
+  exceptions.rethrowIfFailed();
 }
 
 void populateMIVecSerial(LvlMIVec& miVec, const size_t offset, const size_t startIdx,
@@ -251,7 +263,7 @@ std::vector<CTCoeffType> getBinomialsForCTCoeffs(const LvlType minSum, const Lvl
 }
 
 }  // namespace complete_sg_gen
-
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp

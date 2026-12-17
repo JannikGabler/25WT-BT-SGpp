@@ -33,8 +33,8 @@
  *   every non-zero dimension of every multi-index (WP-105's neighbours);
  * - ct_coeffs_batch: the coefficients of the final set by the closure's batch d sweeps (closure
  *   construction included);
- * - batch_loop/{serial,parallel}: a cheap per-point loop over k tensor grids of p points (work gate
- *   of the indicators' batches; run at 16 threads).
+ * - batch_loop/{serial,parallel}: a cheap per-point loop over k tensor grids of p points (cost of
+ *   the parallel region of the indicators' batches; run at 16 threads).
  */
 #pragma once
 

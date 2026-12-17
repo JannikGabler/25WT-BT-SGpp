@@ -51,7 +51,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
 #include <sgpp_combigrid.hpp>
 #include <span>
 #include <string>
@@ -196,8 +195,8 @@ std::function<double(const base::DataVector&)> counted(const Func func) {
 Load probe: per-batch evaluations per thread
 *******************************************************************************/
 
-/// Forwards to an indicator and records, per batch that runs in parallel, the mean and the maximum
-/// of the evaluations per thread.
+/// Forwards to an indicator and records, per batch, the mean and the maximum of the evaluations per
+/// thread.
 class LoadProbe : public DimAdaptRefIndicator {
  public:
   explicit LoadProbe(DimAdaptRefIndicator& inner) : inner_(inner) {}
@@ -212,7 +211,7 @@ class LoadProbe : public DimAdaptRefIndicator {
   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override {
     const std::vector<uint64_t> before = countsPerThread();
     inner_.computeBatch(context, batch);
-    if (tools::dim_adapt_ref::runsInParallel(context, batch.mis)) record(before, batch.mis.size());
+    record(before, batch.mis.size());
   }
   void markedOld(const DimAdaptRefContext& context, std::span<const size_t> mis) override {
     inner_.markedOld(context, mis);

@@ -257,10 +257,10 @@ void MIDownwardsClosure::closeDownwards() {
   }
 }
 
-/// Parallel from as many multi-indices as the grids' other passes (a parallel region for a few
-/// thousand multi-indices costs more than the pass), with the maxima as an array reduction:
-/// private per-thread copies (shared per-partition maxima in one array were 3x slower at 16
-/// threads from false sharing); exact either way.
+/// Parallel from as many multi-indices as the grids' other streaming passes
+/// (@c constants::sparse_grid_storage::MIN_TG_FOR_CONCURRENCY), with the maxima as an array
+/// reduction: private per-thread copies (shared per-partition maxima in one array were 3x slower at
+/// 16 threads from false sharing); exact either way.
 void MIDownwardsClosure::computeMaxLvlsAndLvlSums() {
   const size_t n = size(), nDim = nDim_;
   lvlSums_.resize(n);

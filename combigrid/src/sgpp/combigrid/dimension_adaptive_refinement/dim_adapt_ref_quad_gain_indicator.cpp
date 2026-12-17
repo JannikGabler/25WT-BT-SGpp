@@ -93,7 +93,7 @@ void DimAdaptRefQuadGainIndicator::computeBatch(const DimAdaptRefContext& contex
   // TODO: Simplify call code for better readability (e.g. define the arguments as variables before
   // the call)
   tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
-      context, batch.mis,
+      batch.mis,
       [&](const size_t pos, QuadGainScratch& scratch) {
         const size_t idx = batch.mis[pos];
         if (unknown(idx)) computeQ(context, idx, scratch);
@@ -156,7 +156,7 @@ void DimAdaptRefQuadGainIndicator::gatherKnownValues(const DimAdaptRefContext& c
 void DimAdaptRefQuadGainIndicator::computeValues(const DimAdaptRefContext& context,
                                                  const std::span<const size_t> mis) {
   tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
-      context, mis,
+      mis,
       [&](const size_t pos, QuadGainScratch& scratch) { computeQ(context, mis[pos], scratch); },
       context.closure.nDim(), vectorFunc_ != nullptr ? nOutputs_ : 0);
 

@@ -1,0 +1,144 @@
+quad/sg/equi-exp/b0/d2/L20
+  SGPP_GATE_CSGTEAM=             1: total   254.421 ms generation    16.124 ms operator   237.873 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   257.351 ms generation    15.956 ms operator   241.432 ms  first/this 0.989x
+quad/sg/equi-exp/b0/d5/L10
+  SGPP_GATE_CSGTEAM=             1: total   243.968 ms generation     0.383 ms operator   243.531 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   243.608 ms generation     0.348 ms operator   243.199 ms  first/this 1.001x
+quad/sg/equi-exp/b0/d7/L7
+  SGPP_GATE_CSGTEAM=             1: total   495.616 ms generation     0.429 ms operator   495.080 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   491.263 ms generation     0.408 ms operator   490.789 ms  first/this 1.009x
+quad/sg/equi-exp/b0/d10/L4
+  SGPP_GATE_CSGTEAM=             1: total   891.837 ms generation     0.195 ms operator   891.603 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   893.768 ms generation     0.184 ms operator   893.549 ms  first/this 0.998x
+quad/sg/equi-exp/b1/d10/L7
+  SGPP_GATE_CSGTEAM=             1: total   239.876 ms generation     1.718 ms operator   237.787 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   239.986 ms generation     1.721 ms operator   237.913 ms  first/this 1.000x
+quad/sg/equi-exp/b1/d15/L6
+  SGPP_GATE_CSGTEAM=             1: total   487.639 ms generation     3.585 ms operator   482.838 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   488.058 ms generation     3.626 ms operator   483.207 ms  first/this 0.999x
+quad/sg/equi-exp/b1/d20/L5
+  SGPP_GATE_CSGTEAM=             1: total   208.065 ms generation     4.509 ms operator   201.985 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   207.496 ms generation     4.575 ms operator   201.329 ms  first/this 1.003x
+quad/sg/equi-sin/b0/d7/L7
+  SGPP_GATE_CSGTEAM=             1: total  2382.746 ms generation     0.476 ms operator  2382.162 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  2383.682 ms generation     0.415 ms operator  2383.191 ms  first/this 1.000x
+quad/sg/cc-uq/b0/d2/L20
+  SGPP_GATE_CSGTEAM=             1: total   439.682 ms generation    51.569 ms operator   378.305 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   471.573 ms generation    59.488 ms operator   412.919 ms  first/this 0.932x
+quad/sg/cc-uq/b0/d3/L14
+  SGPP_GATE_CSGTEAM=             1: total    71.776 ms generation     1.060 ms operator    70.694 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    72.091 ms generation     1.047 ms operator    71.021 ms  first/this 0.996x
+quad/sg/cc-uq/b0/d5/L10
+  SGPP_GATE_CSGTEAM=             1: total   318.721 ms generation     0.450 ms operator   318.171 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   317.571 ms generation     0.438 ms operator   317.067 ms  first/this 1.004x
+quad/sg/cc-uq/b0/d7/L7
+  SGPP_GATE_CSGTEAM=             1: total   686.994 ms generation     0.473 ms operator   686.431 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   689.422 ms generation     0.420 ms operator   688.915 ms  first/this 0.996x
+quad/sg/cc-uq/b0/d10/L4
+  SGPP_GATE_CSGTEAM=             1: total  1308.779 ms generation     0.210 ms operator  1308.527 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1303.031 ms generation     0.188 ms operator  1302.803 ms  first/this 1.004x
+quad/dsg/equi-exp/b0/d3/L16
+  SGPP_GATE_CSGTEAM=             1: total    80.418 ms generation     0.608 ms operator    77.624 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    80.390 ms generation     0.552 ms operator    77.428 ms  first/this 1.000x
+quad/dsg/equi-exp/b0/d5/L12
+  SGPP_GATE_CSGTEAM=             1: total   186.078 ms generation     0.536 ms operator   185.212 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   186.092 ms generation     0.522 ms operator   185.196 ms  first/this 1.000x
+quad/dsg/equi-exp/b0/d7/L10
+  SGPP_GATE_CSGTEAM=             1: total  1076.617 ms generation     1.102 ms operator  1074.827 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1075.565 ms generation     1.158 ms operator  1073.867 ms  first/this 1.001x
+quad/dsg/equi-exp/b0/d10/L7
+  SGPP_GATE_CSGTEAM=             1: total  5136.493 ms generation     1.204 ms operator  5134.361 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  5132.779 ms generation     1.127 ms operator  5130.847 ms  first/this 1.001x
+quad/dsg/equi-exp/b1/d15/L7
+  SGPP_GATE_CSGTEAM=             1: total  1127.836 ms generation     5.475 ms operator  1113.960 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1128.341 ms generation     5.499 ms operator  1114.485 ms  first/this 1.000x
+quad/dsg/equi-exp/b1/d20/L6
+  SGPP_GATE_CSGTEAM=             1: total  1109.411 ms generation    13.086 ms operator  1081.937 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1113.547 ms generation    13.121 ms operator  1085.987 ms  first/this 0.996x
+quad/dsg/cc-uq/b0/d5/L12
+  SGPP_GATE_CSGTEAM=             1: total   229.949 ms generation     0.716 ms operator   228.871 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   229.994 ms generation     0.715 ms operator   228.956 ms  first/this 1.000x
+quad/dsg/cc-uq/b0/d7/L10
+  SGPP_GATE_CSGTEAM=             1: total  1392.044 ms generation     1.146 ms operator  1390.169 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1392.854 ms generation     1.366 ms operator  1391.000 ms  first/this 0.999x
+quad/dsg/cc-uq/b0/d10/L7
+  SGPP_GATE_CSGTEAM=             1: total  6673.076 ms generation     1.125 ms operator  6671.159 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  6670.895 ms generation     1.725 ms operator  6667.562 ms  first/this 1.000x
+interp/sg/cc/b0/d2/L12/p64
+  SGPP_GATE_CSGTEAM=             1: total    83.641 ms generation     0.261 ms operator    83.308 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    83.714 ms generation     0.275 ms operator    83.353 ms  first/this 0.999x
+interp/sg/cc/b0/d3/L9/p64
+  SGPP_GATE_CSGTEAM=             1: total   172.388 ms generation     0.156 ms operator   172.173 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   166.935 ms generation     0.157 ms operator   166.737 ms  first/this 1.033x
+interp/sg/cc/b0/d5/L6/p64
+  SGPP_GATE_CSGTEAM=             1: total  1124.431 ms generation     0.161 ms operator  1124.216 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1121.994 ms generation     0.168 ms operator  1121.779 ms  first/this 1.002x
+interp/sg/cc/b0/d7/L4/p16
+  SGPP_GATE_CSGTEAM=             1: total   985.581 ms generation     0.153 ms operator   985.380 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   983.683 ms generation     0.152 ms operator   983.497 ms  first/this 1.002x
+interp/sg/cc/b0/d10/L2/p8
+  SGPP_GATE_CSGTEAM=             1: total  1632.366 ms generation     0.100 ms operator  1632.228 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1626.150 ms generation     0.104 ms operator  1626.005 ms  first/this 1.004x
+interp/sg/cheb1/b0/d3/L6/p64
+  SGPP_GATE_CSGTEAM=             1: total    22.203 ms generation     0.078 ms operator    22.084 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    22.242 ms generation     0.076 ms operator    22.117 ms  first/this 0.998x
+interp/sg/cheb1/b0/d5/L4/p64
+  SGPP_GATE_CSGTEAM=             1: total   108.012 ms generation     0.089 ms operator   107.881 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   107.945 ms generation     0.086 ms operator   107.811 ms  first/this 1.001x
+interp/sg/equi/b0/d3/L5/p64
+  SGPP_GATE_CSGTEAM=             1: total     7.441 ms generation     0.067 ms operator     7.331 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total     7.449 ms generation     0.067 ms operator     7.350 ms  first/this 0.999x
+interp/dsg/cc/b0/d2/L12/p64
+  SGPP_GATE_CSGTEAM=             1: total    50.420 ms generation     0.286 ms operator    50.000 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    50.570 ms generation     0.266 ms operator    50.144 ms  first/this 0.997x
+interp/dsg/cc/b0/d3/L9/p64
+  SGPP_GATE_CSGTEAM=             1: total    42.066 ms generation     0.132 ms operator    41.849 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    41.947 ms generation     0.132 ms operator    41.716 ms  first/this 1.003x
+interp/dsg/cc/b0/d5/L6/p64
+  SGPP_GATE_CSGTEAM=             1: total   176.040 ms generation     0.143 ms operator   175.840 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   175.457 ms generation     0.140 ms operator   175.249 ms  first/this 1.003x
+interp/dsg/cc/b0/d7/L4/p16
+  SGPP_GATE_CSGTEAM=             1: total   148.152 ms generation     0.128 ms operator   147.994 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   149.667 ms generation     0.130 ms operator   149.492 ms  first/this 0.990x
+interp/dsg/cc/b0/d10/L2/p8
+  SGPP_GATE_CSGTEAM=             1: total   391.449 ms generation     0.080 ms operator   391.326 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   390.803 ms generation     0.081 ms operator   390.688 ms  first/this 1.002x
+interp/dsg/equi/b0/d3/L5/p64
+  SGPP_GATE_CSGTEAM=             1: total     6.627 ms generation     0.063 ms operator     6.526 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total     6.617 ms generation     0.063 ms operator     6.517 ms  first/this 1.002x
+interplin/sg/equi/b1/d2/L16/p16384
+  SGPP_GATE_CSGTEAM=             1: total   106.040 ms generation     2.243 ms operator    99.424 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   107.496 ms generation     2.304 ms operator   100.698 ms  first/this 0.986x
+interplin/sg/equi/b1/d5/L8/p1024
+  SGPP_GATE_CSGTEAM=             1: total   365.020 ms generation     0.275 ms operator   364.285 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   363.259 ms generation     0.239 ms operator   362.576 ms  first/this 1.005x
+interplin/sg/equi/b1/d8/L5/p256
+  SGPP_GATE_CSGTEAM=             1: total  1195.560 ms generation     0.267 ms operator  1195.103 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1196.917 ms generation     0.246 ms operator  1196.487 ms  first/this 0.999x
+interplin/sg/equi/b1/d10/L5/p32
+  SGPP_GATE_CSGTEAM=             1: total  1800.143 ms generation     0.422 ms operator  1799.625 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total  1798.354 ms generation     0.390 ms operator  1797.869 ms  first/this 1.001x
+interplin/dsg/equi/b1/d2/L16/p16384
+  SGPP_GATE_CSGTEAM=             1: total   154.821 ms generation     1.191 ms operator   150.568 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   155.260 ms generation     1.192 ms operator   150.905 ms  first/this 0.997x
+interplin/dsg/equi/b1/d5/L8/p1024
+  SGPP_GATE_CSGTEAM=             1: total   121.886 ms generation     0.247 ms operator   121.154 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   120.299 ms generation     0.234 ms operator   119.569 ms  first/this 1.013x
+interplin/dsg/equi/b1/d8/L5/p256
+  SGPP_GATE_CSGTEAM=             1: total   236.902 ms generation     0.258 ms operator   236.477 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   238.660 ms generation     0.243 ms operator   238.188 ms  first/this 0.993x
+interplin/dsg/equi/b1/d10/L5/p32
+  SGPP_GATE_CSGTEAM=             1: total   269.994 ms generation     0.410 ms operator   269.488 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   268.937 ms generation     0.392 ms operator   268.452 ms  first/this 1.004x
+mivec/sg/cc-exp/b1/d5/S16/n1000
+  SGPP_GATE_CSGTEAM=             1: total   654.518 ms generation     1.310 ms operator   651.148 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   654.570 ms generation     1.321 ms operator   651.238 ms  first/this 1.000x
+mivec/sg/cc-exp/b1/d10/S12/n1000
+  SGPP_GATE_CSGTEAM=             1: total   323.056 ms generation     3.581 ms operator   313.438 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total   322.773 ms generation     3.565 ms operator   313.330 ms  first/this 1.001x
+mivec/sg/cc-exp/b1/d15/S10/n300
+  SGPP_GATE_CSGTEAM=             1: total    23.615 ms generation     4.277 ms operator    17.105 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    51.113 ms generation    32.319 ms operator    17.056 ms  first/this 0.462x
+mivec/sg/cc-exp/b1/d20/S7/n300
+  SGPP_GATE_CSGTEAM=             1: total    20.657 ms generation    19.002 ms operator     1.215 ms  first/this 1.000x
+  SGPP_GATE_CSGTEAM=             0: total    17.406 ms generation    15.748 ms operator     1.205 ms  first/this 1.187x

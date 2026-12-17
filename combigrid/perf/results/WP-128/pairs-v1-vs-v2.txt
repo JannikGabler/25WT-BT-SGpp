@@ -1,0 +1,8 @@
+== quad/sg/equi-exp/b1/d10/L7
+WP-128-v1-nodegate     median   237.68 mean   237.88 p90   238.66 min   237.32 ms
+WP-128-v2-serialalloc  median   237.72 mean   238.24 p90   239.70 min   237.30 ms
+paired median ratio WP-128-v1-nodegate/WP-128-v2-serialalloc = 1.0002
+== quad/sg/equi-exp/b0/d7/L7
+WP-128-v1-nodegate     median   491.16 mean   491.81 p90   494.89 min   489.98 ms
+WP-128-v2-serialalloc  median   491.27 mean   492.89 p90   496.94 min   489.81 ms
+paired median ratio WP-128-v1-nodegate/WP-128-v2-serialalloc = 0.9990

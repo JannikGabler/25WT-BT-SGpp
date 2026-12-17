@@ -255,6 +255,31 @@ BOOST_AUTO_TEST_CASE(Duplicate_Keys_Share_One_Line) {
   checkAgainstGenerators(keys, lines);
 }
 
+BOOST_AUTO_TEST_CASE(Batches_Below_And_Above_The_Parallel_Threshold) {
+  // A batch below the node threshold (serial) and one just above it (parallel); the nodes do not
+  // depend on the number of threads
+  const size_t threshold = constants::node_storage::MIN_NODES_FOR_CONCURRENCY;
+  const std::vector<NodeLineKey> small{keyOf(CC, 3, false), keyOf(EQUI, 2, true),
+                                       keyOf(CC, 5, true, SHIFTED), keyOf(EQUI, 1, false)};
+  const std::vector<NodeLineKey> large{keyOf(CC, 11, false), keyOf(EQUI, 11, true),
+                                       keyOf(CC, 4, true, SHIFTED)};
+  for (const auto& [keys, above] : {std::pair{small, false}, std::pair{large, true}}) {
+    size_t nNodes = 0;
+    for (const NodeLineKey& key : keys) nNodes += key.nStoredNodes();
+    BOOST_CHECK_EQUAL(nNodes >= threshold, above);
+  }
+
+  const int maxThreads = omp_get_max_threads();
+  for (const int nThreads : {1, 3, maxThreads}) {
+    omp_set_num_threads(nThreads);
+    for (const std::vector<NodeLineKey>& keys : {small, large}) {
+      NodeStorage storage;
+      checkAgainstGenerators(keys, storage.getLines(keys));
+    }
+  }
+  omp_set_num_threads(maxThreads);
+}
+
 BOOST_AUTO_TEST_CASE(Batch_Inside_A_Parallel_Region) {
   // Every thread of a parallel region queries large lines (generated serially by each batch)
   NodeStorage storage;

@@ -1,0 +1,48 @@
+refine/sg/cc-gauss/b1/d100/root/product/s10/n2M/cheap
+  SGPP_GATE_DAR=          2048: total   172.995 ms refine   168.881 ms generation     0.043 ms indicator    45.635 ms engine    94.664 ms update    28.501 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   170.273 ms refine   166.272 ms generation     0.042 ms indicator    43.260 ms engine    94.434 ms update    28.570 ms  first/this 1.016x
+  SGPP_GATE_DAR=             1: total   169.931 ms refine   166.415 ms generation     0.041 ms indicator    43.161 ms engine    94.589 ms update    28.540 ms  first/this 1.018x
+refine/sg/cc-gauss/b1/d100/root/product/s1/n2M/cheap
+  SGPP_GATE_DAR=          2048: total    97.902 ms refine    94.302 ms generation     0.040 ms indicator    38.958 ms engine    50.820 ms update     4.680 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total    97.716 ms refine    94.079 ms generation     0.040 ms indicator    38.656 ms engine    50.813 ms update     4.675 ms  first/this 1.002x
+  SGPP_GATE_DAR=             1: total    97.602 ms refine    93.910 ms generation     0.039 ms indicator    38.174 ms engine    50.856 ms update     4.699 ms  first/this 1.003x
+refine/sg/cc-osc/b1/d50/root/gain/s10/n2M/cheap
+  SGPP_GATE_DAR=          2048: total    85.271 ms refine    83.845 ms generation     0.031 ms indicator    29.137 ms engine    39.181 ms update    15.327 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total    85.160 ms refine    83.690 ms generation     0.032 ms indicator    28.500 ms engine    39.683 ms update    15.363 ms  first/this 1.001x
+  SGPP_GATE_DAR=             1: total    84.346 ms refine    82.907 ms generation     0.031 ms indicator    28.115 ms engine    39.375 ms update    15.366 ms  first/this 1.011x
+refine/sg/cc-gauss/bnone/d100/root/product/s10/n1M/cheap
+  SGPP_GATE_DAR=          2048: total   261.238 ms refine   255.806 ms generation     0.044 ms indicator    43.984 ms engine   167.940 ms update    43.153 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   261.123 ms refine   255.839 ms generation     0.044 ms indicator    44.439 ms engine   168.337 ms update    43.034 ms  first/this 1.000x
+  SGPP_GATE_DAR=             1: total   260.156 ms refine   254.858 ms generation     0.043 ms indicator    43.438 ms engine   167.826 ms update    43.216 ms  first/this 1.004x
+refine/sg/cc-cont/b0/d2/root/product/s10/n16M/cheap
+  SGPP_GATE_DAR=          2048: total   336.609 ms refine   333.982 ms generation     0.036 ms indicator   311.230 ms engine    22.317 ms update     0.465 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   336.229 ms refine   333.592 ms generation     0.035 ms indicator   310.733 ms engine    22.367 ms update     0.462 ms  first/this 1.001x
+  SGPP_GATE_DAR=             1: total   334.182 ms refine   331.773 ms generation     0.034 ms indicator   308.840 ms engine    22.392 ms update     0.461 ms  first/this 1.007x
+refine/sg/cc-cont/b1/d5/root/product/s10/n16M/cheap
+  SGPP_GATE_DAR=          2048: total    69.400 ms refine    69.160 ms generation     0.025 ms indicator    58.643 ms engine     7.486 ms update     3.007 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total    69.416 ms refine    69.180 ms generation     0.024 ms indicator    58.715 ms engine     7.375 ms update     2.958 ms  first/this 1.000x
+  SGPP_GATE_DAR=             1: total    69.545 ms refine    69.303 ms generation     0.024 ms indicator    58.755 ms engine     7.416 ms update     2.952 ms  first/this 0.998x
+refine/sg/cc-gauss/b1/d50/root/product/s10/n1M/c1us-cached
+  SGPP_GATE_DAR=          2048: total   175.887 ms refine   146.510 ms generation     0.042 ms indicator   107.100 ms engine    27.877 ms update    11.503 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   173.148 ms refine   144.621 ms generation     0.043 ms indicator   104.589 ms engine    28.125 ms update    11.555 ms  first/this 1.016x
+  SGPP_GATE_DAR=             1: total   173.794 ms refine   145.928 ms generation     0.038 ms indicator   104.989 ms engine    29.340 ms update    11.742 ms  first/this 1.012x
+refine/sg/cc-gauss/b1/d100/root/product/s1/n1M/c1us
+  SGPP_GATE_DAR=          2048: total   133.119 ms refine   130.076 ms generation     0.039 ms indicator    92.320 ms engine    34.534 ms update     3.168 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   127.250 ms refine   124.214 ms generation     0.038 ms indicator    86.734 ms engine    34.277 ms update     3.148 ms  first/this 1.046x
+  SGPP_GATE_DAR=             1: total   127.055 ms refine   124.012 ms generation     0.038 ms indicator    86.423 ms engine    34.355 ms update     3.147 ms  first/this 1.048x
+refine/sg/cc-gauss/b1/d10/L3/product/s1/n1M/c1us-cached
+  SGPP_GATE_DAR=          2048: total    59.261 ms refine    53.751 ms generation     0.088 ms indicator    50.395 ms engine     3.096 ms update     0.249 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total    58.360 ms refine    53.141 ms generation     0.090 ms indicator    49.847 ms engine     3.097 ms update     0.261 ms  first/this 1.015x
+  SGPP_GATE_DAR=             1: total    57.974 ms refine    52.895 ms generation     0.091 ms indicator    49.606 ms engine     3.034 ms update     0.266 ms  first/this 1.022x
+refine/sg/cc-gauss/b1/d10/root/product/s1/n10k/c100us
+  SGPP_GATE_DAR=          2048: total   529.718 ms refine   529.675 ms generation     0.024 ms indicator   529.207 ms engine     0.397 ms update     0.062 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   200.337 ms refine   200.291 ms generation     0.024 ms indicator   199.803 ms engine     0.420 ms update     0.066 ms  first/this 2.644x
+  SGPP_GATE_DAR=             1: total   161.401 ms refine   161.340 ms generation     0.024 ms indicator   160.810 ms engine     0.438 ms update     0.088 ms  first/this 3.282x
+refine/sg/cc-gauss/b1/d20/root/product/s5/n20k/c100us-cached
+  SGPP_GATE_DAR=          2048: total   547.429 ms refine   547.272 ms generation     0.030 ms indicator   545.541 ms engine     1.076 ms update     0.623 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   132.271 ms refine   132.139 ms generation     0.028 ms indicator   130.448 ms engine     1.029 ms update     0.594 ms  first/this 4.139x
+  SGPP_GATE_DAR=             1: total   107.164 ms refine   107.014 ms generation     0.026 ms indicator   105.400 ms engine     1.085 ms update     0.573 ms  first/this 5.108x
+refine/sg/cc-gauss-m4/b1/d50/root/product/s10/n1M/c1us-cached
+  SGPP_GATE_DAR=          2048: total   192.146 ms refine   160.824 ms generation     0.042 ms indicator   117.411 ms engine    31.312 ms update    12.068 ms  first/this 1.000x
+  SGPP_GATE_DAR=           256: total   185.202 ms refine   154.126 ms generation     0.039 ms indicator   110.917 ms engine    30.072 ms update    11.980 ms  first/this 1.037x
+  SGPP_GATE_DAR=             1: total   187.631 ms refine   156.187 ms generation     0.039 ms indicator   112.349 ms engine    31.786 ms update    12.044 ms  first/this 1.024x

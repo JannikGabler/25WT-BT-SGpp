@@ -237,6 +237,12 @@ OpenMP:
   `omp_get_max_threads()` are requests; inside a caller's region without nesting the team has one
   thread): distribute partitions with a worksharing loop, store results by partition index (e.g.
   `populateMIVec` in `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
+- Never shrink the team (`num_threads(k)` below the default): libgomp ends the surplus pool threads
+  and the next full-team region recreates them (≈ +1 ms at 16 t, landing in whatever region follows;
+  WP-128). Hand fewer partitions than threads to the full team instead.
+- Work gates (`constants.hpp`) only on passes with a fixed, cheap cost per item (generation,
+  closures, nodes); loops that call the source function have none (exception: DSG
+  `interpolateLinear`, one sum chunk below its gate).
 - An exception leaving an OpenMP region calls `std::terminate`: run every work item through
   `tools::parallel::ParallelExceptionCapture` — `run(body)` per TG / row / chunk (never per point),
   per-thread scratch via `construct<T>(…)` (empty `optional` if it threw), `rethrowIfFailed()` after
@@ -269,7 +275,7 @@ Refinement:
   assigned again (the indicator stays usable).
 - Indicators: values ≥ 0, not NaN (else `runtime_error`), depending only on the MI and its backward
   box (the engine re-asks: cache by content, `misc::dim_adapt_ref::MIRecordMap`); one virtual call per
-  batch, never per point; run batches through `tools::dim_adapt_ref::forEachInBatch` (work gate,
+  batch, never per point; run batches through `tools::dim_adapt_ref::forEachInBatch` (parallel region,
   exception capture). Built-ins hold f and composites their parts **by reference** (must outlive the
   indicator; no slicing of a `CachedSourceFunc`); a composite forwards every hook and calls its parts'
   `adoptCoreAttributes` in `beginRefinement`. Output norms run serially (ranking: after the batch's

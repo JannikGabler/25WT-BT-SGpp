@@ -1,0 +1,8 @@
+== quad/sg/equi-exp/b1/d10/L7
+WP-128-v1-nodegate     median   237.96 mean   241.30 p90   256.06 min   237.16 ms
+WP-128-after           median   244.66 mean   248.44 p90   268.45 min   237.72 ms
+paired median ratio WP-128-v1-nodegate/WP-128-after = 0.9822
+== quad/sg/equi-exp/b0/d7/L7
+WP-128-v1-nodegate     median   491.40 mean   492.01 p90   494.51 min   490.04 ms
+WP-128-after           median   493.33 mean   497.10 p90   508.18 min   490.67 ms
+paired median ratio WP-128-v1-nodegate/WP-128-after = 0.9972

@@ -6,6 +6,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Team size and wait policy** (WP-128): a region with `num_threads(k)` below the team size makes libgomp end the
+  surplus pool threads; the next full-team region recreates them (≈ +1 ms at 16 t, charged to whatever region follows:
+  `sg d10 L5` generation 1338 vs. 219 µs). Short-region timings after such a region are distorted like the OpenBLAS
+  window (WP-123); WP-121's "+1.2–2 ms (OpenBLAS window)" matches the team shrink. `OMP_WAIT_POLICY=passive` makes every
+  extra region pay a wake-up (`refine/…/cc-cont/b1/d5` 0.968 passive vs. 1.000 default after WP-128's added regions) →
+  for gate / region-count changes report both policies.
+
 - **Refinement A/Bs at 16 threads** (WP-108): libgomp's default spin-waiting after parallel batches slows the serial
   engine code on the SMT sibling → scalar dar pipelines 0.991x default vs. 0.998x with `OMP_WAIT_POLICY=passive`; small
   refinement differences need both, or callgrind instruction counts (`results/WP-108/scalar-overhead-analysis.md`).
@@ -400,7 +407,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   scratch (owner's option (b), not chosen 12-12) would remove the reason (`results/WP-121/variant-composed/`).
 - WP-121 trie depth columns read strided instead of one column-major copy (`dsg/prepare` b1 d20 L6): tuned 0.703x → copy kept.
 - WP-121 closure ctor maxima in parallel from 10 000 entries: +1.2–2 ms generation of small grids (OpenBLAS window) →
-  parallel only from `MIN_TG_FOR_CONCURRENCY` MIs.
+  parallel only from `MIN_TG_FOR_CONCURRENCY` MIs. (WP-128: the cost matches the team-shrink mechanism of
+  `populateMIVec`, fixed there; `MIN_TG_FOR_CONCURRENCY` is now 1000, measured.)
 - WP-121 closure sort always building an order vector: +0.37 G instructions → empty order when already canonical.
 - WP-126 closure level sums permuted in a separate walk + array-section max reduction also on the serial path
   (`dsg_assign_shuffled` d15 / d20, small-grid generation): tuned 0.861 / 0.875x, small grids 0.95–0.97x → one
@@ -451,3 +459,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   d100 c1us-cached, d50 c100us-cached (no new information vs. the chosen set), other node families (cc / equi / cheb1
   within ±4 %), b2 (≈ no boundary), ppeak / isotropic exp, b0 at d ≥ 8 (3^d root, degenerate), gauss at low d (converges
   to round-off, then refines noise into level-19 lines: fragile reference) → owner in-session D2 / D8 / D9.
+- WP-128 `NodeStorage` gate 0 (parallel whenever ≥ 2 lines), buffers allocated by the worker threads (small grids,
+  16 t, 30 paired processes): small lines land in the workers' malloc arenas → `quad/sg/equi-exp/b1/d10/L7` operator
+  237.7 → 241.8 ms median (p90 239 → 248), d7 L7 +0.4…1 % → gate 4096 instead (D4b).
+- WP-128 `NodeStorage` gate 0 with all buffers allocated on the calling thread, filled in parallel: small lines fine
+  (paired 1.000), but huge lines lose (`interplin/dsg/equi/b1/d2/L16` generation 1.21 → 1.43 ms,
+  `quad/sg/cc-uq/b0/d2/L20` operator −1…−3 %, 1-t micro `refine` d50 0.94x) → gate 4096 with the original allocation.

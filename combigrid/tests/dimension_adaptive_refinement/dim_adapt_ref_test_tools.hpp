@@ -161,7 +161,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
       }
     }
     sgpp::combigrid::tools::dim_adapt_ref::forEachInBatch<int>(
-        context, fresh, [&](const size_t pos, int&) { checkFailure(context, fresh[pos]); });
+        fresh, [&](const size_t pos, int&) { checkFailure(context, fresh[pos]); });
     for (const size_t idx : fresh) cache_.insert(context, idx, 0);
     for (size_t pos = 0; pos < batch.mis.size(); pos++) fill(context, batch, pos);
     nComputed += fresh.size();

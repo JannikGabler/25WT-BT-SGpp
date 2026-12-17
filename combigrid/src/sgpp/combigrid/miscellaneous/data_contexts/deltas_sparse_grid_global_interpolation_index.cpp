@@ -12,7 +12,6 @@
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
-#include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_storage/node_line.hpp>
 #include <sgpp/combigrid/node_storage/node_line_key.hpp>
@@ -44,10 +43,6 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
   std::ranges::stable_sort(rowsBySize_, [&](const size_t a, const size_t b) {
     return rowNodes[a].size() > rowNodes[b].size();
   });
-
-  for (const TensorGridCTDataView tg : deltasSparseGrid.domainTensorGrids()) {
-    nGridPoints_ += tg.tensorGrid.nGP();
-  }
 }
 
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {

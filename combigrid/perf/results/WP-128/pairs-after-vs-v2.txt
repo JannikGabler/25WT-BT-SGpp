@@ -1,0 +1,4 @@
+== quad/sg/equi-exp/b1/d10/L7
+WP-128-after           median   241.80 mean   242.78 p90   248.33 min   237.78 ms
+WP-128-v2-serialalloc  median   237.69 mean   238.28 p90   239.35 min   237.30 ms
+paired median ratio WP-128-after/WP-128-v2-serialalloc = 1.0161

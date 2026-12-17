@@ -102,9 +102,6 @@ class DSGGlobalInterpIndex {
   /// @brief Returns the maximum number of nodes of a row.
   size_t maxRowSize() const noexcept { return maxRowSize_; }
 
-  /// @brief Returns the number of grid points of the deltas sparse grid.
-  size_t nGridPoints() const noexcept { return nGridPoints_; }
-
   /// @brief Returns the memory of the index in bytes (the object and its heap memory).
   size_t memoryBytes() const noexcept;
 
@@ -128,7 +125,6 @@ class DSGGlobalInterpIndex {
   std::vector<size_t> weightStart_;                    ///< Per row: start in the flat weights.
   FlatNestedVec<double, 3> weightLayout_;              ///< See @ref weightLayout.
   size_t maxRowSize_ = 0;                              ///< See @ref maxRowSize.
-  size_t nGridPoints_ = 0;                             ///< See @ref nGridPoints.
 };
 
 }  // namespace misc
