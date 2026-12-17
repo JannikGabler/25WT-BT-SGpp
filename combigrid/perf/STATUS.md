@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-44 (2026-12-16; accepted, commit pending) · Next free WP number: 131 ·
+Last processed: WP-131 (2026-12-17; accepted, commit pending) · Next free WP number: 134 ·
 Last re-profiling: RP-7 (2026-12-15, be42203ff) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -119,7 +119,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-128 | Review of all parallelism thresholds of the module: (1) needed, or drop the parallel path to simplify code; (2) values well chosen (refinement batch gate: RP-7 ≈ −0.7…−0.8 s = 45 % of `refine/ expensive`; WP-106 gate 1: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; absorbs WP-114) (owner 12-13; from WP-106) | planned (type / prompt: next master step) · **owner 12-15: before WP-109** |
+| next | WP-128 | Review of all parallelism thresholds of the module: (1) needed, or drop the parallel path to simplify code; (2) values well chosen (refinement batch gate: RP-7 ≈ −0.7…−0.8 s = 45 % of `refine/ expensive`; WP-106 gate 1: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; absorbs WP-114) (owner 12-13; from WP-106) | **in progress** (prompt issued 12-16; owner 12-16: explore → interview the owner → agreed changes in-session) |
+| – | WP-132 | Application example: practical feasibility test part 1 (S1 cookies / UM-Bridge, S4 Feynman–Kac, S2 KL diffusion; go / no-go with numbers) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; loads the machine → never parallel to a measurement WP) |
+| – | WP-133 | Application example: practical feasibility test part 2 (S3 ignition delay / Cantera, L2-Sea d 16, S5 preCICE elastic tube) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; after WP-132 if still needed) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked) |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
 | then | WP-109, 94, 110, 129, 111 | R6 `DeltasSparseGrid::refine` (+ merged WP-115: DSG index rebuild 65 ms at d100) → WP-94 (`basisValues` on spans; needs decision) → R7 interpolation indicators (D9) → WP-129 (outputs of different magnitudes) → R8 tuning (256-core machine) | planned · **owner-placed** |
@@ -156,12 +158,14 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-128** (review of all parallelism thresholds; owner 12-15: before WP-109) — prompt **waits for the owner's go**
-(owner 12-16). Then **WP-109** (R6, + merged WP-115). WP-44 accepted 12-16 (commit pending): `quad/dsg` 1.066x
+**WP-128** (review of all parallelism thresholds; owner 12-15: before WP-109) — **in progress** (prompt issued 12-16;
+owner 12-16: exploration, interview of the owner, agreed changes implemented in-session). WP-131 (paper application example: candidate search) **accepted 12-17** (commit pending); its practical
+follow-ups WP-132 / WP-133 wait for the owner's placement. Then **WP-109** (R6, + merged
+WP-115). WP-44 accepted 12-16 (5159411b1): `quad/dsg` 1.066x
 (−1.13 s), bitwise, memory 0.999. Rule 7: 1 accepted optimization since RP-7 (WP-44); WP-128 counts if it changes gates
 → then RP-8 before the next optimization WP (WP-109 is a feature).
 Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → **WP-128** (owner 12-15) → 109 (R6, + WP-115) → WP-94 → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
+~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → **WP-128** (owner 12-15; in progress) → 109 (R6, + WP-115) → WP-94 → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
 WPs on hold (owner 12-01; WP-44 revived 12-15) → the refinement sequence runs without interleaving otherwise. WPs 80, 81, 63, 112 wait for the owner; WP-114 merged into WP-128, WP-115 into WP-109. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
@@ -230,6 +234,19 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 RP-6 / RP-7 reports; `refine/` reference point `WP-95-after`).
 
 ## Log (newest first; older entries in HISTORY.md)
+- 2026-12-17 WP-131 **accepted** (owner; commit pending; exploration): 16 candidates (classes A / B / C; class B = classical
+  CT of PDE solutions not expressible with the pointwise `SourceFunc`), shortlist S1 cookies (UM-Bridge, d 8, published CC
+  table) + S4 Feynman–Kac (d 32) proposed, S2 / S3 / S5 + L2-Sea open; owner defers the choice until practical tests.
+  Owner: follow-up split into **WP-132** (S1 + S4 + S2) and **WP-133** (S3 + L2-Sea + S5), both planned · unranked
+  (placement later); densities / weighted quadrature = backlog note only (PLAN Docs X). PLAN: WP-131 accepted, WP-132 /
+  133 entries, Docs X; HISTORY: WP-131 row. WP-128 summary present but unfinished (placeholders) → not processed.
+- 2026-12-17 Owner: new **WP-131** (exploration, concurrent to WP-128): candidate application examples for a small paper
+  on the module rework (more complex / expensive per evaluation than the thesis examples; ideas: PDE with quadrature,
+  dimension-adaptive refinement, preCICE); no builds / measurements / installs, writes only `results/WP-131/` + summary;
+  findings presented to the owner. Prompt issued, status in progress. Next free WP number 132.
+- 2026-12-16 WP-44 committed 5159411b1 (hash recorded). Owner: WP-128 = exploration → owner interview → suggested
+  changes → implementation of the agreed ones (in-session decisions, `results/WP-128/decisions.md`). **WP-128** prompt
+  issued, status in progress.
 - 2026-12-16 Restart after WP-44. RP-7 committed be42203ff (hash recorded). WP-44 **accepted** (owner; commit pending;
   optimization): `[[gnu::used]]` pin + single-pass header-inline `compRowWeights` → `quad/dsg` 18.136 → 17.008 s (1.066x,
   9 / 9 faster; pin −0.49 s, row weights −0.70 s; ≈ 2x the plan), suite −1.14 s attributable, `expensive/` / `refine/`

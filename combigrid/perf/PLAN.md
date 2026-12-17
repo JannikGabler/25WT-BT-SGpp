@@ -200,7 +200,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-60 | ≤ 0.02 s | – | meas. | < 1 | S | with WP-57; reduces retained cross-call cache bytes | ↓ retained index | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | 11 | WP-78 | – | RP-7: cached c1us interplin d8 efficiency 0.43 (was 0.20); `find` 18.2 % ≈ integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s | meas. (RP-7 profiles) | 1 | M | RP-7: one session with WP-130 (same insert path), after WP-128 | ↓ with WP-130 | **owner places it** | master's view: WP-78 + WP-130 as one caching session after WP-128 |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
-| then | WP-128 | ≈ 0 known on the suite (to be measured per threshold) | RP-7: batch gate **≈ −0.7…−0.8 s on `refine/ expensive`** (45 % of 1.65 s; c100us 1 → 16 t only 1.87x / 1.71x); WP-106: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; generation ms (WP-114) | meas. (WP-106 gate study, RP-7, WP-113) + guess (others) | 1–2 | S (retune) · negative where a parallel path is dropped | WP-111 (R8 work gate: WP-128 takes the refinement gate now); WP-123 (OpenBLAS window distorts short regions); WP-86 / 97 (small-call gates, on hold); before WP-109 (DSG refine gets the right gate) | – | **owner 12-15: before WP-109** | largest measured lever after RP-7 (refinement groups) |
+| next | WP-128 | ≈ 0 known on the suite (to be measured per threshold) | RP-7: batch gate **≈ −0.7…−0.8 s on `refine/ expensive`** (45 % of 1.65 s; c100us 1 → 16 t only 1.87x / 1.71x); WP-106: 1.1–1.33x cheap / 1 µs, 3.3–5.5x at 100 µs; generation ms (WP-114) | meas. (WP-106 gate study, RP-7, WP-113) + guess (others) | 1–2 | S (retune) · negative where a parallel path is dropped | WP-111 (R8 work gate: WP-128 takes the refinement gate now); WP-123 (OpenBLAS window distorts short regions); WP-86 / 97 (small-call gates, on hold); before WP-109 (DSG refine gets the right gate) | – | **owner 12-15: before WP-109** | largest measured lever after RP-7 (refinement groups) |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
 |---|---|---|---|---|
@@ -274,7 +274,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-125 | Pre-cleanup 2: the owner's further clean-up points (stated in-session, as WP-124), before WP-121 / 122 (owner 2026-12-11) | accepted (2026-12-11; 6ad876c88; refactoring; owner point 2: one closure-update path, `SGNodeHandler::update`, coefficients in the closure, `DimAdaptRefEngine` finished) · owner-placed | measured: results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.003 (0 flags); `refine_steps10` tuned 0.998 / 1.009 / 1.016x; single `refine` / `engine` calls tuned 0.97–0.98x (+≈ 100 instructions per insert → WP-122) |
 | – | WP-127 | Refinement steps: merge the new MIs into the canonical order instead of a full re-sort after every step (+ WP-121 options (a) / (b) as owner decisions) (owner 2026-12-13; from WP-122 / WP-117) | accepted (2026-12-15; commit pending; optimization; owner: option (b) kept as the index order, (a) skipped) · owner-placed | measured: `refine/` 1.094 → 1.020 s (1.072x; 8 rounds 1.088x), grid `update` 1.58–1.83x, micro `refine_steps10` d50 / d100 1.30x; MI-vector generation 1.06–1.18x; suite 1.001x; memory 0.999 (1 MEM−); generation micro 0.96–0.98x, shuffled DSG assignment 0.91–0.96x; bitwise |
 | – | RP-7 | Re-profiling after WP-77 / WP-127 (rule 7; + cumulative memory; first cumulative view and profiles of the `refine/` groups; re-size the refinement and caching WPs; re-rank) | accepted (2026-12-15; commit pending; re-profiling) | measured: baseline → rp-7 69.76 → 34.79 s (2.005x), memory 0.720; suite 36.38 s (0.999x vs. rp-6: WP-77 −0.38 s cancelled by a DSG row-loop placement flip +0.42 s); `expensive/` 1.131x; `refine/` 1.077x |
-| then | WP-128 | Review of all parallelism thresholds of the module: per threshold (1) needed, or drop the parallel path to simplify code; (2) value well chosen (owner 2026-12-13; from WP-106; absorbs WP-114) | planned · **owner 12-15: before WP-109** (after WP-44) | refinement batches 1.1–1.33x (cheap / 1 µs) and 3.3–5.5x (100 µs) with gate 1 instead of 2048; complete-SG population 1–2 ms (WP-114); simpler code where a parallel path goes |
+| next | WP-128 | Review of all parallelism thresholds of the module: per threshold (1) needed, or drop the parallel path to simplify code; (2) value well chosen (owner 2026-12-13; from WP-106; absorbs WP-114) | **in progress** (owner 2026-12-16: exploration + owner interview + agreed changes in-session; prompt issued 2026-12-16) | refinement batches 1.1–1.33x (cheap / 1 µs) and 3.3–5.5x (100 µs) with gate 1 instead of 2048; complete-SG population 1–2 ms (WP-114); simpler code where a parallel path goes |
 | – | WP-126 | Pre-cleanup 3: the owner's further clean-up points (stated in-session, as WP-124 / 125), before WP-122 (owner 2026-12-12) | accepted (2026-12-12; d5c75b9a5; refactoring; owner point 3: `MIVec` = list, `MIDownwardsClosure` = set) · owner-placed | measured: src −991 lines; results bitwise; suite 1.000x, `expensive/` 1.000x, memory 1.007 (2 MEM+ ≈ +0.6 MiB, level sums); complete-grid generation micro 1.15–1.22x (d15 / d20); `dsg_assign_shuffled` 0.96x tuned; refinement 0.975–1.015x tuned |
 | – | WP-59 | Global interpolation: TG loop `schedule(guided)` → `schedule(dynamic)` (from WP-56) | dropped (2026-11-18): merged into WP-77 (RP-6) | RP-6 model: plain guided → dynamic loses on interp/sg (d10 L2 0.934 → 0.830, d2 0.595 → 0.706); interp order + SG interplin schedule → WP-77 |
 | – | WP-75 | Strict aliasing: `char` / `uint8_t` stores in hot loops → `bool` (from WP-49) | dropped (2026-11-18): RP-6 found no candidates (`DSGLinInterpIndex` byte arrays are written only at index build) | – |
@@ -643,7 +643,8 @@ After WP-44 (accepted 2026-12-16; optimization, `quad/dsg` 1.066x = −1.13 s, �
 committed be42203ff): ranking-inputs row removed; "From WP-44" in WP-51 (re-measure on the pinned loop); Documentation
 backlog W (placement pin mechanism + check tools; owner: backlog note only, no WP for pinning other hot local functions).
 LESSONS: placement note updated (pin adopted, second flipping local functions). Rule 7: 1 accepted optimization since
-RP-7. Next: WP-128 (owner 12-15: before WP-109; prompt waits for the owner).
+RP-7. Next: WP-128 (owner 12-15: before WP-109). WP-44 committed 5159411b1. Owner 2026-12-16: WP-128 = exploration,
+owner interview, suggested changes, then implementation of the agreed ones (in-session decisions); prompt issued 2026-12-16.
 
 ---
 
@@ -6055,7 +6056,12 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   lever after RP-7. OpenBLAS pool 20–24 % of the samples in the c100us refinement processes (WP-123 window; check the
   sweeps with `OPENBLAS_NUM_THREADS=1` too). Complete-SG population / generation thresholds: no new numbers.
 - **Placement** (owner 2026-12-15): **before WP-109** (was "for later"); WP-128 takes the refinement batch gate (not
-  WP-111). Order: WP-44 (confirmed 2026-12-15) → WP-128 → WP-109.
+  WP-111). Order: ~~WP-44~~ (accepted 2026-12-16) → WP-128 → WP-109.
+- **Type / procedure** (owner 2026-12-16): **exploration + implementation with in-session decisions** — the session
+  explores (inventory, crossovers, verdicts), **interviews the owner**, suggests the changes, and implements those the
+  owner agrees to (decisions recorded in `results/WP-128/decisions.md`, as WP-95). Success = inventory + verdicts with
+  numbers, the agreed changes implemented and tested, judged suite neutral or better per change. **Status**: **in
+  progress** (prompt issued 2026-12-16).
 
 ## WP-123 — OpenBLAS thread pool vs. combigrid's OpenMP regions (exploration; from WP-120; owner 2026-12-10)
 - **Type**: exploration.
@@ -6109,6 +6115,112 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From RP-7** (accepted 2026-12-15): teardown 29–31 ms per cached d50 refinement run (16 % of it), cache ≈ 160 MiB after
   1 M requested points (cached refinement d50 194 MiB peak vs. plain d100 31 MiB); `XXH3_hashLong` 9.3 % at 1 t (400-B
   keys) → ≈ −0.06 s + ≈ 160 MiB at d50; one session with WP-78 suggested (same insert path), after WP-128.
+
+## WP-131 — Application example for the paper on the module rework: candidate search (owner 2026-12-17)
+- **Source**: owner 2026-12-17: a small paper on the rework of the combigrid module needs an application example that is
+  more advanced and complex than the thesis's (`combigrid/claude/bachelor-thesis/06-application.md`: |sin| quadrature,
+  cos interpolation, forward UQ of the closed-form attenuation model u(x) = Π exp(−x_k / d)) and **more expensive per
+  function evaluation**. Owner's ideas (not requirements): solving a PDE with the module's quadrature; using
+  dimension-adaptive refinement (new functionality; nice, not strictly necessary); preCICE (https://precice.org/,
+  University of Stuttgart) as a possible related framework.
+- **Type**: exploration (literature / web search, no library change, no builds, no measurements) — success = a ranked
+  long list of candidate application examples with sources, a shortlist of 3–5 with a recommendation, presented to the
+  owner in the session (owner: "after this is done, it should present its findings to me").
+- **Concurrency**: runs **in parallel to WP-128** (owner 2026-12-17). It must not interfere: no builds, no `perf.py`, no
+  test / benchmark / example runs, no CPU-heavy commands (WP-128's measurements need an idle machine; foreign load
+  invalidates its reports), no package installs, no git state changes; writes only `combigrid/perf/results/WP-131/` and
+  its summary; reads anything. **Feasibility by reasoning only** (owner 2026-12-17: early planning stage): fit to the
+  module is judged from docs / API knowledge, no practical tests or prototypes (those come in later WPs).
+- **Candidate criteria** (session refines them): realistic and citable problem; cost per evaluation ≫ module overhead
+  (ms … s, e.g. a PDE solve) so caching, parallel evaluation and refinement budgets matter; parameter dimension where the
+  CT pays (≈ 5 … 50+) and anisotropy (dimension-adaptive refinement shows its benefit); smoothness of the
+  parameter-to-output map vs. the module's nodes (global polynomial / CC: spectral convergence for analytic dependence;
+  linear interpolation otherwise); a reference value or convergence check; open-source solver, total cost of a paper run
+  on the 16-core machine (hours, not days); fit to the module's features (quadrature / expectations and moments,
+  surrogate interpolation, `VectorSourceFunc` for several QoIs, `CachedSourceFunc` (persistent storage = restartable
+  runs), refinement indicators / budgets, Python bindings) and its limitations (`module-reference.md`; e.g. no densities
+  in the operators (ρ multiplied into f), no Leja nodes, DSG refine / interpolation indicators still planned (WP-109 /
+  110), Python callables at 16 t are GIL-bound (WP-34), nested parallelism / BLAS pools inside the solver (WP-123)).
+  Distinguish (A) parametric / UQ problems (f = one deterministic solve per parameter point; fits the module directly)
+  from (B) the classical CT for PDEs (solve on each anisotropic grid, combine the solutions; the module's operators take
+  a pointwise source function — check whether and how that could be expressed or what would be missing) and (C) other
+  high-d integrals / surrogates (physics, finance, …).
+- **Expected effect**: decision basis for the paper example; possibly follow-up WPs (example implementation, missing
+  features). **Risk**: none for the code. **Effort**: 1 session.
+- **Status**: **accepted** (owner 2026-12-17; commit pending). Proposal S1 cookies + S4 Feynman–Kac; the owner defers the
+  choice until the practical tests (WP-132 / WP-133). Owner answers (`results/WP-131/decisions.md`): SG++-side code in C++
+  (external solvers behind a C++ `SourceFunc` fine), a small framework comparison welcome but not required, compute budget
+  4–24 h in total on the laptop (12 GB) or a 256-thread / ≥ 1 TB server, Docker OK, preCICE stays an option, no
+  level-aware source function for now (if ever: a user-defined SG operator).
+
+## WP-132 — Application example: practical feasibility test, part 1 (S1 cookies, S4 Feynman–Kac, S2 KL diffusion)
+- **Source**: WP-131 summary ("Proposed follow-up WP"); owner 2026-12-17: split in two WPs, placement by the owner later.
+- **Type**: exploration (practical) — success = a measured **go / no-go per option** with numbers (basis for the owner's
+  choice of the paper example); no library change. Prototypes = small C++ programs against the module in
+  `results/WP-132/proto/` (not in `examples/`); option details in `results/WP-131/shortlist.md` / `candidates.md`.
+- **Owner constraints (2026-12-17)**: SG++-side code in C++ (external solvers in their own language behind a C++
+  `SourceFunc`); Docker OK; paper-run budget 4–24 h in total on the laptop (12 GB) or a 256-thread / ≥ 1 TB server; a small
+  framework comparison welcome, not required; no level-aware source function.
+- **Per option, measure**: (1) time + peak memory per evaluation, solver threads pinned to 1 (`OMP_NUM_THREADS`, BLAS in
+  containers, Cantera); (2) throughput at 1 / 4 / 16 module threads (256 if the server is available): one server with
+  concurrent requests vs. one container / process per thread; (3) smoothness: 1D scans of the QoI per parameter (kinks,
+  solver-tolerance noise), NaN / failure rate at the box corners; (4) correctness hooks (below); (5) module features on a
+  real run: `CachedSourceFunc` + `PersistentStorage` (kill + restart), `maxSeconds` / `maxEvaluations` budgets, SG + cache
+  vs. DSG evaluation counts; (6) with the server: module overhead at 256 threads with a cheap f (generation, refinement
+  bookkeeping, operators; WP-128 tuned gates on 16 threads) — report, don't tune.
+- **Deliver per option**: measured cost, memory, concurrency model, smoothness verdict, reference match, projected full
+  paper-run time (laptop and server), implementation effort, risks, go / no-go; ranked recommendation in
+  `results/WP-132/feasibility.md`, presented to the owner in the session, decisions recorded. Budget ≈ 1–2 h compute per
+  option on the laptop.
+- **Setup**: installs need the owner's consent at session start (see options); UM-Bridge client header-only (`umbridge.h`
+  + cpp-httplib + nlohmann/json, vendored into `proto/`, not into the SConstruct); Eigen is an optional SG++ dependency.
+- **Concurrency**: loads the machine (containers, solvers) → **never in parallel with a measurement WP on the same
+  machine**; memory caps on the laptop (`systemd-run --user --scope -p MemoryMax=…`).
+- **Report on the way**: missing / awkward module features (densities / inverse-CDF maps, NaN handling in refinement,
+  custom count functions from Python, Leja nodes) and documentation items.
+- **Options (order)**: **S1** cookies problem (UM-Bridge Docker image `linusseelinger/cookies-problem`, FEniCS diffusion,
+  d = 8, QoI ∫_F u; check: a custom `Lvl2GPCntFunc` (inner counts 1, 1, 3, 7, …, boundary offset 1) reproduces SGMK's point
+  counts 1 / 17 / 145 / 849 and the published E[Ψ] for w ≤ 3, DSG accepts it (`isNested`)) → **S4** Feynman–Kac path
+  integral (Gerstner & Griebel 2003 §5.2, d = 32, closed form; check: error trend random walk vs. Brownian bridge vs.
+  GG 2003 Fig. 8 at small budgets; inverse-CDF faces → boundary offset) → **S2** own KL random-diffusion PDE (Eigen solver,
+  d = 10–50; check: discretization error below the SG error, refinement follows the KL decay at d = 10 / 20).
+- **Expected effect**: go / no-go for the three cheapest / likeliest options; WP-133 only if still needed.
+  **Effort**: 1 session. **Risk**: none for the code.
+- **Status**: planned · **unranked** (owner places it; 2026-12-17).
+
+## WP-133 — Application example: practical feasibility test, part 2 (S3 ignition delay, L2-Sea, S5 preCICE)
+- **Source**: WP-131 summary ("Proposed follow-up WP"); owner 2026-12-17: split in two WPs, placement by the owner later.
+- **Type**: exploration (practical) — success = a measured **go / no-go per option** with numbers (basis for the owner's
+  choice of the paper example); no library change. Prototypes = small C++ programs against the module in
+  `results/WP-133/proto/` (not in `examples/`); option details in `results/WP-131/shortlist.md` / `candidates.md`.
+- **Owner constraints (2026-12-17)**: SG++-side code in C++ (external solvers in their own language behind a C++
+  `SourceFunc`); Docker OK; paper-run budget 4–24 h in total on the laptop (12 GB) or a 256-thread / ≥ 1 TB server; a small
+  framework comparison welcome, not required; no level-aware source function.
+- **Per option, measure**: (1) time + peak memory per evaluation, solver threads pinned to 1 (`OMP_NUM_THREADS`, BLAS in
+  containers, Cantera); (2) throughput at 1 / 4 / 16 module threads (256 if the server is available): one server with
+  concurrent requests vs. one container / process per thread; (3) smoothness: 1D scans of the QoI per parameter (kinks,
+  solver-tolerance noise), NaN / failure rate at the box corners; (4) correctness hooks (below); (5) module features on a
+  real run: `CachedSourceFunc` + `PersistentStorage` (kill + restart), `maxSeconds` / `maxEvaluations` budgets, SG + cache
+  vs. DSG evaluation counts; (6) with the server: module overhead at 256 threads with a cheap f (generation, refinement
+  bookkeeping, operators; WP-128 tuned gates on 16 threads) — report, don't tune.
+- **Deliver per option**: measured cost, memory, concurrency model, smoothness verdict, reference match, projected full
+  paper-run time (laptop and server), implementation effort, risks, go / no-go; ranked recommendation in
+  `results/WP-133/feasibility.md`, presented to the owner in the session, decisions recorded. Budget ≈ 1–2 h compute per
+  option on the laptop.
+- **Setup**: installs need the owner's consent at session start (see options); UM-Bridge client header-only (`umbridge.h`
+  + cpp-httplib + nlohmann/json, vendored into `proto/`, not into the SConstruct); Eigen is an optional SG++ dependency.
+- **Concurrency**: loads the machine (containers, solvers) → **never in parallel with a measurement WP on the same
+  machine**; memory caps on the laptop (`systemd-run --user --scope -p MemoryMax=…`).
+- **Report on the way**: missing / awkward module features (densities / inverse-CDF maps, NaN handling in refinement,
+  custom count functions from Python, Leja nodes) and documentation items.
+- **Options (order)**: **S3** H₂–O₂ ignition delay (Cantera C++ API, d = 8–19, vector outputs; Huan & Marzouk 2013 used
+  Gerstner–Griebel CC quadrature on it; check solver-tolerance noise) → **L2-Sea** d = 16 shape + operating UQ (UM-Bridge
+  Docker image `linusseelinger/model-l2-sea`, 30–35 s per evaluation (WP-131, published), no published d = 16 reference;
+  failure rate at extreme shapes) → **S5** preCICE elastic-tube-1d (C++ toy solvers via process launch, 1–2 min per run,
+  d = 3–6; isolation of concurrent coupled runs, time-averaging noise).
+- **Dependencies**: after WP-132 (soft: only if the owner still wants these options after its results).
+  **Effort**: 1 session. **Risk**: none for the code.
+- **Status**: planned · **unranked** (owner places it; 2026-12-17).
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6512,3 +6624,15 @@ source in brackets and, where known, the target (manual level: new user / advanc
   (`lin_interpolation::sumOverRows<ScalarValues>`, `ProjectedSubTrieBuilder::build`); check tools
   `results/WP-100/placement.py`, `results/WP-44/hot_symbols.py` (manual: developer (benchmarking pitfalls, placement);
   perf README Pitfalls / AI-agent docs).
+- **X. Application examples / expensive external simulators** [WP-131; owner 2026-12-17: densities as a note only, no WP]:
+  (1) reproducing the "standard" CC point sequence 1, 3, 5, 9, … needs a custom count function (built-in doubling gives
+  1, 5, 9 / 3, 5, 9 with / without boundary); (2) recipe "expensive external simulator": `CachedSourceFunc` with
+  `PersistentStorage` (restartable runs), refinement budgets, solver threads = 1 inside the module's threads; (3) expectation
+  = `quadrature / |Ω|` for uniform inputs; (4) **densities**: no weighted quadrature / inverse-CDF maps — the density is
+  multiplied into f or inputs are mapped by hand (unbounded inputs need a large boundary offset); (5) class-B gap: the
+  classical CT of PDE solutions (solve per anisotropic grid, combine) is not expressible with the pointwise `SourceFunc`
+  (node values depend on the TG, cache keys on points); user code can combine per-TG data via the public TG views +
+  coefficients (= a user-defined operator; owner: no level-aware source function for now); (6) limitations met: no Leja
+  nodes, `Lvl2GPCntFunc` custom functions C++ only (est.), refinement throws on NaN (failing solver runs); (7) Python HTTP /
+  subprocess callables release the GIL while waiting (to verify). Candidate list: `results/WP-131/` (manual: user level,
+  examples; wiki: application overview).
