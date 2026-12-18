@@ -17,8 +17,8 @@ namespace combigrid {
 
 namespace global_interpolation {
 
-double BarycentricFormula::interpolate(const double pos, const std::vector<double>& nodes,
-                                       const std::vector<double>& values) const {
+double BarycentricFormula::interpolate(const double pos, const std::span<const double> nodes,
+                                       const std::span<const double> values) const {
   assert(nodes.size() == values.size());
 
   double result;
@@ -30,9 +30,9 @@ double BarycentricFormula::interpolate(const double pos, const std::vector<doubl
   return result;
 }
 
-void BarycentricFormula::interpolate(const double pos, const std::vector<double>& nodes,
-                                     const std::vector<double>& values, const size_t nOutputs,
-                                     double* const out) const {
+void BarycentricFormula::interpolate(const double pos, const std::span<const double> nodes,
+                                     const std::span<const double> values, const size_t nOutputs,
+                                     const std::span<double> out) const {
   assert(values.size() == nodes.size() * nOutputs);
 
   if (hasTrivialResult(pos, nodes, values, nOutputs, out)) {
@@ -59,7 +59,7 @@ void BarycentricFormula::interpolate(const double pos, const std::vector<double>
   }
 }
 
-void BarycentricFormula::basisValues(const double pos, const std::vector<double>& nodes,
+void BarycentricFormula::basisValues(const double pos, const std::span<const double> nodes,
                                      const std::span<double> out) const {
   assert(out.size() == nodes.size());
 
@@ -81,8 +81,8 @@ void BarycentricFormula::basisValues(const double pos, const std::vector<double>
   }
 }
 
-double BarycentricFormula::evaluateFormula(const double pos, const std::vector<double>& nodes,
-                                           const std::vector<double>& values) const {
+double BarycentricFormula::evaluateFormula(const double pos, const std::span<const double> nodes,
+                                           const std::span<const double> values) const {
   const size_t nNodes = nodes.size();
   const std::vector<double> weights = tools::barycentricFormulaWeights(nodes);
 

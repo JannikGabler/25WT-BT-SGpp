@@ -32,31 +32,30 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
     : nodes_(deltasSparseGrid.getSGNodeHandler()),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                  deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {
-  const std::vector<NodeLine> lines = getRegularLines(deltasSparseGrid);
+  rowLines_ = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());
   for (size_t dim = 0; dim < nDim(); dim++) {
-    addRowsOfDim(deltasSparseGrid, dim, lines);
+    addRowsOfDim(deltasSparseGrid, dim);
   }
 
   rowsBySize_.resize(nRows());
   std::iota(rowsBySize_.begin(), rowsBySize_.end(), size_t{0});
   std::ranges::stable_sort(rowsBySize_, [&](const size_t a, const size_t b) {
-    return rowNodes[a].size() > rowNodes[b].size();
+    return rowNodes_[a].size() > rowNodes_[b].size();
   });
 }
 
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
-  size_t bytes = sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) +
-                 vectorBytes(rowsBySize_) + vectorBytes(rowNodes) + vectorBytes(rowMethods) +
-                 vectorBytes(deltaOrder_) + vectorBytes(weightStart_) + weightLayout_.heapBytes();
-  for (const std::vector<double>& nodes : rowNodes) bytes += vectorBytes(nodes);
-  return bytes;
+  return sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) + vectorBytes(rowsBySize_) +
+         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + vectorBytes(rowMethods) +
+         vectorBytes(deltaOrder_) + vectorBytes(weightStart_) + weightLayout_.heapBytes();
 }
 
 /**
  * The regular unit lines are shared with every sparse grid of the same node family and with the
- * other dimensions of the same family (the batch returns duplicate keys as the same line).
+ * other dimensions of the same family (the batch returns duplicate keys as the same line). The
+ * index keeps the handles: the nodes of a line never move, so the rows view them directly.
  */
 std::vector<NodeLine> DSGGlobalInterpIndex::getRegularLines(
     const DeltasSparseGrid& deltasSparseGrid) const {
@@ -71,8 +70,8 @@ std::vector<NodeLine> DSGGlobalInterpIndex::getRegularLines(
   return deltasSparseGrid.getNodeStorage().getLines(keys);
 }
 
-void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, const size_t dim,
-                                        const std::vector<NodeLine>& lines) {
+void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid,
+                                        const size_t dim) {
   const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
   const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
   const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
@@ -86,10 +85,10 @@ void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid
     // The nodes and the method of the tensor grids of level lvl in the SparseGrid operator
     const bool withBoundary = (lvl >= boundaryLvlOffset);
     const GPCntType nNodes = lvl2GPCntFunc(lvl) + (withBoundary ? 2 : 0);
-    const std::span<const double> nodes = lines[row(dim, lvl)].nodes(withBoundary);
+    const std::span<const double> nodes = rowLines_[row(dim, lvl)].nodes(withBoundary);
     assert(nodes.size() == nNodes);
 
-    rowNodes.emplace_back(nodes.begin(), nodes.end());
+    rowNodes_.push_back(nodes);
     rowDim_.push_back(dim);
     rowMethods.push_back(nodeFamily->getInterpolationMethod(nNodes));
     weightStart_.push_back(deltaOrder_.size());

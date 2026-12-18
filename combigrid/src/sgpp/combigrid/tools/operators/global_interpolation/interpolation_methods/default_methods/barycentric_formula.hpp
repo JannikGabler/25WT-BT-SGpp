@@ -1,9 +1,15 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 /**
  * @file barycentric_formula.hpp
  * @brief Helper for the barycentric Lagrange interpolation method.
  */
 #pragma once
 
+#include <span>
 #include <vector>
 
 namespace sgpp {
@@ -20,8 +26,8 @@ namespace tools {
  * @param nodes 1D node positions.
  * @return Newly allocated vector with the same length as @p nodes.
  */
-std::vector<double> barycentricFormulaWeights(const std::vector<double>& nodes);
+std::vector<double> barycentricFormulaWeights(std::span<const double> nodes);
 
-}
+}  // namespace tools
 }  // namespace combigrid
 }  // namespace sgpp

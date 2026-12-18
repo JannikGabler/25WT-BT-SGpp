@@ -107,7 +107,7 @@ miscellaneous/         (namespace misc)
                          DSGGlobalInterpIndex (per grid) of the DSG global interpolation)
   data_scratches/        per-thread scratch: WeightedSumScratch (SG weighted sum; points to the 1D
                          weights per dimension; wrapped by QuadratureScratch (weights in the
-                         QuadWeightTable) and GlobalInterpScratch (basis values + 1D nodes)),
+                         QuadWeightTable) and GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
                          DeltaWeightedSumScratch (DSG weighted sum: quadrature and global
                          interpolation; its projected sub-trie of ProjectedTrieNode), linear
                          interpolation, DSG linear interpolation (per thread, and
@@ -392,8 +392,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   global weights with the 1D quadrature weights replaced by the 1D basis values at x
   (`InterpolationMethod::basisValues`: barycentric formulas O(n) per row, user methods O(n²) by
   probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, per (dim, level) the
-  regular nodes (copied from the regular unit lines of the grid's `NodeStorage`, one batch, WP-92;
-  copies because `InterpolationMethod::basisValues` takes a `std::vector`, see WP-94), method and
+  regular nodes (spans into the regular unit lines of the grid's `NodeStorage`, one batch, WP-92;
+  the index holds the `NodeLine` handles, so they survive `NodeStorage::clear()`; no copies since
+  WP-94, `memoryBytes()` counts handles + spans, not the shared lines), method and
   delta order. Per call, one parallel region: basis values per row
   (largest first), then `dsg_weighted_sum::processDeltaTensorGrid` per delta TG (in the grid's
   order, i.e. largest first, `schedule(dynamic)`; WP-117 dropped the index's own `tgsBySize`, −8 B/TG;
@@ -566,13 +567,19 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `evaluateNormalizedInPlace(point, area, out)`. `out.size()` is only asserted (no per-evaluation
   check). All operators take it through separate overloads; their kernels are templates over
   `ScalarValues` / `VectorValues` (no runtime dispatch, scalar path unchanged). The global
-  interpolation interpolates all m outputs per 1D step through the multi-output overload
-  `InterpolationMethod::interpolate(pos, nodes, values /* n × m, node-major */, m, out)` (default:
-  the scalar formula per output; both barycentric formulas override it: factors once per node).
-  `InterpolationMethod::basisValues(pos, nodes, out)` returns the weights of the values in the
-  1D interpolant (Lagrange basis values; default: n scalar interpolations with unit vectors; both
-  barycentric formulas override it with one pass; trivial cases as `hasTrivialResult`), used by the
-  DSG global interpolation.
+  interpolations of both grid types use the 1D weights `InterpolationMethod::basisValues(pos,
+  nodes, out)` (Lagrange basis values; SG: per TG and dimension, DSG: per row; default: n scalar
+  interpolations with unit vectors; both barycentric formulas override it with one pass; trivial
+  cases as `hasTrivialResult`) and sum the m outputs in the row loop. `interpolate(pos, nodes,
+  values)` and the multi-output `interpolate(pos, nodes, values /* n × m, node-major */, m, out)`
+  (default: the scalar formula per output after gathering its strided values; both barycentric
+  formulas override it: factors once per node) are no longer called by an operator (only by the
+  defaults, tests, benchmarks and user code). Since WP-94 every node / value / output parameter of
+  `InterpolationMethod` (and of the protected `hasTrivialResult` / `hasTrivialBasisValues`) is a
+  `std::span` (`const double` for inputs): the operators pass the `NodeStorage` lines directly;
+  `std::vector`s convert implicitly, braced lists do not before C++26; views are valid only during
+  the call, and calls may run concurrently. Not bound in Python (`InterpolationMethod` is not
+  wrapped).
   Output k equals the scalar run of component k within round-off (not bitwise). For m = 1 use
   `SourceFunc` (the vector path is slower there). Python: `VectorSourceFunc(callable, nOutputs)`
   (callable returns a sequence of m numbers; [python-bindings.md](python-bindings.md)).

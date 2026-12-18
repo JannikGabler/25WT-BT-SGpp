@@ -13,7 +13,6 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -49,8 +48,6 @@ struct GlobalInterpScratch {
   base::DataVector basisValues;
   /// @brief Scratch of the row loop: basis values (pointers into @ref basisValues), iteration.
   WeightedSumScratch rows;
-  /// @brief The (normalized) nodes of one dimension, as the interpolation methods take them.
-  std::vector<double> nodes1D;
 };
 
 }  // namespace misc

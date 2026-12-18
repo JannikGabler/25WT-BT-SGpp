@@ -15,16 +15,17 @@
 namespace sgpp {
 namespace combigrid {
 
-void InterpolationMethod::interpolate(const double pos, const std::vector<double>& nodes,
-                                      const std::vector<double>& values, const size_t nOutputs,
-                                      double* const out) const {
+void InterpolationMethod::interpolate(const double pos, const std::span<const double> nodes,
+                                      const std::span<const double> values, const size_t nOutputs,
+                                      const std::span<double> out) const {
   assert(values.size() == nodes.size() * nOutputs);
+  assert(out.size() == nOutputs);
 
   const size_t nNodes = nodes.size();
+  // The values of one output are strided (node-major layout): gather them for the scalar formula
   std::vector<double> outputValues(nNodes);
 
   for (size_t k = 0; k < nOutputs; k++) {
-    // TODO: Optimize? (use a span instead of copying the values)
     for (size_t i = 0; i < nNodes; i++) {
       outputValues[i] = values[i * nOutputs + k];
     }
@@ -32,7 +33,7 @@ void InterpolationMethod::interpolate(const double pos, const std::vector<double
   }
 }
 
-void InterpolationMethod::basisValues(const double pos, const std::vector<double>& nodes,
+void InterpolationMethod::basisValues(const double pos, const std::span<const double> nodes,
                                       const std::span<double> out) const {
   assert(out.size() == nodes.size());
 
@@ -45,8 +46,9 @@ void InterpolationMethod::basisValues(const double pos, const std::vector<double
   }
 }
 
-bool InterpolationMethod::hasTrivialResult(const double pos, const std::vector<double>& nodes,
-                                           const std::vector<double>& values, double& out) const {
+bool InterpolationMethod::hasTrivialResult(const double pos, const std::span<const double> nodes,
+                                           const std::span<const double> values,
+                                           double& out) const {
   const size_t nNodes = nodes.size();
 
   if (nNodes == 0) {
@@ -70,16 +72,18 @@ bool InterpolationMethod::hasTrivialResult(const double pos, const std::vector<d
   return false;
 }
 
-bool InterpolationMethod::hasTrivialResult(const double pos, const std::vector<double>& nodes,
-                                           const std::vector<double>& values, const size_t nOutputs,
-                                           double* const out) const {
+bool InterpolationMethod::hasTrivialResult(const double pos, const std::span<const double> nodes,
+                                           const std::span<const double> values,
+                                           const size_t nOutputs,
+                                           const std::span<double> out) const {
+  assert(out.size() == nOutputs);
   const size_t nNodes = nodes.size();
 
   if (nNodes == 0) {
-    std::fill_n(out, nOutputs, 0.0);
+    std::fill(out.begin(), out.end(), 0.0);
     return true;
   } else if (nNodes == 1) {
-    std::copy_n(values.data(), nOutputs, out);
+    std::copy_n(values.data(), nOutputs, out.data());
     return true;
   } else if (nNodes == 2) {
     for (size_t k = 0; k < nOutputs; k++) {
@@ -91,7 +95,7 @@ bool InterpolationMethod::hasTrivialResult(const double pos, const std::vector<d
 
   for (size_t i = 0; i < nNodes; i++) {
     if (tools::nearlyEqual(pos, nodes[i])) {
-      std::copy_n(values.data() + i * nOutputs, nOutputs, out);
+      std::copy_n(values.data() + i * nOutputs, nOutputs, out.data());
       return true;
     }
   }
@@ -99,7 +103,8 @@ bool InterpolationMethod::hasTrivialResult(const double pos, const std::vector<d
   return false;
 }
 
-bool InterpolationMethod::hasTrivialBasisValues(const double pos, const std::vector<double>& nodes,
+bool InterpolationMethod::hasTrivialBasisValues(const double pos,
+                                                const std::span<const double> nodes,
                                                 const std::span<double> out) const {
   assert(out.size() == nodes.size());
   const size_t nNodes = nodes.size();

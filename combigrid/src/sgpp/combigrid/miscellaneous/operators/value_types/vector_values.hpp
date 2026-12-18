@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -126,14 +125,6 @@ class VectorValues {
 
   /// @brief Writes the m accumulated values to @p out.
   void store(const Acc acc, double* const out) const { std::copy_n(acc, nOutputs_, out); }
-
-  /// @brief Writes the 1D interpolants of the m outputs of @p values (m per node, node-major) at
-  /// @p pos to slot @p idx of @p dst (@p method's multi-output overload).
-  void interpolate(const InterpolationMethod& method, const double pos,
-                   const std::vector<double>& nodes, const std::vector<double>& values,
-                   std::vector<double>& dst, const size_t idx) const {
-    method.interpolate(pos, nodes, values, nOutputs_, dst.data() + idx * nOutputs_);
-  }
 
  private:
   const VectorSourceFunc* sourceFunc;  ///< Viewed source function.

@@ -37,8 +37,8 @@ class LinearCombinationMethod : public InterpolationMethod {
  public:
   LinearCombinationMethod() = default;
 
-  double interpolate(const double pos, const std::vector<double>& nodes,
-                     const std::vector<double>& values) const override {
+  double interpolate(const double pos, const std::span<const double> nodes,
+                     const std::span<const double> values) const override {
     double sum = 0.0;
     for (size_t i = 0; i < nodes.size(); i++) sum += std::cos(pos * (1.0 + nodes[i])) * values[i];
     return sum;
@@ -121,11 +121,11 @@ BOOST_AUTO_TEST_CASE(Trivial_Cases) {
   const InterpolationMethod& method = *cc->getInterpolationMethod(5);
 
   std::vector<double> one(1);
-  method.basisValues(0.7, {0.5}, one);
+  method.basisValues(0.7, std::vector<double>{0.5}, one);
   BOOST_CHECK_EQUAL(one[0], 1.0);
 
   std::vector<double> two(2);
-  method.basisValues(0.25, {0.0, 1.0}, two);
+  method.basisValues(0.25, std::vector<double>{0.0, 1.0}, two);
   BOOST_CHECK_EQUAL(two[0], 0.75);
   BOOST_CHECK_EQUAL(two[1], 0.25);
 

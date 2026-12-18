@@ -99,7 +99,7 @@ std::shared_ptr<const DSGGlobalInterpIndex> getIndex(const DeltasSparseGrid& del
 void fillBasisValuesOfRow(const DSGGlobalInterpIndex& index, const base::DataVector& normPoint,
                           const size_t row, const std::span<double> regular,
                           FlatNestedVec<double, 3>& weights) {
-  const std::vector<double>& nodes = index.nodes(row);
+  const std::span<const double> nodes = index.nodes(row);
   const std::span<double> rowValues = regular.first(nodes.size());
   index.method(row).basisValues(normPoint[index.rowDim(row)], nodes, rowValues);
 

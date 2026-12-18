@@ -39,8 +39,11 @@
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
+#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <string>
 #include <thread>
 #include <vector>
@@ -214,6 +217,10 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
               BOOST_CHECK_EQUAL(index.rowDim(row), dim);
               BOOST_REQUIRE_EQUAL(index.nodes(row).size(), expected.size());
               BOOST_CHECK(std::ranges::equal(index.nodes(row), expected, bitwiseEqual));
+              // A view into the regular unit line of the grid's storage (no copy)
+              const NodeLine line = dsg.getNodeStorage().getLine(
+                  tools::sparse_grid_node_generation::unitLineKey(genInstr, dim, lvl, false));
+              BOOST_CHECK_EQUAL(index.nodes(row).data(), line.nodes(includeBoundary).data());
               BOOST_CHECK_EQUAL(&index.method(row), family->getInterpolationMethod(nNodes));
             }
           }

@@ -330,8 +330,8 @@ class LagrangeMethod : public InterpolationMethod {
  public:
   LagrangeMethod() = default;
 
-  double interpolate(const double pos, const std::vector<double>& nodes,
-                     const std::vector<double>& values) const override {
+  double interpolate(const double pos, const std::span<const double> nodes,
+                     const std::span<const double> values) const override {
     double result = 0.0;
     for (size_t j = 0; j < nodes.size(); j++) {
       result += values[j] * lagrangeBasis(nodes.data(), nodes.size(), j, pos);
@@ -441,7 +441,7 @@ BOOST_AUTO_TEST_CASE(Default_Applies_Scalar_Formula_Per_Output) {
     for (const size_t nOutputs : {1, 3, 4}) {
       const std::vector<double> values = nodeValues(nodes, nOutputs);
       std::vector<double> out(nOutputs, std::numeric_limits<double>::quiet_NaN());
-      base.interpolate(0.3141, nodes, values, nOutputs, out.data());
+      base.interpolate(0.3141, nodes, values, nOutputs, out);
       for (size_t k = 0; k < nOutputs; k++) {
         BOOST_CHECK_EQUAL(out[k],
                           method.interpolate(0.3141, nodes, outputValues(values, nOutputs, k)));
@@ -467,8 +467,8 @@ BOOST_AUTO_TEST_CASE(Built_In_Overrides_Equal_Default) {
                                        << nOutputs) {
             const std::vector<double> values = nodeValues(nodes, nOutputs);
             std::vector<double> out(nOutputs), expected(nOutputs);
-            method->interpolate(pos, nodes, values, nOutputs, out.data());
-            method->InterpolationMethod::interpolate(pos, nodes, values, nOutputs, expected.data());
+            method->interpolate(pos, nodes, values, nOutputs, out);
+            method->InterpolationMethod::interpolate(pos, nodes, values, nOutputs, expected);
             for (size_t k = 0; k < nOutputs; k++) {
               double scale = 0.0;
               for (size_t i = 0; i < nodes.size(); i++) {

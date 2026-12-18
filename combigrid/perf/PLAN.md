@@ -311,7 +311,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | accepted (11-29) | architecture: nodes bitwise, `^quad/dsg/` 0.999x, memory 1.009 (0 flags) |
 | – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | accepted (11-29, 45640c71f) | architecture: nodes bitwise; suite 1.002x, `expensive/` 1.002x; `MEM−` sg equi d2 L20 131 → 102 MiB, cc-uq 199 → 179 MiB; generation sg d2 L20 1.2–2.4x; costs: `quad/sg/cc-uq/b0/d2/L20` operator 0.933 (→ WP-96), small shifted grids generation +10 … 95 µs (→ WP-97) |
 | – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | accepted (11-30) | architecture: bitwise unchanged (1 / 16 t); e2e (30 cases) 1.001x, memory 1.005 (0 flags); `TensorGrid` copies without node copies (sg d2 L20 largest TG ≈ 16 MiB → 56 B); micro `tg/iterate_mutable` 1.042x; row-loop micro 0.85–0.96 = placement (body byte-identical; → WP-100) |
-| – | WP-94 | `InterpolationMethod::basisValues` on spans (no per-TG node copy in SG `fillBasisValues`) (from WP-90) | planned · needs decision (public interface; WP-92 accepted) · WP-102: before WP-110 (R7) | unsized (measure first); also lets `DSGGlobalInterpIndex` hold lines instead of copies (completes D5) |
+| – | WP-94 | `InterpolationMethod` on spans (all parameters; no per-TG node copy in SG `fillBasisValues`) (from WP-90) | accepted (2026-12-18; commit pending; refactoring / clean-up) | suite 1.010x, bitwise, memory 1.000 (1 MEM−), kept DSG index −3.5 … −19 %; copy share of `interp/sg` ≤ 0.1 % (d2 L4 0.9 %); hygiene D5 done |
 | – | WP-95 | Benchmarks after the refinement: proposal of a suite extension for the refinement (cheap + expensive f), agreed with the owner in-session, then added (protected files by patch) + per-sample `NodeStorage` reset in the e2e harness (owner 2026-11-28 / 12-14) | accepted (2026-12-14; 7277f0da4; exploration + implementation) · owner-placed | coverage: 12 judged refinement cases (`refine/`, `refine/ expensive`), 9 reference cases, per-run reset; library byte-identical, old cases A/A 0.998x (placement) |
 | – | WP-99 | Clean-up / simplification after WP-92 (owner's 7 points: `SGNodesHandler` rename, spans / references instead of raw pointers, `NodeSlot` → `std::span`?, one `nodesInDim`, `collectDeltaNodes`) (owner 2026-11-29; refactoring / API) | accepted (11-29, commit pending) | refactoring: bitwise unchanged (1 / 16 t), instructions identical; e2e 0.988x = LTO placement of the DSG row loop (all `quad/dsg/` 0.964–0.977, `endbr64` / 16 B shift; → WP-100); `MEM−` interplin/dsg b1 d2 L16 22.9 → 18.5 MiB |
 | – | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq integrand only) + `MEM+` interplin/dsg b1 d2 L16 +0.9 MiB (from WP-92; measurement) | dropped (12-01): merged into WP-100 (owner) | recover ≈ 17 ms (operator 361 → 378 ms) if the cause is fixable; else documented as placement |
@@ -1083,6 +1083,12 @@ WP-109 (feature; owner order). Numbered ranks unchanged.
   (one static, stateless `BarycentricFormula`; ≈ 2 ms of the "mutex per TG and dimension" part above is
   taken: interp/sg equi d3 1.116x, cheb1 d3 1.030x). The generic formula no longer knows its family → key
   a weights cache by the shared `NodeTable` row (rows are shared per family and n) or pass the family in.
+- **From WP-94** (accepted 2026-12-18): the methods now take spans of `NodeStorage` lines (SG: `unitTG.nodesInDim`, DSG
+  index: kept `NodeLine` handles) → a weights cache can be keyed by the line (lines are shared per family and count).
+  Generic formula: `barycentricFormulaWeights` ≈ **85 % of the cycles** of `micro/interp/basis_values_sg/equi/b0/d3/L5`
+  (libm `log` ≈ 62 %, the function 23 %; ≈ 295 µs per fill). New argument: WP-110 (R7, interpolation indicators) evaluates
+  per-MI basis values / interpolants many times → the O(n²) weights would be paid per MI and dimension for equi / cheb1
+  (removes the existing `TODO` in the code). Placement relative to WP-110: owner (STATUS open decisions).
   Also: SG `interpolate` (`fillBasisValues`) calls the virtual `getInterpolationMethod` per point × TG ×
   dim; hoisting it per TG is now cheap (low priority, same path).
 - **Status** (2026-12-01): **on hold** (owner: small optimizations only if they simplify code or achieve
@@ -4813,7 +4819,19 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
 - **From WP-92** (accepted 2026-11-29): `DSGGlobalInterpIndex` takes its regular unit lines from the storage
   but still copies them into `std::vector`s for `basisValues` → with spans it could hold `NodeLine`s
   (completes hygiene D5; `memoryBytes()` drops by the copies).
-- **Dependencies**: WP-92 (accepted). **Status**: planned · needs decision (public interface). WP-102: before WP-110 (R7).
+- **Dependencies**: WP-92 (accepted). WP-102: before WP-110 (R7).
+- **Decision** (owner 2026-12-18, option (a)): span signature `std::span<const double>` for the nodes of the public
+  virtual `basisValues` (user subclasses adapt; SWIG checked); **Type**: refactoring / clean-up — success = cleaner API
+  (no per-TG-per-dimension node copy in SG `fillBasisValues`, `DSGGlobalInterpIndex` holds `NodeLine`s instead of
+  vector copies, hygiene D5 done), performance neutral or better, results bitwise; the copy share of `interp/sg` is
+  measured in-session. RP-8 follows later, before the next optimization WP. Owner in-session (2026-12-18): extended to `interpolate`
+  (both overloads) and `hasTrivialResult`; unused value-type helpers removed. **Status**: **accepted** (2026-12-18; commit
+  pending): suite 1.010x, `expensive/` 1.000x, bitwise; SG basis-value fill cc 1.09–1.47x, DSG index build 1.06–1.13x;
+  copy share of `interp/sg` 0.005 % (cc d8 L2) … 0.1 % (cc d2 L12), 0.9 % (cc d2 L4); memory 1.000 (1 MEM−: d2 L12 −4 %,
+  the per-thread node scratch), kept DSG index −3.5 … −19 %. Costs: micro `barycentric_1d/opt_cc/n9` 0.984 (+0.5 ns; GCC
+  no longer inlines `hasTrivialResult` into the scalar `interpolate`, which no operator calls), `basis_values_sg/equi`
+  0.990 (placement: branch aliasing in libm `log`). User subclasses must adapt their override signatures; braced lists
+  no longer convert. Follow-ups: WP-07 (generic weights), WP-110 note, hygiene AE, Docs AA.
 
 ## WP-95 — Benchmarks after the dimension-adaptive refinement: refinement cases + `NodeStorage` reset per e2e sample (owner 2026-11-28; benchmark / measurement)
 - **Source**: WP-90 summary, feedback; owner 2026-11-28: "solve the problem introduced to the benchmarks
@@ -5342,7 +5360,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   drops the ranges (next sort = full sort).
 - **Dependencies**: WP-107 (WP-108), WP-95 before it (owner order); RP-7 before it (rule 7, accepted 2026-12-15); WP-128
   before it (owner 2026-12-15: DSG refine gets the re-tuned batch gate). **Decisions**:
-  D4 (done in WP-103). **Risk**: medium. **Status**: **accepted** (owner 2026-12-18; commit pending). **Type** (2026-12-17):
+  D4 (done in WP-103). **Risk**: medium. **Status**: **accepted** (owner 2026-12-18; 7f51fd3eb). **Type** (2026-12-17):
   feature + the merged WP-115 index part (faster rebuild, bitwise); open API details decided in-session with the owner.
 - **Merged WP-115** (owner 2026-12-15, after RP-7): the DSG quadrature index (`misc::DSGQuadIndex`) is rebuilt after every
   DSG refine call; serial build on refined sets 0.4 / 20 / **65 ms** at d10 / d50 / d100 (RP-7, `results/RP-7/dsg-index.md`)
@@ -5366,6 +5384,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   the WP-62 NumPy model. **Benchmarks**: error vs. points at fixed-seed validation points.
 - **Dependencies**: WP-107, WP-94 (before); WP-09 optional. **Risk**: medium (surplus cost; least validated part).
   **Status**: planned · owner-placed.
+- **From WP-94** (accepted 2026-12-18): all `InterpolationMethod` parameters are spans → per-TG / per-MI basis values
+  or interpolants come straight from the grid's node lines (`getUnitNodes(dim, lvl)`) without scratch vectors; the
+  scalar `interpolate` is on no operator path today (only `basisValues`). Generic families (equi / cheb1) recompute
+  O(n²) log-space weights per call (≈ 85 % of a generic basis-value fill) → WP-07 before / with this WP if the
+  indicators evaluate many 1D interpolants (owner).
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -6384,7 +6407,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
      build fails otherwise. A fixed checker may fail other modules (options: fix all / restrict to
      combigrid / leave it → owner).
   2. Missing banners: `tools/operators/global_interpolation/interpolation_methods/default_methods/
-     barycentric_formula.{hpp,cpp}`, node getters (cpplint).
+     barycentric_formula.{hpp,cpp}`, node getters (cpplint). `barycentric_formula.{hpp,cpp}`: **done by WP-94**.
   3. `TODO: Document` blocks in `tools/operators/quadrature/{quadrature_tools,
      deltas_sparse_grid_quadrature_tools}.hpp` (partly done in WP-52: verify).
   4. Commented-out `SourceFuncHook` lines in `functions/source_functions/source_function.cpp`
@@ -6415,7 +6438,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
      or keep as stand-alone API (owner).
   5. `DSGGlobalInterpIndex` still generates the regular SG nodes of every level (could read the
      unit table; runtime ≈ 0). **Done by WP-92** (regular lines from the `NodeStorage`), except that it
-     still copies them into `std::vector`s for `basisValues` (→ WP-94).
+     still copies them into `std::vector`s for `basisValues` (→ WP-94; **done by WP-94**: the index holds `NodeLine`s).
   6. Consider later: view-based grid-point iterator for `TensorGridView` (iterate a sparse grid's
      tensor grids without `toTensorGrid()` copies).
 - **G. From WP-05**: missing copyright banners in
@@ -6520,6 +6543,9 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   A/Bs (keep as history).
 - **AD. From RP-7**: `tools/sparse_grid/tensor_grid_order.cpp:21` `// TODO:` without a user name (cpplint
   `readability/todo` warning in every build; from WP-127).
+- **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
+  `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
+  (owner) — fold into a later API clean-up if the signature is touched again.
 - **E. Owner files / docs outdated** (report to the owner; STATUS): ANALYSIS.md WP-29c symbol names; SG++ install docs
   (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI `liblmdb-dev`). Done: CLAUDE.md §6 `getQuadRule` [WP-101 / WP-84] (WP-85,
   owner 12-04); CLAUDE.md §6 `tools::cross_operator_call` [WP-103], §6 order gotcha replacing "`operator==` is O(nTG²)" and
@@ -6756,3 +6782,12 @@ source in brackets and, where known, the target (manual level: new user / advanc
   `SparseGridBase::refine` is pure virtual (a grid type may refine differently or throw); overrides must repeat the
   default argument (manual: user (SG vs. DSG for adaptive runs) + developer (new grid types); header docs done;
   CLAUDE.md / module reference updated by WP-109).
+- **AA. `InterpolationMethod` contract** [WP-94]: every input is a read-only view (`std::span`) valid only during the
+  call — no keeping pointers; calls may run concurrently (implementations must be thread-safe); `std::vector`s convert,
+  braced lists (`{0.5}`) do not before C++26; only `basisValues` is on an operator path since WP-06 (the scalar /
+  multi-output `interpolate` serve users and the default `basisValues`, which probes `interpolate` with unit values);
+  the default multi-output `interpolate` gathers each output's strided values (node-major layout). The kept DSG
+  interpolation index holds its regular unit lines alive (shared with SGs of the same family / count; not counted in
+  `memoryBytes()`); it survives `NodeStorage::clear()`. Generic families (equi / cheb1) pay O(n²) log-space weights per
+  call (WP-07). (manual: developer (custom interpolation methods: header `@code` example exists), advanced user (memory
+  accounting of the cross-call cache); header docs done by WP-94.)

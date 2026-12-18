@@ -1,15 +1,23 @@
+// Copyright (C) 2008-today The SG++ project
+// This file is part of the SG++ project. For conditions of distribution and
+// use, please see the copyright notice provided with SG++ or at
+// sgpp.sparsegrids.org
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <sgpp/combigrid/tools/operators/global_interpolation/interpolation_methods/default_methods/barycentric_formula.hpp>
+#include <span>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
+
 namespace tools {
 
-// TODO: Optimize (caching) (double long could be used in pre-computation)
-std::vector<double> barycentricFormulaWeights(const std::vector<double>& nodes) {
+// TODO: Optimize? (caching) (double long could be used in pre-computation)
+std::vector<double> barycentricFormulaWeights(const std::span<const double> nodes) {
   assert(nodes.size() >= 2);
 
   const size_t nNodes = nodes.size();
@@ -47,5 +55,6 @@ std::vector<double> barycentricFormulaWeights(const std::vector<double>& nodes) 
 }
 
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp

@@ -27,6 +27,7 @@ class DeltasSparseGrid;
 
 namespace misc {
 
+// Rename (i am not happy with the 'index' wording)
 /**
  * @brief Query-independent data of the global interpolation on a deltas sparse grid: everything
  * the 1D weights of a query point (the Lagrange basis values, see
@@ -38,8 +39,9 @@ namespace misc {
  * nodes of the grid (@c misc::SGNodeHandler::slotIdx). A row holds the
  * nodes of the tensor grids of level l in dimension j (the regular nodes, as the
  * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
- * boundary level offset; copied from the regular unit lines of the grid's @c NodeStorage, as
- * @c InterpolationMethod::basisValues takes a @c std::vector), their 1D interpolation method, and
+ * boundary level offset; a view into the regular unit line of the grid's @c NodeStorage, whose
+ * handle the index holds, so the nodes stay valid while the index lives, also after
+ * @c NodeStorage::clear()), their 1D interpolation method, and
  * the delta order: entry k is the
  * index (in the regular nodes) of the k-th node in delta order, i.e. the delta nodes of the
  * levels 0, 1, ..., l, each in the order of the deltas sparse grid's tensor grids (as
@@ -82,15 +84,17 @@ class DSGGlobalInterpIndex {
   /// the threads compute the basis values: the largest rows, which may cost @f$O(n^2)@f$, first).
   std::span<const size_t> rowsBySize() const noexcept { return rowsBySize_; }
 
-  /// @brief Returns the regular nodes of row @p row (normalized, as the @c SparseGrid operator).
-  const std::vector<double>& nodes(const size_t row) const noexcept { return rowNodes[row]; }
+  /// @brief Returns the regular nodes of row @p row (normalized, as the @c SparseGrid operator; a
+  /// view into a node line of the grid's storage, valid while the index lives).
+  std::span<const double> nodes(const size_t row) const noexcept { return rowNodes_[row]; }
 
   /// @brief Returns the 1D interpolation method of row @p row.
   const InterpolationMethod& method(const size_t row) const noexcept { return *rowMethods[row]; }
 
   /// @brief Returns the delta order of row @p row (see the class description).
   std::span<const GPCntType> deltaOrder(const size_t row) const noexcept {
-    return std::span<const GPCntType>(deltaOrder_).subspan(weightStart_[row], rowNodes[row].size());
+    return std::span<const GPCntType>(deltaOrder_)
+        .subspan(weightStart_[row], rowNodes_[row].size());
   }
 
   /// @brief Returns the shape of the per-call 1D weights (see the class description).
@@ -102,7 +106,8 @@ class DSGGlobalInterpIndex {
   /// @brief Returns the maximum number of nodes of a row.
   size_t maxRowSize() const noexcept { return maxRowSize_; }
 
-  /// @brief Returns the memory of the index in bytes (the object and its heap memory).
+  /// @brief Returns the memory of the index in bytes (the object and its heap memory; the node
+  /// lines are shared with the node storage and other grids and are not counted).
   size_t memoryBytes() const noexcept;
 
  private:
@@ -110,16 +115,16 @@ class DSGGlobalInterpIndex {
   /// storage of @p deltasSparseGrid in one batch.
   std::vector<NodeLine> getRegularLines(const DeltasSparseGrid& deltasSparseGrid) const;
 
-  /// @brief Appends the rows of dimension @p dim (nodes, method, delta order, weight layout);
-  /// @p lines as returned by @ref getRegularLines.
-  void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim,
-                    const std::vector<NodeLine>& lines);
+  /// @brief Appends the rows of dimension @p dim (nodes from @ref rowLines_, method, delta order,
+  /// weight layout).
+  void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim);
 
   const SGNodeHandler& nodes_;                         ///< Nodes of the grid (rows = its slots).
   CTCoeffTrie coeffTrie_;                              ///< See @ref coeffTrie.
   std::vector<size_t> rowDim_;                         ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                     ///< See @ref rowsBySize.
-  std::vector<std::vector<double>> rowNodes;           ///< Per row: regular nodes.
+  std::vector<NodeLine> rowLines_;                     ///< Per row: its regular unit line.
+  std::vector<std::span<const double>> rowNodes_;      ///< Per row: its nodes in that line.
   std::vector<const InterpolationMethod*> rowMethods;  ///< Per row: 1D interpolation method.
   std::vector<GPCntType> deltaOrder_;                  ///< Delta orders of the rows, back to back.
   std::vector<size_t> weightStart_;                    ///< Per row: start in the flat weights.

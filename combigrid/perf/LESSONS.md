@@ -10,6 +10,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   lifetime of large buffers (closure permute 8.8 MB at d100, engine state; glibc mmap threshold) without any change of the
   work → compare variants with the same lifetimes; WP-109's `dsg_refine*` A/B (A = subclass with the engine destroyed
   before the update) is 0.90–1.15x for that reason alone, not for the DSG code.
+- **Placement via libm branch aliasing** (WP-94): `micro/interp/basis_values_sg/equi` 0.990 reproducibly with fewer
+  instructions (−0.3…−0.7 %) but +45 % branch misses, all in libm `__ieee754_log_fma` with identical inputs → moved code
+  aliases in the branch predictor; `perf record -e branch-misses` separates this from a codegen change in the WP's loops.
 - **Team size and wait policy** (WP-128): a region with `num_threads(k)` below the team size makes libgomp end the
   surplus pool threads; the next full-team region recreates them (≈ +1 ms at 16 t, charged to whatever region follows:
   `sg d10 L5` generation 1338 vs. 219 µs). Short-region timings after such a region are distorted like the OpenBLAS
@@ -481,3 +484,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-109 v2: engine + call-local regular nodes released *before* the grid's update (DSG refine): DSG ±2 %, but SG `refine`
   d50 0.765x, `refine_steps10` d100 0.860x (glibc mmap threshold / allocation order of the update's large buffers) →
   keep the engine alive through the update (as SG).
+- WP-94 v1: span signature for `basisValues` only (SG / DSG global interpolation): suite 1.008x, bitwise — superseded
+  by the owner's in-session extension to all `InterpolationMethod` parameters (same numbers, `results/WP-94/*-v1`).
+- WP-94 forcing `hasTrivialResult` back inline into the scalar `interpolate` (attribute / header-inline;
+  `micro/interp/barycentric_1d/opt_cc/n9` 0.984, +0.5 ns, ≈ +3 % instructions): not tried — no operator calls the scalar
+  `interpolate` since WP-06; revisit if an operator (e.g. WP-110 indicators) starts calling it per point.

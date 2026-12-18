@@ -160,9 +160,8 @@ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& un
     const InterpolationMethod* const method =
         coreAttributes.getNodeFamilyForDim(dim)->getInterpolationMethod(nNodes);
 
-    // The interpolation methods take the nodes of one dimension as a vector of their own
-    scratch.nodes1D.assign(nodes.begin(), nodes.end());
-    method->basisValues(normPoint[dim], scratch.nodes1D,
+    // The nodes straight from the grid's node line (no copy)
+    method->basisValues(normPoint[dim], nodes,
                         std::span<double>(basisValues.data() + offset, nNodes));
     scratch.rows.weightsOfDim[dim] = basisValues.data() + offset;
     offset += nNodes;

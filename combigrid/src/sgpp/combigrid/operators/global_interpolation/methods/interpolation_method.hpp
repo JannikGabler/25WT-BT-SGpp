@@ -11,22 +11,22 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Abstract base class for 1D interpolation methods (e.g.
- * Lagrange, barycentric Lagrange).
+ * @brief Abstract base class for 1D interpolation methods (e.g. Lagrange, barycentric Lagrange):
+ * the interpolant defined by @c (nodes, values), its values at a position and its weights.
  *
- * A concrete subclass implements @ref interpolate, which evaluates the
- * Lagrange (or equivalent) interpolant defined by @c (nodes, values) at
- * the requested position.
+ * @warning The operators call the methods concurrently (different tensor grids / rows in different
+ * threads), so an implementation must not modify shared state without synchronization.
+ *
+ * A concrete subclass implements the scalar @ref interpolate. The operators pass the node lines
+ * of the grid's @c NodeStorage directly (no copies).
  *
  * For vector-valued source functions, the operators interpolate m outputs at once with the
  * overload taking @c nOutputs. Its default applies the scalar @ref interpolate to every output;
@@ -35,9 +35,20 @@ namespace combigrid {
  *
  * The interpolant is assumed to be linear in the values (as every Lagrange-type rule):
  * @ref basisValues returns its weights @f$L_i(x)@f$, so that the interpolant equals
- * @f$\sum_i L_i(x) f_i@f$ up to round-off. The global interpolation on a @c DeltasSparseGrid
- * combines these weights across tensor grids instead of interpolating the values of every tensor
- * grid.
+ * @f$\sum_i L_i(x) f_i@f$ up to round-off. Both global interpolation operators use these weights
+ * (once per tensor grid and dimension, resp. per row of a @c DeltasSparseGrid).
+ *
+ * @code
+ * class MyMethod : public InterpolationMethod {
+ *  public:
+ *   double interpolate(double pos, std::span<const double> nodes,
+ *                      std::span<const double> values) const override;
+ *   using InterpolationMethod::interpolate;  // keep the multi-output overload visible
+ *   // optional: one-pass weights instead of the default probing
+ *   void basisValues(double pos, std::span<const double> nodes,
+ *                    std::span<double> out) const override;
+ * };
+ * @endcode
  */
 class InterpolationMethod {
  public:
@@ -51,15 +62,16 @@ class InterpolationMethod {
    * @param values Values at the corresponding nodes (size @c n).
    * @return Interpolated value at @p pos.
    */
-  virtual double interpolate(double pos, const std::vector<double>& nodes,
-                             const std::vector<double>& values) const = 0;
+  virtual double interpolate(double pos, std::span<const double> nodes,
+                             std::span<const double> values) const = 0;
 
   /**
    * @brief Evaluates the 1D interpolants of m outputs at @p pos.
    *
    * Output @c k of the result is the interpolant of the values @c values[i * m + k] of the nodes
    * @c i, evaluated at @p pos. The default applies the scalar @ref interpolate to every output
-   * (gathering its values first); overrides must equal it up to round-off.
+   * (gathering the strided values of the output into a contiguous buffer first); overrides must
+   * equal it up to round-off.
    *
    * @note A subclass that overrides only the scalar overload hides this one for calls through
    * the subclass type (add <tt>using InterpolationMethod::interpolate;</tt>); calls through an
@@ -69,10 +81,11 @@ class InterpolationMethod {
    * @param nodes    1D node positions (size @c n).
    * @param values   m values per node, node-major (@c values[i * m + k]; size @c n * m).
    * @param nOutputs Number of outputs m.
-   * @param out      Output: the m interpolated values.
+   * @param out      Output: the m interpolated values (size m).
    */
-  virtual void interpolate(double pos, const std::vector<double>& nodes,
-                           const std::vector<double>& values, size_t nOutputs, double* out) const;
+  virtual void interpolate(double pos, std::span<const double> nodes,
+                           std::span<const double> values, size_t nOutputs,
+                           std::span<double> out) const;
 
   /**
    * @brief Computes the weights of the values in the 1D interpolant at @p pos (for a Lagrange
@@ -86,20 +99,16 @@ class InterpolationMethod {
    *
    * @param pos   Evaluation position.
    * @param nodes 1D node positions (size @c n).
-   * @param out   Output: the n weights (size @c n).
+   * @param out   Output: the n weights (size @c n; does not overlap @p nodes).
    */
-  virtual void basisValues(double pos, const std::vector<double>& nodes,
-                           std::span<double> out) const;
+  virtual void basisValues(double pos, std::span<const double> nodes, std::span<double> out) const;
 
  protected:
   /**
-   * @brief Detects trivial cases where the result follows immediately from
-   * the inputs.
+   * @brief Detects trivial cases where the result follows immediately from the inputs.
    *
-   * Currently handles two cases:
-   * - @p nodes contains a single entry (the result is that entry's value);
-   * - @p pos coincides (up to floating-point tolerance) with one of the
-   *   @p nodes (the result is the corresponding value).
+   * Handles, in this order: no node (result 0), one node (its value), two nodes (the linear
+   * interpolant), @p pos coinciding (up to floating-point tolerance) with a node (its value).
    *
    * @param pos    Evaluation position.
    * @param nodes  1D node positions.
@@ -107,8 +116,8 @@ class InterpolationMethod {
    * @param out    Out parameter receiving the trivial result, if any.
    * @return @c true if a trivial result was written into @p out.
    */
-  bool hasTrivialResult(double pos, const std::vector<double>& nodes,
-                        const std::vector<double>& values, double& out) const;
+  bool hasTrivialResult(double pos, std::span<const double> nodes, std::span<const double> values,
+                        double& out) const;
 
   /**
    * @brief @ref hasTrivialResult for m values per node: detects the same cases and writes the m
@@ -119,11 +128,11 @@ class InterpolationMethod {
    * @param nodes    1D node positions.
    * @param values   m values per node, node-major (@c values[i * m + k]).
    * @param nOutputs Number of outputs m.
-   * @param out      Output receiving the m trivial results, if any.
+   * @param out      Output receiving the m trivial results, if any (size m).
    * @return @c true if trivial results were written into @p out.
    */
-  bool hasTrivialResult(double pos, const std::vector<double>& nodes,
-                        const std::vector<double>& values, size_t nOutputs, double* out) const;
+  bool hasTrivialResult(double pos, std::span<const double> nodes, std::span<const double> values,
+                        size_t nOutputs, std::span<double> out) const;
 
   /**
    * @brief @ref hasTrivialResult for the weights of @ref basisValues: detects the same cases in
@@ -135,7 +144,7 @@ class InterpolationMethod {
    * @param out   Output receiving the n weights, if the case is trivial.
    * @return @c true if the weights were written into @p out.
    */
-  bool hasTrivialBasisValues(double pos, const std::vector<double>& nodes,
+  bool hasTrivialBasisValues(double pos, std::span<const double> nodes,
                              std::span<double> out) const;
 };
 

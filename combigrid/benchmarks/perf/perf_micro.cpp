@@ -856,6 +856,44 @@ void addGlobalSGOperator(Suite& suite, const std::string& nodes, const size_t nD
   });
 }
 
+/**
+ * The 1D basis values of one query point on every tensor grid of a SparseGrid, as the global
+ * interpolation operator computes them per tensor grid before its row loop
+ * (global_interpolation::fillBasisValues: one InterpolationMethod::basisValues call per tensor
+ * grid and dimension; items = sum over the tensor grids of their nodes per dimension). Isolates
+ * the per-call node handling of the operator (shifted domain, boundary level offset 0).
+ */
+void addSGBasisValues(Suite& suite, const std::string& nodes, const size_t nDim,
+                      const LvlType maxLvl) {
+  suite.addMicro("micro/interp/basis_values_sg/" + cfg(nodes, 0, nDim, maxLvl), [=](MicroRun& run) {
+    const HyperCubeArea domain = perf::shiftedDomain(nDim);
+    CompleteSGGenInstr genInstr(maxLvl, nDim);
+    perf::configure(genInstr, nodes, 0, domain);
+    const SparseGrid sg(genInstr);
+    const DataVector point = perf::randomPoints(domain, 1, 97)[0];
+    const DataVector normPoint = cg::tools::normalizeDataVector(point, domain);
+    std::vector<cg::TensorGridView> unitTGs;
+    size_t maxSum = 0;
+    double items = 0.0;
+    for (size_t i = 0; i < sg.nTG(); i++) {
+      unitTGs.push_back(sg.getUnitTensorGrid(i).tensorGrid);
+      maxSum = std::max<size_t>(maxSum, unitTGs.back().sumOfGPCntsPerDim());
+      items += static_cast<double>(unitTGs.back().sumOfGPCntsPerDim());
+    }
+    cg::misc::GlobalInterpScratch scratch(nDim, maxSum);
+
+    run.setItems(items);
+    run.measure([&]() {
+      for (const cg::TensorGridView& unitTG : unitTGs) {
+        cg::tools::global_interpolation::fillBasisValues(normPoint, unitTG, sg.getCoreAttributes(),
+                                                         scratch);
+        doNotOptimize(scratch.basisValues.data());
+      }
+      perf::clobberMemory();
+    });
+  });
+}
+
 /// One 1D barycentric interpolation (generic formula: cheb1 nodes; optimized: cc nodes).
 void addBarycentric1D(Suite& suite, const bool optimized, const GPCntType nNodes) {
   suite.addMicro(
@@ -1769,6 +1807,14 @@ int main(int argc, char** argv) {
   addGlobalSGOperator(suite, "cc", 1, 6);
   addGlobalSGOperator(suite, "cc", 2, 4);
   addGlobalSGOperator(suite, "cc", 3, 3);
+  // WP-94: the 1D basis values of all tensor grids (operator configurations: per-call node
+  // handling of the SparseGrid operator)
+  addSGBasisValues(suite, "cc", 8, 2);
+  addSGBasisValues(suite, "cc", 5, 5);
+  addSGBasisValues(suite, "cc", 2, 12);
+  addSGBasisValues(suite, "cc", 2, 4);
+  addSGBasisValues(suite, "equi", 3, 5);
+  addSGBasisValues(suite, "cheb1", 5, 4);
   // WP-45: the deltas sparse grid operator (same configurations), vector-valued with m = 4
   addGlobalDSGOperator(suite, "cc", 8, 2, 0);
   addGlobalDSGOperator(suite, "cc", 5, 5, 0);

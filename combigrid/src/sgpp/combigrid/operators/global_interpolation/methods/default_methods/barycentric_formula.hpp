@@ -39,8 +39,8 @@ class BarycentricFormula : public InterpolationMethod {
    * @param values Values at the corresponding nodes (size @c n).
    * @return Interpolated value at @p pos.
    */
-  double interpolate(const double pos, const std::vector<double>& nodes,
-                     const std::vector<double>& values) const override;
+  double interpolate(const double pos, std::span<const double> nodes,
+                     std::span<const double> values) const override;
 
   /**
    * @brief Evaluates the 1D interpolants of m outputs at @p pos: the factors of the nodes are
@@ -53,8 +53,8 @@ class BarycentricFormula : public InterpolationMethod {
    * @param nOutputs Number of outputs m.
    * @param out      Output: the m interpolated values.
    */
-  void interpolate(const double pos, const std::vector<double>& nodes,
-                   const std::vector<double>& values, size_t nOutputs, double* out) const override;
+  void interpolate(const double pos, std::span<const double> nodes, std::span<const double> values,
+                   size_t nOutputs, std::span<double> out) const override;
 
   /**
    * @brief Computes the weights of the values at @p pos (the Lagrange basis polynomials) in one
@@ -63,7 +63,7 @@ class BarycentricFormula : public InterpolationMethod {
    * @param nodes 1D node positions (size @c n).
    * @param out   Output: the n weights.
    */
-  void basisValues(const double pos, const std::vector<double>& nodes,
+  void basisValues(const double pos, std::span<const double> nodes,
                    std::span<double> out) const override;
 
  private:
@@ -75,8 +75,8 @@ class BarycentricFormula : public InterpolationMethod {
    * @param values Values at the nodes.
    * @return Interpolated value.
    */
-  double evaluateFormula(const double pos, const std::vector<double>& nodes,
-                         const std::vector<double>& values) const;
+  double evaluateFormula(const double pos, std::span<const double> nodes,
+                         std::span<const double> values) const;
 };
 
 }  // namespace global_interpolation

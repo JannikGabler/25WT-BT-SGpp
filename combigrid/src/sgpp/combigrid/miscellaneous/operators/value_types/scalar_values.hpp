@@ -23,16 +23,13 @@
  *   doubles from @c dst); @c valueAt(store, slot): the values in a slot of a value store;
  * - @c addScaled(acc, weight, values): @c acc += weight * values (values: of @c evaluate,
  *   @c valueAt or an accumulator);
- * - @c store(acc, out): writes the accumulated values of all outputs to @c out;
- * - @c interpolate(method, pos, nodes, values, dst, idx): the 1D interpolants of all outputs
- *   (values: m per node, node-major) at @c pos, written to slot @c idx of @c dst.
+ * - @c store(acc, out): writes the accumulated values of all outputs to @c out.
  */
 #pragma once
 
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <vector>
 
@@ -104,14 +101,6 @@ class ScalarValues {
 
   /// @brief Writes the accumulated value to @p out (one @c double).
   static void store(const Acc acc, double* const out) { *out = acc; }
-
-  /// @brief Writes the 1D interpolant of @p values at @p pos (scalar @p method) to slot @p idx
-  /// of @p dst (@c dst[idx]).
-  static void interpolate(const InterpolationMethod& method, const double pos,
-                          const std::vector<double>& nodes, const std::vector<double>& values,
-                          std::vector<double>& dst, const size_t idx) {
-    dst[idx] = method.interpolate(pos, nodes, values);
-  }
 
  private:
   const SourceFunc* sourceFunc;  ///< Viewed source function.

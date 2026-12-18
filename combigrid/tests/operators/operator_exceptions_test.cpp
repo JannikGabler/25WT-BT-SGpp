@@ -345,12 +345,12 @@ class ArmedNodeFamily : public cg::node_families::EquidistantNodes {
    public:
     ArmedMethod(const InterpolationMethod& method, const std::atomic<bool>& armed)
         : method_(method), armed_(armed) {}
-    double interpolate(const double pos, const std::vector<double>& nodes,
-                       const std::vector<double>& values) const override {
+    double interpolate(const double pos, const std::span<const double> nodes,
+                       const std::span<const double> values) const override {
       check();
       return method_.interpolate(pos, nodes, values);
     }
-    void basisValues(const double pos, const std::vector<double>& nodes,
+    void basisValues(const double pos, const std::span<const double> nodes,
                      const std::span<double> out) const override {
       check();
       method_.basisValues(pos, nodes, out);

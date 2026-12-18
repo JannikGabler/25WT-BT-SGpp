@@ -25,8 +25,8 @@ constexpr size_t FACTOR_BLOCK_SIZE = 64;
 
 }  // namespace
 
-double OptBarycentricFormula::interpolate(const double pos, const std::vector<double>& nodes,
-                                          const std::vector<double>& values) const {
+double OptBarycentricFormula::interpolate(const double pos, const std::span<const double> nodes,
+                                          const std::span<const double> values) const {
   assert(nodes.size() == values.size());
 
   double result;
@@ -38,9 +38,9 @@ double OptBarycentricFormula::interpolate(const double pos, const std::vector<do
   return result;
 }
 
-void OptBarycentricFormula::interpolate(const double pos, const std::vector<double>& nodes,
-                                        const std::vector<double>& values, const size_t nOutputs,
-                                        double* const out) const {
+void OptBarycentricFormula::interpolate(const double pos, const std::span<const double> nodes,
+                                        const std::span<const double> values, const size_t nOutputs,
+                                        const std::span<double> out) const {
   assert(values.size() == nodes.size() * nOutputs);
 
   if (hasTrivialResult(pos, nodes, values, nOutputs, out)) {
@@ -83,7 +83,7 @@ void OptBarycentricFormula::interpolate(const double pos, const std::vector<doub
   }
 }
 
-void OptBarycentricFormula::basisValues(const double pos, const std::vector<double>& nodes,
+void OptBarycentricFormula::basisValues(const double pos, const std::span<const double> nodes,
                                         const std::span<double> out) const {
   assert(out.size() == nodes.size());
 
@@ -116,8 +116,9 @@ void OptBarycentricFormula::basisValues(const double pos, const std::vector<doub
   }
 }
 
-double OptBarycentricFormula::barycentricFormula(const double pos, const std::vector<double>& nodes,
-                                                 const std::vector<double>& values) const {
+double OptBarycentricFormula::barycentricFormula(const double pos,
+                                                 const std::span<const double> nodes,
+                                                 const std::span<const double> values) const {
   const size_t nNodes = nodes.size();
 
   double curWeight = 1.0;
