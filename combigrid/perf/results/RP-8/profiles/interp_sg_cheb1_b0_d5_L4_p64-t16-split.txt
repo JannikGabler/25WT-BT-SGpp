@@ -1,0 +1,61 @@
+samples: 20787
+
+## per dso
+ 63.75 %  libm.so.6
+ 18.04 %  perf_e2e
+  6.64 %  libsgppcombigrid.so
+  5.28 %  libgomp.so.1.0.0
+  4.75 %  libopenblasp-r0.3.32.so
+  1.25 %  [unknown]
+  0.22 %  libc.so.6
+  0.06 %  libsgppbase.so
+  0.01 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 62.68 %  __cos_fma  [libm.so.6]
+ 15.58 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  5.74 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  5.28 %  [unknown]  [libgomp.so.1.0.0]
+  4.75 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.94 %  cos@plt  [perf_e2e]
+  1.25 %  [unknown]  [[unknown]]
+  0.70 %  __ieee754_log_fma  [libm.so.6]
+  0.52 %  std::_Function_handler<double   [perf_e2e]
+  0.51 %  sgpp::combigrid::tools::barycentricFormulaWeights  [libsgppcombigrid.so]
+  0.14 %  log@@GLIBC_2.29  [libm.so.6]
+  0.12 %  _mid_memalign  [libc.so.6]
+  0.09 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  [libsgppcombigrid.so]
+  0.09 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.08 %  __ieee754_exp_fma  [libm.so.6]
+  0.07 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  [libsgppcombigrid.so]
+  0.06 %  log@plt  [libsgppcombigrid.so]
+  0.05 %  __log_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.05 %  __posix_memalign  [libc.so.6]
+  0.04 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.04 %  void sgpp::combigrid::tools::global_interpolation::  [libsgppcombigrid.so]
+  0.03 %  sgpp::combigrid::global_interpolation::BarycentricFormula::basisValues  [libsgppcombigrid.so]
+  0.02 %  operator new  [libsgppbase.so]
+  0.02 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  0.02 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.02 %  free@plt  [libsgppbase.so]
+  0.01 %  std::vector<double, std::allocator<double> >::vector  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::misc::WeightedSumScratch::WeightedSumScratch  [libsgppcombigrid.so]
+  0.01 %  posix_memalign@plt  [libsgppbase.so]
+  0.00 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  __GI___clone3  [libc.so.6]
+  0.00 %  sgpp::combigrid::NodeStorage::getLines  [libsgppcombigrid.so]
+  0.00 %  operator delete  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::node_families::FirstTypeChebyshevNodes::getInterpolationMethod  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::interpolate  [libsgppcombigrid.so]
+  0.00 %  exp@plt  [libsgppcombigrid.so]
+  0.00 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.00 %  operator delete  [libsgppbase.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.88 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  1.60 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.51 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  0.44 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::tools::weighted_sum::updateWeightProducts
+  0.33 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::evaluate

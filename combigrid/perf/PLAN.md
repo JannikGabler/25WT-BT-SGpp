@@ -184,21 +184,22 @@ baseline → rp-6 **0.716** (ANALYSIS.md "Re-profiling RP-6", `results/RP-6/`). 
 
 ### Ranking inputs (owner 2026-11-18; judgement-based ranking, no formula)
 
-Group totals at rp-7 (16 t; RP-7, 2026-12-15): quad/sg 8.04 s · quad/dsg 18.13 · interp/sg 4.12 · interplin/sg 3.47 ·
-mivec 1.01 · interp/dsg 0.83 · interplin/dsg 0.78 (suite 36.38) · `expensive/` 15.69 · cached 1.01 · `refine/` 1.04 ·
-`refine/ expensive` 1.65 s (rp-6: suite 36.33, `expensive/` 17.77, cached 1.04 s). Confidence:
+Group totals at rp-8 (16 t; RP-8, 2026-12-18): quad/sg 8.07 s · quad/dsg 17.05 · interp/sg 4.07 · interplin/sg 3.47 ·
+mivec 1.09 (≈ 1.01 without the OpenBLAS spike) · interp/dsg 0.81 · interplin/dsg 0.78 (suite 35.35) · `expensive/` 15.68 ·
+cached 1.01 · `refine/` 1.23 (SG part 0.99) · `refine/ expensive` 1.21 s (SG part 0.81) (rp-7: suite 36.38, `expensive/`
+15.69, `refine/` 1.04, `refine/ expensive` 1.65 s). Confidence:
 **meas.** = measured, **model** = modelled, **guess** = estimated. Complexity = lasting (S/M/L).
 Rows: the ranked optimization WPs up to rank 7 and owner-placed WPs with a master recommendation;
 lower ranks are low / unsized (see their entries).
 
 | Rank | WP | Cheap suite | `expensive/` / cached | Conf. | Effort | Complexity | Dependencies / interactions | Memory | Owner priority | Reason for the rank |
 |---|---|---|---|---|---|---|---|---|---|---|
-| – | WP-74 | 0.05–0.08 s (interplin/dsg 6–10 %) | ≈ 0.15 s (interplin/dsg d5 −45 %) | meas. + model (chunk model 0.489 = 0.49) | 1 | M | none | ≈ 0 | – | **on hold** (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code) |
-| – | WP-21 | 0.1–0.15 s (b1 d15 / d20 ≈ 5–10 %; < 1 % of quad/dsg) | not sized | meas. (DFS share, 42–44 % rejected iterations) | 1 | S (slack `break`) · M (per-set cache) | same files as WP-44 / WP-51 | per-set cache may raise the b1 peak | – | **on hold** (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code) |
-| – | WP-51 | ≤ 0.04 s (dsg d3, interp/dsg cc d2) | not sized | guess | 1 | M | WP-77 accepted (order part done) → re-measure first | – | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
+| – | WP-74 | 0.05–0.08 s (interplin/dsg 6–10 %; RP-8: 0.05–0.06 s) | ≈ 0.15 s (interplin/dsg d5 −45 %) | meas. + model (chunk model 0.489 = 0.49) | 1 | M | none | ≈ 0 | – | **on hold** (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code) |
+| – | WP-21 | 0.1–0.15 s (b1 d15 / d20 ≈ 5–10 %; < 1 % of quad/dsg; RP-8: `addChildren` 7.3 / 11.4 % ≈ 0.2 s) | RP-8: 55 % of the first quadrature on a refined d100 DSG (≈ −0.03…−0.04 s on `refine/`) | meas. (DFS share, 42–44 % rejected iterations) | 1 | S (slack `break`) · M (per-set cache) | same files as WP-44 / WP-51 | per-set cache may raise the b1 peak | – | **on hold** (owner 12-01; re-confirmed 12-18 after RP-8: revive when it reduces code complexity, enables other simplifications or gains significantly) |
+| – | WP-51 | ≤ 0.04 s (dsg d3, interp/dsg cc d2; RP-8: ≤ 0.02 s) | not sized | guess | 1 | M | WP-77 accepted (order part done) → re-measure first | – | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | – | WP-57 | ≈ 0 | – | meas. | < 1 | S | same session as WP-60 possible | dsg b0 d3 −19 % RSS | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | – | WP-60 | ≤ 0.02 s | – | meas. | < 1 | S | with WP-57; reduces retained cross-call cache bytes | ↓ retained index | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
-| 11 | WP-78 | – | RP-7: cached c1us interplin d8 efficiency 0.43 (was 0.20); `find` 18.2 % ≈ integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s | meas. (RP-7 profiles) | 1 | M | RP-7: one session with WP-130 (same insert path), after WP-128 | ↓ with WP-130 | **owner places it** | master's view: WP-78 + WP-130 as one caching session after WP-128 |
+| 11 | WP-78 | – | RP-7: cached c1us interplin d8 efficiency 0.43 (was 0.20); `find` 18.2 % ≈ integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s; RP-8 unchanged (+ WP-130's teardown ≈ 30 ms per cached d50-class case) | meas. (RP-7 / RP-8 profiles) | 1 | M | RP-7: one session with WP-130 (same insert path), after WP-128 | ↓ with WP-130 | **owner places it** | master's view: WP-78 + WP-130 as one caching session after WP-128 |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
@@ -281,7 +282,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-48 | Operator drivers: ordered compensated CT combination (TG-indexed per-TG values + `tools::numerics` compensated sums, as WP-61) in DSG quadrature, SG `interpolate`, SG `interpolateLinear` (scalar + vector) + small-call gate (from WP-08 / WP-61; extension agreed by the owner 2026-11-24) | accepted (2026-11-24; functional; 4523e028b) | measured: all operators bitwise 1 = 2 = 3 = 16 t (0 of 146 reference cases vary, before 53); judged 36.347 → 36.343 s (1.000x; interplin/sg d2 L16 1.117x), `expensive/` 1.000x, memory 1.003 (0 flags); gate refuted (static schedule L2 locality), thread-local TG buffer dropped |
 | – | WP-77 | TG-loop load balance: largest-first TG order (cost ∝ TG points) in SG quadrature / mivec, DSG quadrature (delta TGs), SG global interpolation + SG `interplin` TG loop static → chunked dynamic; optional second variant: split TGs above the balanced share (owner 2026-11-18) (from WP-76 / RP-6; absorbs WP-59 and WP-51's order part) | accepted (2026-11-25; c997a57e1; split variant dropped by the owner; SG interplin dynamic: owner in-session) | measured: suite 36.326 → 35.935 s (1.011x), `expensive/` 17.751 → 15.894 s (1.117x; mivec/sg d15 c100us 1.38x, mivec/dsg 1.60x), interp/sg cc d2 L12 1.49x; bitwise unchanged 1/2/3/16 t; memory geomean 1.005 (3 MEM+ / 2 MEM−); cached SG quad c100us 0.927 (→ WP-87); generation DSG d20 L6 +2.9 ms |
 | – | WP-74 | DSG linear interpolation: fused last transform (−1 of d + 1 barriers) + vectorized fiber transform (d ≥ 8) + evaluation chunks by reached slots / 1–4 leaves (from WP-49 / RP-6) | on hold (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code) | RP-6: ≈ 0.05–0.08 s on the suite (barrier ≈ 14 ms, transform ≈ 30 ms, chunks ≈ 0.03 s); `expensive/interplin/dsg` d5 0.345 → ≈ 0.19 s |
-| – | WP-21 | DSG b1: slack break in the projection DFS + sub-trie reuse per single-node-dimension set (from WP-02) | on hold (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code) | RP-6: 0.1–0.15 s (builder 0.241 s: d20 0.143, d15 0.098 s); optional serial preparation ≤ 0.03–0.05 s, −8 MB at b1 d20 |
+| – | WP-21 | DSG b1: slack break in the projection DFS + sub-trie reuse per single-node-dimension set (from WP-02) | on hold (owner 12-01; re-confirmed 12-18 after RP-8: revive when it reduces code complexity, enables other simplifications or gains significantly) | RP-6: 0.1–0.15 s (builder 0.241 s: d20 0.143, d15 0.098 s); optional serial preparation ≤ 0.03–0.05 s, −8 MB at b1 d20; RP-8: ≈ 0.2 s suite + 55 % of the first quadrature on refined d100 DSGs |
 | – | WP-51 | DSG row loop at low d: split the rows of large delta TGs across threads (order part → WP-77) (from WP-45) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (low; measure first)) | RP-6: ≤ 0.04 s (dsg d3 libgomp 23 %, interp/dsg cc d2 39 %); WP-77 accepted → re-measure first |
 | – | WP-57 | Per-thread scratch without zero fill of the max TG size: `DeltaWeightedSumScratch::rowWeights` (one row length used), `GlobalInterpScratch::basisValues` (from WP-05) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (low; memory)) | judged ≈ 0 (suite DSG d ≥ 3: ≤ 1–2 MiB/thread); 16 MiB/thread at DSG d2 L20; SG interp d2 page faults; RP-5: dsg b0 d3 L16 `DeltaWeightedSumScratch` 8.4 of 22 MB heap → ≈ −19 % RSS (judged memory target) |
 | – | WP-60 | DSG quadrature: share 1D weight rows via the unit node table (parallel shared weight table as WP-56) (from WP-56) | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (low; WP-92 accepted: SG rows keyed by (unit line, node count))) | ≤ 0.02 s judged (a few ms at dsg cc d5 L12) |
@@ -301,17 +302,17 @@ lower ranks are low / unsized (see their entries).
 | 8 | WP-39 | Caching disk tier: append-only log for the persistent hook + parallel load (from WP-28) | planned (owner places it; after WP-27) | storage-policy callers only: LMDB writes 0.7–4.8 µs/point serialized vs. log 25–67 ns/record; load 0.15–0.27 µs/record serial vs. 26–70 ns at 16 t |
 | 9 | WP-41 | Adaptive caching: disk rule weighted by active threads (from WP-27) | planned (late; owner 2026-11-03) | Adaptive callers only: limit-0 exploration at 16 t 244 → ≈ 80 ns per evaluation |
 | 10 | WP-42 | Adaptive caching: "keep" hint / non-myopic decisions (from WP-27) | planned (late; owner 2026-11-03; a hint is API → decision in-session) | Adaptive callers only: h = 0 call then reuse (DSG → SG at 1 µs) 182 vs. 92 ns warm |
-| – | WP-130 | Caching at high d: compact keys / arena for `SourceFuncCache` (8d-byte keys; d100 ≈ 1 M entries 731 MiB, destruction ≈ 100 ns per entry) (from WP-95) | planned · **unranked** (owner places it; master / RP-7: one session with WP-78, after WP-128) | memory of cached high-d refinement (`refine/ expensive` cached cases 195–205 MiB at d50); destruction ≈ 0.1 s per 1 M entries |
-| – | WP-134 | Complete-SG closure generation at high d: `CompleteSGGenInstr(4, 50)` / `(3, 100)` take 76–86 ms and barely scale with threads (MI population ≈ 3 %) → where the time goes, what parallelizes or simplifies (from WP-128) | planned · **unranked** (owner places it) | unsized: 76–86 ms per complete-SG generation at d50 / d100 (start grids of high-d refinement); not a judged item |
+| – | WP-130 | Caching at high d: compact keys / arena for `SourceFuncCache` (8d-byte keys; d100 ≈ 1 M entries 731 MiB, destruction ≈ 100 ns per entry) (from WP-95) | planned · **unranked** (owner places it; master / RP-7: one session with WP-78, after WP-128) | memory of cached high-d refinement (`refine/ expensive` cached cases 195–205 MiB at d50); destruction ≈ 0.1 s per 1 M entries; RP-8: teardown ≈ 30 ms per cached d50-class case (3 judged → ≈ −0.09 s `refine/ expensive`; bulk free, owner 12-18: page-fault items folded in, weigh code complexity) |
+| – | WP-134 | Complete-SG closure generation at high d: `CompleteSGGenInstr(4, 50)` / `(3, 100)` take 74–80 ms at 16 t and barely scale with threads; RP-8: **kernel 60 %** (page faults of fresh MI / closure buffers) + `memset` 4.7 % → re-scoped (owner 12-18) to first touch / zero-fill / copies of the MI buffers, weighing code complexity (from WP-128) | planned · **unranked** (owner places it) | RP-8: ≈ −40…−50 ms per complete-SG generation at d50 / d100 (start grids of high-d refinement); not a judged item |
 | 11 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
 | – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
-| – | WP-07 | Generic barycentric formula: cache the weights | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly; was: ready (demoted by RP-4: ≈ 0 judged)) | RP-4: ≈ 0.003 s judged (cheb1 d5 generic weights 1.1 % of 117 ms; dsg equi d3 ≈ 13 % of 6.5 ms); value only for generic-family users at higher levels; may merge into WP-09 |
+| next after RP-8 | WP-07 | Generic barycentric formula: cache the weights (keyed by node line; before WP-110) | **ready** (owner 2026-12-18: revived, option (a): before WP-110 (R7); type optimization → after RP-8 (rule 7)) | RP-4: ≈ 0.003 s judged; WP-94: generic weights ≈ 85 % of a generic basis-value fill (`basis_values_sg/equi` d3 L5 ≈ 295 µs); main value: WP-110's per-MI basis values / interpolants on equi / cheb1; RP-8 re-sizes |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important; WP-106: refinement from a root start 0 duplicates, whole-closure first call 0.3–0.8 % → low priority) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
 | – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | accepted (11-29) | architecture: nodes bitwise, `^quad/dsg/` 0.999x, memory 1.009 (0 flags) |
 | – | WP-92 | Grids + consumers on `NodeStorage`, `NodeTable` removed; merges WP-58, hygiene D2 / D5 (from WP-90) | accepted (11-29, 45640c71f) | architecture: nodes bitwise; suite 1.002x, `expensive/` 1.002x; `MEM−` sg equi d2 L20 131 → 102 MiB, cc-uq 199 → 179 MiB; generation sg d2 L20 1.2–2.4x; costs: `quad/sg/cc-uq/b0/d2/L20` operator 0.933 (→ WP-96), small shifted grids generation +10 … 95 µs (→ WP-97) |
 | – | WP-93 | `TensorGrid` on line handles (view 32 → 40 B; fallback in the entry) (from WP-90) | accepted (11-30) | architecture: bitwise unchanged (1 / 16 t); e2e (30 cases) 1.001x, memory 1.005 (0 flags); `TensorGrid` copies without node copies (sg d2 L20 largest TG ≈ 16 MiB → 56 B); micro `tg/iterate_mutable` 1.042x; row-loop micro 0.85–0.96 = placement (body byte-identical; → WP-100) |
-| – | WP-94 | `InterpolationMethod` on spans (all parameters; no per-TG node copy in SG `fillBasisValues`) (from WP-90) | accepted (2026-12-18; commit pending; refactoring / clean-up) | suite 1.010x, bitwise, memory 1.000 (1 MEM−), kept DSG index −3.5 … −19 %; copy share of `interp/sg` ≤ 0.1 % (d2 L4 0.9 %); hygiene D5 done |
+| – | WP-94 | `InterpolationMethod` on spans (all parameters; no per-TG node copy in SG `fillBasisValues`) (from WP-90) | accepted (2026-12-18; 14519d76d; refactoring / clean-up) | suite 1.010x, bitwise, memory 1.000 (1 MEM−), kept DSG index −3.5 … −19 %; copy share of `interp/sg` ≤ 0.1 % (d2 L4 0.9 %); hygiene D5 done |
 | – | WP-95 | Benchmarks after the refinement: proposal of a suite extension for the refinement (cheap + expensive f), agreed with the owner in-session, then added (protected files by patch) + per-sample `NodeStorage` reset in the e2e harness (owner 2026-11-28 / 12-14) | accepted (2026-12-14; 7277f0da4; exploration + implementation) · owner-placed | coverage: 12 judged refinement cases (`refine/`, `refine/ expensive`), 9 reference cases, per-run reset; library byte-identical, old cases A/A 0.998x (placement) |
 | – | WP-99 | Clean-up / simplification after WP-92 (owner's 7 points: `SGNodesHandler` rename, spans / references instead of raw pointers, `NodeSlot` → `std::span`?, one `nodesInDim`, `collectDeltaNodes`) (owner 2026-11-29; refactoring / API) | accepted (11-29, commit pending) | refactoring: bitwise unchanged (1 / 16 t), instructions identical; e2e 0.988x = LTO placement of the DSG row loop (all `quad/dsg/` 0.964–0.977, `endbr64` / 16 B shift; → WP-100); `MEM−` interplin/dsg b1 d2 L16 22.9 → 18.5 MiB |
 | – | WP-96 | Investigation: `quad/sg/cc-uq/b0/d2/L20` operator +3–4 % since WP-92 (uq integrand only) + `MEM+` interplin/dsg b1 d2 L16 +0.9 MiB (from WP-92; measurement) | dropped (12-01): merged into WP-100 (owner) | recover ≈ 17 ms (operator 361 → 378 ms) if the cause is fixable; else documented as placement |
@@ -652,6 +653,14 @@ mechanism, tiny DSG `interpolate` exposed); new **WP-134** (complete-SG generati
 Documentation backlog Y. LESSONS: 2 dropped lines (gate-0 node storage), measurement notes (wait policy, team shrink).
 Rule 7: WP-128 counts (`refine/ expensive` ≥ 1.3x) → 2 since RP-7 → **RP-8 before the next optimization WP**. Next:
 WP-109 (feature; owner order). Numbered ranks unchanged.
+After RP-8 (accepted 2026-12-18; re-profiling, rp-8 = 14519d76d, 2.069x, memory 0.699; suite 35.35 s, `refine/ expensive`
+2.035x): ranking-input totals → rp-8; "From RP-8" in WP-07 (sizing: 0.01 s judged, value = WP-110), WP-110 (model,
+shared basis-value tables), WP-111 (re-sized items + new c100us load balance), WP-21, WP-74, WP-51, WP-78, WP-123,
+WP-130, WP-134, WP-135; hygiene AD extended (3 more cpplint TODOs); Documentation backlog AB. Owner 2026-12-18: WP-21
+stays on hold (revive when it simplifies code, enables simplifications or gains significantly); page-fault findings
+fold into WP-130 (teardown / bulk free), WP-134 (re-scoped to first touch / zero-fill) and WP-111 (buffer reuse) —
+weigh code complexity when implementing. LESSONS: 4 measurement notes. Rule-7 counter 0. Numbered ranks unchanged.
+Next: WP-07 (owner 12-18; prompt waits for the owner's go).
 
 ---
 
@@ -1088,11 +1097,26 @@ WP-109 (feature; owner order). Numbered ranks unchanged.
   Generic formula: `barycentricFormulaWeights` ≈ **85 % of the cycles** of `micro/interp/basis_values_sg/equi/b0/d3/L5`
   (libm `log` ≈ 62 %, the function 23 %; ≈ 295 µs per fill). New argument: WP-110 (R7, interpolation indicators) evaluates
   per-MI basis values / interpolants many times → the O(n²) weights would be paid per MI and dimension for equi / cheb1
-  (removes the existing `TODO` in the code). Placement relative to WP-110: owner (STATUS open decisions).
+  (removes the existing `TODO` in the code).
+- **Decision** (owner 2026-12-18, option (a)): revived from on hold; a small WP-07 **before WP-110** (R7). **Type**:
+  optimization — success = generic weights computed once per (node line) and reused across calls / TGs / rows (SG
+  `fillBasisValues`, DSG index rows, scalar / multi-output `interpolate`, default `basisValues`), results bitwise or
+  within refcheck OK (WARN case `interp/sg/equi/b0/d2/L5/cos-shifted` reacts to FMA placement in `evaluateFormula`),
+  significant gain on the generic micro cases, no judged regression, thread-safe without a hot-path lock; design to
+  serve WP-110's per-MI basis values. Cache place (node line / `NodeStorage` side data vs. method-side map keyed by the
+  line vs. per-grid cross-call entry, WP-73 note) decided in-session (generic over per-family special cases). Rule 7:
+  runs after **RP-8**, which re-sizes it. **Status**: **ready** (next after RP-8).
   Also: SG `interpolate` (`fillBasisValues`) calls the virtual `getInterpolationMethod` per point × TG ×
   dim; hoisting it per TG is now cheap (low priority, same path).
-- **Status** (2026-12-01): **on hold** (owner: small optimizations only if they simplify code or achieve
-  significant gains; the expected gain is too low to justify more complex code).
+- **From RP-8** (accepted 2026-12-18; `results/RP-8/wp07-sizing.md`, `barycentric-scan.md`): generic weights cost
+  **8.6 ns · n²** per 1D call (n = 65: 37 µs, 129: 144 µs, 1025: 9.0 ms) vs. **2.45 ns · n** with cached weights
+  (18–3600x). Judged share ≈ **9 ms ≈ 0.01 s** (samples: cheb1 d3 25 %, equi d3 19 %, dsg equi d3 13 %, cheb1 d5 1.4 %).
+  Micro: `basis_values_sg/equi` 87 % weights (≈ 7x possible), `…/cheb1` 78 % (≈ 4.5x), generic n65 37.6 µs vs.
+  84.5 ns. WP-110 model: P · k · 2^k basis-value calls per candidate MI; generic weights dominate the tensor sum for
+  k ≤ 2 (≥ 17x) and for k = 3 below n ≈ 26; k = 3, n = 65, P = 100: 89 ms (generic) vs. 0.4 ms (cached) per MI → the
+  value of WP-07 is WP-110 and generic-family users at higher levels, not the judged suite. Beyond WP-07 (WP-110
+  design input): (dimension, level, point) basis-value tables shared across MIs.
+- **Status** (2026-12-18): **ready** — next (owner 12-18 option (a); RP-8 done; prompt waits for the owner's go).
 
 ## WP-08 — Linear interpolation: corner loop
 - **Location**: `operators/linear_interpolation/linear_interpolation.cpp`, `TensorGrid::getNeighborsForLinInterpolation`.
@@ -1808,6 +1832,15 @@ WP-109 (feature; owner order). Numbered ranks unchanged.
   WP-74's relative gain is larger).
 
 - **Status** (2026-12-01): on hold (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code). The slack `break` alone (S) qualifies only if measured significant.
+- **From RP-8** (accepted 2026-12-18): b1 d15 / d20 `addChildren` 7.3 / 11.4 % [RP-7 8.2 / 12.4] (≈ 0.2 s; realistic
+  0.1–0.15). **New**: refined DSGs — DSG `refine` costs the same as SG `refine`, but the next DSG quadrature builds the
+  projected sub-tries of a refined b1 set (many single-node dimensions at level 0): d100 quadrature 72 ms at 16 t /
+  532 ms at 1 t, `ProjectedSubTrieBuilder::addChildren` ≈ 292 ms = 55 % of the operator at 1 t (≈ −0.03…−0.04 s on
+  `refine/`; more for users integrating several quantities on refined sets). Complexity (master's answer to the owner):
+  lever (a) slack `break` = S (bound check, no new structures / memory; may need level-ordered children — check),
+  lever (b) per-set cache / grouped visit order = M (new per-thread cache, keying / hit rate, possibly more memory).
+  **Owner 2026-12-18**: stays **on hold** for now; revive when it turns out to reduce code complexity, enable other
+  simplifications or improve performance significantly.
 ## WP-22 — Tensor grids of a sparse grid as struct of arrays (owner's idea; dropped: merged into WP-18)
 - **Status**: dropped 2026-10-29 — merged into WP-18 (RP-2: runtime ≈ 0.03–0.07 s, memory
   −50 MB at dsg b1 d20; same storage and accessors as WP-18). The entry stays as WP-18's scope.
@@ -3124,6 +3157,7 @@ WP-109 (feature; owner order). Numbered ranks unchanged.
 - **Status**: ready (rank 4; low; measure first).
 - **Status** (2026-12-01): **on hold** (owner: small optimizations only if they simplify code or achieve
   significant gains; the expected gain is too low to justify more complex code).
+- **From RP-8** (accepted 2026-12-18): dsg d3 libgomp 15 % → ≤ 0.02 s; stays on hold.
 
 ## WP-52 — Shared weighted-sum kernels: operator-neutral names and place (owner 2026-11-13)
 - **Source**: WP-06 summary, follow-up requested by the owner (2026-11-13). Refactoring only.
@@ -4022,6 +4056,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
 - **From WP-93** (accepted 2026-11-30): `TensorGrid` holds `NodeLine` handles (`getLines()`,
   `includesBoundaryInDim`); views carry a cold `const SGNodesHandler*` (40 B). Nothing blocks WP-74.
 - **Status**: on hold (owner 12-01: only if it simplifies code or gains significantly; expected gains too low for more complex code). Revisit only with a design that simplifies the code or a clearly larger gain.
+- **From RP-8** (accepted 2026-12-18): `transformFiber` + `pushToIds` 5.8 / 9.6 / 21.1 / 7.5 % of interplin/dsg d10 /
+  d8 / d5 / d2 → ≈ 0.05–0.06 s; no new evidence beyond the on-hold bar.
 
 ## WP-75 — Strict aliasing: byte-type stores in hot loops (from WP-49)
 - **Source**: WP-49 summary (follow-ups).
@@ -4116,6 +4152,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s; `XXH3_hashLong` 9.3 % at 1 t (400-B
   keys at d50) → compact keys (WP-130) help both. RP-7 suggestion: WP-78 + WP-130 in one session (same insert path),
   after WP-128.
+- **From RP-8** (accepted 2026-12-18): unchanged — cached interplin d8 `find` 18.5 % ≈ integrand 18.0 %, table ≈ 30 % ≈
+  43 ms; ≈ −0.06 s. With WP-130 (same insert path; WP-130 now also holds the cache-teardown item).
 
 ## WP-79 — Textbook operator variants: naive, easy-to-understand CT per tensor grid (owner 2026-11-17; feature / API)
 - **Source**: owner 2026-11-17: "a new 'textbook' variant for each of the operators. Their main
@@ -4825,8 +4863,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   (no per-TG-per-dimension node copy in SG `fillBasisValues`, `DSGGlobalInterpIndex` holds `NodeLine`s instead of
   vector copies, hygiene D5 done), performance neutral or better, results bitwise; the copy share of `interp/sg` is
   measured in-session. RP-8 follows later, before the next optimization WP. Owner in-session (2026-12-18): extended to `interpolate`
-  (both overloads) and `hasTrivialResult`; unused value-type helpers removed. **Status**: **accepted** (2026-12-18; commit
-  pending): suite 1.010x, `expensive/` 1.000x, bitwise; SG basis-value fill cc 1.09–1.47x, DSG index build 1.06–1.13x;
+  (both overloads) and `hasTrivialResult`; unused value-type helpers removed. **Status**: **accepted** (2026-12-18;
+  14519d76d): suite 1.010x, `expensive/` 1.000x, bitwise; SG basis-value fill cc 1.09–1.47x, DSG index build 1.06–1.13x;
   copy share of `interp/sg` 0.005 % (cc d8 L2) … 0.1 % (cc d2 L12), 0.9 % (cc d2 L4); memory 1.000 (1 MEM−: d2 L12 −4 %,
   the per-thread node scratch), kept DSG index −3.5 … −19 %. Costs: micro `barycentric_1d/opt_cc/n9` 0.984 (+0.5 ns; GCC
   no longer inlines `hasTrivialResult` into the scalar `interpolate`, which no operator calls), `basis_values_sg/equi`
@@ -5389,6 +5427,10 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   scalar `interpolate` is on no operator path today (only `basisValues`). Generic families (equi / cheb1) recompute
   O(n²) log-space weights per call (≈ 85 % of a generic basis-value fill) → WP-07 before / with this WP if the
   indicators evaluate many 1D interpolants (owner).
+- **From RP-8** (accepted 2026-12-18; `results/RP-8/wp07-sizing.md`): model P · k · 2^k basis-value calls per candidate
+  MI (P validation / indicator points, k refined dimensions); uncached generic weights dominate for k ≤ 2 (≥ 17x the
+  tensor sum); k = 3, n = 65, P = 100: 89 ms vs. 0.4 ms per MI with WP-07. Design input beyond WP-07: (dimension,
+  level, point) basis-value tables shared across MIs.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -5446,6 +5488,16 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   DSG; fits RP-7 item (e) page faults). DSG refine = SG engine + call-local regular nodes (12–28 µs) + index rebuild
   (d100 18.8 ms serial, was 96.8) → DSG tuning follows SG's. `perf_dimension_adaptive_refinement.cpp` (`dar/`) is
   SG-only; a DSG variant if the tuning runs need it; judged DSG cases: `refine/dsg/.../then-quad-osc/*` (3).
+- **From RP-8** (accepted 2026-12-18; `results/RP-8/refine-shares*.md`): cheap high-d cases engine + update 64–83 % of
+  `refine` (d100 s10 indicator 44 / engine 93 / update 21 ms; bnone 43 / 171 / 36); low d / c100us indicator 93–100 %.
+  Re-sized: (a) low-d gain kernel unchanged **≈ −0.27 s** (cont d2 333 ms, 1.77x 1 → 16 t), the largest item; (b)
+  spin-wait ≈ −0.06 s engine (passive −45 ms on `refine/`); (c) per-call preparation ≤ 41 ms; (d) incremental meta
+  pass ≈ −0.04 s (`computeMetaValues` 15 / 24 ms on d100 s10 / bnone); (e) page faults: kernel 8–21 % of 1-t runs,
+  in-run 2–5 % of `refine` (warm e2e numbers additionally contain glibc's returned-memory faults, 8–16 %). **New** (f):
+  c100us batch load balance — d10 1 → 16 t 6.1x vs. d20 8.7x, libgomp 51 % (146 MIs in 14 rounds) → ≈ −0.05 s per
+  c100us d10 case (SG + DSG). DSG `refine` = SG `refine` within 1 ms → DSG tuning follows SG's; the next DSG operator
+  call's sub-trie build is WP-21's. **Owner 2026-12-18**: buffer reuse across `refine` calls (item e) stays a measured
+  option here — **weigh code complexity** (state kept between calls vs. the simple-code refinement decision).
 
 ## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
 - **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
@@ -6190,6 +6242,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   `results/WP-128/sweeps/beforeafter-defaultblas.md`); DSG `interpolate` on tiny grids now opens a region and is exposed
   (`interp d1 L2` 5 µs → 2 ms in one process). `OPENBLAS_NUM_THREADS=1` A/B: totals neutral or better, mivec generation
   1.04–1.86x (`results/WP-128/e2e-openblas1.md`).
+- **From RP-8** (accepted 2026-12-18): still visible after WP-128's team-shrink fix — mivec d15 +70–80 ms in all 10 rp-8
+  rounds (d20 in rp-7's; the spike moves with the binary), `OPENBLAS_NUM_THREADS=1` removes it; ±0.08 s on suite sums
+  (mivec rp-7 → rp-8 0.925x is this spike; operators 0.99x). RP-8 recommends the exploration (users with Armadillo).
 
 ## WP-130 — Caching at high d: compact keys / arena for `SourceFuncCache` (from WP-95)
 - **Owner decisions** (archived 2026-12-17): caching design W (bitwise user-domain keys, sharded table, stop inserting
@@ -6211,6 +6266,12 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From RP-7** (accepted 2026-12-15): teardown 29–31 ms per cached d50 refinement run (16 % of it), cache ≈ 160 MiB after
   1 M requested points (cached refinement d50 194 MiB peak vs. plain d100 31 MiB); `XXH3_hashLong` 9.3 % at 1 t (400-B
   keys) → ≈ −0.06 s + ≈ 160 MiB at d50; one session with WP-78 suggested (same insert path), after WP-128.
+- **From RP-8** (accepted 2026-12-18): cached refine d50 table ≈ 21 % + kernel 16 % + teardown ≈ 29–30 ms per process;
+  3 judged cached d50-class cases → ≈ −0.09 s `refine/ expensive` from teardown alone (warm runs: glibc returning freed
+  memory between samples adds page faults, `results/RP-8/malloc-tunables.md`: cached d50 1.44–1.49x with trimming off).
+  **Owner 2026-12-18**: the page-fault findings fold into existing WPs (this one: bulk free / arena so teardown and
+  re-faulting shrink; WP-134; WP-111's buffer reuse) — **code complexity must be weighed when implementing**. No
+  library-side allocator tuning (`mallopt` would change the user's process; documentation note only).
 
 ## WP-131 — Application example for the paper on the module rework: candidate search (owner 2026-12-17)
 - **Source**: owner 2026-12-17: a small paper on the rework of the combigrid module needs an application example that is
@@ -6328,6 +6389,13 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   the judged suite has no such generation item (`refine/` cases start from the root or small grids).
 - **Expected gain**: unsized (≤ 76–86 ms per generation at d50 / d100). **Effort**: ≤ 1 session. **Risk**: low.
 - **Status**: planned · **unranked** (owner places it; 2026-12-17).
+- **From RP-8** (accepted 2026-12-18; `results/RP-8/gen-probe.md`, `gen_probe.cpp`): `CompleteSGGenInstr(4, 50)` (316k
+  MIs) / `(3, 100)` (177k MIs), CC b1, cold storage: closure 78 / 83 ms at 1 t, **74 / 80 ms at 16 t**; grid
+  construction 81 / 87 ms (16 t). 1-t profile: **kernel 60 %** (page faults on fresh MI / closure buffers), `memset`
+  4.7 %, `computeMetaValues` 14.9 %, `populateMIVecSerial` 10.8 %, `isSumLex` 5.6 %, `computeMaxLvlsAndLvlSums` 4.1 %
+  (≈ 63 MB MI data at d50). Lever: first touch / zero-fill / copies of the MI buffers, not the population loop →
+  ≈ −40…−50 ms per generation. **Owner 2026-12-18**: re-scoped to this (page-fault items folded into existing WPs);
+  weigh code complexity (e.g. a default-init allocation helper is acceptable only if small).
 
 ## WP-135 — `misc::ClosureTrie` built like the new `CTCoeffTrie` (from WP-109)
 - **Source**: WP-109 summary ("Profile shift / follow-ups").
@@ -6344,6 +6412,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   significantly → simplification is the main argument. **Effort**: ≤ 1 session. **Risk**: low (tests vs. a naive
   reference as in WP-109's `ct_coefficient_trie_test.cpp`; results bitwise).
 - **Status**: planned · **unranked** (owner places it; 2026-12-18).
+- **From RP-8** (accepted 2026-12-18): `interplin_dsg/build` 5.2 / 1.7 / 0.2 ms (d2 / d10 / d5, 1 t) → ≤ 0.005 s judged;
+  clean-up value only.
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6381,6 +6451,40 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   0.55 s). Levers: WP-128 batch gate ≈ −0.7…−0.8 s (`refine/ expensive`), WP-111 low-d gain kernel ≈ −0.28 s (`refine/`),
   spin-wait ≈ −0.09 s, WP-115 65 ms per DSG index rebuild at d100 (→ WP-109), WP-78 + WP-130 ≈ −0.06 s each + memory.
   Owner 2026-12-15: WP-44 revived with the pin folded in, WP-128 before WP-109, WP-115 merged into WP-109.
+
+## RP-8 — Re-profiling after WP-44 / WP-128 (+ first profile of `refine/dsg`, WP-07 sizing)
+- **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
+- **Source**: rule 7: two accepted optimizations since RP-7 (WP-44: DSG row-loop placement pin, `quad/dsg` 1.066x;
+  WP-128: parallelism gates, `refine/ expensive` 2.03x). Also since RP-7 (55b52accf): WP-109 (DSG `refine`, `CTCoeffTrie`
+  index build 3–5.6x, 3 new protected `refine/dsg` e2e + reference cases), WP-94 (`InterpolationMethod` on spans,
+  1.010x), WP-131 (no code).
+- **Content** (no source changes): `calibrate`; snapshots `baseline` (if missing: `--commit fed2cdb4e`), `rp-7` (if
+  missing: `--commit 55b52accf`) and `rp-8` (HEAD 14519d76d); `ab e2e baseline rp-8` (cumulative progress + peak memory;
+  groups without baseline values absolute), `ab e2e rp-7 rp-8` per group (incl. `refine/`, `refine/ expensive`;
+  `OMP_WAIT_POLICY=passive` cross-check for differences < ≈ 2 %); `refcheck`; `profile` of the top cases by absolute time
+  (high d first, ≥ 1 per operator group, + `refine/` d100 step-wise / bnone, cont d2 / d5, `refine/ expensive`
+  load-balance case, the 3 `refine/dsg` cases; refinement also at 1 t: 16-t profiles are mostly libgomp spin); micro runs
+  of the hot spots; section "Re-profiling RP-8" in ANALYSIS.md; summary with re-ranked savings and new / changed WP
+  proposals; refresh PLAN.md's "Ranking inputs" group totals (rp-8).
+- **Questions**: (1) suite total, group sums, `expensive/`, cached, `refine/` + `refine/ expensive`; does WP-44's
+  placement pin hold in `quad/dsg` (RP-7: +0.42 s placement flip)? Hot-spot ranking shifts? (2) Refinement after WP-128 /
+  WP-109: engine / indicator / update shares per case (SG and DSG), DSG `refine` vs. SG `refine` (call-local regular
+  nodes, quadrature index rebuild ≈ 19 ms at d100 by the next call); re-size WP-111's items (low-d gain kernel RP-7
+  ≈ −0.28 s, spin-wait ≈ −0.09 s, per-call preparation, incremental meta pass ≈ −0.04 s, page faults). (3) **Size WP-07**
+  (owner 12-18: next after RP-8): generic weights share in `interp/(sg|dsg)/(cheb1|equi)` e2e and micro
+  (`barycentric_1d/generic/*`, `basis_values_sg/{equi,cheb1}`, `global_tg/cheb1`), cost per call vs. n, cached-weights
+  speed-of-light; for WP-110 a rough model (basis-value calls per MI on generic families). (4) Re-check the caching pair
+  WP-78 + WP-130, WP-123 (OpenBLAS window after WP-128's team-shrink fix), WP-134 (complete-SG generation d50 / d100),
+  WP-135 (`ClosureTrie` build) and the on-hold small WPs (74, 21, 51, 57, 60) against the new profile.
+- **Status**: **accepted** (2026-12-18; owner; commit pending). **Result**: rp-8 = 14519d76d, baseline → rp-8 **2.069x**
+  (38 cases 69.84 → 33.75 s; d ≥ 7 2.04x), memory 0.699; suite 35.35 s (1.029x vs. rp-7: WP-44 −1.09 s, OpenBLAS spike
+  +0.08 s on mivec), quad/dsg 48.2 % of the suite; `expensive/` 15.68 s (1.001x), cached 1.009 s, `refine/` 0.987 s
+  (1.031x; with `refine/dsg` 1.228 s), `refine/ expensive` 0.806 s (**2.035x**, WP-128; with `refine/dsg` 1.207 s); WP-44's
+  pin holds (row loop byte-identical); no hot-spot ranking shift; refcheck only the 3 known WARNs. Levers: WP-111 low-d
+  gain kernel ≈ −0.27 s, page faults / buffer reuse (folded into WP-130 / WP-134 / WP-111, owner 12-18), WP-21 ≈ 0.2 s +
+  refined-DSG quadrature (stays on hold, owner 12-18), WP-111 spin-wait ≈ −0.06 s / c100us load balance ≈ −0.05 s, WP-78
+  + WP-130 ≈ −0.06 s each; WP-07 ≈ 0.01 s judged (value: WP-110). Details: ANALYSIS.md "Re-profiling RP-8",
+  `summaries/RP-8-reprofiling.md`.
 
 ## Code-hygiene backlog (owner 2026-11-15; input of WP-55, then clean-up WPs)
 Every reported, not yet completed hygiene / clean-up finding goes here (the master appends new ones
@@ -6542,7 +6646,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   functions of `perf_problems.hpp` instead of its own copies; `results/WP-108/tools/ab_dar.py` is obsolete for judged
   A/Bs (keep as history).
 - **AD. From RP-7**: `tools/sparse_grid/tensor_grid_order.cpp:21` `// TODO:` without a user name (cpplint
-  `readability/todo` warning in every build; from WP-127).
+  `readability/todo` warning in every build; from WP-127). RP-8: same warning in `quadrature_weight_table.hpp:63`,
+  `generic_dsg_operator_context.hpp:22`, `sparse_grid_core_attributes.hpp:184`.
 - **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
   `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
   (owner) — fold into a later API clean-up if the signature is touched again.
@@ -6791,3 +6896,11 @@ source in brackets and, where known, the target (manual level: new user / advanc
   `memoryBytes()`); it survives `NodeStorage::clear()`. Generic families (equi / cheb1) pay O(n²) log-space weights per
   call (WP-07). (manual: developer (custom interpolation methods: header `@code` example exists), advanced user (memory
   accounting of the cross-call cache); header docs done by WP-94.)
+- **AB. Refinement, allocator and OpenBLAS effects** [RP-8]: DSG `refine` costs the same as SG `refine`; the first
+  operator call on the refined DSG builds the operator data (d100 quadrature 72 ms at 16 t, mostly projected sub-tries)
+  — users who refine a DSG pay this once per operator type. Programs that build or refine many grids in one process:
+  glibc's trim / mmap thresholds (`mallopt`, `GLIBC_TUNABLES=glibc.malloc.trim_threshold=…:glibc.malloc.mmap_threshold=…`)
+  speed refinement up 1.1–1.5x (cached d50 up to 1.49x) at a somewhat higher peak RSS; the library does not change
+  them. OpenBLAS (pulled in via Armadillo) can add 70–100 ms to a short program region; `OPENBLAS_NUM_THREADS=1` avoids
+  it. Generic-family (equi / cheb1) global interpolation costs ≈ 8.6 ns · n² per 1D call until WP-07. (manual: advanced
+  user / performance notes.)

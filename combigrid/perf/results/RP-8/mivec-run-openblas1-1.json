@@ -1,0 +1,146 @@
+{
+ "suite": "e2e",
+ "snapshot": "rp-8",
+ "threads": 16,
+ "environment": {
+  "cpu": "AMD Ryzen 7 5825U with Radeon Graphics",
+  "n_cpus": 16,
+  "governor": "performance",
+  "epp": "performance",
+  "boost": "0",
+  "platform_profile": "performance",
+  "ac_online": "1",
+  "perf_event_paranoid": "1",
+  "kernel": "7.0.0-48-generic",
+  "compiler": "15.2.0",
+  "load_avg": [
+   "7.37",
+   "11.35",
+   "13.92"
+  ],
+  "omp_wait_policy": "default"
+ },
+ "records": [
+  {
+   "suite": "e2e",
+   "case": "mivec/sg/cc-exp/b1/d5/S16/n1000",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.659160581
+    ],
+    "setup": [
+     0.002139715
+    ],
+    "generation": [
+     0.001237161
+    ],
+    "operator": [
+     0.65561881
+    ]
+   },
+   "result": 3.6765516269143768,
+   "exact": 3.676551626913885,
+   "counters": {
+    "nTG": 777,
+    "sumGP": 412920665
+   },
+   "peak_rss_kib": 12544
+  },
+  {
+   "suite": "e2e",
+   "case": "mivec/sg/cc-exp/b1/d10/S12/n1000",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.329876066
+    ],
+    "setup": [
+     0.005479157
+    ],
+    "generation": [
+     0.003633542
+    ],
+    "operator": [
+     0.320491967
+    ]
+   },
+   "result": 13.517031697775217,
+   "exact": 13.517031865363135,
+   "counters": {
+    "nTG": 2724,
+    "sumGP": 167998124
+   },
+   "peak_rss_kib": 14180
+  },
+  {
+   "suite": "e2e",
+   "case": "mivec/sg/cc-exp/b1/d15/S10/n300",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.020101113
+    ],
+    "setup": [
+     0.001519458
+    ],
+    "generation": [
+     0.001205454
+    ],
+    "operator": [
+     0.017243154
+    ]
+   },
+   "result": 49.60042390275975,
+   "exact": 49.69606549564766,
+   "counters": {
+    "nTG": 516,
+    "sumGP": 6075224
+   },
+   "peak_rss_kib": 12736
+  },
+  {
+   "suite": "e2e",
+   "case": "mivec/sg/cc-exp/b1/d20/S7/n300",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 1,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.002083842
+    ],
+    "setup": [
+     0.000422189
+    ],
+    "generation": [
+     0.000414576
+    ],
+    "operator": [
+     0.001219142
+    ]
+   },
+   "result": 176.01428177025906,
+   "exact": 182.7101504492424,
+   "counters": {
+    "nTG": 353,
+    "sumGP": 451065
+   },
+   "peak_rss_kib": 12576
+  }
+ ],
+ "process_floor_kib": 10400
+}

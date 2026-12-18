@@ -1,0 +1,39 @@
+samples: 290
+
+## per dso
+ 66.55 %  libm.so.6
+ 23.45 %  libsgppcombigrid.so
+  5.52 %  [unknown]
+  1.72 %  ld-linux-x86-64.so.2
+  1.38 %  libc.so.6
+  1.03 %  libsgppbase.so
+  0.34 %  perf_micro
+
+## per symbol
+ 51.03 %  __ieee754_log_fma  [libm.so.6]
+ 19.31 %  sgpp::combigrid::tools::barycentricFormulaWeights  [libsgppcombigrid.so]
+  7.59 %  log@@GLIBC_2.29  [libm.so.6]
+  5.52 %  [unknown]  [[unknown]]
+  5.52 %  __log_finite@GLIBC_2.15@plt  [libm.so.6]
+  2.41 %  log@plt  [libsgppcombigrid.so]
+  1.72 %  exp@@GLIBC_2.29  [libm.so.6]
+  1.03 %  _mid_memalign  [libc.so.6]
+  0.69 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.69 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  [libsgppcombigrid.so]
+  0.34 %  _dl_hwcaps_subdirs_active  [ld-linux-x86-64.so.2]
+  0.34 %  _dl_map_object_from_fd  [ld-linux-x86-64.so.2]
+  0.34 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.34 %  __posix_memalign  [libc.so.6]
+  0.34 %  operator new  [libsgppbase.so]
+  0.34 %  exp@plt  [libsgppcombigrid.so]
+  0.34 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.34 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  [libsgppcombigrid.so]
+  0.34 %  operator delete  [libsgppcombigrid.so]
+  0.34 %  free@plt  [libsgppbase.so]
+  0.34 %  operator delete  [libsgppbase.so]
+  0.34 %  __ieee754_exp_fma  [libm.so.6]
+  0.34 %  xx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > > >::operator=  [perf_micro]
+
+## per symbol / innermost helper (combigrid + base only)
+  0.69 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  <=  sgpp::combigrid::tools::global_interpolation::fillBasisValues
+  0.34 %  sgpp::combigrid::tools::barycentricFormulaWeights  <=  double* std::uninitialized_fill_n<double*, unsigned long, double>

@@ -1,0 +1,21 @@
+profile of `^interp/sg/cheb1/b0/d3/L6/p64$` (e2e, 16 threads, self time)
+    27.30%  perf_e2e  libm.so.6                [.] __cos_fma
+    14.44%  perf_e2e  libm.so.6                [.] __ieee754_log_fma
+     8.75%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     8.45%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     6.43%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     6.06%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::barycentricFormulaWeights
+     4.17%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     3.59%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     3.15%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     2.70%  perf_e2e  libm.so.6                [.] log@@GLIBC_2.29
+     2.57%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     2.42%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     1.11%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     1.09%  perf_e2e  perf_e2e                 [.] cos@plt
+     0.93%  perf_e2e  libsgppcombigrid.so      [.] log@plt
+     0.88%  perf_e2e  libm.so.6                [.] __log_finite@GLIBC_2.15@plt
+     0.61%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c70
+     0.58%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c0
+
+samples per process: 1 warm-up + 20

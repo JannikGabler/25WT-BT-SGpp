@@ -1,0 +1,26 @@
+samples: 18936
+
+## per dso
+ 92.57 %  perf_e2e
+  5.29 %  libopenblasp-r0.3.32.so
+  1.61 %  [unknown]
+  0.40 %  libgomp.so.1.0.0
+  0.05 %  libsgppcombigrid.so
+  0.05 %  libm.so.6
+  0.02 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 92.52 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  5.29 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.61 %  [unknown]  [[unknown]]
+  0.40 %  [unknown]  [libgomp.so.1.0.0]
+  0.06 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.05 %  __ieee754_exp_fma  [libm.so.6]
+  0.03 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  0.02 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.02 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::MIDownwardsClosure::closeDownwards  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::RegularCTCoeffStrategy::compute  [libsgppcombigrid.so]
+  0.01 %  exp@@GLIBC_2.29  [libm.so.6]
+
+## per symbol / innermost helper (combigrid + base only)

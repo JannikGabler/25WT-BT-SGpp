@@ -1,0 +1,13 @@
+profile of `^interp/dsg/cc/b0/d5/L6/p64$` (e2e, 16 threads, self time)
+    56.43%  perf_e2e  libm.so.6                [.] __cos_fma
+    13.45%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+    13.03%  perf_e2e  libsgppcombigrid.so      [.] void sgpp::combigrid::tools::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::{anon}::sumWithGlobalWeights<sgpp::combigrid::misc::ScalarValues>
+     3.18%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     2.67%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.85%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     1.66%  perf_e2e  perf_e2e                 [.] cos@plt
+     1.38%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::ProjectedSubTrieBuilder::build
+     1.01%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     0.53%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+
+samples per process: 1 warm-up + 8

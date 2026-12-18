@@ -1,0 +1,18 @@
+    17.26%  [.] sgpp::combigrid::tools::complete_sg_gen::populateMIVecSerial(sgpp::combigrid::MIVec<unsigned int>&, unsigned long,
+    16.94%  [.] 0x0000000000026a8b
+    11.53%  [.] sgpp::combigrid::MIDownwardsClosure::computeMaxLvlsAndLvlSums() [clone ._omp_fn.0]
+    11.20%  [.] 0x0000000000026a86
+     6.38%  [.] 0x0000000000a0e4c1
+     5.59%  [.] 0x0000000000026a82
+     5.07%  [.] sgpp::combigrid::SparseGridBase::computeMetaValues() [clone ._omp_fn.0]
+     4.94%  [.] bool sgpp::combigrid::tools::sparse_grid::(anonymous namespace)::isSumLex<sgpp::combigrid::tools::sparse_grid::hea
+     1.55%  [.] 0x0000000000026a80
+     1.29%  [.] 0x0000000000026c7b
+     1.14%  [k] 0xffffffffb3c011b2
+     1.08%  [k] 0xffffffffb4436a6a
+     1.01%  [.] __memset_avx2_unaligned_erms
+     0.92%  [.] 0x0000000000026c76
+     0.46%  [.] 0x0000000000026c72
+     0.41%  [.] 0x0000000000a0e4c0
+     0.32%  [k] 0xffffffffb3d0410b
+     0.28%  [k] 0xffffffffb40086ab

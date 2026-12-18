@@ -1,0 +1,29 @@
+profile of `^micro/dim_adapt_ref/refine_steps10/cc/b1/d100/n22033$` (micro, 1 threads, self time)
+    14.24%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues
+    10.04%  perf_micro  perf_micro            [.] sgpp::combigrid::perf::dim_adapt_ref_micro::SyntheticProfitIndicator::computeBatch
+     7.69%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::pointCount
+     6.33%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues
+     5.61%  perf_micro  libc.so.6             [.] __memcmp_avx2_movbe
+     5.41%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+     3.75%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::insert
+     3.56%  perf_micro  libsgppcombigrid.so   [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<std::ranges::__detail::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch
+     3.45%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+     3.30%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::largestFirstOrder
+     3.12%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     2.83%  perf_micro  libc.so.6             [.] __memmove_avx_unaligned_erms
+     1.89%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::addToBackwardBox
+     1.70%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::inserted
+     1.70%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::ActiveQueue::push
+     1.66%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::appendRow
+     1.58%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::MIHashIndex::permute
+     1.57%  perf_micro  libsgppcombigrid.so   [.] void std::__merge_adaptive<__gnu_cxx::__normal_iterator<unsigned long*, std::span<unsigned long, 18446744073709551615ul>::__iter_tag>, long, unsigned long*, __gnu_cxx::__ops::_Iter_comp_iter<sgpp::combigrid::tools::sparse_grid::{anon}::mergeIntoSumLex
+     1.43%  perf_micro  [unknown]             [k] 0xffffffffb4436a6a
+     1.42%  perf_micro  libsgppcombigrid.so   [.] void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>
+     1.11%  perf_micro  libsgppcombigrid.so   [.] unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>
+     0.96%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::nodeCount
+     0.95%  perf_micro  [unknown]             [k] 0xffffffffb3c011b2
+     0.86%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::find
+     0.76%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::CTCoeffMIClosure::permute
+     0.62%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::ActiveQueue::pop
+     0.60%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::{anon}::keyIdx
+

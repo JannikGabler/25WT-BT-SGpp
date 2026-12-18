@@ -1,0 +1,34 @@
+samples: 16898
+
+## per dso
+ 47.60 %  perf_e2e
+ 44.11 %  libgomp.so.1.0.0
+  6.34 %  libopenblasp-r0.3.32.so
+  1.86 %  [unknown]
+  0.04 %  libsgppcombigrid.so
+  0.02 %  ld-linux-x86-64.so.2
+  0.01 %  libm.so.6
+  0.01 %  libc.so.6
+
+## per symbol
+ 47.57 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+ 44.10 %  [unknown]  [libgomp.so.1.0.0]
+  6.34 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.86 %  [unknown]  [[unknown]]
+  0.02 %  sgpp::combigrid::tools::dsg_lin_interpolation::transformFiber  [libsgppcombigrid.so]
+  0.02 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.01 %  void sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  0.01 %  _dl_map_object_deps  [ld-linux-x86-64.so.2]
+  0.01 %  strcmp  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.01 %  exp@plt  [perf_e2e]
+  0.01 %  GOMP_loop_end_nowait  [libgomp.so.1.0.0]
+  0.01 %  GOMP_loop_ull_nonmonotonic_dynamic_start@plt  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::dsg_lin_interpolation::  [libsgppcombigrid.so]
+  0.01 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.01 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.01 %  std::_Function_handler<double   [perf_e2e]
+
+## per symbol / innermost helper (combigrid + base only)

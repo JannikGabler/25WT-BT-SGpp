@@ -1,0 +1,16 @@
+profile of `^refine/sg/cc-osc/b1/d50/root/gain/s10/n2M/cheap$` (e2e, 16 threads, self time)
+    29.52%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+    20.41%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+    10.04%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     9.83%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::genzOsc
+     5.23%  perf_e2e  libm.so.6                [.] __cos_fma
+     3.74%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     3.38%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     2.94%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     2.31%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     1.85%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     1.49%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     1.15%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     0.58%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::MIDownwardsClosure::find
+
+samples per process: 1 warm-up + 15

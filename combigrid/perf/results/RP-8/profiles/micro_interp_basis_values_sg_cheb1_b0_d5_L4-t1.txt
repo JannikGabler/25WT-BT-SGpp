@@ -1,0 +1,20 @@
+profile of `^micro/interp/basis_values_sg/cheb1/b0/d5/L4$` (micro, 1 threads, self time)
+    36.84%  perf_micro  libm.so.6             [.] __ieee754_log_fma
+    24.60%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::barycentricFormulaWeights
+     5.72%  perf_micro  libm.so.6             [.] __ieee754_exp_fma
+     5.34%  perf_micro  libm.so.6             [.] log@@GLIBC_2.29
+     2.86%  perf_micro  libm.so.6             [.] __log_finite@GLIBC_2.15@plt
+     2.86%  perf_micro  libc.so.6             [.] _mid_memalign
+     2.86%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::global_interpolation::BarycentricFormula::basisValues
+     2.51%  perf_micro  libsgppbase.so        [.] operator new
+     2.47%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::global_interpolation::fillBasisValues
+     2.46%  perf_micro  libm.so.6             [.] exp@@GLIBC_2.29
+     1.79%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues
+     1.79%  perf_micro  libc.so.6             [.] cfree@GLIBC_2.2.5
+     1.43%  perf_micro  libsgppcombigrid.so   [.] log@plt
+     1.43%  perf_micro  libc.so.6             [.] __posix_memalign
+     1.27%  perf_micro  ld-linux-x86-64.so.2  [.] do_lookup_x
+     1.07%  perf_micro  libm.so.6             [.] __exp_finite@GLIBC_2.15@plt
+     0.79%  perf_micro  libsgppbase.so        [.] posix_memalign@plt
+     0.60%  perf_micro  [unknown]             [k] 0xffffffffb5313a44
+

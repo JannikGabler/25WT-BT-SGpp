@@ -1,0 +1,34 @@
+samples: 289
+
+## per dso
+ 61.25 %  libsgppcombigrid.so
+ 35.64 %  [unknown]
+  1.38 %  ld-linux-x86-64.so.2
+  1.04 %  libc.so.6
+  0.35 %  libm.so.6
+  0.35 %  perf_micro
+
+## per symbol
+ 59.86 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  [libsgppcombigrid.so]
+ 35.64 %  [unknown]  [[unknown]]
+  1.04 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  1.04 %  sgpp::combigrid::tools::dsg_quadrature::comp1DWeights  [libsgppcombigrid.so]
+  0.69 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.35 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.35 %  __ieee754_pow_fma  [libm.so.6]
+  0.35 %  raits<char>, std::allocator<char> > > > >, std::__cxx11::regex_traits<char>, true>::_M_dfs  [perf_micro]
+  0.35 %  sgpp::combigrid::node_families::EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl  [libsgppcombigrid.so]
+  0.35 %  __posix_memalign  [libc.so.6]
+
+## per symbol / innermost helper (combigrid + base only)
+ 23.18 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  lexicographicOrder
+ 16.61 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  writeNodes
+  5.54 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  firstDifference
+  3.81 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  firstNewDepths
+  3.11 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  unsigned int const& std::max<unsigned int>
+  2.77 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  levelRanges
+  1.73 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  :FlatNestedVec<sgpp::combigrid::misc::CTCoeffTrie::Node, 2ul, unsigned long>::appendSubVec
+  1.38 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  unsigned long const& std::max<unsigned long>
+  0.69 %  sgpp::combigrid::tools::dsg_quadrature::comp1DWeights  <=  sgpp::combigrid::tools::dsg_quadrature::comp1DWeights
+  0.35 %  sgpp::combigrid::tools::dsg_quadrature::comp1DWeights  <=  sgpp::combigrid::tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular
+  0.35 %  sgpp::combigrid::node_families::EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl  <=  sgpp::combigrid::node_families::EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl

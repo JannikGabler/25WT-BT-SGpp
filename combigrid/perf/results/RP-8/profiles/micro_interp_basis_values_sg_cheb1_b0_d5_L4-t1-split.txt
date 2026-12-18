@@ -1,0 +1,40 @@
+samples: 289
+
+## per dso
+ 52.94 %  libm.so.6
+ 32.53 %  libsgppcombigrid.so
+  5.88 %  libc.so.6
+  3.81 %  [unknown]
+  3.11 %  libsgppbase.so
+  1.38 %  ld-linux-x86-64.so.2
+  0.35 %  perf_micro
+
+## per symbol
+ 35.64 %  __ieee754_log_fma  [libm.so.6]
+ 23.88 %  sgpp::combigrid::tools::barycentricFormulaWeights  [libsgppcombigrid.so]
+  5.54 %  __ieee754_exp_fma  [libm.so.6]
+  5.19 %  log@@GLIBC_2.29  [libm.so.6]
+  3.81 %  [unknown]  [[unknown]]
+  2.77 %  __log_finite@GLIBC_2.15@plt  [libm.so.6]
+  2.77 %  _mid_memalign  [libc.so.6]
+  2.77 %  sgpp::combigrid::global_interpolation::BarycentricFormula::basisValues  [libsgppcombigrid.so]
+  2.42 %  operator new  [libsgppbase.so]
+  2.42 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  [libsgppcombigrid.so]
+  2.42 %  exp@@GLIBC_2.29  [libm.so.6]
+  1.73 %  sgpp::combigrid::InterpolationMethod::hasTrivialBasisValues  [libsgppcombigrid.so]
+  1.73 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  1.38 %  log@plt  [libsgppcombigrid.so]
+  1.38 %  __posix_memalign  [libc.so.6]
+  1.04 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.69 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.69 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.69 %  posix_memalign@plt  [libsgppbase.so]
+  0.35 %  __ieee754_pow_fma  [libm.so.6]
+  0.35 %  exp@plt  [libsgppcombigrid.so]
+  0.35 %  raits<char>, std::allocator<char> > > > >, std::__cxx11::regex_traits<char>, true>::_M_dfs  [perf_micro]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.08 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  <=  sgpp::combigrid::tools::global_interpolation::fillBasisValues
+  0.69 %  sgpp::combigrid::tools::barycentricFormulaWeights  <=  double* std::uninitialized_fill_n<double*, unsigned long, double>
+  0.35 %  sgpp::combigrid::tools::global_interpolation::fillBasisValues  <=  sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDim
+  0.35 %  sgpp::combigrid::tools::barycentricFormulaWeights  <=  int* std::uninitialized_fill_n<int*, unsigned long, int>

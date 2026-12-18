@@ -21,6 +21,7 @@ AC, idle; e2e at 16 threads, micro at 1 thread. Raw data: `baseline/` (protected
 13. [Re-profiling RP-5](#re-profiling-rp-5) (after WP-18, WP-05; SG d2 critical-path timeline, CC FFT variants, WP-05's DSG placement effect, heap composition)
 14. [Re-profiling RP-6](#re-profiling-rp-6) (after WP-56, WP-49, WP-73 / WP-82; first profile of `expensive/`, TG-loop load-balance model, DSG interplin chunk balance, cross-call cache sizes)
 15. [Re-profiling RP-7](#re-profiling-rp-7) (after WP-77, WP-127 and the storage / order / refinement WPs; first cumulative view and profiles of `refine/`, DSG row-loop placement flip, DSG quadrature index on refined sets, caching at 16 t)
+16. [Re-profiling RP-8](#re-profiling-rp-8) (after WP-44, WP-128, WP-109, WP-94; first profile of `refine/dsg`, WP-07 sizing, allocator / page-fault effects, complete-SG generation at high d)
 
 ## Measurement noise
 
@@ -1649,3 +1650,175 @@ Re-ranking with expected savings: `summaries/RP-7-reprofiling.md` ("Profile shif
 refinement batch gate (WP-128, ≈ −0.75 s on `refine/ expensive`), the DSG placement pin (WP-100 findings, ≈ −0.42 s
 on the suite; owner decision), the low-d gain kernel (WP-111, ≈ −0.28 s on `refine/`), the serial refinement engine
 under spinning threads (WP-111, ≈ −0.09 s); WP-115 is a precondition of a usable step-wise WP-109.
+
+## Re-profiling RP-8
+
+Work session RP-8, 2026-12-18. Code: 14519d76d (= `rp-8` snapshot, in-tree `perf.py build normal`, `perf.py test`
+passed). Since RP-7 (55b52accf): WP-44 (DSG row-loop placement pin + single-pass `compRowWeights`), WP-128 (parallelism
+thresholds: no refinement batch gate, no DSG `interpolate` gate, no team shrinking), WP-109 (DSG `refine` on call-local
+regular nodes, `CTCoeffTrie` built from the lexicographic order, 3 protected `refine/dsg` e2e + reference cases),
+WP-94 (`InterpolationMethod` on spans), WP-131 (no code). Judged configuration, boost off, `calibrate` OK (e2e 1.004
+burst / 1.001 sustained, micro 0.996 / 0.998). `baseline` and `rp-7` snapshots existed (not rebuilt). Reports in
+`results/RP-8/`:
+- A/Bs: `e2e-baseline-vs-rp-8` (full, 88 cases, 38 with baseline values), `e2e-rp-7-vs-rp-8` (full, 85 common + 3 new
+  `refine/dsg`), `e2e-refine-rp-7-vs-rp-8-passive`, `micro-rp-7-vs-rp-8` (classic cases without the `batch_loop`
+  sweep), `micro-gen-dsg-WP-109`;
+- runs: `refine-run-t{1,4,16}.json`, `refine-run-t16-passive.json` → `refine-shares*.md`; `mivec-run-*.json` (OpenBLAS
+  check); `malloc-*.json` → `malloc-tunables.md` (allocator experiment);
+- derived: `groups.md`, `profile-splits.md` (digest of `profiles/`: 50 cases at 16 t, 11 refinement cases at 1 t, 11
+  micro cases at 1 t), `placement.txt`, `wp07-sizing.md`, `barycentric-scan.md`, `gen-probe.md` (+ profiles);
+- scripts / probes: `groups.py`, `refine_shares.py`, `malloc_compare.py`, `profile_digest.py`, `run_profiles*.sh`,
+  `barycentric_scan.cpp`, `gen_probe.cpp`, `build_probes.sh`. Raw perf data: `.work/profiles/` (git-ignored).
+
+### Cumulative progress baseline → rp-8
+
+Full A/Bs `ab e2e baseline rp-8` (5 rounds, foreign load ≤ 0.4 %, rounds 263–264 s) and `ab e2e rp-7 rp-8` (≤ 0.3 %,
+239–242 s); passive cross-check `--filter '^refine/'` (0.0 %). [RP-7 values in brackets.]
+
+| group | baseline | rp-7 (direct A) | rp-8 | baseline → rp-8 | rp-7 → rp-8 | peak RSS geomean baseline → rp-8 (rp-7 → rp-8) | share of rp-8 |
+|---|---|---|---|---|---|---|---|
+| quad/sg (13) | 22.29 s | 8.03 s | 8.07 s | 2.77x [2.77] | 0.995x | 0.558 (0.975) | 22.8 % |
+| quad/dsg (9) | 26.72 s | 18.14 s | **17.05 s** | 1.57x [1.47] | **1.064x** (WP-44) | 0.535 (0.900) | **48.2 %** (b0 42.0, b1 6.3) |
+| interp/sg (8) | 6.60 s | 4.12 s | 4.07 s | 1.62x [1.60] | 1.012x | 0.963 (1.001) | 11.5 % |
+| interplin/sg (4) | 4.96 s | 3.48 s | 3.47 s | 1.43x [1.44] | 1.002x | 1.031 (0.985) | 9.8 % |
+| mivec (4) | 9.27 s | 1.01 s | 1.09 s | 8.48x [9.08] | 0.925x (OpenBLAS spike, below) | 0.951 (0.988) | 3.1 % |
+| **common (38)** | **69.84 s** | 34.78 s | **33.75 s** | **2.069x** [2.005] | 1.030x | **0.699** [0.720] (0.964) | 95.5 % |
+| interp/dsg (6) | – | 0.83 s | 0.81 s | – | 1.017x | – (0.999) | 2.3 % |
+| interplin/dsg (4) | – | 0.78 s | 0.78 s | – | 1.001x | – (0.983) | 2.2 % |
+| **suite (48)** | | **36.39 s** | **35.35 s** | | **1.029x** (−1.04 s) | (0.970) | 100 % |
+| `expensive/` (21) | | 15.69 s | 15.68 s | | 1.001x | (0.984) | own line |
+| `expensive/ cached` (4) | | 1.011 s | 1.009 s | | 1.002x | (0.998) | own line |
+| `refine/` (6 SG; + dsg = 7) | | 1.017 s | 0.987 s (1.228 s) | | **1.031x** (passive 1.018x) | (0.987) | own line |
+| `refine/ expensive` (6 SG; + dsg = 8) | | 1.640 s | **0.806 s** (1.207 s) | | **2.035x** (passive 2.030x) | (1.000) | own line |
+
+- **WP-44 holds**: every `quad/dsg` case 1.054–1.104x vs. rp-7 (b0 d10 equi / cc-uq 1.065 / 1.057, d7 1.092 / 1.076,
+  b1 d15 / d20 1.054 / 1.064). `placement.txt` (WP-100's `placement.py`): rp-8's row loop is byte-identical to
+  `WP-44-after` (hash 78c0fb3a34, loop at offset 39 mod 64; rp-7: 336ec53162 at 14); SG `sumOverRows` unchanged (same
+  hash, offset 8). Row loop of the b0 d7 / d10 cases **5.43 s** [6.06] = `updateCoeffSums` 1.99 · `compRowWeights`
+  1.34 · loop rest 1.15 · evaluate 0.75 · addScaled 0.20.
+- **WP-128 realized** on `refine/ expensive`: c100us d10 3.28x (531 → 162 ms), d20 cached 5.09x (548 → 107 ms); the
+  c1us cases 1.03–1.06x. `refine/` cheap 1.031x (update 1.20–1.45x on the s10 cases).
+- Small SLOWER: `quad/sg/equi-exp/b0/d10/L4` 0.982, `mivec/sg/…/d10/S12` 0.976 (operator +6.6 ms); `sumOverRows` is
+  byte-identical at the same offset → presumably the new `perf_e2e` binary (WP-109's protected patch moved the
+  integrands; WP-95 saw the same ≈ 1 %); not verified.
+- **mivec spike (WP-123)**: `mivec/sg/…/d15/S10` generation 70–80 ms in all 10 rp-8 rounds of both A/Bs (rp-7:
+  1.3 ms), d20 the reverse (rp-7 5–104 ms, rp-8 0.4 ms in 3 of 5 rounds). Separate runs (`mivec-run-*.json`, 3 per
+  variant): rp-8 default 1 spike in 3 (d15 82.5 ms), `OPENBLAS_NUM_THREADS=1` none, rp-7 d20 15–105 ms. The OpenBLAS
+  pool window is still there after WP-128's team-size fix; which case it hits varies with the binary → the mivec
+  "0.925x" is this artefact (d15 +77 ms, d20 −9 ms; operators 0.99x).
+- **Peak memory**: baseline → rp-8 geomean **0.699**, 23 `MEM−`, 8 `MEM+` (interp/sg small cases +0.8–1.0 MiB,
+  interplin/sg d2 19.5 → 21.5 MiB, mivec d15 / d20 +0.6 / +1.3 MiB). rp-7 → rp-8 0.978, 15 `MEM−` (dsg b1 d15
+  50.6 → **34.3 MiB**, d20 81.1 → **52.5 MiB**: WP-109's trie; refine d100 −1.4…−1.8 MiB), 1 `MEM+`
+  (`refine/…/d20/…/c100us-cached` 14.4 → 15.1 MiB, known from WP-128). Floor 10.4 → 10.5 MiB. Largest: `refine/…-m4…
+  -cached` 204.3, `refine/dsg/…/d50/…-cached` 196.7, `refine/sg/…/d50/…-cached` 194.0, sg cc-uq d2 L20 173.5, sg equi
+  d2 L20 91.9, `expensive/interplin/…-cached` 60.2, dsg b1 d20 52.5, `refine/dsg/…/d100` 46.9 MiB.
+
+### Where the time goes (rp-8)
+
+Profiles at 16 t (`profile-splits.md`); no hot-spot ranking shift in any operator group since RP-7 (kernels
+unchanged; shares within ±1 point): quad/sg equi d10 / cc-uq d10 / sin d7 / b1 d20 `sumOverRows` 21.9 / 15.8 / 5.8 /
+15.5 % [22.5 / 15.8 / 5.9 / 15.9]; interp/sg cc d10 / d7 / d5 / d2 3.6 / 4.9 / 6.0 / 7.2 %; interp/dsg row loop 6.6 /
+9.9 / 13.0 / 10.3 % (d2 libgomp 38 %, equi d3 56 %); interplin/sg `sumOverCorners` 6.2 / 7.0 / 8.5 %; interplin/dsg
+`transformFiber` + `pushToIds` 5.8 / 9.6 / 21.1 / 7.5 % (d10 / d8 / d5 / d2; d2 OpenBLAS 33 %); mivec d5 / d10
+`sumOverRows` 15.7 / 12.8 %, d15 / d20 libgomp + OpenBLAS 54 / 84 % (spike). b1 d15 / d20 `ProjectedSubTrieBuilder::
+addChildren` 7.3 / 11.4 % [8.2 / 12.4] (≈ 0.2 s). `expensive/`: integrand 83–92 %, OpenBLAS 2.6–6.3 % (cold pool),
+`expensive/interplin/dsg/…/c100us` libgomp 44 % (few points per chunk; known since WP-73).
+
+Micro (`micro-rp-7-vs-rp-8.md`, 1 t): sum 18.005 → 17.731 s (1.015x). DSG row loop d7 / d10 1.355 / 1.216x,
+`process_delta_tg(s)` 1.02–1.05x, `crosscall/quad_dsg/call` 1.02–1.07x (WP-44); `dim_adapt_ref/refine` d50 / d100 1.07 /
+1.17x (WP-128); index builds `quad_dsg/build/…/b1/d15` 2.27x, `interp_dsg/build` 1.12–1.63x (WP-109 / WP-128). Artefacts:
+`engine/…/d100` 0.856 (binary-dependent, as at RP-7), `gen/dsg/equi/b0/d3/L16` 0.172 (149 → 871 µs) and
+`gen/dsg_assign_generated/…/d20` 0.827: alone in a process both snapshots take 853–863 µs / 12.3–15.5 ms — in the full
+run rp-7 found a delta line retained from an earlier case (WP-92 retention), rp-8 does not.
+
+### Refinement (`refine-shares.md`, `refine-shares-passive.md`, `profiles/*-t1*`)
+
+Recorded shares of `refine` (medians of 3 samples; ms) at 1 / 4 / 16 t and 16 t passive; DSG cases with their
+`operator` phase (quadrature of Genz osc on the refined DSG). [RP-7 16-t values in brackets.]
+
+| case | refine 1 / 4 / 16 t (passive) | indicator 1 / 16 t | engine 1 / 4 / 16 t (passive) | update 1 / 16 t | teardown / operator 16 t |
+|---|---|---|---|---|---|
+| gauss d100 s10 n2M cheap | 525 / 211 / 159 (143) [185] | 418 / 44 | 74 / 73 / **93** (76) | 33 / 21 [29] | 3 |
+| dsg gauss d100 s10 n2M cheap | 527 / 216 / 159 (149) | 418 / 44 | 76 / 76 / 93 (79) | 33 / 22 | op **72** (1 t 532) |
+| gauss d100 s1 n2M cheap | 440 / 149 / 94 (86) [102] | 391 / 38 | 40 / 40 / 51 (42) | 8 / 5 | 3 |
+| osc d50 s10 n2M cheap | 314 / 118 / 80 (78) [97] | 268 / 29 | 34 / 34 / 41 (36) | 12 / 11 [15] | 1 |
+| gauss bnone d100 s10 n1M cheap | 466 / 259 / 250 (223) [273] | 275 / 43 | 137 / 137 / **171** (140) | 53 / 36 [43] | 6 |
+| cont b0 d2 n16M cheap | 589 / 334 / **333** (335) [339] | 570 / **310** | 18 / 18 / 23 | 0.4 / 0.5 | 2 |
+| cont b1 d5 n16M cheap | 703 / 189 / 69 (73) | 694 / 59 | 7 / 7 / 8 | 3 / 3 | 0 |
+| gauss d50 c1us-cached | 845 / 272 / 140 (143) [154] | 811 / 104 | 24 / 24 / 27 (27) | 10 / 8 | **29** |
+| dsg gauss d50 c1us-cached | 834 / 272 / 141 (141) | 799 / 102 | 24 / 26 / 30 (27) | 11 / 9 | 28 / op 42 (1 t 520) |
+| gauss d100 c1us | 1157 / 319 / 123 (119) [134] | 1124 / 86 | 28 / 28 / 34 (29) | 6 / 3 | 3 |
+| gauss d10 L3 c1us-cached | 419 / 124 / 53 (53) | 406 / 50 | 13 / 5 / 3 | 0.2 / 0.2 | 6 |
+| gauss d10 c100us n10k | 994 / 281 / **162** (166) [531] | 993 / 161 | 0.4 | 0.1 | 0 |
+| dsg gauss d10 c100us n10k | 994 / 282 / 162 (166) | 993 / 161 | 0.4 | 0.1 | op 33 (1 t 468) |
+| gauss d20 c100us-cached s5 | 941 / 250 / **108** (110) [549] | 939 / 106 | 1 | 0.5 | 0 |
+| gauss-m4 d50 c1us-cached | 925 / 308 / 150 (149) [166] | 890 / 110 | 25 / 27 / 32 (26) | 10 / 8 | 31 |
+
+- **DSG `refine` = SG `refine`** within 1 ms on all three pairs (call-local regular nodes; the grid update builds the
+  delta nodes once at the end: update 22 vs. 21 ms at d100). The cost of a refined DSG is in the **next operator
+  call**: d100 quadrature 72 ms at 16 t / 532 ms at 1 t. 1-t profile: `ProjectedSubTrieBuilder::addChildren` **27.5 %
+  of the case ≈ 292 ms** (55 % of the operator), integrand (`genzOsc`) ≈ 133 ms, `build` 1.3 %, `CTCoeffTrie` 1.1 %
+  (≈ 11 ms; micro `dsg/index_build/refined/…/d100` 18.3 ms serial), row loop 1.7 %. The index rebuild (the RP-7 / WP-115
+  concern, 65 → 18 ms since WP-109) is now minor; the projected sub-tries of a refined b1 set (many single-node
+  dimensions at level 0) dominate → **WP-21** applies to refined DSGs.
+- **Batch gate gone (WP-128)**: c100us 1 → 16 t now 6.1x (d10) / 8.7x (d20) [1.87 / 1.71x]. d10's 16-t profile is
+  still 50.6 % libgomp (146 MIs in 14 rounds; few large TGs per batch) → load balance of small batches is the next
+  item (≈ −0.05 s if d10 reached d20's 8.7x).
+- **Spin-wait** (engine at 16 t vs. 1 t): d100 s10 74 → 93 ms (passive 76), bnone 137 → 171 (140), s1 40 → 51 (42),
+  osc 34 → 41 (36): ≈ −0.06 s engine; `refine/` passive vs. default −45 ms (6 SG cases; RP-7 −86 ms; dsg cheap −16 ms).
+- **Low-d gain kernel**: cont b0 d2 unchanged (589 → 333 ms, 1.77x, 4 t = 16 t; indicator 310 ms) → ≈ −0.27 s at ≈ 10x.
+- Per-call engine preparation (s10 vs. s1, d100): engine 93 vs. 51 ms (75 vs. 56 rounds) → ≤ 41 ms [≤ 45].
+- Grid-side (1-t profiles): `computeMetaValues` 2.9 % of d100 s10 (≈ 15 ms), 5.2 % of bnone (≈ 24 ms), 14.3 % of micro
+  `refine_steps10` d100; engine items `backwardBoxDifference` 3.9 / 5.2 %, `pointCount`, `storeBatchValues`,
+  `isAdmissible`, `memcmp` 1–5 % each; kernel ([unknown]: page faults) 8.4 % (d100 s10), 13.4 % (bnone), 20.7 %
+  (cached d50), 11–23 % of the refinement micro cases.
+- Micro: `dsg_refine` d10 / d50 / d100 8.1 / 38.1 / 56.9 ms vs. SG `refine` 7.9 / 33.9 / 67.2 ms; `dsg_refine_steps10`
+  d100 131.8 vs. 119.3 ms (DSG update per step: delta nodes + sort).
+
+### Allocator and page faults (`malloc-tunables.md`)
+
+Experiment (exploratory, not a proposal for the judged configuration): rp-8 with
+`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=4294967296:glibc.malloc.trim_threshold=4294967296` (freed memory stays in the
+heap instead of going back to the kernel) vs. default, `run e2e` on quad/dsg, two quad/sg d2, interplin/dsg and all
+`refine/` cases.
+- **Warm** (perf.py defaults, 1 warm-up + 3 samples): `refine/` cheap 1.232 → 1.138 s (−93 ms, 7.6 %), `refine/
+  expensive` 1.211 → 1.016 s (−195 ms, 16 %): cached d50 / m4 / dsg d50 1.49 / 1.44 / 1.36x, d100 s1 1.32x, d10 L3
+  cached 1.21x, d100 c1us 1.17x, d100 s10 1.15x; c100us and cont d5 unchanged. quad/dsg b1 d15 / d20 1.016 / 1.037x,
+  `quad/dsg/equi-exp/b0/d3/L16` 1.20x; other quad/dsg and interplin/dsg ±0.5 %.
+- **Cold** (0 warm-ups, 1 sample, 3 processes): `refine` phase only 1.017–1.050x on the cheap cases, unchanged on the
+  cached ones; cached totals −29 / −31 ms = the cache teardown (munmap of the table).
+- Reading: most of the warm gain is the **second sample reusing the first one's pages** (benchmark structure: a fresh
+  grid / cache per sample in a warm process); the in-run part is 2–5 % of `refine` (buffers freed and re-allocated per
+  round / call) plus ≈ 30 ms teardown per cached d50-class case. Real programs that refine or build many grids in one
+  process see the warm numbers; one-shot programs the cold ones.
+- The same mechanism explains `quad/dsg/equi-exp/b1/d15` / `d20` **generation +9 / +15 ms since WP-109** (2.3 → 11.3,
+  5.1 → 20.4 ms at 16 t; 11.6 → 20.1 ms at 1 t; micro `gen/dsg/equi/b1/*` unchanged, `micro-gen-dsg-WP-109.md`): with
+  the tunables both snapshots take 2.1 / 3.9–4.9 ms. WP-109's smaller trie lets glibc return the operator's memory, so
+  the next sample's generation faults its pages in again; the operator phase is faster by more (−23 / −26 ms).
+
+### Complete-SG generation at high d (`gen-probe.md`, WP-134)
+
+`CompleteSGGenInstr(4, 50)` (316k MIs) / `(3, 100)` (177k MIs), CC b1, cold node storage, medians of 7: closure 78 / 83 ms
+at 1 t, **74 / 80 ms at 16 t**; `SparseGrid` / `DeltasSparseGrid` construction 114 / 120 ms (1 t), 81 / 87 ms (16 t).
+1-t profile (`gen-probe-profile-t1.txt`): **kernel 60 %** (page faults on fresh MI / closure buffers), `memset` 4.7 %,
+`computeMetaValues` 14.9 %, `populateMIVecSerial` 10.8 %, `isSumLex` (sort) 5.6 %, `computeMaxLvlsAndLvlSums` 4.1 %. The
+lever is first touch / zero-fill / copies of the MI buffers (≈ 63 MB MI data at d50), not the population loop.
+
+### WP-07 sizing (`wp07-sizing.md`, `barycentric-scan.md`)
+
+Generic weights cost **8.6 ns · n²** per call (n = 65: 37 µs, 129: 144 µs, 1025: 9.0 ms); with cached weights a
+`basisValues` call costs **2.45 ns · n** (18x at n = 5 … 3600x at n = 1025). Judged share: interp/sg cheb1 d3 25 %,
+equi d3 19 %, cheb1 d5 1.4 %, interp/dsg equi d3 13 % of the samples → **≈ 9 ms ≈ 0.01 s** on the suite. Micro:
+`basis_values_sg/equi/b0/d3/L5` 87 % weights (≈ 7x with a cache), `…/cheb1/b0/d5/L4` 78 % (≈ 4.5x), generic 1D n65
+37.6 µs vs. 84.5 ns cached. WP-110 model: P · k · 2^k basis-value calls per candidate MI (k active dimensions, P test
+points); generic weights dominate the tensor sum for k ≤ 2 (≥ 17x) and for k = 3 below n ≈ 26; example k = 3, n = 65,
+P = 100: 89 ms per MI generic vs. 0.4 ms cached.
+
+### Findings → work packages (RP-8)
+
+Re-ranking with expected savings: `summaries/RP-8-reprofiling.md` ("Profile shift / follow-ups"). In short: suite
+35.35 s (1.029x since RP-7: WP-44 −1.09 s on quad/dsg, OpenBLAS spike +0.08 s on mivec); cumulative 2.069x / memory
+0.699; `refine/ expensive` 2.035x (WP-128). Largest levers now: the low-d gain kernel (≈ −0.27 s on `refine/`), page
+faults / buffer reuse in refinement and caching (in-run ≈ −0.05…−0.1 s, warm up to −0.3 s), WP-21 (≈ 0.2 s suite +
+refined-DSG quadrature), the serial engine under spinning threads (≈ −0.06 s), batch load balance of c100us refinement
+(≈ −0.05 s); WP-07 ≈ 0.01 s judged (value: WP-110).

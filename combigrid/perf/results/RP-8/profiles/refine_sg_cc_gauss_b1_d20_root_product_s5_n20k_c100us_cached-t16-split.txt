@@ -1,0 +1,44 @@
+samples: 8407
+
+## per dso
+ 44.70 %  perf_e2e
+ 40.57 %  libgomp.so.1.0.0
+ 11.80 %  libopenblasp-r0.3.32.so
+  2.39 %  [unknown]
+  0.34 %  libsgppcombigrid.so
+  0.12 %  libc.so.6
+  0.05 %  ld-linux-x86-64.so.2
+  0.01 %  libm.so.6
+  0.01 %  libsgppbase.so
+
+## per symbol
+ 44.65 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+ 40.57 %  [unknown]  [libgomp.so.1.0.0]
+ 11.80 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.39 %  [unknown]  [[unknown]]
+  0.05 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::misc::BoostPointValueTable::find  [libsgppcombigrid.so]
+  0.05 %  XXH3_len_129to240_64b.constprop.0  [libsgppcombigrid.so]
+  0.04 %  __memcmp_avx2_movbe  [libc.so.6]
+  0.04 %  _mid_memalign  [libc.so.6]
+  0.04 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.04 %  sgpp::combigrid::misc::BoostPointValueTable::insert  [libsgppcombigrid.so]
+  0.02 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.02 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.02 %  _int_memalign  [libc.so.6]
+  0.02 %  sc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash  [libsgppcombigrid.so]
+  0.02 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  [libsgppcombigrid.so]
+  0.02 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.02 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  [libsgppcombigrid.so]
+  0.02 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeQ  [libsgppcombigrid.so]
+  0.01 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.01 %  memset@plt  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::NodeStorage::findOrCreate  [libsgppcombigrid.so]
+  0.01 %  sincos@plt  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::DimAdaptRefCompositeProductIndicator::computeBatch  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::insertCandidates  [libsgppcombigrid.so]
+  0.01 %  std::_Function_handler<double   [libsgppcombigrid.so]
+  0.01 %  exp@plt  [perf_e2e]
+  0.01 %  __cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >::_M_erase  [libsgppbase.so]
+
+## per symbol / innermost helper (combigrid + base only)

@@ -12,6 +12,7 @@ master's log. Maintained by the master session; current state: [STATUS.md](STATU
 | – | WP-01, 02, 03 | SG quad per point; DSG trie at high d; MI-set closure | accepted | quad/sg 2.4x; quad/dsg 1.46x (b1 d20 5.34x); mivec 5.08x (d20 531x) | [01](summaries/WP-01-sg-quad-per-point.md) [02](summaries/WP-02-dsg-trie-work.md) [03](summaries/WP-03-downwards-closure.md) |
 | – | RP-1–6 | Re-profilings | accepted | **rp-6 2.014x** (d ≥ 7 1.99x): quad/sg 2.74x, quad/dsg 1.51x (48.7 % of the suite), interp/sg 1.56x, interplin/sg 1.41x, mivec 8.49x; memory 0.716; RP-6 lever: largest-first TG order (→ WP-77) | [RP-5](summaries/RP-5-reprofiling.md) [RP-6](summaries/RP-6-reprofiling.md) |
 | – | RP-7 | Re-profiling after WP-77 / WP-127 (+ first cumulative view of the `refine/` groups) | accepted (12-15, be42203ff; re-profiling) | **rp-7 2.005x** (d ≥ 7 1.97x; 38 cases 69.76 → 34.79 s); suite 36.38 s (0.999x vs. rp-6: WP-77 −0.38 s cancelled by a DSG row-loop placement flip +0.42 s → WP-44 + WP-100 pin); quad/dsg 49.8 % of the suite; `expensive/` 1.131x, cached 1.031x, `refine/` 1.077x, `refine/ expensive` 1.015x; memory 0.720; levers: WP-128 batch gate ≈ −0.75 s, WP-111 low-d gain kernel ≈ −0.28 s, WP-115 65 ms (→ WP-109) | [RP-7](summaries/RP-7-reprofiling.md) |
+| – | RP-8 | Re-profiling after WP-44 / WP-128 (+ first profile of `refine/dsg`, WP-07 sizing, allocator / page-fault effects, complete-SG generation at high d) | accepted (12-18, commit pending; re-profiling) | **rp-8 2.069x** (d ≥ 7 2.04x; 38 cases 69.84 → 33.75 s); suite 35.35 s (1.029x vs. rp-7: WP-44 −1.09 s, OpenBLAS spike +0.08 s); quad/dsg 48.2 % of the suite; `expensive/` 1.001x, cached 1.009 s, `refine/` 1.031x, `refine/ expensive` **2.035x** (WP-128); memory 0.699 (vs. rp-7 0.978); DSG `refine` = SG `refine`, refined-DSG quadrature 55 % projected sub-tries (WP-21, stays on hold); page faults 8–16 % of warm refinement (folded into WP-130 / 134 / 111); WP-07 ≈ 0.01 s judged (value: WP-110); levers: WP-111 low-d gain kernel ≈ −0.27 s | [RP-8](summaries/RP-8-reprofiling.md) |
 | – | WP-24, 29a–d | Vector-valued (design T): exploration + SG, DSG, interpolation, Python | accepted | scalar 0.995–1.002x; m = 32: SG 1.29–2.68x, DSG 1.96–2.96x, interp 1.25–2.12x | [summaries/](summaries/) |
 | – | WP-25, 26, 28, 40, 27 | Caching (design W): in memory, LMDB disk tier, library-free headers, adaptive policy | accepted | judged 0.998–1.001x; 1 µs fn warm 6.6–14.8x; Python warm 1309–2505x; Adaptive cost-0 fn 0.57–0.86x of plain | [26](summaries/WP-26-caching-in-memory.md) [28](summaries/WP-28-caching-disk-tier.md) [40](summaries/WP-40-caching-headers-micro-compaction.md) [27](summaries/WP-27-caching-adaptive-policy.md) |
 | – | WP-04, 17, 23 | DSG row loop; batched evaluation; base cross-library calls | rejected | WP-04 quad/dsg 1.047x (complexity); WP-17 0.960x; WP-23 0.999x (→ WP-32 / 33) | [04](summaries/WP-04-dsg-row-loop.md) [17](summaries/WP-17-batched-evaluation.md) [23](summaries/WP-23-cross-library-calls.md) |
@@ -72,15 +73,17 @@ master's log. Maintained by the master session; current state: [STATUS.md](STATU
 | – | WP-114 | Complete-SG generation: parallel MI population threshold (from WP-113) | dropped (2026-12-13: merged into WP-128; done there, D2) | – | – |
 | – | WP-86, 97 | SG interpolations: per-call overhead of tiny grids (from WP-48); small-grid generation: node gate + domain lines (from WP-92) | dropped (owner 2026-12-16, WP-128 D7: closed; WP-97's gate part done by WP-128 D4b) | – | – |
 | – | WP-109 | Refinement R6 (from WP-102): `DeltasSparseGrid::refine` (engine on a call-local regular `SGNodeHandler`; DSG semantics = SG: same set, bitwise statistics; cache cleared), `SparseGridBase::refine` pure virtual with SG / DSG overrides (owner D1–D4, `results/WP-109/decisions.md`), Python on both; + merged WP-115: `CTCoeffTrie` from the lexicographic order (LSD radix, mixed-radix digits) + first differences, one allocation; 3 protected `refine/dsg` e2e + reference cases | accepted (2026-12-18; 7f51fd3eb; feature + merged optimization part) | DSG index build refined d10 / d50 / d100 2.97 / 5.59 / 5.13x (d100 96.8 → 18.8 ms), complete b1 d20 L6 2.97x; `quad/dsg/equi-exp/b1` d15 / d20 1.022 / 1.036x; suite part 1.004x, `refine/` 1.005x, `refine/ expensive` 1.006x; bitwise; memory 0.973 (6 MEM−: b1 d20 81.2 → 52.5 MiB, d15 50.7 → 34.3; 0 MEM+); src +253 / −143 | [109](summaries/WP-109-dsg-refine.md) |
-| – | WP-94 | `InterpolationMethod` on spans (from WP-90; owner option (a) + in-session extension): every vector / pointer parameter of `interpolate` (both), `basisValues`, `hasTrivialResult` / `hasTrivialBasisValues` is a `std::span`; SG `fillBasisValues` passes the storage line (scratch `nodes1D` gone); `DSGGlobalInterpIndex` holds `NodeLine` handles + spans (hygiene D5 done); unused `ScalarValues` / `VectorValues::interpolate` removed; banners of `tools/.../barycentric_formula` | accepted (2026-12-18; commit pending; refactoring / clean-up) | suite (`^(expensive/)?interp/`) 1.010x (`interp/sg/cc/b0/d5/L6` 1.014x), `expensive/` 1.000x; bitwise; SG basis-value fill cc 1.09–1.47x, DSG index build 1.06–1.13x; copy share of `interp/sg` 0.005–0.1 % (d2 L4 0.9 %); memory 1.000 (1 MEM−: sg cc d2 L12 15.0 → 14.4 MiB), kept DSG index −3.5 … −19 %; micro `opt_cc/n9` scalar `interpolate` 0.984 (no operator path) | [94](summaries/WP-94-basis-values-spans.md) |
+| – | WP-94 | `InterpolationMethod` on spans (from WP-90; owner option (a) + in-session extension): every vector / pointer parameter of `interpolate` (both), `basisValues`, `hasTrivialResult` / `hasTrivialBasisValues` is a `std::span`; SG `fillBasisValues` passes the storage line (scratch `nodes1D` gone); `DSGGlobalInterpIndex` holds `NodeLine` handles + spans (hygiene D5 done); unused `ScalarValues` / `VectorValues::interpolate` removed; banners of `tools/.../barycentric_formula` | accepted (2026-12-18; 14519d76d; refactoring / clean-up) | suite (`^(expensive/)?interp/`) 1.010x (`interp/sg/cc/b0/d5/L6` 1.014x), `expensive/` 1.000x; bitwise; SG basis-value fill cc 1.09–1.47x, DSG index build 1.06–1.13x; copy share of `interp/sg` 0.005–0.1 % (d2 L4 0.9 %); memory 1.000 (1 MEM−: sg cc d2 L12 15.0 → 14.4 MiB), kept DSG index −3.5 … −19 %; micro `opt_cc/n9` scalar `interpolate` 0.984 (no operator path) | [94](summaries/WP-94-basis-values-spans.md) |
 | – | WP-115 | Parallel construction of `misc::DSGQuadIndex` (from WP-103) | dropped (owner 2026-12-15: merged into WP-109; done there serially, 5.1x at d100) | see WP-109 | – |
 
 Re-profiling snapshots: `rp-1` f48d2bbc1, `rp-2` 5215417ea (1.604x), `rp-3` 0c6ecfc4b (1.818x),
 `rp-4` 6ac45a05d (1.933x), `rp-5` 3261399ec (1.973x; 38 cases 69.93 → 35.45 s; memory geomean 0.724;
 suite of 48 cases 37.44 s), `rp-6` 37a84e1af (2.014x; 38 cases 69.89 → 34.70 s; memory 0.716; suite
 36.33 s, `expensive/` 17.77 s), `rp-7` 55b52accf (2.005x; 38 cases 69.76 → 34.79 s; memory 0.720; suite 36.38 s,
-`expensive/` 15.69 s, cached 1.01 s, `refine/` 1.04 s, `refine/ expensive` 1.65 s). Dates: RP-1 10-28, RP-2 10-29,
-RP-3 10-30, RP-4 11-13, RP-5 11-15, RP-6 11-18, RP-7 12-15.
+`expensive/` 15.69 s, cached 1.01 s, `refine/` 1.04 s, `refine/ expensive` 1.65 s), `rp-8` 14519d76d (2.069x; 38 cases
+69.84 → 33.75 s; memory 0.699; suite 35.35 s, `expensive/` 15.68 s, cached 1.01 s, `refine/` 0.99 s (1.23 s with
+`refine/dsg`), `refine/ expensive` 0.81 s (1.21 s)). Dates: RP-1 10-28, RP-2 10-29,
+RP-3 10-30, RP-4 11-13, RP-5 11-15, RP-6 11-18, RP-7 12-15, RP-8 12-18.
 
 ## Owner decisions (archive; moved from STATUS.md 2026-12-17)
 
@@ -164,6 +167,21 @@ Still-binding constraints are summarized in STATUS.md ("Owner's rules") and in t
   public headers free of Boost / xxHash / LMDB; `USE_LMDB` as `USE_GSL` / `USE_ZLIB`.
 
 ## Log (older entries, newest first)
+- 2026-12-18 WP-94 **accepted** (owner; commit pending; refactoring / clean-up, extended in-session to all
+  `InterpolationMethod` parameters): spans everywhere, SG node scratch + DSG index node copies gone (hygiene D5 done),
+  suite 1.010x, `expensive/` 1.000x, bitwise, memory 1.000 (1 MEM−), kept DSG index −3.5 … −19 %. PLAN: WP-94 result,
+  "From WP-94" in WP-07 / WP-110, hygiene B2 part + D5 done, new hygiene AE, Docs AA; LESSONS: 2 dropped lines +
+  placement note; HISTORY: WP-94 row, 2 log lines moved. New open decision: WP-07 before / with WP-110. Next: WP-110
+  (prompt waits for the owner).
+- 2026-12-18 WP-109 committed 7f51fd3eb (hash recorded). Owner: **WP-94 option (a)** — span signature of the public
+  `basisValues`, type refactoring / clean-up (neutral or better, bitwise), RP-8 later before the next optimization;
+  prompt issued, status in progress.
+- 2026-12-18 WP-109 **accepted** (owner; commit pending; feature + merged WP-115): DSG refine, pure virtual
+  `SparseGridBase::refine`, index build 3–5.6x, `quad/dsg` b1 1.02–1.04x, rest neutral, bitwise, memory 0.973 (6 MEM−).
+  PLAN: WP-109 result, WP-115 done, "From WP-109" in WP-111 (allocation order, DSG tuning), new **WP-135** (`ClosureTrie`
+  build; unranked), hygiene AB note, Docs Z; LESSONS: 4 dropped lines + allocation-order note; HISTORY: WP-109 / WP-115
+  rows, 2 log lines moved. Next: WP-94 needs the owner's decision (interface + type → RP-8 order); owner: wait before the
+  next prompt.
 - 2026-12-17 Owner: go for **WP-109** (type feature + merged WP-115 index rebuild, bitwise; open API details decided
   in-session); prompt issued, status in progress.
 - 2026-12-17 Owner: implemented / done dated decisions archived (STATUS "Owner's rules" 103 → 43 lines; verbatim in

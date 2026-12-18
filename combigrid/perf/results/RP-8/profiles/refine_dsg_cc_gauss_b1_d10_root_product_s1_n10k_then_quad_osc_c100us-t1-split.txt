@@ -1,0 +1,26 @@
+samples: 2970
+
+## per dso
+ 97.74 %  perf_e2e
+  1.78 %  [unknown]
+  0.24 %  ld-linux-x86-64.so.2
+  0.13 %  libsgppcombigrid.so
+  0.10 %  libm.so.6
+
+## per symbol
+ 97.68 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  1.78 %  [unknown]  [[unknown]]
+  0.13 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.07 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.03 %  dl_main  [ld-linux-x86-64.so.2]
+  0.03 %  pow@@GLIBC_2.29  [libm.so.6]
+  0.03 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.03 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.03 %  __ieee754_exp_fma  [libm.so.6]
+  0.03 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.03 %  sgpp::combigrid::  [libsgppcombigrid.so]
+  0.03 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  0.03 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzOsc, 49000ul,   [perf_e2e]
+  0.03 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)

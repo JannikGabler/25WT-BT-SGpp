@@ -1,0 +1,10 @@
+profile of `^quad/dsg/cc-uq/b0/d10/L7$` (e2e, 16 threads, self time)
+    44.11%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::uqIntegrand
+    33.18%  perf_e2e  libsgppcombigrid.so      [.] void sgpp::combigrid::tools::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::{anon}::sumWithGlobalWeights<sgpp::combigrid::misc::ScalarValues>
+    10.66%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     7.77%  perf_e2e  libm.so.6                [.] exp@@GLIBC_2.29
+     1.14%  perf_e2e  perf_e2e                 [.] std::_Function_handler<double 
+     0.89%  perf_e2e  perf_e2e                 [.] exp@plt
+     0.85%  perf_e2e  libm.so.6                [.] __exp_finite@GLIBC_2.15@plt
+
+samples per process: 1 warm-up + 2

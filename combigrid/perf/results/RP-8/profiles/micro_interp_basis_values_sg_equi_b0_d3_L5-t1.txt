@@ -1,0 +1,13 @@
+profile of `^micro/interp/basis_values_sg/equi/b0/d3/L5$` (micro, 1 threads, self time)
+    54.38%  perf_micro  libm.so.6             [.] __ieee754_log_fma
+    20.24%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::barycentricFormulaWeights
+     7.93%  perf_micro  libm.so.6             [.] log@@GLIBC_2.29
+     5.76%  perf_micro  libm.so.6             [.] __log_finite@GLIBC_2.15@plt
+     2.51%  perf_micro  libsgppcombigrid.so   [.] log@plt
+     1.79%  perf_micro  libm.so.6             [.] exp@@GLIBC_2.29
+     1.08%  perf_micro  libc.so.6             [.] _mid_memalign
+     0.75%  perf_micro  ld-linux-x86-64.so.2  [.] do_lookup_x
+     0.72%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::global_interpolation::fillBasisValues
+     0.56%  perf_micro  [unknown]             [k] 0xffffffffb43cc5fb
+     0.53%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_map_object_from_fd
+

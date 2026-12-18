@@ -1,0 +1,14 @@
+profile of `^micro/crosscall/quad_dsg/build/equi/b1/d15/L5$` (micro, 1 threads, self time)
+    62.91%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie
+     3.37%  perf_micro  [unknown]             [k] 0xffffffffb3c011b2
+     1.72%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_lookup_symbol_x
+     1.39%  perf_micro  [unknown]             [k] 0xffffffffb4488fbb
+     1.25%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dsg_quadrature::comp1DWeights
+     1.09%  perf_micro  [unknown]             [k] 0xffffffffb4436a6a
+     0.73%  perf_micro  [unknown]             [k] 0xffffffffb4407e9b
+     0.73%  perf_micro  libc.so.6             [.] __memset_avx2_unaligned_erms
+     0.73%  perf_micro  [unknown]             [k] 0xffffffffb43a2142
+     0.71%  perf_micro  [unknown]             [k] 0xffffffffb4408063
+     0.71%  perf_micro  [unknown]             [k] 0xffffffffb43fa743
+     0.51%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_relocate_object_no_relro
+

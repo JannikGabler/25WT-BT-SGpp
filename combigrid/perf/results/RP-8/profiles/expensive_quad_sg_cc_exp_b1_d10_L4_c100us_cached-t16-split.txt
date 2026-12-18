@@ -1,0 +1,35 @@
+samples: 21272
+
+## per dso
+ 92.20 %  perf_e2e
+  4.56 %  libopenblasp-r0.3.32.so
+  1.42 %  [unknown]
+  1.33 %  libgomp.so.1.0.0
+  0.40 %  libsgppcombigrid.so
+  0.04 %  libm.so.6
+  0.02 %  ld-linux-x86-64.so.2
+  0.02 %  libc.so.6
+  0.00 %  libstdc++.so.6.0.35
+
+## per symbol
+ 92.19 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  4.56 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.42 %  [unknown]  [[unknown]]
+  1.33 %  [unknown]  [libgomp.so.1.0.0]
+  0.11 %  sgpp::combigrid::misc::BoostPointValueTable::insert  [libsgppcombigrid.so]
+  0.09 %  std::_Function_handler<double   [libsgppcombigrid.so]
+  0.08 %  sgpp::combigrid::misc::BoostPointValueTable::find  [libsgppcombigrid.so]
+  0.06 %  XXH_INLINE_XXH3_64bits.lto_priv.0  [libsgppcombigrid.so]
+  0.04 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.04 %  __ieee754_exp_fma  [libm.so.6]
+  0.02 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  memcpy@plt  [libsgppcombigrid.so]
+  0.01 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.00 %  std::locale::id::_M_id  [libstdc++.so.6.0.35]
+  0.00 %  sc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash  [libsgppcombigrid.so]
+  0.00 %  memcmp@plt  [libsgppcombigrid.so]
+  0.00 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+
+## per symbol / innermost helper (combigrid + base only)

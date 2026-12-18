@@ -1,0 +1,22 @@
+    14.85%  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues() [clone ._omp_fn.0]
+    10.75%  libsgppcombigrid.so   [.] sgpp::combigrid::tools::complete_sg_gen::populateMIVecSerial(sgpp::combigrid::MIVec<unsigned int>&, unsigned lon
+     5.61%  libsgppcombigrid.so   [.] bool sgpp::combigrid::tools::sparse_grid::(anonymous namespace)::isSumLex<sgpp::combigrid::tools::sparse_grid::h
+     5.35%  [unknown]             [k] 0xffffffffb4436a6a
+     4.67%  libc.so.6             [.] __memset_avx2_unaligned_erms
+     4.66%  [unknown]             [k] 0xffffffffb3c011b2
+     4.07%  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::computeMaxLvlsAndLvlSums() [clone ._omp_fn.0]
+     1.21%  [unknown]             [k] 0xffffffffb3d0410b
+     1.10%  [unknown]             [k] 0xffffffffb3d04109
+     1.06%  [unknown]             [k] 0xffffffffb3c00b90
+     1.04%  [unknown]             [k] 0xffffffffb3c01268
+     0.53%  [unknown]             [k] 0xffffffffb3d04104
+     0.42%  [unknown]             [k] 0xffffffffb44c3661
+     0.37%  [unknown]             [k] 0xffffffffb533ea8e
+     0.35%  [unknown]             [k] 0xffffffffb44c1a2f
+     0.34%  [unknown]             [k] 0xffffffffb44c4b58
+    59.67%  [unknown]           
+    35.56%  libsgppcombigrid.so 
+     4.68%  libc.so.6           
+     0.07%  ld-linux-x86-64.so.2
+     0.01%  libgomp.so.1.0.0    
+     0.00%  libsgppbase.so      

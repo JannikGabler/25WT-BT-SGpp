@@ -1,0 +1,83 @@
+samples: 3210
+
+## per dso
+ 44.98 %  perf_e2e
+ 44.08 %  libsgppcombigrid.so
+  4.98 %  [unknown]
+  4.30 %  libm.so.6
+  1.53 %  libc.so.6
+  0.12 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 32.21 %  sgpp::combigrid::perf::genzGauss  [perf_e2e]
+ 27.45 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+ 12.46 %  sgpp::combigrid::perf::genzOsc  [perf_e2e]
+  4.98 %  [unknown]  [[unknown]]
+  2.34 %  __cos_fma  [libm.so.6]
+  1.93 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  [libsgppcombigrid.so]
+  1.74 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  1.43 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  1.31 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+  1.06 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  [libsgppcombigrid.so]
+  1.03 %  __memcmp_avx2_movbe  [libc.so.6]
+  0.93 %  __ieee754_exp_fma  [libm.so.6]
+  0.93 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.81 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.81 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::pointCount  [libsgppcombigrid.so]
+  0.78 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues  [libsgppcombigrid.so]
+  0.50 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  [libsgppcombigrid.so]
+  0.50 %  sgpp::combigrid::MIDownwardsClosure::find  [libsgppcombigrid.so]
+  0.47 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.44 %  sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.44 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::gatherKnownValues  [libsgppcombigrid.so]
+  0.34 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeQ  [libsgppcombigrid.so]
+  0.34 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.31 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates  [libsgppcombigrid.so]
+  0.31 %  l::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch  [libsgppcombigrid.so]
+  0.28 %  sgpp::combigrid::RegularCTCoeffStrategy::inserted  [libsgppcombigrid.so]
+  0.28 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.25 %  sgpp::combigrid::MIDownwardsClosure::insert  [libsgppcombigrid.so]
+  0.25 %  std::_Function_handler<double   [perf_e2e]
+  0.25 %  sgpp::combigrid::TensorGridView::nGP  [libsgppcombigrid.so]
+  0.25 %  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid  [libsgppcombigrid.so]
+  0.22 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.12 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeBatch  [libsgppcombigrid.so]
+  0.12 %  sgpp::combigrid::misc::MIHashIndex::permute  [libsgppcombigrid.so]
+  0.09 %  sgpp::combigrid::RegularCTCoeffStrategy::addToBackwardBox  [libsgppcombigrid.so]
+  0.09 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.09 %  g, unsigned long*, __gnu_cxx::__ops::_Iter_comp_iter<sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.09 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch  [libsgppcombigrid.so]
+  0.09 %  unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>  [libsgppcombigrid.so]
+  0.09 %  im_adapt_ref::QuadGainScratch, sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeBatch  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+ 23.74 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  1.43 %  sgpp::combigrid::SparseGridBase::computeMetaValues  <=  sgpp::combigrid::SparseGridBase::computeMetaValues
+  0.84 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  stedVecView<sgpp::combigrid::misc::CTCoeffTrie::Node const, 2ul, unsigned long>::makeChild
+  0.75 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isRefinable
+  0.75 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::MIView<unsigned int>::operator[]
+  0.53 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::updateCoeffSums
+  0.53 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::compRowWeights
+  0.53 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  0.50 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  writeNodes
+  0.47 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  0.44 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::misc::DoubleDouble::operator*
+  0.44 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::misc::FlatNestedVecView<double const, 3ul, unsigned long>::makeChild
+  0.40 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::misc::FlatNestedVec<double, 3ul, unsigned long>::operator[]
+  0.37 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+  0.34 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  c::FlatNestedVec<sgpp::combigrid::misc::CTCoeffTrie::Node, 2ul, unsigned long>::operator[]
+  0.31 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::gatherKnownValues  <=  sgpp::combigrid::misc::dim_adapt_ref::MIRecordMap<double>::find
+  0.31 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.28 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.28 %  sgpp::combigrid::misc::CTCoeffTrie::CTCoeffTrie  <=  lexicographicOrder
+  0.25 %  sgpp::combigrid::RegularCTCoeffStrategy::inserted  <=  sgpp::combigrid::RegularCTCoeffStrategy::collectSupport
+  0.25 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates  <=  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+  0.25 %  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid  <=  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid
+  0.22 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeQ  <=  sgpp::combigrid::misc::dim_adapt_ref::QuadWeightsPerLevel::weights
+  0.22 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  <=  sgpp::combigrid::tools::mi::componentHash
+  0.22 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  <=  sgpp::combigrid::tools::weighted_sum::setUpIterDims
+  0.22 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  <=  sgpp::combigrid::tools::numerics::CompensatedSum<double>::add
+  0.22 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::
+  0.22 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::deltaNodesStart
+  0.22 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build
+  0.22 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::setProjDims

@@ -1,0 +1,33 @@
+samples: 12704
+
+## per dso
+ 46.06 %  perf_e2e
+ 43.91 %  libgomp.so.1.0.0
+  8.15 %  libopenblasp-r0.3.32.so
+  1.76 %  [unknown]
+  0.05 %  ld-linux-x86-64.so.2
+  0.05 %  libsgppcombigrid.so
+  0.02 %  libm.so.6
+
+## per symbol
+ 45.96 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+ 43.91 %  [unknown]  [libgomp.so.1.0.0]
+  8.15 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.76 %  [unknown]  [[unknown]]
+  0.09 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.02 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.02 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+  0.02 %  __cos_fma  [libm.so.6]
+  0.01 %  check_match  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.01 %  memset  [ld-linux-x86-64.so.2]
+  0.01 %  sgpp::combigrid::misc::WeightedSumScratch::~WeightedSumScratch  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.01 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::MIDownwardsClosure::find  [libsgppcombigrid.so]
+  0.01 %  __ieee754_exp_fma  [libm.so.6]
+  0.01 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzOsc, 49000ul,   [perf_e2e]
+  0.01 %  sgpp::combigrid::perf::Suite::runPipeline  [perf_e2e]
+
+## per symbol / innermost helper (combigrid + base only)

@@ -1,0 +1,13 @@
+profile of `^expensive/mivec/sg/cc-exp/b1/d20/S10/n300/c1us$` (e2e, 16 threads, self time)
+    75.33%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+     7.92%  perf_e2e  perf_e2e                 [.] double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 490ul, 
+     3.98%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     3.20%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     1.23%  perf_e2e  libm.so.6                [.] exp@@GLIBC_2.29
+     1.22%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     1.20%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.19%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     0.81%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     0.80%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+
+samples per process: 1 warm-up + 2

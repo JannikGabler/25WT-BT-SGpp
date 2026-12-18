@@ -1,0 +1,17 @@
+profile of `^refine/sg/cc-gauss/b1/d50/root/product/s10/n1M/c1us-cached$` (e2e, 1 threads, self time)
+    36.74%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::burnChain
+     9.02%  perf_e2e  libsgppcombigrid.so   [.] XXH3_hashLong_64b_default.constprop.0
+     7.10%  perf_e2e  libc.so.6             [.] __memmove_avx_unaligned_erms
+     6.22%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::BoostPointValueTable::insert
+     3.48%  perf_e2e  perf_e2e              [.] double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 490ul, 
+     2.75%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::BoostPointValueTable::find
+     2.70%  perf_e2e  libsgppcombigrid.so   [.] std::_Function_handler<double 
+     2.15%  perf_e2e  libsgppcombigrid.so   [.] boost::unordered::detail::foa::table_core<boost::unordered::detail::foa::flat_set_types<unsigned int>, boost::unordered::detail::foa::group15<boost::unordered::detail::foa::plain_integral>, boost::unordered::detail::foa::table_arrays, boost::unordered::detail::foa::plain_size_control, sgpp::combigrid::misc::boost_point_value_table::RecordHash, sgpp::combigrid::misc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash
+     2.01%  perf_e2e  libc.so.6             [.] __memcmp_avx2_movbe
+     1.67%  perf_e2e  [unknown]             [k] 0xffffffffb3c011b2
+     1.35%  perf_e2e  [unknown]             [k] 0xffffffffb4436a6a
+     1.06%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     0.72%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     0.56%  perf_e2e  [unknown]             [k] 0xffffffffb3c00b90
+
+samples per process: 1 warm-up + 1

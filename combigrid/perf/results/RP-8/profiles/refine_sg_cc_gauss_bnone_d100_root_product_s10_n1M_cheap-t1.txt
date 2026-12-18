@@ -1,0 +1,30 @@
+profile of `^refine/sg/cc-gauss/bnone/d100/root/product/s10/n1M/cheap$` (e2e, 1 threads, self time)
+    37.33%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::genzGauss
+     5.27%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues
+     5.26%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     5.23%  perf_e2e  libc.so.6             [.] __memcmp_avx2_movbe
+     2.89%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::pointCount
+     2.78%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues
+     2.72%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+     2.43%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::find
+     2.00%  perf_e2e  libc.so.6             [.] __memmove_avx_unaligned_erms
+     1.97%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::DimAdaptRefQuadGainIndicator::gatherKnownValues
+     1.41%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::weighted_sum::setUpIterDims
+     1.35%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::largestFirstOrder
+     1.20%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+     1.20%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     1.17%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     0.99%  perf_e2e  [unknown]             [k] 0xffffffffb3c011b2
+     0.86%  perf_e2e  [unknown]             [k] 0xffffffffb5326a31
+     0.79%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::misc::MIHashIndex::permute
+     0.77%  perf_e2e  libm.so.6             [.] exp@@GLIBC_2.29
+     0.76%  perf_e2e  libsgppcombigrid.so   [.] void std::__introsort_loop<__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<std::ranges::__detail::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch
+     0.72%  perf_e2e  libsgppcombigrid.so   [.] void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>
+     0.71%  perf_e2e  [unknown]             [k] 0xffffffffb5326a36
+     0.70%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeQ
+     0.67%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::insert
+     0.65%  perf_e2e  libsgppcombigrid.so   [.] void std::__merge_adaptive<__gnu_cxx::__normal_iterator<unsigned long*, std::span<unsigned long, 18446744073709551615ul>::__iter_tag>, long, unsigned long*, __gnu_cxx::__ops::_Iter_comp_iter<sgpp::combigrid::tools::sparse_grid::{anon}::mergeIntoSumLex
+     0.63%  perf_e2e  libm.so.6             [.] __ieee754_exp_fma
+     0.57%  perf_e2e  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::nodeCount
+
+samples per process: 1 warm-up + 2

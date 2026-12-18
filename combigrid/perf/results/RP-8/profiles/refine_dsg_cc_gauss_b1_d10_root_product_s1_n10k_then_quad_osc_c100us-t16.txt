@@ -1,0 +1,11 @@
+profile of `^refine/dsg/cc-gauss/b1/d10/root/product/s1/n10k/then-quad-osc/c100us$` (e2e, 16 threads, self time)
+    46.27%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+    19.88%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+    13.47%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     7.28%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     6.80%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     1.60%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c70
+     1.10%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     0.75%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+
+samples per process: 1 warm-up + 3

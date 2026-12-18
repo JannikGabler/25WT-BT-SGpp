@@ -1,0 +1,54 @@
+samples: 21718
+
+## per dso
+ 83.38 %  perf_e2e
+  4.77 %  libsgppcombigrid.so
+  4.76 %  libopenblasp-r0.3.32.so
+  3.84 %  libm.so.6
+  1.90 %  libgomp.so.1.0.0
+  1.32 %  [unknown]
+  0.02 %  ld-linux-x86-64.so.2
+  0.01 %  libc.so.6
+
+## per symbol
+ 75.42 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  7.73 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 490ul,   [perf_e2e]
+  4.76 %  [unknown]  [libopenblasp-r0.3.32.so]
+  4.01 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  [libsgppcombigrid.so]
+  2.70 %  __ieee754_exp_fma  [libm.so.6]
+  1.90 %  [unknown]  [libgomp.so.1.0.0]
+  1.32 %  [unknown]  [[unknown]]
+  0.98 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.44 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  [libsgppcombigrid.so]
+  0.19 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::build  [libsgppcombigrid.so]
+  0.16 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.13 %  exp@plt  [perf_e2e]
+  0.09 %  std::_Function_handler<double   [perf_e2e]
+  0.05 %  unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::TensorGridView::nGP  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::allocBlock  [libsgppcombigrid.so]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::dsg_quadrature::estimateDeltaTensorGrids  [libsgppcombigrid.so]
+  0.01 %  sgpp::combigrid::tools::dsg_weighted_sum::prepareDeltaTensorGrid  [libsgppcombigrid.so]
+  0.00 %  __wcslen_ifunc  [libc.so.6]
+  0.00 %  check_match  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %   std::allocator<std::pair<int const, Eigen::internal::kiss_cpx_fft<double> > > >::_M_erase  [libsgppcombigrid.so]
+  0.00 %  unsigned long   [perf_e2e]
+  0.00 %  _int_memalign  [libc.so.6]
+  0.00 %  sgpp::combigrid::RegularCTCoeffStrategy::compute  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::MIDownwardsClosure::closeDownwards  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.00 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::childBlock  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::blockWidth  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  1.11 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::updateCoeffSums
+  0.76 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::addScaled
+  0.72 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::tools::dsg_weighted_sum::compRowWeights
+  0.56 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.53 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::
+  0.37 %  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren  <=  sgpp::combigrid::tools::ProjectedSubTrieBuilder::addChildren
+  0.31 %  ls::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::  <=  sgpp::combigrid::misc::ScalarValues::evaluate

@@ -1,0 +1,18 @@
+profile of `^refine/sg/cc-cont/b0/d2/root/product/s10/n16M/cheap$` (e2e, 16 threads, self time)
+    26.98%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+    17.89%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     9.96%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     9.45%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     6.46%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     4.87%  perf_e2e  libm.so.6                [.] exp@@GLIBC_2.29
+     3.83%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     3.51%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     3.44%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     2.70%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     2.58%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c70
+     1.51%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::genzCont
+     0.92%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     0.73%  perf_e2e  libm.so.6                [.] __exp_finite@GLIBC_2.15@plt
+     0.52%  perf_e2e  libm.so.6                [.] __cos_fma
+
+samples per process: 1 warm-up + 5

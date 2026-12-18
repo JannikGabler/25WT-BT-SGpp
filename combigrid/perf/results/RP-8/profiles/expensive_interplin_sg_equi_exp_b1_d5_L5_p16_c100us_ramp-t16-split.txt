@@ -1,0 +1,31 @@
+samples: 36850
+
+## per dso
+ 91.74 %  perf_e2e
+  4.15 %  libgomp.so.1.0.0
+  2.71 %  libopenblasp-r0.3.32.so
+  1.33 %  [unknown]
+  0.04 %  libm.so.6
+  0.02 %  libsgppcombigrid.so
+  0.01 %  ld-linux-x86-64.so.2
+  0.00 %  libsgppbase.so
+
+## per symbol
+ 91.71 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  4.15 %  [unknown]  [libgomp.so.1.0.0]
+  2.71 %  [unknown]  [libopenblasp-r0.3.32.so]
+  1.33 %  [unknown]  [[unknown]]
+  0.03 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::expSum, 49000ul,   [perf_e2e]
+  0.03 %  __ieee754_exp_fma  [libm.so.6]
+  0.01 %  ::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.00 %  _dl_lookup_map  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_relocate_object_no_relro  [ld-linux-x86-64.so.2]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  __ieee754_pow_fma  [libm.so.6]
+  0.00 %  operator delete  [libsgppbase.so]
+  0.00 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.00 %  void sgpp::combigrid::tools::lin_interpolation::  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)

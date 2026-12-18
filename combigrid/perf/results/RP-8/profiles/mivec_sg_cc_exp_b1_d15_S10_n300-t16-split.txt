@@ -1,0 +1,47 @@
+samples: 5667
+
+## per dso
+ 36.30 %  libgomp.so.1.0.0
+ 21.85 %  libm.so.6
+ 18.07 %  libopenblasp-r0.3.32.so
+ 14.06 %  perf_e2e
+  5.95 %  libsgppcombigrid.so
+  3.64 %  [unknown]
+  0.09 %  libc.so.6
+  0.05 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 36.28 %  [unknown]  [libgomp.so.1.0.0]
+ 18.07 %  [unknown]  [libopenblasp-r0.3.32.so]
+ 14.01 %  __ieee754_exp_fma  [libm.so.6]
+ 12.48 %  sgpp::combigrid::perf::expSum  [perf_e2e]
+  7.39 %  exp@@GLIBC_2.29  [libm.so.6]
+  5.19 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  3.64 %  [unknown]  [[unknown]]
+  0.95 %  exp@plt  [perf_e2e]
+  0.64 %  std::_Function_handler<double   [perf_e2e]
+  0.42 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.37 %  unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>  [libsgppcombigrid.so]
+  0.09 %  sgpp::combigrid::RegularCTCoeffStrategy::compute  [libsgppcombigrid.so]
+  0.07 %  sgpp::combigrid::MIDownwardsClosure::closeDownwards  [libsgppcombigrid.so]
+  0.07 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.05 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.04 %  sgpp::combigrid::MIDownwardsClosure::appendRow  [libsgppcombigrid.so]
+  0.04 %  __memcmp_avx2_movbe  [libc.so.6]
+  0.02 %  start_thread  [libc.so.6]
+  0.02 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  0.02 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.02 %  tion::_Prepare_execution<std::call_once<sgpp::combigrid::misc::QuadWeightTable::computeRow  [libsgppcombigrid.so]
+  0.02 %  omp_get_num_threads  [libgomp.so.1.0.0]
+  0.02 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.02 %  bool sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.02 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.02 %  sgpp::combigrid::tools::quadrature::estimateTensorGrids  [libsgppcombigrid.so]
+  0.02 %  sgpp::combigrid::MIDownwardsClosure::computeMaxLvlsAndLvlSums  [libsgppcombigrid.so]
+  0.02 %  __sincos_fma  [libm.so.6]
+  0.02 %  sgpp::combigrid::misc::MIHashIndex::permute  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.91 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  1.82 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  0.37 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

@@ -1,0 +1,295 @@
+{
+ "suite": "e2e",
+ "snapshot": "rp-8",
+ "threads": 16,
+ "environment": {
+  "cpu": "AMD Ryzen 7 5825U with Radeon Graphics",
+  "n_cpus": 16,
+  "governor": "performance",
+  "epp": "performance",
+  "boost": "0",
+  "platform_profile": "performance",
+  "ac_online": "1",
+  "perf_event_paranoid": "1",
+  "kernel": "7.0.0-48-generic",
+  "compiler": "15.2.0",
+  "load_avg": [
+   "9.94",
+   "11.21",
+   "10.41"
+  ],
+  "omp_wait_policy": "default"
+ },
+ "records": [
+  {
+   "suite": "e2e",
+   "case": "quad/dsg/equi-exp/b0/d3/L16",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.155594511
+    ],
+    "setup": [
+     2.186e-05
+    ],
+    "generation": [
+     0.021406509
+    ],
+    "operator": [
+     0.134124727
+    ]
+   },
+   "result": 2.184059176488008,
+   "exact": 2.1840591764905084,
+   "counters": {
+    "nTG": 969,
+    "sumGP": 32112641
+   },
+   "peak_rss_kib": 39332
+  },
+  {
+   "suite": "e2e",
+   "case": "quad/dsg/equi-exp/b1/d20/L6",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     1.149140504
+    ],
+    "setup": [
+     2.186e-05
+    ],
+    "generation": [
+     0.06566153
+    ],
+    "operator": [
+     1.07675658
+    ]
+   },
+   "result": 182.710150373826,
+   "exact": 182.7101504492424,
+   "counters": {
+    "nTG": 230230,
+    "sumGP": 280504577
+   },
+   "peak_rss_kib": 54120
+  },
+  {
+   "suite": "e2e",
+   "case": "refine/sg/cc-gauss/b1/d100/root/product/s10/n2M/cheap",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.290099731
+    ],
+    "setup": [
+     4.0438e-05
+    ],
+    "generation": [
+     0.00011419
+    ],
+    "refine": [
+     0.289885948
+    ],
+    "indicator": [
+     0.16013353800000008
+    ],
+    "engine": [
+     0.10836748199999996
+    ],
+    "update": [
+     0.02135762000000002
+    ]
+   },
+   "result": 0.30753872025268547,
+   "exact": 0.30754147039680135,
+   "counters": {
+    "nMI": 15954,
+    "nTG": 15477,
+    "requested": 1994485,
+    "rounds": 75
+   },
+   "peak_rss_kib": 34648
+  },
+  {
+   "suite": "e2e",
+   "case": "refine/sg/cc-gauss/b1/d100/root/product/s1/n2M/cheap",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.222071992
+    ],
+    "setup": [
+     3.7575e-05
+    ],
+    "generation": [
+     0.000116425
+    ],
+    "refine": [
+     0.221858348
+    ],
+    "indicator": [
+     0.154064163
+    ],
+    "engine": [
+     0.063102764
+    ],
+    "update": [
+     0.004686742999999993
+    ]
+   },
+   "result": 0.30753873871532844,
+   "exact": 0.30754147039680135,
+   "counters": {
+    "nMI": 15975,
+    "nTG": 15497,
+    "requested": 1999230,
+    "rounds": 56
+   },
+   "peak_rss_kib": 34804
+  },
+  {
+   "suite": "e2e",
+   "case": "refine/sg/cc-osc/b1/d50/root/gain/s10/n2M/cheap",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.213161693
+    ],
+    "setup": [
+     2.9543e-05
+    ],
+    "generation": [
+     0.000108183
+    ],
+    "refine": [
+     0.212955173
+    ],
+    "indicator": [
+     0.14738883199999994
+    ],
+    "engine": [
+     0.05480784299999998
+    ],
+    "update": [
+     0.010696060000000021
+    ]
+   },
+   "result": 0.42767347225321395,
+   "exact": 0.42767347240113435,
+   "counters": {
+    "nMI": 9173,
+    "nTG": 8615,
+    "requested": 1989460,
+    "rounds": 111
+   },
+   "peak_rss_kib": 23008
+  },
+  {
+   "suite": "e2e",
+   "case": "refine/sg/cc-gauss/b1/d50/root/product/s10/n1M/c1us-cached",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.285634873
+    ],
+    "setup": [
+     3.7225e-05
+    ],
+    "generation": [
+     8.339e-05
+    ],
+    "refine": [
+     0.284695444
+    ],
+    "indicator": [
+     0.22906396899999998
+    ],
+    "engine": [
+     0.046834247999999995
+    ],
+    "update": [
+     0.008764192000000007
+    ]
+   },
+   "result": 0.3076186491252565,
+   "exact": 0.3076232171254683,
+   "counters": {
+    "nMI": 6544,
+    "nTG": 6275,
+    "requested": 995643,
+    "rounds": 61
+   },
+   "peak_rss_kib": 199208
+  },
+  {
+   "suite": "e2e",
+   "case": "refine/dsg/cc-gauss/b1/d50/root/product/s10/n1M/then-quad-osc/c1us-cached",
+   "kind": "pipeline",
+   "threads": 16,
+   "samples": 1,
+   "warmups": 0,
+   "unit": "s",
+   "metrics": {
+    "total": [
+     0.32394476
+    ],
+    "setup": [
+     3.2407e-05
+    ],
+    "generation": [
+     0.000104971
+    ],
+    "refine": [
+     0.281942317
+    ],
+    "indicator": [
+     0.2260663329999999
+    ],
+    "engine": [
+     0.04680044200000001
+    ],
+    "update": [
+     0.00903014600000001
+    ],
+    "operator": [
+     0.04109982
+    ]
+   },
+   "result": 0.3076186491252565,
+   "exact": 0.3076232171254683,
+   "counters": {
+    "nMI": 6544,
+    "nTG": 6544,
+    "requested": 995643,
+    "rounds": 61,
+    "thenQuadError": 1.480036815326713e-09
+   },
+   "peak_rss_kib": 201704
+  }
+ ],
+ "process_floor_kib": 11080
+}

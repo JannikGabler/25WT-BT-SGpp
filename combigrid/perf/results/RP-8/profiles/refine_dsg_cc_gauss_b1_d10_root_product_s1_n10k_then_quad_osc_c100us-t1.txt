@@ -1,0 +1,4 @@
+profile of `^refine/dsg/cc-gauss/b1/d10/root/product/s1/n10k/then-quad-osc/c100us$` (e2e, 1 threads, self time)
+    98.25%  perf_e2e  perf_e2e              [.] sgpp::combigrid::perf::burnChain
+
+samples per process: 1 warm-up + 1

@@ -1,0 +1,38 @@
+profile of `^micro/gen/dsg/equi/b0/d3/L16$` (micro, 1 threads, self time)
+    12.31%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::node_families::EquidistantNodes::genDeltaNodesWithoutBoundary
+     6.59%  perf_micro  [unknown]             [k] 0xffffffffb3c011b2
+     2.71%  perf_micro  [unknown]             [k] 0xffffffffb3c00b90
+     2.70%  perf_micro  [unknown]             [k] 0xffffffffb4436a6a
+     1.93%  perf_micro  [unknown]             [k] 0xffffffffb44c4c16
+     1.55%  perf_micro  [unknown]             [k] 0xffffffffb3d0410b
+     1.55%  perf_micro  [unknown]             [k] 0xffffffffb44c3665
+     1.42%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_lookup_symbol_x
+     1.16%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::computeMaxLvlsAndLvlSums
+     1.16%  perf_micro  [unknown]             [k] 0xffffffffb4406ae0
+     1.15%  perf_micro  [unknown]             [k] 0xffffffffb3c01627
+     0.96%  perf_micro  [unknown]             [k] 0xffffffffb43a20d3
+     0.83%  perf_micro  [unknown]             [k] 0xffffffffb533ea8e
+     0.79%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::complete_sg_gen::populateMIVecSerial
+     0.78%  perf_micro  [unknown]             [k] 0xffffffffb4407f16
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb4485d49
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb440672c
+     0.77%  perf_micro  libsgppcombigrid.so   [.] bool sgpp::combigrid::tools::sparse_grid::{anon}::isSumLex<sgpp::combigrid::tools::sparse_grid::{anon}::sortSumLex
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb4163afd
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb4485d9c
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb4406ad0
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb4408363
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb43a4080
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb44c6978
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb44c4b4d
+     0.77%  perf_micro  libsgppcombigrid.so   [.] void std::__merge_sort_with_buffer<__gnu_cxx::__normal_iterator<unsigned long*, std::span<unsigned long, 18446744073709551615ul>::__iter_tag>, unsigned long*, __gnu_cxx::__ops::_Iter_comp_iter<std::ranges::__detail::__make_comp_proj<std::ranges::greater, sgpp::combigrid::tools::sparse_grid::{anon}::placeHeadsFirst
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb43a1de2
+     0.77%  perf_micro  [unknown]             [k] 0xffffffffb5343b57
+     0.76%  perf_micro  [unknown]             [k] 0xffffffffb535565e
+     0.74%  perf_micro  [unknown]             [k] 0xffffffffb43f5698
+     0.74%  perf_micro  [unknown]             [k] 0xffffffffb44c8272
+     0.73%  perf_micro  [unknown]             [k] 0xffffffffb44c4b64
+     0.72%  perf_micro  libc.so.6             [.] cfree@GLIBC_2.2.5
+     0.61%  perf_micro  [unknown]             [k] 0xffffffffb5326a36
+     0.60%  perf_micro  [unknown]             [k] 0xffffffffb5334a06
+     0.53%  perf_micro  [unknown]             [k] 0xffffffffb409fac0
+

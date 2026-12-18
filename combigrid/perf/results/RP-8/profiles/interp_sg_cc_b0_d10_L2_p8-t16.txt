@@ -1,0 +1,11 @@
+profile of `^interp/sg/cc/b0/d10/L2/p8$` (e2e, 16 threads, self time)
+    72.94%  perf_e2e  libm.so.6                [.] __cos_fma
+    13.18%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::cosProd
+     3.61%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     2.31%  perf_e2e  perf_e2e                 [.] cos@plt
+     2.23%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     1.53%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     1.20%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     0.75%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+
+samples per process: 1 warm-up + 2

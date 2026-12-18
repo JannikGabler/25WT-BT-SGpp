@@ -1,0 +1,28 @@
+profile of `^micro/dim_adapt_ref/refine/cc/b1/d100/n22033$` (micro, 1 threads, self time)
+    11.90%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible
+    10.35%  perf_micro  libc.so.6             [.] __memcmp_avx2_movbe
+     6.19%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::insert
+     5.48%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::{anon}::radixKeys
+     5.32%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::collectCandidates
+     4.52%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::SparseGridBase::computeMetaValues
+     4.12%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::sparse_grid::largestFirstOrder
+     3.50%  perf_micro  perf_micro            [.] sgpp::combigrid::perf::dim_adapt_ref_micro::SyntheticProfitIndicator::computeBatch
+     3.20%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::appendRow
+     2.53%  perf_micro  [unknown]             [k] 0xffffffffb3c011b2
+     2.46%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::inserted
+     2.38%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::RegularCTCoeffStrategy::addToBackwardBox
+     2.20%  perf_micro  libc.so.6             [.] __memmove_avx_unaligned_erms
+     2.12%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues
+     2.03%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::find
+     1.80%  perf_micro  [unknown]             [k] 0xffffffffb4436a6a
+     1.25%  perf_micro  libsgppcombigrid.so   [.] unsigned long sgpp::combigrid::tools::mi::findNeighbourRow<unsigned int>
+     1.08%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::MIHashIndex::permute
+     1.06%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::{anon}::keyIdx
+     1.03%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::MIDownwardsClosure::insertNeighbour
+     0.92%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::dim_adapt_ref::ActiveQueue::push
+     0.83%  perf_micro  [unknown]             [k] 0xffffffffb3d04104
+     0.79%  perf_micro  [unknown]             [k] 0xffffffffb48f6396
+     0.55%  perf_micro  libc.so.6             [.] __memset_avx2_unaligned_erms
+     0.54%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_lookup_symbol_x
+     0.52%  perf_micro  [unknown]             [k] 0xffffffffb41c2494
+

@@ -1,0 +1,32 @@
+samples: 75789
+
+## per dso
+ 72.93 %  libm.so.6
+ 15.90 %  perf_e2e
+  4.79 %  libgomp.so.1.0.0
+  3.59 %  libsgppcombigrid.so
+  1.42 %  [unknown]
+  1.37 %  libopenblasp-r0.3.32.so
+  0.01 %  ld-linux-x86-64.so.2
+
+## per symbol
+ 72.93 %  __cos_fma  [libm.so.6]
+ 13.18 %  sgpp::combigrid::perf::cosProd  [perf_e2e]
+  4.79 %  [unknown]  [libgomp.so.1.0.0]
+  3.59 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  2.31 %  cos@plt  [perf_e2e]
+  1.42 %  [unknown]  [[unknown]]
+  1.37 %  [unknown]  [libopenblasp-r0.3.32.so]
+  0.41 %  std::_Function_handler<double   [perf_e2e]
+  0.00 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.00 %  dl_main  [ld-linux-x86-64.so.2]
+  0.00 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.00 %  GOMP_loop_ull_nonmonotonic_dynamic_next@plt  [libsgppcombigrid.so]
+  0.00 %  void sgpp::combigrid::tools::global_interpolation::  [libsgppcombigrid.so]
+  0.00 %  sgpp::combigrid::global_interpolation::OptBarycentricFormula::basisValues  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  2.05 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  0.69 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.34 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::tools::weighted_sum::updateWeightProducts
+  0.32 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

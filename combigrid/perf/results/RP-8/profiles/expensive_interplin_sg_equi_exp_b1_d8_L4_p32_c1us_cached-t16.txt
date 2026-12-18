@@ -1,0 +1,21 @@
+profile of `^expensive/interplin/sg/equi-exp/b1/d8/L4/p32/c1us-cached$` (e2e, 16 threads, self time)
+    18.49%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::find
+    17.96%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+    15.62%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     7.67%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::lin_interpolation::sumOverCorners<sgpp::combigrid::misc::ScalarValues>
+     4.81%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::insert
+     3.58%  perf_e2e  libsgppcombigrid.so      [.] std::_Function_handler<double 
+     2.85%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+     2.33%  perf_e2e  [unknown]                [k] 0xffffffffb3c001bd
+     1.93%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     1.80%  perf_e2e  libsgppcombigrid.so      [.] XXH_INLINE_XXH3_64bits.lto_priv.0
+     1.12%  perf_e2e  libsgppcombigrid.so      [.] boost::unordered::detail::foa::table_core<boost::unordered::detail::foa::flat_set_types<unsigned int>, boost::unordered::detail::foa::group15<boost::unordered::detail::foa::plain_integral>, boost::unordered::detail::foa::table_arrays, boost::unordered::detail::foa::plain_size_control, sgpp::combigrid::misc::boost_point_value_table::RecordHash, sgpp::combigrid::misc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash
+     1.07%  perf_e2e  libc.so.6                [.] __memmove_avx_unaligned_erms
+     0.97%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     0.90%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     0.77%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     0.72%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c0
+     0.70%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     0.64%  perf_e2e  libc.so.6                [.] __memcmp_avx2_movbe
+
+samples per process: 1 warm-up + 2

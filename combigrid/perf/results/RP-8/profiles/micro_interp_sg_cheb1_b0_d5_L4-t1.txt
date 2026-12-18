@@ -1,0 +1,12 @@
+profile of `^micro/interp/sg/cheb1/b0/d5/L4$` (micro, 1 threads, self time)
+    69.19%  perf_micro  libm.so.6             [.] __cos_fma
+    14.45%  perf_micro  perf_micro            [.] sgpp::combigrid::perf::cosProd
+     8.11%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::misc::ScalarValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+     1.86%  perf_micro  perf_micro            [.] cos@plt
+     1.11%  perf_micro  perf_micro            [.] std::_Function_handler<double 
+     0.76%  perf_micro  [unknown]             [k] 0xffffffffb5334a06
+     0.75%  perf_micro  ld-linux-x86-64.so.2  [.] do_lookup_x
+     0.64%  perf_micro  [unknown]             [k] 0xffffffffb438f6cd
+     0.57%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::barycentricFormulaWeights
+     0.55%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_map_object_from_fd
+

@@ -1,0 +1,31 @@
+samples: 281
+
+## per dso
+ 65.48 %  libm.so.6
+ 17.08 %  perf_micro
+  8.54 %  libsgppcombigrid.so
+  6.76 %  [unknown]
+  1.42 %  ld-linux-x86-64.so.2
+  0.36 %  libc.so.6
+  0.36 %  libsgppbase.so
+
+## per symbol
+ 65.48 %  __cos_fma  [libm.so.6]
+ 13.88 %  sgpp::combigrid::perf::cosProd  [perf_micro]
+  7.83 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  [libsgppcombigrid.so]
+  6.76 %  [unknown]  [[unknown]]
+  1.78 %  cos@plt  [perf_micro]
+  1.07 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  1.07 %  std::_Function_handler<double   [perf_micro]
+  0.36 %  _dl_map_object_from_fd  [ld-linux-x86-64.so.2]
+  0.36 %  sgpp::combigrid::perf::GENZ_GAUSS_OUTPUTS::{lambda  [perf_micro]
+  0.36 %  sgpp::combigrid::tools::barycentricFormulaWeights  [libsgppcombigrid.so]
+  0.36 %  cfree@GLIBC_2.2.5  [libc.so.6]
+  0.36 %  log@plt  [libsgppcombigrid.so]
+  0.36 %  __cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >::_M_erase  [libsgppbase.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  3.91 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>
+  2.85 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::SourceFunc::evaluate
+  0.71 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::evaluate
+  0.36 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::ScalarValues>  <=  sgpp::combigrid::misc::ScalarValues::addScaled

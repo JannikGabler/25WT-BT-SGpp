@@ -1,0 +1,19 @@
+samples: 2019
+
+## per dso
+ 98.96 %  perf_e2e
+  0.79 %  [unknown]
+  0.15 %  ld-linux-x86-64.so.2
+  0.05 %  libgomp.so.1.0.0
+  0.05 %  libm.so.6
+
+## per symbol
+ 98.86 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  0.79 %  [unknown]  [[unknown]]
+  0.15 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.05 %  [unknown]  [libgomp.so.1.0.0]
+  0.05 %  sgpp::combigrid::perf::GENZ_GAUSS_OUTPUTS::{lambda  [perf_e2e]
+  0.05 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.05 %  exp@@GLIBC_2.29  [libm.so.6]
+
+## per symbol / innermost helper (combigrid + base only)

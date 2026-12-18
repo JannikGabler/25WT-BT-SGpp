@@ -1,0 +1,34 @@
+samples: 10584
+
+## per dso
+ 50.57 %  libgomp.so.1.0.0
+ 37.19 %  perf_e2e
+  9.55 %  libopenblasp-r0.3.32.so
+  2.58 %  [unknown]
+  0.03 %  ld-linux-x86-64.so.2
+  0.03 %  libsgppcombigrid.so
+  0.03 %  libm.so.6
+  0.02 %  libsgppbase.so
+  0.01 %  libc.so.6
+
+## per symbol
+ 50.57 %  [unknown]  [libgomp.so.1.0.0]
+ 37.15 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  9.55 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.58 %  [unknown]  [[unknown]]
+  0.03 %  double sgpp::combigrid::perf::expensive<&sgpp::combigrid::perf::genzGauss, 49000ul,   [perf_e2e]
+  0.01 %  dl_main  [ld-linux-x86-64.so.2]
+  0.01 %  _dl_lookup_symbol_x  [ld-linux-x86-64.so.2]
+  0.01 %  do_lookup_x  [ld-linux-x86-64.so.2]
+  0.01 %  _IO_file_open  [libc.so.6]
+  0.01 %  operator delete  [libsgppbase.so]
+  0.01 %  sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.01 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.01 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.01 %  std::_Function_handler<double   [perf_e2e]
+  0.01 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.01 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.01 %  __ieee754_exp_fma  [libm.so.6]
+  0.01 %  operator new  [libsgppbase.so]
+
+## per symbol / innermost helper (combigrid + base only)

@@ -1,0 +1,76 @@
+samples: 25752
+
+## per dso
+ 34.51 %  libgomp.so.1.0.0
+ 20.55 %  libsgppcombigrid.so
+ 20.38 %  perf_e2e
+ 15.37 %  [unknown]
+  4.10 %  libopenblasp-r0.3.32.so
+  3.71 %  libc.so.6
+  1.33 %  libm.so.6
+  0.02 %  ld-linux-x86-64.so.2
+  0.02 %  libsgppbase.so
+  0.00 %  [vdso]
+  0.00 %  libstdc++.so.6.0.35
+
+## per symbol
+ 34.50 %  [unknown]  [libgomp.so.1.0.0]
+ 15.37 %  [unknown]  [[unknown]]
+ 13.65 %  sgpp::combigrid::perf::burnChain  [perf_e2e]
+  9.26 %  sgpp::combigrid::misc::BoostPointValueTable::find  [libsgppcombigrid.so]
+  6.70 %  std::_Function_handler<void   [perf_e2e]
+  4.10 %  [unknown]  [libopenblasp-r0.3.32.so]
+  2.57 %  XXH3_hashLong_64b_default.constprop.0  [libsgppcombigrid.so]
+  2.31 %  sgpp::combigrid::misc::BoostPointValueTable::insert  [libsgppcombigrid.so]
+  2.24 %  __memcmp_avx2_movbe  [libc.so.6]
+  1.37 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::VectorValues>  [libsgppcombigrid.so]
+  1.29 %  sc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash  [libsgppcombigrid.so]
+  1.18 %  __memmove_avx_unaligned_erms  [libc.so.6]
+  0.89 %  std::_Function_handler<void   [libsgppcombigrid.so]
+  0.85 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  [libsgppcombigrid.so]
+  0.70 %  __ieee754_exp_fma  [libm.so.6]
+  0.58 %  exp@@GLIBC_2.29  [libm.so.6]
+  0.20 %  sgpp::combigrid::SparseGridBase::computeMetaValues  [libsgppcombigrid.so]
+  0.17 %  sgpp::combigrid::MIDownwardsClosure::find  [libsgppcombigrid.so]
+  0.16 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::isAdmissible  [libsgppcombigrid.so]
+  0.15 %  XXH_INLINE_XXH3_64bits.lto_priv.0  [libsgppcombigrid.so]
+  0.14 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::pointCount  [libsgppcombigrid.so]
+  0.10 %  sgpp::combigrid::tools::sparse_grid::  [libsgppcombigrid.so]
+  0.10 %  __sched_yield  [libc.so.6]
+  0.09 %  sgpp::combigrid::DimAdaptRefNewPointsIndicator::computeBatch  [libsgppcombigrid.so]
+  0.07 %  memcpy@plt  [libsgppcombigrid.so]
+  0.07 %  sgpp::combigrid::tools::sparse_grid::largestFirstOrder  [libsgppcombigrid.so]
+  0.07 %  l::__make_comp_proj<sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::computeBatch  [libsgppcombigrid.so]
+  0.07 %  sgpp::combigrid::tools::dim_adapt_ref::tensorGridQuadrature  [libsgppcombigrid.so]
+  0.07 %  __memset_avx2_unaligned_erms  [libc.so.6]
+  0.05 %  sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine::storeBatchValues  [libsgppcombigrid.so]
+  0.05 %  __exp_finite@GLIBC_2.15@plt  [libm.so.6]
+  0.05 %  im_adapt_ref::QuadGainScratch, sgpp::combigrid::DimAdaptRefQuadGainIndicator::computeBatch  [libsgppcombigrid.so]
+  0.05 %  sgpp::combigrid::tools::weighted_sum::setUpIterDims  [libsgppcombigrid.so]
+  0.04 %  _int_malloc  [libc.so.6]
+  0.04 %  void sgpp::combigrid::tools::permuteRows<unsigned int, unsigned int, unsigned char>  [libsgppcombigrid.so]
+  0.04 %  _mid_memalign  [libc.so.6]
+  0.04 %  exp@plt  [perf_e2e]
+  0.03 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::gatherKnownValues  [libsgppcombigrid.so]
+  0.03 %  sgpp::combigrid::DimAdaptRefQuadGainIndicator::keepValues  [libsgppcombigrid.so]
+  0.03 %  sgpp::combigrid::misc::MIHashIndex::permute  [libsgppcombigrid.so]
+
+## per symbol / innermost helper (combigrid + base only)
+  6.54 %  sgpp::combigrid::misc::BoostPointValueTable::find  <=  sgpp::combigrid::misc::SpinLock::lock
+  1.16 %  sgpp::combigrid::misc::BoostPointValueTable::find  <=  sgpp::combigrid::misc::BoostPointValueTable::find
+  0.93 %  sgpp::combigrid::misc::BoostPointValueTable::insert  <=  sgpp::combigrid::misc::SpinLock::lock
+  0.85 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::VectorValues>  <=  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::VectorValues>
+  0.73 %  XXH3_hashLong_64b_default.constprop.0  <=  XXH3_hashLong_64b_default.constprop.0
+  0.41 %  XXH3_hashLong_64b_default.constprop.0  <=  XXH3_mix2Accs
+  0.37 %  sc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash  <=  ordEqual, std::allocator<unsigned int> >::nosize_unchecked_emplace_at<unsigned int const&>
+  0.36 %  sgpp::combigrid::misc::BoostPointValueTable::find  <=  sgpp::combigrid::misc::boost_point_value_table::RecordEqual::holds
+  0.36 %  sgpp::combigrid::misc::BoostPointValueTable::find  <=  sgpp::combigrid::misc::SpinLock::pause
+  0.31 %  Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::VectorValues>  <=  sgpp::combigrid::misc::VectorValues::evaluate
+  0.31 %  XXH3_hashLong_64b_default.constprop.0  <=  XXH3_accumulate_avx2
+  0.29 %  XXH3_hashLong_64b_default.constprop.0  <=  _mm256_add_epi64
+  0.28 %  sgpp::combigrid::misc::BoostPointValueTable::insert  <=  sgpp::combigrid::misc::BoostPointValueTable::insert
+  0.27 %  sgpp::combigrid::misc::BoostPointValueTable::find  <=  td::allocator<unsigned int> >::find<sgpp::combigrid::misc::boost_point_value_table::Probe>
+  0.25 %  sgpp::combigrid::misc::BoostPointValueTable::insert  <=  ordEqual, std::allocator<unsigned int> >::nosize_unchecked_emplace_at<unsigned int const&>
+  0.25 %  sc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash  <=  _T_EUlSP_E_EEDTcmclfp0_LDnEEcvb_EEST_SU_EUlPS8_jSP_E_EEDTcmclfp0_LDnELi0ELDnEEcvb_EEST_SU_
+  0.23 %  sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference  <=  sgpp::combigrid::tools::numerics::CompensatedSum<double>::add
+  0.20 %  sgpp::combigrid::SparseGridBase::computeMetaValues  <=  sgpp::combigrid::SparseGridBase::computeMetaValues

@@ -6,6 +6,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **RP-8 (12-18)**: (1) micro `gen/dsg/*` values depend on node lines retained from earlier cases in the same process
+  (`gen/dsg/equi/b0/d3/L16` 0.172x rp-7 → rp-8, alone both 853–863 µs) → compare such cases alone; (2) since WP-109
+  the DSG b1 `generation` metric reacts ±10 ms to the allocator state (glibc trim; d15 / d20 11.3 / 20.4 ms default vs.
+  2.1 / ≈ 4.5 ms with trimming off); (3) the OpenBLAS spike moves between mivec d15 / d20 with the binary (all rounds of
+  one snapshot) → mivec ratios between snapshots are unreliable (±0.08 s on suite sums); (4) warm refinement e2e numbers
+  include 8–16 % page-fault cost from glibc returning memory between samples (benchmark structure, not a regression);
+  cold (0 warm-up) runs isolate the in-run part (2–5 %).
 - **Allocation order in refinement micro cases** (WP-109): refine / engine timings move ±10–25 % with the order and
   lifetime of large buffers (closure permute 8.8 MB at d100, engine state; glibc mmap threshold) without any change of the
   work → compare variants with the same lifetimes; WP-109's `dsg_refine*` A/B (A = subclass with the engine destroyed

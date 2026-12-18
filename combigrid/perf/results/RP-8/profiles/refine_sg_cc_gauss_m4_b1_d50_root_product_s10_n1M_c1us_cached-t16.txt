@@ -1,0 +1,27 @@
+profile of `^refine/sg/cc-gauss-m4/b1/d50/root/product/s10/n1M/c1us-cached$` (e2e, 16 threads, self time)
+    14.21%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a8b
+    13.67%  perf_e2e  perf_e2e                 [.] sgpp::combigrid::perf::burnChain
+     9.28%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::find
+     9.27%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a86
+     6.71%  perf_e2e  perf_e2e                 [.] std::_Function_handler<void 
+     4.77%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a82
+     3.53%  perf_e2e  libopenblasp-r0.3.32.so  [.] 0x0000000000a0e4c1
+     2.57%  perf_e2e  libsgppcombigrid.so      [.] XXH3_hashLong_64b_default.constprop.0
+     2.38%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c7b
+     2.32%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::BoostPointValueTable::insert
+     2.24%  perf_e2e  libc.so.6                [.] __memcmp_avx2_movbe
+     1.79%  perf_e2e  [unknown]                [k] 0xffffffffb3c001bd
+     1.56%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c76
+     1.37%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026a80
+     1.37%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::misc::VectorValues::Acc sgpp::combigrid::tools::weighted_sum::sumOverRows<sgpp::combigrid::misc::VectorValues>
+     1.29%  perf_e2e  libsgppcombigrid.so      [.] boost::unordered::detail::foa::table_core<boost::unordered::detail::foa::flat_set_types<unsigned int>, boost::unordered::detail::foa::group15<boost::unordered::detail::foa::plain_integral>, boost::unordered::detail::foa::table_arrays, boost::unordered::detail::foa::plain_size_control, sgpp::combigrid::misc::boost_point_value_table::RecordHash, sgpp::combigrid::misc::boost_point_value_table::RecordEqual, std::allocator<unsigned int> >::unchecked_rehash
+     1.17%  perf_e2e  libc.so.6                [.] __memmove_avx_unaligned_erms
+     0.90%  perf_e2e  libgomp.so.1.0.0         [.] 0x0000000000026c72
+     0.89%  perf_e2e  libsgppcombigrid.so      [.] std::_Function_handler<void 
+     0.85%  perf_e2e  libsgppcombigrid.so      [.] sgpp::combigrid::tools::dim_adapt_ref::backwardBoxDifference
+     0.82%  perf_e2e  [unknown]                [k] 0xffffffffb3c011b2
+     0.69%  perf_e2e  libm.so.6                [.] __ieee754_exp_fma
+     0.69%  perf_e2e  [unknown]                [k] 0xffffffffb4436a6a
+     0.58%  perf_e2e  libm.so.6                [.] exp@@GLIBC_2.29
+
+samples per process: 1 warm-up + 8

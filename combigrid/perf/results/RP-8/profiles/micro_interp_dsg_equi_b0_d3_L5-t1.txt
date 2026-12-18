@@ -1,0 +1,17 @@
+profile of `^micro/interp/dsg/equi/b0/d3/L5$` (micro, 1 threads, self time)
+    27.89%  perf_micro  libm.so.6             [.] __cos_fma
+    22.05%  perf_micro  libm.so.6             [.] __ieee754_log_fma
+    10.38%  perf_micro  libsgppcombigrid.so   [.] void sgpp::combigrid::tools::dsg_weighted_sum::forEachGPWithGlobalWeight<sgpp::combigrid::tools::dsg_weighted_sum::{anon}::sumWithGlobalWeights<sgpp::combigrid::misc::ScalarValues>
+    10.28%  perf_micro  perf_micro            [.] sgpp::combigrid::perf::cosProd
+     8.09%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::barycentricFormulaWeights
+     4.15%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::ProjectedSubTrieBuilder::build
+     3.67%  perf_micro  libm.so.6             [.] log@@GLIBC_2.29
+     2.72%  perf_micro  libm.so.6             [.] __log_finite@GLIBC_2.15@plt
+     1.39%  perf_micro  libsgppcombigrid.so   [.] void sgpp::combigrid::tools::dsg_global_interpolation::{anon}::runPasses<sgpp::combigrid::tools::dsg_global_interpolation::evaluateInterpolant
+     1.36%  perf_micro  libsgppcombigrid.so   [.] sgpp::combigrid::tools::ProjectedSubTrieBuilder::allocBlock
+     0.96%  perf_micro  ld-linux-x86-64.so.2  [.] _dl_lookup_symbol_x
+     0.69%  perf_micro  libsgppcombigrid.so   [.] log@plt
+     0.69%  perf_micro  libm.so.6             [.] __ieee754_exp_fma
+     0.67%  perf_micro  perf_micro            [.] cos@plt
+     0.53%  perf_micro  ld-linux-x86-64.so.2  [.] do_lookup_x
+
