@@ -21,7 +21,9 @@
  * Group refine/ (dimension-adaptive refinement): the configurations of the e2e group refine/ at
  * smaller budgets with the cheap integrands; values = the gain indicator's integrals, ints also the
  * refined closure with its coefficients and the requested points (a different refined set is a
- * functional change).
+ * functional change). DeltasSparseGrid cases (refine/dsg/...): the same refinement on a deltas
+ * sparse grid (the same set as the SparseGrid case of the same configuration), plus the value of
+ * the quadrature of Genz osc on the refined grid.
  *
  * Usage: perf_reference [--list] [--filter REGEX] [--threads N]
  * The check is performed by combigrid/perf/scripts/perf.py refcheck.
@@ -465,6 +467,7 @@ struct RefineRef {
   size_t budget;
   bool cached;
   size_t nOutputs;  // > 1: perf::genzGaussVector
+  bool dsg = false;  // DeltasSparseGrid (then also the quadrature of Genz osc on the refined grid)
 };
 
 double genzExact(const RefineRef& r, const size_t output) {
@@ -538,11 +541,12 @@ struct RefineFunc {
 /// Refinement from a complete start grid (cc, unit cube) in r.calls calls with a fixed bulk size
 /// (thread-count-independent sets): the integrals of the gain indicator and the structure of the
 /// refined grid (closure with coefficients).
+template <typename Grid>
 CaseFunc refineCase(const std::string& name, const RefineRef& r) {
   return [=]() {
     CompleteSGGenInstr genInstr(r.startLvl, r.nDim);
     perf::configure(genInstr, "cc", r.boundary, perf::unitDomain(r.nDim));
-    SparseGrid grid(genInstr);
+    Grid grid(genInstr);
     RefineFunc func(r);
     DimAdaptRefCriteria criteria;
     criteria.maxBulk = 64;
@@ -559,6 +563,11 @@ CaseFunc refineCase(const std::string& name, const RefineRef& r) {
     for (size_t j = 0; j < integral.size(); j++) {
       record.values.push_back(integral[j]);
       record.exact.push_back(genzExact(r, j));
+      record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
+    }
+    if (r.dsg) {
+      record.values.push_back(sgpp::combigrid::quadrature(SourceFunc(perf::genzOsc), grid));
+      record.exact.push_back(perf::genzOscIntegral(r.nDim));
       record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
     }
     addStructure(record, grid);
@@ -578,7 +587,7 @@ CaseFunc refineCase(const std::string& name, const RefineRef& r) {
 std::string refineRefName(const RefineRef& r) {
   const std::string boundary = r.boundary == NO_BOUNDARY ? "none" : std::to_string(r.boundary);
   const std::string start = r.startLvl > 0 ? "L" + std::to_string(r.startLvl) : "root";
-  return "refine/sg/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
+  return std::string("refine/") + (r.dsg ? "dsg" : "sg") + "/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
          r.indicator + "/s" + std::to_string(r.calls) + "/n" + std::to_string(r.budget) + "/" +
          r.genz + (r.nOutputs > 1 ? "-m" + std::to_string(r.nOutputs) : "") +
          (r.cached ? "-cached" : "");
@@ -596,9 +605,14 @@ void addRefineCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
       {"gauss", 50, 1, 0, "product", 10, 50000, true, 1},
       {"gauss", 10, 1, 3, "product", 1, 50000, true, 1},
       {"gauss", 50, 1, 0, "product", 10, 50000, true, 16},
+      // DeltasSparseGrid counterparts (the same sets as the SparseGrid cases above)
+      {"gauss", 100, 1, 0, "product", 10, 50000, false, 1, true},
+      {"gauss", 50, 1, 0, "product", 10, 50000, true, 1, true},
+      {"cont", 2, 0, 0, "product", 10, 200000, false, 1, true},
   };
   for (const RefineRef& r : refs) {
-    cases.emplace_back(refineRefName(r), refineCase(refineRefName(r), r));
+    cases.emplace_back(refineRefName(r), r.dsg ? refineCase<DeltasSparseGrid>(refineRefName(r), r)
+                                               : refineCase<SparseGrid>(refineRefName(r), r));
   }
 }
 

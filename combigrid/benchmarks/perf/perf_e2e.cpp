@@ -33,11 +33,12 @@
  * operators), cost c1us / c100us, -ramp: cost factor 0.1-2.8 rising with x_0 (mean 1), -cached:
  * CachedSourceFunc with the default configuration (new cache per pipeline run).
  *
- * Group refine/ (dimension-adaptive refinement): SparseGrid::refine with the built-in quadrature
- * indicators from a complete start grid (CC nodes, doubling growth, unit cube) in a loop of refine
- * calls with a fixed bulk size (results independent of the thread count) and budget stops only.
- * Names: refine/sg/cc-<genz>[-m<outputs>]/b<b | none>/d<dim>/<root | L<level>>/<indicator>/
- * s<calls>/n<budget>/<cost>[-cached] with the Genz functions gauss / osc / cont of
+ * Group refine/ (dimension-adaptive refinement): refine (SparseGridBase::refine) of a SparseGrid
+ * (sg) or a DeltasSparseGrid (dsg) with the built-in quadrature indicators from a complete start
+ * grid (CC nodes, doubling growth, unit cube) in a loop of refine calls with a fixed bulk size
+ * (results independent of the thread count) and budget stops only.
+ * Names: refine/<sg | dsg>/cc-<genz>[-m<outputs>]/b<b | none>/d<dim>/<root | L<level>>/<indicator>/
+ * s<calls>/n<budget>[/then-quad-osc]/<cost>[-cached] with the Genz functions gauss / osc / cont of
  * perf_problems.hpp (-m: vector-valued, perf::genzGaussVector), boundary offset none = no boundary
  * nodes, indicator gain (DimAdaptRefQuadGainIndicator) or product (gain x 1 / new points if cached,
  * gain x 1 / tensor grid points otherwise), budget = maxEvaluations (requested points) summed over
@@ -45,7 +46,10 @@
  * generation (start grid), refine (all calls); recorded shares of refine (sums over the calls):
  * indicator (the indicator's batches: evaluations and their combination), engine (the rest of the
  * calls: the engine's bookkeeping), update (the grid's update after each call: canonical order,
- * metadata).
+ * metadata). then-quad-osc (the realistic use of a refined DeltasSparseGrid: a further quantity on
+ * the adapted set): after the loop, phase operator = the quadrature of a second function (Genz osc
+ * with the same cost, plain SourceFunc) on the refined grid; it rebuilds the operator's data
+ * (cleared by the refinement) and evaluates every distinct point once.
  *
  * Every pipeline run (warm-up or sample) starts with a cleared global node storage, so that node
  * lines retained by an earlier run do not make the generation warm.
@@ -53,6 +57,7 @@
  * Usage: see perf_harness.hpp, normally driven by combigrid/perf/scripts/perf.py.
  */
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -73,6 +78,7 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
@@ -466,6 +472,8 @@ struct RefineSpec {
   const char* cost;       // "cheap", "c1us" or "c100us"
   bool cached;            // CachedSourceFunc / CachedVectorSourceFunc
   size_t nOutputs;        // 1: SourceFunc; > 1: VectorSourceFunc (perf::genzGaussVector)
+  const char* grid = "sg";  // "sg" (SparseGrid) or "dsg" (DeltasSparseGrid)
+  bool thenQuad = false;    // then the quadrature of Genz osc (same cost) on the refined grid
 };
 
 std::string countName(const size_t n) {
@@ -478,9 +486,10 @@ std::string refineName(const RefineSpec& s) {
   const std::string outputs = s.nOutputs > 1 ? "-m" + std::to_string(s.nOutputs) : "";
   const std::string boundary = s.boundary == NO_BOUNDARY ? "none" : std::to_string(s.boundary);
   const std::string start = s.startLvl > 0 ? "L" + std::to_string(s.startLvl) : "root";
-  return std::string("refine/sg/cc-") + s.genz + outputs + "/b" + boundary + "/d" +
+  return std::string("refine/") + s.grid + "/cc-" + s.genz + outputs + "/b" + boundary + "/d" +
          std::to_string(s.nDim) + "/" + start + "/" + s.indicator + "/s" + std::to_string(s.calls) +
-         "/n" + countName(s.budget) + "/" + s.cost + (s.cached ? "-cached" : "");
+         "/n" + countName(s.budget) + (s.thenQuad ? "/then-quad-osc" : "") + "/" + s.cost +
+         (s.cached ? "-cached" : "");
 }
 
 using ScalarFunc = double (*)(const DataVector&);
@@ -559,7 +568,8 @@ struct RefineTimes {
   size_t rounds = 0;
 };
 
-void refineCalls(SparseGrid& grid, RefineSetup& setup, const RefineSpec& s, RefineTimes& times) {
+void refineCalls(sgpp::combigrid::SparseGridBase& grid, RefineSetup& setup, const RefineSpec& s,
+                 RefineTimes& times) {
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = REFINE_MAX_BULK;
   criteria.maxEvaluations = s.budget / s.calls;
@@ -575,11 +585,12 @@ void refineCalls(SparseGrid& grid, RefineSetup& setup, const RefineSpec& s, Refi
   }
 }
 
+template <typename Grid>
 void addRefinement(Suite& suite, const RefineSpec& s) {
   suite.addPipeline(refineName(s), [s](PipelineRun& run) {
     std::unique_ptr<RefineSetup> setup;
     std::optional<CompleteSGGenInstr> genInstr;
-    std::optional<SparseGrid> grid;
+    std::optional<Grid> grid;
     RefineTimes times;
 
     run.phase("setup", [&]() {
@@ -598,7 +609,22 @@ void addRefinement(Suite& suite, const RefineSpec& s) {
     run.setCounter("nTG", static_cast<double>(grid->nTG()));
     run.setCounter("requested", static_cast<double>(times.requested));
     run.setCounter("rounds", static_cast<double>(times.rounds));
+
+    if (s.thenQuad) {
+      const SourceFunc second(withCost<perf::genzOsc>(s.cost));
+      double q = 0.0;
+      run.phase("operator", [&]() { q = sgpp::combigrid::quadrature(second, *grid); });
+      run.setCounter("thenQuadError", std::abs(q - perf::genzOscIntegral(s.nDim)));
+    }
   });
+}
+
+void addRefinement(Suite& suite, const RefineSpec& s) {
+  if (std::string(s.grid) == "dsg") {
+    addRefinement<DeltasSparseGrid>(suite, s);
+  } else {
+    addRefinement<SparseGrid>(suite, s);
+  }
 }
 
 void addRefinementCases(Suite& suite) {
@@ -617,6 +643,10 @@ void addRefinementCases(Suite& suite) {
   addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1});
   addRefinement(suite, {"gauss", 20, 1, 0, "product", 5, 20000, "c100us", true, 1});
   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 4});
+  // DeltasSparseGrid (same sets as the SparseGrid counterparts above), then a second quantity
+  addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1, "dsg", true});
+  addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 1, "dsg", true});
+  addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1, "dsg", true});
 }
 
 }  // namespace

@@ -1,0 +1,4 @@
+WP-109-before vs WP-109-after (final code, pure virtual refine; in-tree perf_reference with the owner's DSG patch: 158 records, before: 155)
+t1: 0 diff lines in the 155 common records; 3 added refine/dsg records
+t16: 0 diff lines in the 155 common records; 3 added refine/dsg records
+refine/dsg records vs WP-109-staged (v3 library + staged perf_reference): 0 diff lines at t1 and t16

@@ -11,6 +11,8 @@
 
 #include <cstddef>
 #include <ranges>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/cross_call_operator_data_info.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
@@ -23,12 +25,15 @@
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
+// Forward declaration
+class DimAdaptRefIndicator;
+
+// TODO: Redo documentation
 /**
  * @brief Storage of the tensor grids of a combination-technique sparse grid: the common base of
  * @c SparseGrid and @c DeltasSparseGrid.
@@ -38,7 +43,8 @@ namespace combigrid {
  * combine their per-tensor-grid results as @f$\sum_{\vec{\ell}} c_{\vec{\ell}}\, f_{\vec{\ell}}@f$.
  * This class stores the whole downwards closure of the tensor grids with their coefficients (a
  * @c CTCoeffMIClosure, @ref getCTCoeffMIClosure) and the 1D nodes, gives read-only access to them
- * and keeps the data the operators derive from them. Both grid types store the same multi-indices
+ * and keeps the data the operators derive from them; a grid type may grow by refinement
+ * (@ref refine; both built-in types do). Both grid types store the same multi-indices
  * and differ in the kind of their nodes and in the tensor grids their operators use (the default
  * selection, see <b>Selections</b>): @c SparseGrid combines the tensor grids with a non-zero
  * coefficient on their regular nodes, @c DeltasSparseGrid uses every multi-index of the closure
@@ -134,6 +140,9 @@ namespace combigrid {
  *   default selection to the base. Its public constructors delegate to it, put the generated
  *   tensor grids into the closure and update the grid: <tt>getClosure() =
  *   genInstr.genCTCoeffMIClosure();</tt> then its own @ref updateClosureDependentData (qualified).
+ * - Every grid type implements @ref refine (pure virtual) with a refinement of its own choice,
+ *   which changes the closure like the constructors (next point), or throws if it does not
+ *   support refinement.
  * - Every change of the tensor grids (the constructors, refinement) changes the closure through
  *   @ref getClosure and then calls @ref updateClosureDependentData, the one place that brings the
  *   data derived from the closure up to date (nodes, order, meta values, cache). If that throws
@@ -389,6 +398,45 @@ class SparseGridBase {
    * their node lines.
    */
   bool operator==(const SparseGridBase& other) const;
+
+  /// @}
+
+  /// @name Dimension-adaptive refinement
+  /// @{
+
+  /**
+   * @brief Grows the grid in place where @p indicator ranks the candidates best, until a criterion
+   * of @p criteria holds; how the candidates are chosen is up to the grid type (see the
+   * implementations, e.g. @c SparseGrid::refine).
+   *
+   * Every implementation keeps this contract:
+   * - A call that adds tensor grids invalidates views, ranges, iterators and tensor-grid indices
+   *   of the grid and clears its cross-call operator data cache (as every change of the tensor
+   *   grids; the next operator call rebuilds its data); node spans of the (dimension, level) pairs
+   *   the grid keeps stay valid. A call that adds nothing leaves the grid unchanged. Not
+   *   thread-safe: no operator may run on the grid meanwhile.
+   * - Invalid criteria throw before any change (the grid is unchanged).
+   * - A grid type that does not support refinement throws before any change (e.g.
+   *   @c base::not_implemented_exception).
+   * - Calls can be repeated, each starting from the grid as it is.
+   * @warning An exception after the call started changing the grid (e.g. of the indicator, the
+   * criteria's output norm, the node generation or an allocation) leaves a grid that may only be
+   * destroyed: the call works on the grid itself (the indicator may keep the values it computed).
+   *
+   * Pure virtual: each grid type decides whether and how it refines. Implementations repeat the
+   * default argument (C++ binds default arguments statically, by the type of the expression).
+   *
+   * @param indicator Ranks the candidates (keeps its data across calls; see
+   *                  @c DimAdaptRefIndicator).
+   * @param criteria  Stopping criteria and parameters of the refinement.
+   * @return Statistics of the call.
+   * @throws std::invalid_argument for inconsistent criteria (see @c DimAdaptRefCriteria; the grid
+   *         is unchanged); the grid type's exception if it does not support refinement (the grid
+   *         is unchanged); further exceptions: see the implementations.
+   */
+  virtual DimAdaptRefStatistics refine(
+      DimAdaptRefIndicator& indicator,
+      const DimAdaptRefCriteria& criteria = DimAdaptRefCriteria()) = 0;
 
   /// @}
 

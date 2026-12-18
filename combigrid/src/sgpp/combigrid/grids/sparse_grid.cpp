@@ -40,8 +40,10 @@ SparseGrid::SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& node
 /// @name Dimension-adaptive refinement
 /// @{
 
-/// The engine grows the grid's closure and nodes in place; the update (order, meta values; the
-/// nodes are current) follows once at the end (a call that adds nothing leaves the grid as it is).
+/**
+ * The engine grows the closure and the grid's own regular nodes in place (the update then finds
+ * the nodes current); the update (order, meta values, cache) follows once at the end.
+ */
 DimAdaptRefStatistics SparseGrid::refine(DimAdaptRefIndicator& indicator,
                                          const DimAdaptRefCriteria& criteria) {
   DimAdaptRefEngine engine(getCoreAttributes(), getClosure(), getNodeHandler(), indicator,

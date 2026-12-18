@@ -67,10 +67,12 @@ master's log. Maintained by the master session; current state: [STATUS.md](STATU
 | – | WP-95 | Benchmarks after the refinement (owner-placed; in-session D1–D9, `results/WP-95/decisions.md`): 12 judged cases in `refine/` (cheap: gauss d100 steps / one call / bnone, osc d50, cont d2 / d5 deep levels) and `refine/ expensive` (c1us / c100us, cached, vector m4); 9 reference cases (146 → 155); per-run `NodeStorage` reset via `Suite::setBeforePipelineRun` (outside the timed region); `PipelineRun::record` (metrics `refine` + `indicator` / `engine` / `update`); Genz `gauss` / `osc` / `cont` + vector gauss in `perf_problems.hpp`; `perf.py` groups, `ab` defaults, `OMP_WAIT_POLICY` line; noise entries 63 → 75; protected patches applied by the owner | accepted (12-14, 7277f0da4; exploration + implementation, benchmark) | coverage: new groups `refine/` 1.09 s + `refine/ expensive` 1.65 s per pass, 8-round A/A all within noise, 1 / 16 t bitwise; library byte-identical; old cases A/A 0.998x (`cc-uq` 0.988–0.991 = binary placement, hybrid: reset alone 1.000–1.003), `expensive/` 0.999x, memory 1.006 (0 flags); generation +10 µs median (reset); full e2e A/B 19.5 min | [WP-95](summaries/WP-95-refinement-benchmarks.md) |
 | – | WP-127 | Refinement steps: incremental re-sort — `CTCoeffMIClosure` remembers its sum-lex ranges (`sumLexRanges_`; kept through insertions, reset by `permute`, copied); `sortLargestFirst(span<const size_t>)`: in-order check, else one index order of the whole set (stable c ≠ 0 / c = 0 partition as indices; per part `tools::sparse_grid::largestFirstOrder`: kept ranges keep their order, the rest checked / LSD-radix-sorted, `std::inplace_merge`, heads stable-sorted by size), one `permute`; `partitionByCoefficient` / `sumLexOrder` / `placeHeadsFirst` / `sortHeads` gone, `isTailSumLex` → generic `isSumLex`; new micro `assign_grown`; owner 12-15: WP-121 option (b) kept (as the index order), (a) skipped, index list instead of sub-views | accepted (12-15, 55b52accf; optimization, owner-placed) | `refine/` 1.094 → 1.020 s (1.072x; 8 rounds 1.088x, passive 1.079x), grid `update` 1.58–1.83x, step-wise d100 195 → 172 ms, bnone d100 300 → 261 ms; micro `refine_steps10` d10 / d50 / d100 1.06 / 1.30 / 1.30x, `assign_grown` 1.38–1.93x; MI-vector generation 1.06–1.18x; suite 1.001x, `expensive/` 1.000x, `refine/ expensive` 1.010x; memory 0.999 (1 MEM−: `refine/…/bnone/d100` 55.8 → 46.5 MiB); costs: generation micro `sg/equi/b1/d10/L7` 0.96x (+60 µs), `b0/d5/L10` 0.97–0.98x, `dsg_assign_shuffled` d15 / d20 0.91–0.96x; order and results bitwise (`perf_reference` 0 lines, 1 / 16 t); src +134 (≈ half docs) | [WP-127](summaries/WP-127-merge-resort.md) |
 | – | WP-44 | DSG row loop: placement pin (`[[gnu::used]]` on `forEachGPWithGlobalWeight`, WP-100's finding; `@note`) + single-pass `compRowWeights` defined `inline` in the header (empty projected sub-trie → `std::fill_n`) (from WP-04 / WP-100 / RP-7; revived 12-15) | accepted (12-16, 5159411b1; optimization) | **`quad/dsg` 18.136 → 17.008 s (1.066x, 9 / 9 faster: b0 d5 / d7 1.10x, d10 1.058–1.077x, b1 d15 / d20 1.054 / 1.037x)**; pin −0.49 s, row weights −0.70 s; suite −1.14 s attributable (36.52 → 35.22 s incl. `mivec` spikes, 1.037x); `interp/dsg` cc d2 / d3 1.03x; `expensive/` 1.000x, `refine/` 0.999x; micro `row_loop` b0 1.25–1.40x; instructions −2.9 %, store-forwarding failures 827 → 102 M; bitwise (`perf_reference` 0 lines); memory 0.999 (0 flags); +39 / −16 lines | [WP-44](summaries/WP-44-dsg-row-loop-pin.md) |
-| – | WP-131 | Application example for the paper on the module rework: candidate search (exploration, concurrent to WP-128; literature / web only, feasibility by reasoning): 16 candidates in classes A (parametric / UQ) / B (classical CT of PDE solutions: not expressible with the pointwise `SourceFunc`) / C, shortlist S1 cookies problem (UM-Bridge FEniCS, d 8, published CC table), S2 KL random-diffusion PDE, S3 H₂–O₂ ignition (Cantera), S4 Feynman–Kac path integral (GG 2003, d 32), S5 preCICE elastic tube; + L2-Sea d 16 viable with the server budget; owner answers in `results/WP-131/decisions.md` | accepted (2026-12-17; commit pending) | proposal S1 + S4; choice deferred until the practical tests (WP-132 / 133) | [131](summaries/WP-131-application-example-candidates.md) |
-| – | WP-128 | Review of all parallelism thresholds (exploration + implementation, in-session decisions D1–D7; absorbs WP-114): refinement batch gate and DSG `interpolate` gate dropped, `MIN_TG` / `MIN_MIS` / `DWC` / `MIN_NODES` gates 10000 / 1000 / 10000 / 16384 → 1000 / 256 / 256 / 4096, `populateMIVec` team-shrink fix (full team + capture), DSG `interpolateLinear` gate kept; WP-86 / WP-97 closed | accepted (2026-12-17; commit pending) | `refine/ expensive` 2.03x (1.635 → 0.803 s), `refine/` 1.026x, suite / `expensive/` 1.001x, bitwise; memory 0.989 (16 MEM−, 2 MEM+ ≤ +0.7 MiB); src −79 lines | [128](summaries/WP-128-parallelism-thresholds.md) |
+| – | WP-131 | Application example for the paper on the module rework: candidate search (exploration, concurrent to WP-128; literature / web only, feasibility by reasoning): 16 candidates in classes A (parametric / UQ) / B (classical CT of PDE solutions: not expressible with the pointwise `SourceFunc`) / C, shortlist S1 cookies problem (UM-Bridge FEniCS, d 8, published CC table), S2 KL random-diffusion PDE, S3 H₂–O₂ ignition (Cantera), S4 Feynman–Kac path integral (GG 2003, d 32), S5 preCICE elastic tube; + L2-Sea d 16 viable with the server budget; owner answers in `results/WP-131/decisions.md` | accepted (2026-12-17; b9e1a3dd0) | proposal S1 + S4; choice deferred until the practical tests (WP-132 / 133) | [131](summaries/WP-131-application-example-candidates.md) |
+| – | WP-128 | Review of all parallelism thresholds (exploration + implementation, in-session decisions D1–D7; absorbs WP-114): refinement batch gate and DSG `interpolate` gate dropped, `MIN_TG` / `MIN_MIS` / `DWC` / `MIN_NODES` gates 10000 / 1000 / 10000 / 16384 → 1000 / 256 / 256 / 4096, `populateMIVec` team-shrink fix (full team + capture), DSG `interpolateLinear` gate kept; WP-86 / WP-97 closed | accepted (2026-12-17; 828bfe357) | `refine/ expensive` 2.03x (1.635 → 0.803 s), `refine/` 1.026x, suite / `expensive/` 1.001x, bitwise; memory 0.989 (16 MEM−, 2 MEM+ ≤ +0.7 MiB); src −79 lines | [128](summaries/WP-128-parallelism-thresholds.md) |
 | – | WP-114 | Complete-SG generation: parallel MI population threshold (from WP-113) | dropped (2026-12-13: merged into WP-128; done there, D2) | – | – |
 | – | WP-86, 97 | SG interpolations: per-call overhead of tiny grids (from WP-48); small-grid generation: node gate + domain lines (from WP-92) | dropped (owner 2026-12-16, WP-128 D7: closed; WP-97's gate part done by WP-128 D4b) | – | – |
+| – | WP-109 | Refinement R6 (from WP-102): `DeltasSparseGrid::refine` (engine on a call-local regular `SGNodeHandler`; DSG semantics = SG: same set, bitwise statistics; cache cleared), `SparseGridBase::refine` pure virtual with SG / DSG overrides (owner D1–D4, `results/WP-109/decisions.md`), Python on both; + merged WP-115: `CTCoeffTrie` from the lexicographic order (LSD radix, mixed-radix digits) + first differences, one allocation; 3 protected `refine/dsg` e2e + reference cases | accepted (2026-12-18; commit pending; feature + merged optimization part) | DSG index build refined d10 / d50 / d100 2.97 / 5.59 / 5.13x (d100 96.8 → 18.8 ms), complete b1 d20 L6 2.97x; `quad/dsg/equi-exp/b1` d15 / d20 1.022 / 1.036x; suite part 1.004x, `refine/` 1.005x, `refine/ expensive` 1.006x; bitwise; memory 0.973 (6 MEM−: b1 d20 81.2 → 52.5 MiB, d15 50.7 → 34.3; 0 MEM+); src +253 / −143 | [109](summaries/WP-109-dsg-refine.md) |
+| – | WP-115 | Parallel construction of `misc::DSGQuadIndex` (from WP-103) | dropped (owner 2026-12-15: merged into WP-109; done there serially, 5.1x at d100) | see WP-109 | – |
 
 Re-profiling snapshots: `rp-1` f48d2bbc1, `rp-2` 5215417ea (1.604x), `rp-3` 0c6ecfc4b (1.818x),
 `rp-4` 6ac45a05d (1.933x), `rp-5` 3261399ec (1.973x; 38 cases 69.93 → 35.45 s; memory geomean 0.724;
@@ -79,7 +81,98 @@ suite of 48 cases 37.44 s), `rp-6` 37a84e1af (2.014x; 38 cases 69.89 → 34.70 s
 `expensive/` 15.69 s, cached 1.01 s, `refine/` 1.04 s, `refine/ expensive` 1.65 s). Dates: RP-1 10-28, RP-2 10-29,
 RP-3 10-30, RP-4 11-13, RP-5 11-15, RP-6 11-18, RP-7 12-15.
 
+## Owner decisions (archive; moved from STATUS.md 2026-12-17)
+
+Dated owner decisions whose designs are implemented or whose placements are done, verbatim as they stood in STATUS.md.
+Still-binding constraints are summarized in STATUS.md ("Owner's rules") and in the affected PLAN.md entries.
+
+- Vector-valued (10-30): design T; component k == scalar k within round-off. Doc updates by the sessions.
+- Dimension-adaptive refinement (11-17 → **11-30, WP-102**; architecture **12-05, WP-103**): plans `results/WP-102/plan.md`
+  (decisions `results/WP-102/decisions.md`; WP-62's plan = evidence) + `results/WP-103/plan.md` (interface §4): engine +
+  exchangeable `DimAdaptRefIndicator` (owns f + per-MI data), no value store (cached f only), start from any grid,
+  in-place member `SparseGrid::refine` with per-call replacement (protected `assignTensorGrids`), `SparseGrid` first,
+  state reconstructed per call, names `dimension_adaptive_refinement` / `DimAdaptRef` / `dim_adapt_ref`,
+  reproducibility nice-to-have only; WP-104 … 111 (R1–R8) in the owner's order (Next action); R1 separate (12-05).
+  **R2 (owner 12-08, WP-105)**: budgets win over `minTensorGrids`; `maxTensorGrids` per call; tolerance (i) only (error
+  contributions; (ii) dropped, addable later). **WP-105 accepted 12-09 with polishing**: internals to be simplified →
+  WP-118 (closure type + simplification review) → WP-119 (implementation), before R3.
+  **WP-118 checkpoint (owner 12-09; `results/WP-118/plan.md` §7)**: coefficient-independent `MIDownwardsClosure` +
+  coefficient subclass with exchangeable strategies (regular; Opticom later, lazy), **virtual** insertion primitive;
+  grids store it (V1: canonical order, c ≠ 0 TGs as prefix, storage unified in `SparseGridBase`; refine stays on
+  `SparseGrid` until WP-109); in-place refine may leave the grid destroy-only on exceptions (D4); active = maximal per
+  call; split WP-119 (types + engine) → 120 (grid storage, judged) → 121 (code-base cleanup) → 122 (final refinement
+  cleanup) → 106; reasonable generation time / memory increases accepted. **WP-119 accepted 12-09**: types in
+  `multiindices/` (`sgpp::combigrid`, umbrella header, Python with R4), `levels()` → `operator[]`, deep copies, helpers
+  `misc::MIHashIndex` / `tools::numerics::saturating*`; context `getCTCoeffMIClosure()` / `getMI(idx)`.
+  **WP-120 accepted 12-10**: `getLevels()` → `getTensorGridMIs()` (`LvlMIVecView`, Python copy); `TGSelection
+  {NonZeroCoeff, All}` on the accessors (defaults SG `NonZeroCoeff`, DSG `All`); layout A for both types (c ≠ 0 first,
+  then c = 0); `operator==` = closure + coefficients + nodes; `SGGenInstr::genCTCoeffMIClosure()`; in-place refine (D4).
+  **WP-125 accepted 12-11**: one protected virtual `updateClosureDependentData()` (replaces `assignTensorGrids` /
+  `setTensorGrids`; every closure change via `getClosure()` + update), `SGNodeHandler::update`, coefficients owned by
+  `CTCoeffMIClosure` (stateless strategies, lazy thread-safe), engine `DimAdaptRefEngine`; `addTensorGrids` per batch
+  rejected (cost). **WP-126 accepted 12-12**: `MIVec` / `MIVecView` = lists (only read-only `isDownwardsClosed`),
+  `MIDownwardsClosure` = *the* set type (`sameSet`, level sums, `getMIs()`, maxima / Pareto maxima); `sortLargestFirst`;
+  Python option (i) (set methods removed from `LvlMIVec`; closure bindings with WP-107). **R1 interface (owner 12-05, WP-104; replaces WP-103 §4.1; protected update: WP-125)**: protected **virtual** `assignTensorGrids(mis)` per grid
+  type, protected `(SGCoreAttributes, NodeStorage&)` constructors, base free of grid-type details; **simple code over
+  exception guarantees** (unchanged if checks / node generation throw, otherwise destroy / reassign only).
+  **WP-108 accepted 12-14** (R5): vector f through the gain indicator's `VectorSourceFunc` overload, `VectorNorm` as a
+  general concept (`functions/norms/`, absolute values), ranking / tolerance on the norm of the m contributions,
+  `getIntegral()` → `DataVector` also for scalar f; scalar refinement 0.991x at 16 t accepted (D8). Follow-ups **not
+  planned** (owner 12-14): hard / soft criteria split + pluggable termination checker (D7), Python-callable norms.
+- **TG order (owner 12-05, WP-116 → WP-117, implemented, accepted 12-08)**: storage = processing order = canonical largest first, sorted by the grid on
+  every assignment (≥ total/4096 points by count, rest + ties sum-lex); no processing index / size classes; refinement passes
+  any order; visible order change of grids + `MIVecSGGenInstr` outputs agreed; DSG `interpolate` compensation → WP-09.
+  Generation follow-ups (owner 12-08): adaptive "canonical + new" merge / parallel radix / small-grid head move =
+  potential later optimizations, **not planned** (PLAN.md WP-117 entry); the merge revived as **WP-127** (owner 12-13). **WP-127 accepted 12-15**: incremental re-sort (the closure remembers
+  its sum-lex ranges, `sortLargestFirst` merges new MIs instead of a full radix sort); WP-121 option (b) as one index
+  order incl. the partition (one permute, no n·d gather), option (a) skipped (owner 12-15).
+- **Refinement groups (owner 12-14, WP-95; `results/WP-95/decisions.md` D1–D9)**: `refine/` (cheap, 6 cases) and
+  `refine/ expensive` (c1us / c100us, 6; cached ranked) with own sum lines, not in the suite's sum; SG only (DSG
+  variants with WP-109); metrics `refine` + recorded `indicator` / `engine` / `update` (`ab` defaults); per-run
+  `NodeStorage` reset outside the timed region (generation +10 µs median, history break); 9 reference cases (155
+  lines); no baseline values; `OMP_WAIT_POLICY` in the report, passive cross-check for refinement differences < ≈ 2 %.
+- Expensive group (WP-76, 11-17): `expensive/` (c1us / c100us FMA-chain integrands, `-ramp`,
+  `-cached` unranked) has its own sum line; **ranking unchanged** (cheap-suite savings), its effects
+  are reported separately; no baseline values (history in `results/WP-76/history/`).
+- TG split (11-18 → 11-25): WP-77 implemented the largest-first order (accepted); the split
+  variant was dropped (owner 11-25); SG interplin `dynamic` (owner in-session 11-25: `-ramp` 1.18x
+  is worth d2 L16 −4 %).
+- **Ranking (11-18)**: judgement-based, no weighting formula (skill `perf-master` step 4; inputs
+  table + principles in PLAN.md): gains on every case type (cheap, `expensive/`, cached) count, no
+  type is prioritized in general; confidence, effort, lasting complexity, dependencies /
+  interactions, memory, sessions' recommendations; high d = mild preference; owner overrides.
+  Ranks change only with new evidence (logged reason). Replaces "cheap-suite seconds, d ≥ 7 first,
+  operator weights" and the ranking part of the expensive-group decision (11-17).
+- **Feedback (11-18, generalized 11-24)**: sessions are encouraged to report anything that looks
+  wrong, unrealistic or obsolete (unrealistic gains, untracked realistic cases, plan entries, rules,
+  decisions, code, docs, tooling) in the summary or directly (note in every prompt).
+- **Small optimizations (12-01)**: WP-74 / WP-21, then all small ones (WP-51, 57, 60, 44, 07, 32, 86, 97) only if
+  they simplify code or achieve significant gains; expected gains are too low to justify more complex code → on hold.
+  **WP-44 revived 12-15** (below).
+- **After RP-7 (owner 12-15)**: RP-7 accepted; the WP-100 placement pin (`[[gnu::used]]`, −0.447 s; HEAD at the slow
+  offset, quad/dsg +0.42 s) is **folded into WP-44**, which is revived (one DSG row-loop session: pin first, then the
+  single-pass row weights); **WP-128 before WP-109** (was "for later"; takes the refinement batch gate, ≈ −0.75 s on
+  `refine/ expensive`); **WP-115 merged into WP-109**. WP-44 first, before WP-128 (master recommendation, confirmed);
+  **WP-44 accepted 12-16** (pin adopted; other flipping hot local functions: backlog note only, no WP).
+  **WP-128 accepted 12-17** (D1–D7, `results/WP-128/decisions.md`): refinement batch gate + DSG `interpolate` gate
+  dropped, `MIN_TG` / `MIN_MIS` / `DWC` / `MIN_NODES` → 1000 / 256 / 256 / 4096, `populateMIVec` full team (never shrink
+  a team), DSG `interpolateLinear` gate kept; WP-86 / WP-97 closed (D7).
+  WP-31 qualified (simpler code); merged into WP-121 (12-09). WP-33 on hold too (depends on WP-32).
+- Caching (10-30 … 11-02): design W, bitwise user-domain keys, sharded table, stop inserting at
+  the limit; API / disk / adaptive details decided in-session; default `storageSpaceLimit` 32 GiB;
+  public headers free of Boost / xxHash / LMDB; `USE_LMDB` as `USE_GSL` / `USE_ZLIB`.
+
 ## Log (older entries, newest first)
+- 2026-12-17 WP-131 **accepted** (owner; b9e1a3dd0; exploration): 16 candidates (classes A / B / C; class B = classical
+  CT of PDE solutions not expressible with the pointwise `SourceFunc`), shortlist S1 cookies (UM-Bridge, d 8, published CC
+  table) + S4 Feynman–Kac (d 32) proposed, S2 / S3 / S5 + L2-Sea open; owner defers the choice until practical tests.
+  Owner: follow-up split into **WP-132** (S1 + S4 + S2) and **WP-133** (S3 + L2-Sea + S5), both planned · unranked
+  (placement later); densities / weighted quadrature = backlog note only (PLAN Docs X). PLAN: WP-131 accepted, WP-132 /
+  133 entries, Docs X; HISTORY: WP-131 row. WP-128 summary present but unfinished (placeholders) → not processed.
+- 2026-12-17 Owner: new **WP-131** (exploration, concurrent to WP-128): candidate application examples for a small paper
+  on the module rework (more complex / expensive per evaluation than the thesis examples; ideas: PDE with quadrature,
+  dimension-adaptive refinement, preCICE); no builds / measurements / installs, writes only `results/WP-131/` + summary;
+  findings presented to the owner. Prompt issued, status in progress. Next free WP number 132.
 - 2026-12-16 WP-44 committed 5159411b1 (hash recorded). Owner: WP-128 = exploration → owner interview → suggested
   changes → implementation of the agreed ones (in-session decisions, `results/WP-128/decisions.md`). **WP-128** prompt
   issued, status in progress.

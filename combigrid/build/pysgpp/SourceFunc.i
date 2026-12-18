@@ -24,7 +24,7 @@
 // 2. Exceptions: a Python exception cannot be propagated through an OpenMP region. The first
 //    exception raised by the callable is stored and the failing evaluation throws the C++
 //    exception PythonCallableError, as do all subsequent ones without calling Python again. The
-//    operators (and SparseGrid::refine) pass exceptions of source functions out of their parallel
+//    operators (and refine) pass exceptions of source functions out of their parallel
 //    regions to the caller (as in C++), and the wrapper re-raises the stored Python exception as
 //    soon as the wrapped C++ call (operator or SourceFunc::evaluate*) returns to Python. See
 //    COMBIGRID_SOURCE_FUNC_EXCEPTION below. Throwing instead of returning NaN ends the call at

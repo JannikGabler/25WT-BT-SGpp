@@ -95,7 +95,7 @@ struct QuadGainScratch;
  *
  * <b>Parallelism.</b> A batch is computed in parallel over its multi-indices (one tensor grid per
  * work item, largest first); the source function is called concurrently then. An exception of the
- * source function ends the call (see @c SparseGrid::refine for the grid); the values computed
+ * source function ends the call (see @c SparseGridBase::refine for the grid); the values computed
  * before stay valid, so the indicator may be used further. The ranking norm is called serially.
  */
 class DimAdaptRefQuadGainIndicator : public DimAdaptRefIndicator {

@@ -34,7 +34,14 @@
  * - ct_coeffs_batch: the coefficients of the final set by the closure's batch d sweeps (closure
  *   construction included);
  * - batch_loop/{serial,parallel}: a cheap per-point loop over k tensor grids of p points (cost of
- *   the parallel region of the indicators' batches; run at 16 threads).
+ *   the parallel region of the indicators' batches; run at 16 threads);
+ * - dsg_refine, dsg_refine_steps10, dsg_refine_adds_nothing: refine, refine_steps10 and
+ *   refine_adds_nothing on a DeltasSparseGrid (engine with call-local regular nodes, then the
+ *   grid's update with its delta nodes and canonical re-sort; added with WP-109, whose "before"
+ *   snapshot ran the same steps through a subclass, as SparseGridBase::refine does them);
+ * - micro/dsg/index_build/refined/... and micro/dsg/coeff_trie/refined/...: the data of the DSG
+ *   quadrature that every closure change discards (misc::DSGQuadIndex: 1D weights in delta order
+ *   + misc::CTCoeffTrie) resp. the trie alone, on the DeltasSparseGrid of the final set (WP-109).
  */
 #pragma once
 
@@ -48,10 +55,15 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+#include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
+#include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -341,6 +353,74 @@ inline void addBatchLoopCases(Suite& suite, const size_t nMI, const size_t nPoin
   }
 }
 
+/// Whole refine calls on a DeltasSparseGrid (from the root; in 10 steps; a call that adds nothing).
+inline void addDSGRefineCases(Suite& suite, const size_t nDim, const size_t nMI) {
+  suite.addMicro(name("dsg_refine", nDim, nMI), [=](MicroRun& run) {
+    const CompleteSGGenInstr genInstr = rootInstr(nDim);
+    SyntheticProfitIndicator indicator;
+    DimAdaptRefStatistics stats;
+    run.measure([&]() {
+      DeltasSparseGrid grid(genInstr);
+      stats = grid.refine(indicator, criteria(nMI));
+      doNotOptimize(grid.nTG());
+    });
+    run.setItems(static_cast<double>(stats.nMI));
+    run.setCounter("engine_ms", 1e3 * stats.seconds);
+  });
+  suite.addMicro(name("dsg_refine_steps10", nDim, nMI), [=](MicroRun& run) {
+    const CompleteSGGenInstr genInstr = rootInstr(nDim);
+    SyntheticProfitIndicator indicator;
+    DimAdaptRefCriteria step = criteria(nMI);
+    step.maxTensorGrids = (nMI - 1) / 10;
+    size_t nSet = 0;
+    run.measure([&]() {
+      DeltasSparseGrid grid(genInstr);
+      for (int call = 0; call < 10; call++) nSet = grid.refine(indicator, step).nMI;
+      doNotOptimize(grid.nTG());
+    });
+    run.setItems(static_cast<double>(nSet));
+  });
+  suite.addMicro(name("dsg_refine_adds_nothing", nDim, nMI), [=](MicroRun& run) {
+    DeltasSparseGrid grid(rootInstr(nDim));
+    SyntheticProfitIndicator indicator;
+    grid.refine(indicator, criteria(nMI));
+    DimAdaptRefCriteria none = criteria(nMI);
+    none.maxTensorGrids = 0;
+    DimAdaptRefStatistics stats;
+    run.measure([&]() {
+      stats = grid.refine(indicator, none);
+      doNotOptimize(grid.nTG());
+    });
+    run.setItems(static_cast<double>(stats.nMI));
+  });
+}
+
+/// The DSG quadrature's data on the DeltasSparseGrid of the final set: index (1D weights + trie)
+/// and the trie alone.
+inline void addDSGIndexCases(Suite& suite, const size_t nDim, const size_t nMI) {
+  const std::string cfg = "/refined/cc/b1/d" + std::to_string(nDim) + "/n" + std::to_string(nMI);
+  for (const bool trieOnly : {false, true}) {
+    suite.addMicro(std::string(trieOnly ? "micro/dsg/coeff_trie" : "micro/dsg/index_build") + cfg,
+                   [=](MicroRun& run) {
+                     MIVecSGGenInstr genInstr(refinementOrder(nDim, nMI));
+                     configure(genInstr, "cc", 1, unitDomain(nDim));
+                     const DeltasSparseGrid dsg(genInstr);
+                     run.setItems(static_cast<double>(dsg.nTG(TGSelection::NonZeroCoeff)));
+                     run.measure([&]() {
+                       if (trieOnly) {
+                         const misc::CTCoeffTrie trie(
+                             dsg.getTensorGridMIs(TGSelection::NonZeroCoeff),
+                             dsg.getCoefficients(TGSelection::NonZeroCoeff));
+                         doNotOptimize(trie.leafCoeffs().data());
+                       } else {
+                         const misc::DSGQuadIndex index(dsg);
+                         doNotOptimize(index.coeffTrie().leafCoeffs().data());
+                       }
+                     });
+                   });
+  }
+}
+
 /// All micro/dim_adapt_ref cases.
 inline void addCases(Suite& suite) {
   for (const auto& [nDim, nMI] : {std::pair<size_t, size_t>{10, 4892}, {50, 17794}, {100, 22033}}) {
@@ -348,6 +428,8 @@ inline void addCases(Suite& suite) {
     addPerCallCases(suite, nDim, nMI);
     addClosureCases(suite, nDim, nMI);
     addCTCoeffCases(suite, nDim, nMI);
+    addDSGRefineCases(suite, nDim, nMI);
+    addDSGIndexCases(suite, nDim, nMI);
   }
   for (const size_t nMI : {2, 8, 32}) {
     for (const size_t nPoints : {32, 128, 512, 2048, 8192}) addBatchLoopCases(suite, nMI, nPoints);

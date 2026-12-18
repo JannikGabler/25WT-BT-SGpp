@@ -69,8 +69,11 @@ reference.
 - **MI sets**: `MIDownwardsClosure` (closure, lookups, maxima, `sameSet`), `CTCoeffMIClosure` (+
   coefficients of a `CTCoeffStrategy`, default `RegularCTCoeffStrategy`); MI parameters are
   `std::span<const LvlType>`, returned views `LvlMIView`.
-- **Dimension-adaptive refinement**: `SparseGrid::refine(indicator, criteria)` grows the grid in place
-  (Gerstner–Griebel, bulk marking) → `DimAdaptRefStatistics`. Built-in indicators (larger = refine
+- **Dimension-adaptive refinement**: `refine(indicator, criteria)` (pure virtual in
+  `SparseGridBase`, overridden by both grid types) grows the grid in place (Gerstner–Griebel, bulk
+  marking) → `DimAdaptRefStatistics`. Indicators see regular tensor grids on both types (a DSG hands
+  the engine call-local regular nodes), so SG and DSG grow the same set with the same statistics;
+  budgets count regular points. Built-in indicators (larger = refine
   first): `DimAdaptRefQuadGainIndicator(f)` (f scalar or `VectorSourceFunc` (m outputs): error
   contributions |Δ_ℓ Q_k| per output, ranking = their norm (`setOutputNorm`, default max),
   `getIntegral()` → `DataVector` of m values, also m = 1), `DimAdaptRefNewPointsIndicator`
@@ -220,8 +223,10 @@ Grids, MI sets, nodes:
   sort, meta values; overrides call the parent's first; after an exception the grid may only be
   destroyed or updated again). **Pitfall**: pass `static_cast<const SGCoreAttributes&>(genInstr)` to
   the parent — the instruction itself selects the parent's public constructor and builds the grid
-  twice (no warning). Refinable types with regular nodes hand `getNodeHandler()` to the engine; delta
-  types pass their own regular handler.
+  twice (no warning). `SparseGridBase::refine` is pure virtual: a type refines in its own way (keep
+  the interface, default argument, invalidation and exception rules) or throws before any change;
+  SG and DSG run the engine (SG on its own handler, DSG on call-local regular nodes), then the
+  virtual update.
 - A custom `NodeStorage` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
   `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
   (`toTensorGrid()`) holds line handles and outlives grid and storage.
@@ -269,7 +274,8 @@ Refinement:
 - `refine` that adds MIs re-sorts the grid: views, ranges, iterators and TG indices become invalid
   (node spans of kept (dim, level) pairs stay valid), the cross-call cache is cleared. A call that adds
   nothing leaves the grid unchanged (`stats.addedTensorGrids`; e.g. `maxEvaluations` below the best
-  MI's candidates). Context indices are per call.
+  MI's candidates). Context indices are per call. DSG: the cleared cache includes the quadrature index
+  (rebuilt by the next call; `CTCoeffTrie` built from the lexicographic order + common prefixes).
 - `refine` works in place: invalid criteria throw before any change; an exception of the indicator,
   its source function, node generation or `bad_alloc` leaves a grid that may only be destroyed or
   assigned again (the indicator stays usable).
@@ -287,7 +293,7 @@ Misc:
 - `.lint` / `.os` / `.gcda` files without a matching source are stale — do not resurrect sources.
 - Combigrid is only built in CI's **linux-full** job.
 - The thesis predates refactors: never copy its code without checking the API (code wins).
-- Not implemented: `DeltasSparseGrid::refine` (WP-109), interpolation indicators (WP-110), vector
+- Not implemented: interpolation indicators (WP-110), vector
   norms from Python callables, dimension-wise boundary offsets, Leja nodes.
 
 ## 7. Python bindings (pysgpp)
@@ -306,8 +312,8 @@ bindings or a bound C++ API. Essentials:
   `%extend` forwarders. Rebuild with `SG_PYTHON=1` after such changes.
 - **Never run clang-format on `.i` files** (also not format-on-save): SWIG then fails with
   `Unknown SWIG preprocessor directive`.
-- Refinement / closures (`DimensionAdaptiveRefinement.i`, `MIClosure.i`): `SparseGrid.refine` with the
-  four built-ins (proxies keep f / parts alive; no Python subclasses; the gain's constructor is
+- Refinement / closures (`DimensionAdaptiveRefinement.i`, `MIClosure.i`): `refine` on both grids
+  (`%extend` forwarder + `%exception` in `COMBIGRID_SPARSE_GRID_BASE_METHODS`) with the four built-ins (proxies keep f / parts alive; no Python subclasses; the gain's constructor is
   overloaded for `SourceFunc` / `VectorSourceFunc`: `%pythonappend` reads `args[0]`), the built-in
   vector norms (`Norms.i`: opaque `VectorNorm` proxy, no Python callables); closure types and
   `RegularCTCoeffStrategy` with copies instead of views and checked indices. A function evaluating a

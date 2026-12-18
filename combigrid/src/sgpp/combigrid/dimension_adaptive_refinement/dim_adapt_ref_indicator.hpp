@@ -22,7 +22,7 @@ namespace combigrid {
 
 /**
  * @brief Computes one ranking value per candidate multi-index (and optionally its error
- * contributions) for the dimension-adaptive refinement (@c SparseGrid::refine).
+ * contributions) for the dimension-adaptive refinement (@c SparseGridBase::refine).
  *
  * The refinement engine decides which multi-indices to add; the indicator decides how good a
  * candidate is (e.g. the size of its quadrature increment, divided by its cost), and thereby the

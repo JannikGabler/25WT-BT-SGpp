@@ -18,7 +18,7 @@ type_defs.hpp          LvlType, GPCntType, CTCoeffType, MI/MIVec aliases, HyperC
 dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndicator (base class of
                        the indicators), DimAdaptRefContext (the indicator's read-only view of a
                        call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
-                       DimAdaptRefStopReason; the entry point is SparseGrid::refine. Built-in
+                       DimAdaptRefStopReason; the entry point is SparseGridBase::refine (pure virtual; SG and DSG override it). Built-in
                        indicators (WP-106): DimAdaptRefQuadGainIndicator, DimAdaptRefNewPointsIndicator,
                        DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator.
                        Vector-valued functions (WP-108): ranking / tolerance norms are VectorNorms
@@ -80,7 +80,12 @@ miscellaneous/         (namespace misc)
   iterators/             tensor_grid_ct_data_iterator: random-access proxy iterator of the grids
   ct_coefficient_trie/   CTCoeffTrie: prefix tree over the level MIs of the tensor grids with c ≠ 0
                          (built from the grid's NonZeroCoeff prefix; DSG quadrature and global
-                         interpolation)
+                         interpolation). Built (WP-109) from the lexicographic order (LSD radix
+                         sort, digits = mixed-radix numbers of consecutive dimensions with <= 4096
+                         buckets, keys from the rows) and the first difference of neighbours: node
+                         counts per depth, one allocation, then the nodes row by row. Replaces the
+                         per-parent counting sorts of tries/groupByDepth (ClosureTrie still uses
+                         them): 3-6x faster (refined d10 / 50 / 100, complete d20 L6)
   cross_call_operator_data_cache/  CrossCallOperatorDataCache (+ Entry, Descriptor): thread-safe
                          store of query-independent operator data of a grid, one object per
                          (type, key string), build-once per key outside the cache lock, objects
@@ -344,8 +349,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids that passes a
   `misc::SGNodeHandler(storage, deltaNodes)` of its kind (SG regular, DSG delta; nested check in
   the DSG constructor) and its default `TGSelection` to the base. Every change of the tensor grids
-  (public constructors: `getClosure() = genInstr.genCTCoeffMIClosure()`; `refine`: the engine on
-  `getClosure()` in place) ends with the protected virtual `updateClosureDependentData()` (cache
+  (public constructors: `getClosure() = genInstr.genCTCoeffMIClosure()`; `refine` of SG / DSG: the
+  engine on the closure in place) ends with the protected virtual `updateClosureDependentData()` (cache
   clear → `nodeHandler_.update(attributes, closure maxima)` → `computeMetaValues()` incl. the sort;
   MIs may be in any order); the constructors call it qualified. Members are grouped (fixed at
   construction / the closure / derived from the closure / operator data); the closure holds the
@@ -698,12 +703,25 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   .getCoefficients()` (`tools::computeCTCoeffs` removed in WP-121; tests use
   `tests/multiindices/ct_coeff_test_oracle.hpp`).
 - **Dimension-adaptive refinement** (WP-105 engine; built-in indicators WP-106, Python WP-107,
-  DSG WP-109): `SparseGrid::refine(DimAdaptRefIndicator&, const DimAdaptRefCriteria& = {})` →
-  `DimAdaptRefStatistics` = `DimAdaptRefEngine(getCoreAttributes(), getClosure(), getNodeHandler(),
-  indicator, criteria).run()` on the grid's own closure and nodes in place (WP-120 closure, WP-122
-  nodes; the protected `getNodeHandler()` of `SparseGridBase`), then, if MIs were added,
-  `updateClosureDependentData()` (sort, meta values; the nodes are current, so
-  `SGNodeHandler::update` is a no-op; a call that adds nothing leaves the grid as it is). Engine
+  DSG WP-109): public **pure virtual** `SparseGridBase::refine(DimAdaptRefIndicator&, const
+  DimAdaptRefCriteria& = {})` (owner WP-109 D1: each grid type decides whether and how it refines —
+  a future type may use another refinement system or throw; no base implementation, no promise
+  that every type is refinable; `results/WP-109/decisions.md`), overridden by `SparseGrid::refine`
+  and `DeltasSparseGrid::refine` (the same few lines each, deliberately not shared) →
+  `DimAdaptRefStatistics` = `DimAdaptRefEngine(getCoreAttributes(), getClosure(), handler,
+  indicator, criteria).run()` on the grid's own closure in place, then, if MIs were added, the
+  virtual `updateClosureDependentData()` (nodes of the grid's kind, sort, meta values, cache
+  cleared; a call that adds nothing leaves the grid as it is; the engine lives until after the
+  update: releasing it earlier moved allocations, −24 % … +2 % per call). Handler: SG its own
+  (`getNodeHandler()`, extended in place, so the update's `SGNodeHandler::update` is a no-op), DSG a
+  call-local regular `SGNodeHandler` of the grid's storage ( 12 / 18 / 28 µs at d10 / 50 / 100 with the lines present, ≈ 0.03 % of a d100 call; a
+  persistent one was not worth its state). Semantics on a DSG (owner D2): identical to the SG — the
+  indicators see regular TGs (the gain computes Q_ℓ on the full regular TG with the SG quadrature
+  kernel, Δ_ℓQ over the backward box; nothing of the DSG operators is used), budgets /
+  `requestedPoints` count regular points; SG and DSG grow the same set with bitwise equal statistics
+  and integrals (tested). A DSG-native indicator from delta points alone would need hierarchical
+  surpluses (the per-delta-TG quadrature values depend on the whole set via the global weights);
+  with a cached f the regular approach evaluates only the new delta points anyway. Engine
   ([tools/dimension_adaptive_refinement/](../src/sgpp/combigrid/tools/dimension_adaptive_refinement/),
   `DimAdaptRefEngine` in `dim_adapt_ref_engine.{hpp,cpp}`, one object per call, serial;
   independent of the grid type since WP-122: inputs = core attributes, closure and a handler of
@@ -748,10 +766,11 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   views, ranges and `getTensorGridMIs()` results taken before are stale (Python's copies stay
   valid but describe the old grid), and the cross-call operator data cache is cleared (as on every
   closure change); a call that adds nothing changes nothing (`stats.addedTensorGrids == 0`).
-  A `DeltasSparseGrid` would need per-MI contributions of its delta TGs (every closure MI, also
-  c = 0, is a delta TG with its own operator data): `DeltasSparseGrid::refine` is R6 (WP-109),
-  `refine` then moves to `SparseGridBase`. Tests: `tests/dimension_adaptive_refinement/` (naive reference
-  implementation in `dim_adapt_ref_test_tools.hpp`; hand-over of the nodes, point counts of huge
+  On a DSG the cleared cache holds the quadrature index (`DSGQuadIndex`) and the interpolation
+  indices; the next operator call rebuilds them (owner D3: no incremental update; the index build was
+  made several times faster instead, see `CTCoeffTrie`). Tests: `tests/dimension_adaptive_refinement/` (naive reference
+  implementation in `dim_adapt_ref_test_tools.hpp`; grid-type templates in `grid_refine_test_tools.hpp`;
+  DSG: `deltas_sparse_grid_refine_test.cpp`; hand-over of the nodes, point counts of huge
   tensor grids; WP-108: `vector_refinement_test.cpp`; the norms: `tests/functions/norms/`),
   `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
   `tests/multiindices/` (closure, coefficient strategies, order).
@@ -784,7 +803,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     loops may differ in the last bits under FMA contraction); for m = 1 the walk does the same
     additions as before (scalar refinement bitwise unchanged, WP-108 digest). Exceptions of f: rethrown by
     `forEachInBatch`; the kept records stay valid (the indicator stays usable; the grid may only
-    be destroyed, `SparseGrid::refine`).
+    be destroyed, `SparseGridBase::refine`).
   - `DimAdaptRefTGPointCountIndicator`: ranking = 1 / `context.nGP` (saturated counts as 1.8e19).
   - `DimAdaptRefNewPointsIndicator`: ranking = 1 / Π_k m_k(ℓ_k) (+inf if 0), m_k(l) = domain nodes of (k, l) not
     bitwise present at a lower level of k (`NewNodeCounts`, recomputed per dimension when a level
@@ -938,11 +957,11 @@ operation machinery.
 
 ## Known limitations (future work, thesis §8)
 
-- **Dimension-adaptive refinement**: engine + `SparseGrid::refine` (WP-105), the built-in
+- **Dimension-adaptive refinement**: engine + `refine` (WP-105; both grid types since WP-109), the built-in
   quadrature indicators (WP-106) and their Python bindings (WP-107; built-ins only, no Python
   subclasses of `DimAdaptRefIndicator`) exist; scalar and vector-valued functions (WP-108; norms
   over the outputs: built-ins only from Python, no per-output automatic scaling),
-  `SparseGrid` only (DSG: WP-109), no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
+  no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
   of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the
   `DataVector`-returning overloads of all three operators are bound, for `SparseGrid` and

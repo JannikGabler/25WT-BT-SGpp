@@ -275,6 +275,11 @@ namespace std {
 //    coordinates / on the unit interval (C++: a std::span into the grid's node line);
 //    nNodes(dim, lvl), maxLvl(dim): their number and the levels (the same in both coordinates).
 //  - getNodeStorage: the NodeStorage the grid obtained its node lines from (a non-owning proxy).
+//  - refine(indicator, criteria=DimAdaptRefCriteria()): dimension-adaptive refinement in place
+//    (declared by each grid class, the override of the pure virtual SparseGridBase::refine, so
+//    wrapped as declared; both grid types grow the same set); only its exception handler is part
+//    of the macro. It keeps nothing alive: the indicator is used during the call only. Re-raises
+//    the exception of a Python source function of the indicator (DimensionAdaptiveRefinement.i).
 //  - operator== compares grids of the same class only.
 // Keep-alive references: getNodeStorage returns a reference owned elsewhere (_owner:
 // the grid). The grid does not reference its generation instruction, so the instruction need not
@@ -284,6 +289,21 @@ namespace std {
 // (No '#' comments inside the %pythoncode of the macro: '#' is the stringification operator of
 // SWIG macros.)
 %define COMBIGRID_SPARSE_GRID_BASE_METHODS(Class)
+// refine (each grid class's override): re-raises the exception of a Python source function of
+// the indicator (arg2), else translates C++ exceptions as the global handler does.
+%exception sgpp::combigrid::Class::refine {
+  try {
+    $action
+  } catch (const std::exception& e) {
+    if (sgpp::combigrid::python::raisePendingIndicatorError(arg2)) {
+      SWIG_fail;
+    }
+    SWIG_exception(SWIG_RuntimeError, e.what());
+  }
+  if (sgpp::combigrid::python::raisePendingIndicatorError(arg2)) {
+    SWIG_fail;
+  }
+}
 %pythonappend sgpp::combigrid::Class::getNodeStorage %{
   val._owner = self
 %}
@@ -463,12 +483,10 @@ namespace std {
 // TGSelection_All).
 %include "combigrid/src/sgpp/combigrid/grids/tensor_grid_selection.hpp"
 
-// Dimension-adaptive refinement: criteria, statistics, the built-in indicators and the exception
-// handler of SparseGrid.refine (wrapped with the grid below).
+// Dimension-adaptive refinement: criteria, statistics, the built-in indicators and the indicator
+// registry used by the grids' refine (its exception handler is part of the macro above).
 %include "DimensionAdaptiveRefinement.i"
 
-// SparseGrid.refine(indicator, criteria=DimAdaptRefCriteria()) is wrapped as declared (a member of
-// the wrapped class). It keeps nothing alive: the indicator is used during the call only.
 COMBIGRID_SPARSE_GRID_BASE_METHODS(SparseGrid)
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid.hpp"
 

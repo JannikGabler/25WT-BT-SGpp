@@ -174,6 +174,12 @@ those judged numbers measure the operators' own work.
     (n10k), d20 c100us cached (5 calls), d50 c1us cached with m = 4 outputs.
   - The proposal with all measured candidates and the rejected variants (other node families, b2, other integrand
     families) is `results/WP-95/proposal.md`.
+  - DeltasSparseGrid (WP-109; protected patch `results/WP-109/dsg-refine-cases.patch` + noise entries
+    `noise-dsg-refine.patch`): `refine/dsg/.../then-quad-osc/<cost>` = the DSG counterparts of the cheap d100 s10, the
+    d50 c1us cached and the d10 c100us cases (the same refined sets), then phase `operator`: the quadrature of a second
+    function (Genz osc, same cost, plain `SourceFunc`) on the refined DSG (the realistic use of a refined DSG: further
+    quantities on the adapted set; rebuilds the DSG operator data the refinement cleared, evaluates every distinct
+    point once). +0.24 s (`refine/`) / +0.41 s (`refine/ expensive`) per pass; 3 reference cases (155 → 158).
 - Two sum lines of their own (not in the suite's line): `refine/` (cheap: bookkeeping; ranks refinement WPs such as
   the grid update) and `refine/ expensive` (c1us / c100us: evaluations, load balance, work gates; cached cases
   ranked). Filter `'^refine/'`.

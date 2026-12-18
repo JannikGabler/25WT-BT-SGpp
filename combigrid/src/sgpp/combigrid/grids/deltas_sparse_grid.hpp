@@ -10,6 +10,8 @@
  */
 #pragma once
 
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
@@ -20,6 +22,9 @@
 
 namespace sgpp {
 namespace combigrid {
+
+// Forward declaration
+class DimAdaptRefIndicator;
 
 /**
  * @brief Sparse grid stored as the disjoint union of its delta tensor grids, for nested nodes.
@@ -64,6 +69,35 @@ class DeltasSparseGrid : public SparseGridBase {
    */
   DeltasSparseGrid(const SGGenInstr& genInstruction,
                    NodeStorage& nodeStorage = getGlobalNodeStorage());
+
+  /// @}
+
+  /// @name Dimension-adaptive refinement
+  /// @{
+
+  /**
+   * @brief Grows the grid by the dimension-adaptive refinement of @c SparseGrid::refine (same
+   * algorithm, criteria, indicators, reproducibility and exceptions; general contract:
+   * @c SparseGridBase::refine): the grid grows the same multi-index set with the same statistics
+   * as a @c SparseGrid of the same start, indicator and criteria.
+   *
+   * The refinement decides the multi-index set only; the indicators compute their values on the
+   * regular tensor grids of the candidates (e.g. the quadrature increment from tensor-grid
+   * quadratures, with the kernel of the @c SparseGrid quadrature), not on delta tensor grids: the
+   * call uses regular nodes of the grid's node storage, the grid gets the delta nodes of the grown
+   * closure at the end. @c maxEvaluations and @c DimAdaptRefStatistics::requestedPoints
+   * therefore count the regular points of the new tensor grids; the distinct points the grid
+   * evaluates afterwards are fewer. With a cached source function (@c CachedSourceFunc) each
+   * distinct point is evaluated once during the refinement, as by the deltas operators.
+   *
+   * @param indicator Ranks the candidates (see @c SparseGrid::refine).
+   * @param criteria  Stopping criteria and bulk parameters.
+   * @return Statistics of the call.
+   * @throws Those of @c SparseGrid::refine.
+   */
+  DimAdaptRefStatistics refine(
+      DimAdaptRefIndicator& indicator,
+      const DimAdaptRefCriteria& criteria = DimAdaptRefCriteria()) override;
 
   /// @}
 

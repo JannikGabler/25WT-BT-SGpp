@@ -5,16 +5,16 @@
 
 /**
  * @file sparse_grid_refine_test.cpp
- * @brief Boost.Test cases for @c SparseGrid::refine with a synthetic indicator of known values:
- * the refined set, stop reason, counts, rounds and error estimate equal a naive reference
- * implementation of the algorithm (starts from a root-only, a complete and a multi-index-vector
- * grid; budgets, maxLevel, minTensorGrids, relative and absolute tolerances, bulk parameters); the
- * refined grid equals a fresh grid of the same set (sequence, nodes, operator results bitwise) for
- * all node families, boundary level offsets 0 / 1 / 2 and non-unit domains; budgets are never
- * exceeded; step-wise calls give the fresh grid of the set after every call; repeated calls reuse
- * the indicator's data; an explicit maxBulk makes the result
- * thread-count independent; the engine keeps every multi-index for grids that store their whole
- * set (deltas sparse grid).
+ * @brief Boost.Test cases for @c SparseGrid::refine with a synthetic
+ * indicator of known values: the refined set, stop reason, counts, rounds and error estimate equal
+ * a naive reference implementation of the algorithm (starts from a root-only, a complete and a
+ * multi-index-vector grid; budgets, maxLevel, minTensorGrids, relative and absolute tolerances,
+ * bulk parameters); the refined grid equals a fresh grid of the same set (sequence, nodes, operator
+ * results bitwise) for all node families, boundary level offsets 0 / 1 / 2 and non-unit domains;
+ * budgets are never exceeded; step-wise calls give the fresh grid of the set after every call;
+ * repeated calls reuse the indicator's data; an explicit maxBulk makes the result thread-count
+ * independent; the engine keeps every multi-index for grids that store their whole set (deltas
+ * sparse grid).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -23,155 +23,39 @@
 #include <boost/test/unit_test.hpp>
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
 #include <set>
-#include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
 #include <sgpp/combigrid/functions/norms/default_norms.hpp>
-#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <string>
 #include <vector>
 
 #include "../multiindices/ct_coeff_test_oracle.hpp"
 
 #include "dim_adapt_ref_test_tools.hpp"
+#include "grid_refine_test_tools.hpp"
 
-using sgpp::base::DataVector;
 using sgpp::combigrid::CompleteSGGenInstr;
 using sgpp::combigrid::DeltasSparseGrid;
 using sgpp::combigrid::DimAdaptRefStatistics;
 using sgpp::combigrid::MIVecSGGenInstr;
-using sgpp::combigrid::SourceFunc;
 using sgpp::combigrid::SparseGrid;
 using namespace dim_adapt_ref_test;  // NOLINT(build/namespaces)
-
-namespace {
-
-const Settings CC_B1{sgpp::combigrid::getClenshawCurtisNodes(), 1, true};
-
-double testFunc(const DataVector& x) {
-  double value = 1.0;
-  for (size_t k = 0; k < x.size(); k++) value *= std::exp(0.3 * x[k]) + 0.2 * x[k] * x[k];
-  return value;
-}
-
-uint64_t bits(const double value) { return std::bit_cast<uint64_t>(value); }
-
-/// Bit patterns of quadrature and global interpolation on @p grid.
-std::vector<uint64_t> operatorResults(const SparseGrid& grid) {
-  const SourceFunc func(testFunc);
-  DataVector point(grid.nDim());
-  for (size_t k = 0; k < grid.nDim(); k++) {
-    point[k] = grid.getDomainNodes(k, 0).front() + 0.07 * static_cast<double>(k + 1) + 0.03;
-  }
-  return {bits(sgpp::combigrid::quadrature(func, grid)),
-          bits(sgpp::combigrid::interpolate(func, point, grid))};
-}
-
-/// A grid with only the root multi-index.
-SparseGrid rootGrid(const size_t nDim, const Settings& settings) {
-  CompleteSGGenInstr genInstr(0, nDim);
-  configure(genInstr, settings);
-  return SparseGrid(genInstr);
-}
-
-/// Checks that @p grid equals a fresh grid of its closure (sequence, nodes, operators bitwise).
-void checkEqualsFreshGrid(const SparseGrid& grid, const Settings& settings) {
-  const LvlMIVec closure = toMIVec(closureOf(grid), grid.nDim());
-  MIVecSGGenInstr genInstr(closure);
-  configure(genInstr, settings);
-  const SparseGrid fresh(genInstr);
-  BOOST_CHECK(grid == fresh);
-  BOOST_CHECK(std::ranges::equal(grid.getCoefficients(), fresh.getCoefficients()));
-  BOOST_CHECK(operatorResults(grid) == operatorResults(fresh));
-}
-
-/// Refines @p grid and compares everything with the reference from the same start set.
-DimAdaptRefStatistics refineAndCompare(SparseGrid& grid, const DimAdaptRefCriteria& criteria,
-                                       const Settings& settings, const size_t nErr = 1) {
-  const std::set<MI> start = closureOf(grid);
-  SyntheticIndicator indicator(nErr);
-  indicator.checkContext = true;  // while the set is small
-  const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
-  ReferenceRefinement reference(start, criteria, criteria.maxBulk, nErr,
-                                settings.boundaryLvlOffset);
-  const ReferenceResult expected = reference.run();
-
-  BOOST_CHECK(closureOf(grid) == expected.set);
-  BOOST_CHECK(stats.stopReason == expected.reason);
-  BOOST_TEST_MESSAGE("stop " << static_cast<int>(stats.stopReason) << ", added "
-                             << stats.addedTensorGrids);
-  BOOST_CHECK_EQUAL(stats.addedTensorGrids, expected.added);
-  BOOST_CHECK_EQUAL(stats.requestedPoints, expected.requested);
-  BOOST_CHECK_EQUAL(stats.rounds, expected.rounds);
-  BOOST_CHECK_EQUAL(stats.nMI, expected.set.size());
-  BOOST_CHECK_EQUAL(stats.nActive, expected.nActive);
-  BOOST_CHECK(stats.errorEstimate == expected.estimate);
-  BOOST_CHECK_EQUAL(stats.maxRankingValue, expected.maxRanking);
-  BOOST_CHECK_EQUAL(stats.addedTensorGrids, expected.set.size() - start.size());
-  BOOST_CHECK_EQUAL(indicator.nBegin, 1U);
-  BOOST_CHECK_EQUAL(indicator.nEnd, 1U);
-  checkEqualsFreshGrid(grid, settings);
-  return stats;
-}
-
-/// Criteria variants with an explicit maxBulk (thread-count independent).
-std::vector<std::pair<std::string, DimAdaptRefCriteria>> criteriaVariants() {
-  std::vector<std::pair<std::string, DimAdaptRefCriteria>> variants;
-  DimAdaptRefCriteria c;
-  c.maxBulk = 5;
-  c.maxTensorGrids = 40;
-  variants.emplace_back("maxTensorGrids", c);
-  c.maxTensorGrids = std::numeric_limits<size_t>::max();
-  c.maxEvaluations = 3000;
-  variants.emplace_back("maxEvaluations", c);
-  c.maxEvaluations = std::numeric_limits<size_t>::max();
-  c.relTolerance = 1e-2;
-  c.maxTensorGrids = 400;  // bounds the test's cost; the tolerance stops first in low d
-  variants.emplace_back("relTolerance", c);
-  c.relTolerance = 0;
-  c.absTolerance = std::ldexp(1.0, -9);
-  variants.emplace_back("absTolerance", c);
-  c.maxTensorGrids = std::numeric_limits<size_t>::max();
-  c = DimAdaptRefCriteria();
-  c.maxBulk = 3;
-  c.maxLevel = {3};
-  variants.emplace_back("maxLevel", c);
-  c.maxLevel.clear();
-  c.bulkThreshold = 0.0;
-  c.maxTensorGrids = 30;
-  variants.emplace_back("theta0", c);
-  c.bulkThreshold = 1.0;
-  c.maxBulk = 1;
-  variants.emplace_back("sequential", c);
-  c = DimAdaptRefCriteria();
-  c.maxBulk = 4;
-  c.absTolerance = 1.0;  // reached at once
-  c.minTensorGrids = 15;
-  variants.emplace_back("minTensorGrids", c);
-  return variants;
-}
-
-}  // namespace
 
 BOOST_AUTO_TEST_SUITE(dim_adapt_ref_sparse_grid_refine)
 
@@ -184,7 +68,7 @@ BOOST_AUTO_TEST_CASE(matches_reference_from_root_complete_and_mivec_grids) {
     BOOST_TEST_CONTEXT(name) {
       for (const size_t nDim : {1, 2, 3, 5}) {
         BOOST_TEST_CONTEXT("root d" << nDim) {
-          SparseGrid grid = rootGrid(nDim, CC_B1);
+          SparseGrid grid = rootGrid<SparseGrid>(nDim, CC_B1);
           refineAndCompare(grid, criteria, CC_B1);
         }
       }
@@ -210,7 +94,7 @@ BOOST_AUTO_TEST_CASE(higher_dimensions) {
       DimAdaptRefCriteria criteria;
       criteria.maxBulk = 16;
       criteria.maxEvaluations = 20000;
-      SparseGrid grid = rootGrid(nDim, CC_B1);
+      SparseGrid grid = rootGrid<SparseGrid>(nDim, CC_B1);
       refineAndCompare(grid, criteria, CC_B1);
     }
   }
@@ -227,7 +111,7 @@ BOOST_AUTO_TEST_CASE(node_families_offsets_and_domains) {
           DimAdaptRefCriteria criteria;
           criteria.maxBulk = 4;
           criteria.maxEvaluations = 4000;
-          SparseGrid grid = rootGrid(3, settings);
+          SparseGrid grid = rootGrid<SparseGrid>(3, settings);
           refineAndCompare(grid, criteria, settings);
         }
       }
@@ -239,7 +123,7 @@ BOOST_AUTO_TEST_CASE(budgets_are_never_exceeded) {
   for (const size_t maxEvaluations : {0, 1, 10, 100, 1000, 5000}) {
     DimAdaptRefCriteria criteria;
     criteria.maxEvaluations = maxEvaluations;
-    SparseGrid grid = rootGrid(6, CC_B1);
+    SparseGrid grid = rootGrid<SparseGrid>(6, CC_B1);
     const std::set<MI> before = closureOf(grid);
     SyntheticIndicator indicator;
     const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
@@ -254,7 +138,7 @@ BOOST_AUTO_TEST_CASE(budgets_are_never_exceeded) {
   for (const size_t maxTensorGrids : {0, 1, 5, 17}) {
     DimAdaptRefCriteria criteria;
     criteria.maxTensorGrids = maxTensorGrids;
-    SparseGrid grid = rootGrid(6, CC_B1);
+    SparseGrid grid = rootGrid<SparseGrid>(6, CC_B1);
     SyntheticIndicator indicator;
     const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
     BOOST_CHECK_LE(stats.addedTensorGrids, maxTensorGrids);
@@ -267,14 +151,14 @@ BOOST_AUTO_TEST_CASE(min_tensor_grids_delays_only_the_tolerance) {
   DimAdaptRefCriteria criteria;
   criteria.absTolerance = 1.0;  // reached at once
   criteria.minTensorGrids = 12;
-  SparseGrid grid = rootGrid(4, CC_B1);
+  SparseGrid grid = rootGrid<SparseGrid>(4, CC_B1);
   SyntheticIndicator indicator;
   DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
   BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::Tolerance);
   BOOST_CHECK_GE(stats.addedTensorGrids, 12U);
 
   criteria.maxEvaluations = 30;  // budgets win
-  SparseGrid grid2 = rootGrid(4, CC_B1);
+  SparseGrid grid2 = rootGrid<SparseGrid>(4, CC_B1);
   stats = grid2.refine(indicator, criteria);
   BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::MaxEvaluations);
   BOOST_CHECK_LT(stats.addedTensorGrids, 12U);
@@ -284,7 +168,7 @@ BOOST_AUTO_TEST_CASE(min_tensor_grids_delays_only_the_tolerance) {
 BOOST_AUTO_TEST_CASE(max_level_bounds_new_multi_indices) {
   DimAdaptRefCriteria criteria;
   criteria.maxLevel = {1, 3, 0};
-  SparseGrid grid = rootGrid(3, CC_B1);
+  SparseGrid grid = rootGrid<SparseGrid>(3, CC_B1);
   SyntheticIndicator indicator;
   const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
   std::set<MI> box;
@@ -312,7 +196,7 @@ BOOST_AUTO_TEST_CASE(tolerance_holds_per_output_at_the_end) {
   for (const bool relative : {true, false}) {
     DimAdaptRefCriteria criteria;
     (relative ? criteria.relTolerance : criteria.absTolerance) = 1e-3;
-    SparseGrid grid = rootGrid(3, CC_B1);
+    SparseGrid grid = rootGrid<SparseGrid>(3, CC_B1);
     SyntheticIndicator indicator(2);
     const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
     BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::Tolerance);
@@ -334,7 +218,7 @@ BOOST_AUTO_TEST_CASE(tolerance_uses_the_output_norm_of_the_criteria) {
     DimAdaptRefCriteria criteria;
     criteria.relTolerance = 1e-3;
     if (sum) criteria.outputNorm = sgpp::combigrid::sumNorm();
-    SparseGrid grid = rootGrid(3, CC_B1);
+    SparseGrid grid = rootGrid<SparseGrid>(3, CC_B1);
     SyntheticIndicator indicator(2);
     const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
     BOOST_CHECK(stats.stopReason == DimAdaptRefStopReason::Tolerance);
@@ -346,7 +230,7 @@ BOOST_AUTO_TEST_CASE(tolerance_uses_the_output_norm_of_the_criteria) {
 }
 
 BOOST_AUTO_TEST_CASE(repeated_calls_reuse_the_indicator_data) {
-  SparseGrid grid = rootGrid(5, CC_B1);
+  SparseGrid grid = rootGrid<SparseGrid>(5, CC_B1);
   SyntheticIndicator indicator;
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = 4;
@@ -371,7 +255,7 @@ BOOST_AUTO_TEST_CASE(repeated_calls_reuse_the_indicator_data) {
 BOOST_AUTO_TEST_CASE(step_wise_calls_equal_fresh_grids) {
   for (const size_t nDim : {2, 7}) {
     BOOST_TEST_CONTEXT("d" << nDim) {
-      SparseGrid grid = rootGrid(nDim, CC_B1);
+      SparseGrid grid = rootGrid<SparseGrid>(nDim, CC_B1);
       SyntheticIndicator indicator;
       for (const size_t step : {1, 3, 0, 40, 1, 700, 2, 5000, 6000}) {
         DimAdaptRefCriteria criteria;
@@ -384,9 +268,7 @@ BOOST_AUTO_TEST_CASE(step_wise_calls_equal_fresh_grids) {
           BOOST_CHECK(grid.getTensorGridMIs() == before.getView());
           continue;
         }
-        MIVecSGGenInstr genInstr(toMIVec(closureOf(grid), nDim));
-        configure(genInstr, CC_B1);
-        const SparseGrid fresh(genInstr);
+        const SparseGrid fresh = freshGridOf(grid, CC_B1);
         BOOST_CHECK(grid == fresh);
         BOOST_CHECK(std::ranges::equal(grid.getCoefficients(), fresh.getCoefficients()));
       }
@@ -403,7 +285,8 @@ BOOST_AUTO_TEST_CASE(explicit_max_bulk_is_thread_count_independent) {
     DimAdaptRefCriteria criteria;
     criteria.maxBulk = 8;
     criteria.maxEvaluations = 50000;
-    SparseGrid grid = rootGrid(8, Settings{sgpp::combigrid::getEquidistantNodes(), 0, true});
+    SparseGrid grid =
+        rootGrid<SparseGrid>(8, Settings{sgpp::combigrid::getEquidistantNodes(), 0, true});
     SyntheticIndicator indicator;
     grid.refine(indicator, criteria);
     sets[nThreads == 1 ? 0 : 1] = closureOf(grid);
@@ -412,7 +295,7 @@ BOOST_AUTO_TEST_CASE(explicit_max_bulk_is_thread_count_independent) {
 }
 
 BOOST_AUTO_TEST_CASE(max_seconds_zero_adds_nothing) {
-  SparseGrid grid = rootGrid(3, CC_B1);
+  SparseGrid grid = rootGrid<SparseGrid>(3, CC_B1);
   SyntheticIndicator indicator;
   DimAdaptRefCriteria criteria;
   criteria.maxSeconds = 0.0;
@@ -471,7 +354,7 @@ BOOST_AUTO_TEST_CASE(grid_hands_its_nodes_to_the_engine) {
     for (const size_t nDim : {1, 3}) {
       BOOST_TEST_CONTEXT("offset " << offset << ", d" << nDim) {
         const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), offset, false};
-        SparseGrid grid = rootGrid(nDim, settings);
+        SparseGrid grid = rootGrid<SparseGrid>(nDim, settings);
         SyntheticIndicator indicator;
         indicator.checkContext = true;
         DimAdaptRefCriteria criteria;
@@ -504,7 +387,7 @@ BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
     }
     std::vector<size_t> nGP;
   };
-  SparseGrid grid = rootGrid(50, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true});
+  SparseGrid grid = rootGrid<SparseGrid>(50, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true});
   Recorder indicator;
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = 1;
@@ -524,7 +407,7 @@ BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
 // to 9 * 3^38) are exact (the indicator checks them against the tensor grids).
 BOOST_AUTO_TEST_CASE(point_counts_just_below_the_overflow_are_exact) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
-  SparseGrid grid = rootGrid(39, settings);
+  SparseGrid grid = rootGrid<SparseGrid>(39, settings);
   SyntheticIndicator indicator;
   indicator.checkContext = true;
   DimAdaptRefCriteria criteria;

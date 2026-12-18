@@ -1,0 +1,32 @@
+{
+ "refine/dsg/cc-gauss/b1/d10/root/product/s1/n10k/then-quad-osc/c100us": {
+  "engine": 0.074365777944173,
+  "generation": 0.04949184896464344,
+  "indicator": 0.0027278019344506793,
+  "operator": 0.0015092070164528179,
+  "refine": 0.0026034703904071624,
+  "setup": 0.1076031957714145,
+  "total": 0.0021323990285619116,
+  "update": 0.06743532796802895
+ },
+ "refine/dsg/cc-gauss/b1/d100/root/product/s10/n2M/then-quad-osc/cheap": {
+  "engine": 0.012770653293351064,
+  "generation": 0.058494390290597456,
+  "indicator": 0.015862096124056917,
+  "operator": 0.012639895955985412,
+  "refine": 0.011192321341697668,
+  "setup": 0.12486854074793177,
+  "total": 0.017098802366805964,
+  "update": 0.0046871503878653875
+ },
+ "refine/dsg/cc-gauss/b1/d50/root/product/s10/n1M/then-quad-osc/c1us-cached": {
+  "engine": 0.015371284997584082,
+  "generation": 0.06846928837178223,
+  "indicator": 0.025173965201498418,
+  "operator": 0.0023033926218675826,
+  "refine": 0.024698659001010884,
+  "setup": 0.13028999323970297,
+  "total": 0.026595982094079117,
+  "update": 0.007940014562013872
+ }
+}

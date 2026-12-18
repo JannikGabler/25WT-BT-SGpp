@@ -5,8 +5,9 @@
 
 /**
  * @file trie_depth_grouping.hpp
- * @brief The construction shared by the prefix tries over level multi-indices (@c CTCoeffTrie,
- * @c ClosureTrie): grouping the multi-indices depth by depth.
+ * @brief The construction of a prefix trie over level multi-indices depth by depth (used by
+ * @c ClosureTrie; @c CTCoeffTrie builds its nodes from the lexicographic order instead, which
+ * avoids the per-parent passes on sparse sets in high dimensions).
  */
 #pragma once
 

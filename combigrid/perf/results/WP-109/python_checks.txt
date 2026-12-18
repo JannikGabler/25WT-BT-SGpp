@@ -1,0 +1,26 @@
+# Rerun after the pure-virtual refine revision (SG_PYTHON=1 build of the final code): identical output.
+## WP-109 python_checks.py
+WP-109 python checks (OMP_NUM_THREADS=1)
+  DeltasSparseGrid.refine grows the same set with the same statistics and integrals as SparseGrid.refine (cc / equi, gain / product, two calls); default criteria rejected
+  refined DeltasSparseGrid == fresh one (operators bitwise), cache cleared by refine
+  exceptions: a Python exception propagates through DeltasSparseGrid.refine (gain, composite), the indicator stays usable
+WP-109 python checks passed
+
+## WP-107 python_checks.py with .getIntegral() -> .getIntegral()[0] (the script predates WP-108's DataVector return; unchanged otherwise), OMP_NUM_THREADS=1
+WP-107 python checks (OMP_NUM_THREADS=1)
+  (no C++ reference binary given: scenarios run, comparison skipped)
+  API: criteria defaults, stop reasons, statistics, indicators, getCoefficients review
+  criteria validation: 6 invalid calls raise RuntimeError, grid unchanged
+  exceptions: Python exceptions propagate through refine (gain, composite, cached), indicator reusable, operators re-raise
+  keep-alive: temporaries, parts deleted while in use, grids outlive indicators; callable reference count restored
+  cached quadrature after refine: 0 new evaluations (1065 cached points, 3466 hits)
+  closures: construction, lookups, insertion checks, coefficients, set equality, instructions
+  strategies: RegularCTCoeffStrategy, get/setCTCoeffStrategy, closure constructors
+WP-107 python checks passed
+
+gauss_func_dimension_adaptive_quadrature exit 0
+quadrature(f, grid) - indicator: 0.000e+00, new evaluations: 0
+complete grid level 4: 99311 evaluations, |integral - exact| = 1.646e-07
+vector_func_dimension_adaptive_quadrature exit 0
+  output 1: integral 3.9515214767e-03, relative error 1.69e-09, error estimate 7.13e-09
+  output 2: integral 3.6401351350e-05, relative error 1.24e-07, error estimate 6.23e-11

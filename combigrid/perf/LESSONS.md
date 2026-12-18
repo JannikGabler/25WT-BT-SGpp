@@ -6,6 +6,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Allocation order in refinement micro cases** (WP-109): refine / engine timings move ±10–25 % with the order and
+  lifetime of large buffers (closure permute 8.8 MB at d100, engine state; glibc mmap threshold) without any change of the
+  work → compare variants with the same lifetimes; WP-109's `dsg_refine*` A/B (A = subclass with the engine destroyed
+  before the update) is 0.90–1.15x for that reason alone, not for the DSG code.
 - **Team size and wait policy** (WP-128): a region with `num_threads(k)` below the team size makes libgomp end the
   surplus pool threads; the next full-team region recreates them (≈ +1 ms at 16 t, charged to whatever region follows:
   `sg d10 L5` generation 1338 vs. 219 µs). Short-region timings after such a region are distorted like the OpenBLAS
@@ -465,3 +469,15 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-128 `NodeStorage` gate 0 with all buffers allocated on the calling thread, filled in parallel: small lines fine
   (paired 1.000), but huge lines lose (`interplin/dsg/equi/b1/d2/L16` generation 1.21 → 1.43 ms,
   `quad/sg/cc-uq/b0/d2/L20` operator −1…−3 %, 1-t micro `refine` d50 0.94x) → gate 4096 with the original allocation.
+- WP-109 first `CTCoeffTrie` rebuild (LSD radix per dimension on a column copy, one `appendSubVec` per depth; refined DSG
+  index, 1 t): d50 2.7x but d100 only 1.06x — 56 ms of reallocations → one `reserve` / one allocation for all nodes.
+- WP-109 sparse (dim, level) comparator sort for the trie order: refined d100 4.5 vs. 10.5 ms, but complete equi b1 d20 L6
+  127 vs. 33 ms → mixed-radix digits of consecutive dimensions (≤ 4096 buckets) instead (7.2 / 18 ms). Depth-major node
+  writing: no clear gain.
+- WP-109 v3 public virtual `SparseGridBase::refine` with a default implementation branching on the node kind (no
+  overrides): performance equal to the kept pure virtual (21 micro cases 0.98–1.01x, `refine/` 0.997x) → replaced by the
+  owner (base independent of the grid structure, no refinability promise); a shared helper for the ~10 duplicated
+  override lines was declined by the owner.
+- WP-109 v2: engine + call-local regular nodes released *before* the grid's update (DSG refine): DSG ±2 %, but SG `refine`
+  d50 0.765x, `refine_steps10` d100 0.860x (glibc mmap threshold / allocation order of the update's large buffers) →
+  keep the engine alive through the update (as SG).

@@ -7,7 +7,7 @@
 // is an opaque proxy made by the built-in factories maxNorm, sumNorm, euclideanNorm,
 // weightedMaxNorm(sequence) (functions/norms/default_norms.hpp); callable (norm([e0, e1, ...])).
 // Norms from Python callables are not offered (their exceptions would need a pending-error path
-// in every function that calls a norm, e.g. SparseGrid.refine through its criteria).
+// in every function that calls a norm, e.g. refine through its criteria).
 //
 // %include'd by combigrid.i after type_defs.hpp (which declares the alias) and before the
 // refinement types that take a VectorNorm.

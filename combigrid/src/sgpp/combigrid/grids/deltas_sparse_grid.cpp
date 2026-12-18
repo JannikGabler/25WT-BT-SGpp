@@ -3,6 +3,9 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -11,8 +14,11 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
+
+using sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine;
 
 namespace sgpp {
 namespace combigrid {
@@ -45,6 +51,29 @@ DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeS
                      TGSelection::All) {
   checkedNested(coreAttributes);
 }
+
+/// @name Dimension-adaptive refinement
+/// @{
+
+/**
+ * The indicators compute their values on regular tensor grids: the engine grows the closure with
+ * call-local regular nodes of the grid's storage; the update (delta nodes of the grown closure,
+ * order, meta values, cache) follows once at the end.
+ */
+DimAdaptRefStatistics DeltasSparseGrid::refine(DimAdaptRefIndicator& indicator,
+                                               const DimAdaptRefCriteria& criteria) {
+  misc::SGNodeHandler regularNodes(getNodeStorage(), /*deltaNodes=*/false);
+  DimAdaptRefEngine engine(getCoreAttributes(), getClosure(), regularNodes, indicator, criteria);
+  const DimAdaptRefStatistics stats = engine.run();
+
+  if (stats.addedTensorGrids > 0) {
+    updateClosureDependentData();
+  }
+
+  return stats;
+}
+
+/// @}
 
 }  // namespace combigrid
 }  // namespace sgpp

@@ -1,0 +1,211 @@
+--- a/combigrid/benchmarks/perf/perf_e2e.cpp
++++ b/combigrid/benchmarks/perf/perf_e2e.cpp
+@@ -33,11 +33,12 @@
+  * operators), cost c1us / c100us, -ramp: cost factor 0.1-2.8 rising with x_0 (mean 1), -cached:
+  * CachedSourceFunc with the default configuration (new cache per pipeline run).
+  *
+- * Group refine/ (dimension-adaptive refinement): SparseGrid::refine with the built-in quadrature
+- * indicators from a complete start grid (CC nodes, doubling growth, unit cube) in a loop of refine
+- * calls with a fixed bulk size (results independent of the thread count) and budget stops only.
+- * Names: refine/sg/cc-<genz>[-m<outputs>]/b<b | none>/d<dim>/<root | L<level>>/<indicator>/
+- * s<calls>/n<budget>/<cost>[-cached] with the Genz functions gauss / osc / cont of
++ * Group refine/ (dimension-adaptive refinement): refine (SparseGridBase::refine) of a SparseGrid
++ * (sg) or a DeltasSparseGrid (dsg) with the built-in quadrature indicators from a complete start
++ * grid (CC nodes, doubling growth, unit cube) in a loop of refine calls with a fixed bulk size
++ * (results independent of the thread count) and budget stops only.
++ * Names: refine/<sg | dsg>/cc-<genz>[-m<outputs>]/b<b | none>/d<dim>/<root | L<level>>/<indicator>/
++ * s<calls>/n<budget>[/then-quad-osc]/<cost>[-cached] with the Genz functions gauss / osc / cont of
+  * perf_problems.hpp (-m: vector-valued, perf::genzGaussVector), boundary offset none = no boundary
+  * nodes, indicator gain (DimAdaptRefQuadGainIndicator) or product (gain x 1 / new points if cached,
+  * gain x 1 / tensor grid points otherwise), budget = maxEvaluations (requested points) summed over
+@@ -45,7 +46,10 @@
+  * generation (start grid), refine (all calls); recorded shares of refine (sums over the calls):
+  * indicator (the indicator's batches: evaluations and their combination), engine (the rest of the
+  * calls: the engine's bookkeeping), update (the grid's update after each call: canonical order,
+- * metadata).
++ * metadata). then-quad-osc (the realistic use of a refined DeltasSparseGrid: a further quantity on
++ * the adapted set): after the loop, phase operator = the quadrature of a second function (Genz osc
++ * with the same cost, plain SourceFunc) on the refined grid; it rebuilds the operator's data
++ * (cleared by the refinement) and evaluates every distinct point once.
+  *
+  * Every pipeline run (warm-up or sample) starts with a cleared global node storage, so that node
+  * lines retained by an earlier run do not make the generation warm.
+@@ -53,6 +57,7 @@
+  * Usage: see perf_harness.hpp, normally driven by combigrid/perf/scripts/perf.py.
+  */
+ 
++#include <cmath>
+ #include <cstddef>
+ #include <cstdint>
+ #include <functional>
+@@ -73,6 +78,7 @@
+ #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
+ #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
++#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+ #include <sgpp/combigrid/node_storage/node_storage.hpp>
+ #include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
+ #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
+@@ -466,6 +472,8 @@
+   const char* cost;       // "cheap", "c1us" or "c100us"
+   bool cached;            // CachedSourceFunc / CachedVectorSourceFunc
+   size_t nOutputs;        // 1: SourceFunc; > 1: VectorSourceFunc (perf::genzGaussVector)
++  const char* grid = "sg";  // "sg" (SparseGrid) or "dsg" (DeltasSparseGrid)
++  bool thenQuad = false;    // then the quadrature of Genz osc (same cost) on the refined grid
+ };
+ 
+ std::string countName(const size_t n) {
+@@ -478,9 +486,10 @@
+   const std::string outputs = s.nOutputs > 1 ? "-m" + std::to_string(s.nOutputs) : "";
+   const std::string boundary = s.boundary == NO_BOUNDARY ? "none" : std::to_string(s.boundary);
+   const std::string start = s.startLvl > 0 ? "L" + std::to_string(s.startLvl) : "root";
+-  return std::string("refine/sg/cc-") + s.genz + outputs + "/b" + boundary + "/d" +
++  return std::string("refine/") + s.grid + "/cc-" + s.genz + outputs + "/b" + boundary + "/d" +
+          std::to_string(s.nDim) + "/" + start + "/" + s.indicator + "/s" + std::to_string(s.calls) +
+-         "/n" + countName(s.budget) + "/" + s.cost + (s.cached ? "-cached" : "");
++         "/n" + countName(s.budget) + (s.thenQuad ? "/then-quad-osc" : "") + "/" + s.cost +
++         (s.cached ? "-cached" : "");
+ }
+ 
+ using ScalarFunc = double (*)(const DataVector&);
+@@ -559,7 +568,8 @@
+   size_t rounds = 0;
+ };
+ 
+-void refineCalls(SparseGrid& grid, RefineSetup& setup, const RefineSpec& s, RefineTimes& times) {
++void refineCalls(sgpp::combigrid::SparseGridBase& grid, RefineSetup& setup, const RefineSpec& s,
++                 RefineTimes& times) {
+   DimAdaptRefCriteria criteria;
+   criteria.maxBulk = REFINE_MAX_BULK;
+   criteria.maxEvaluations = s.budget / s.calls;
+@@ -575,11 +585,12 @@
+   }
+ }
+ 
++template <typename Grid>
+ void addRefinement(Suite& suite, const RefineSpec& s) {
+   suite.addPipeline(refineName(s), [s](PipelineRun& run) {
+     std::unique_ptr<RefineSetup> setup;
+     std::optional<CompleteSGGenInstr> genInstr;
+-    std::optional<SparseGrid> grid;
++    std::optional<Grid> grid;
+     RefineTimes times;
+ 
+     run.phase("setup", [&]() {
+@@ -598,9 +609,24 @@
+     run.setCounter("nTG", static_cast<double>(grid->nTG()));
+     run.setCounter("requested", static_cast<double>(times.requested));
+     run.setCounter("rounds", static_cast<double>(times.rounds));
++
++    if (s.thenQuad) {
++      const SourceFunc second(withCost<perf::genzOsc>(s.cost));
++      double q = 0.0;
++      run.phase("operator", [&]() { q = sgpp::combigrid::quadrature(second, *grid); });
++      run.setCounter("thenQuadError", std::abs(q - perf::genzOscIntegral(s.nDim)));
++    }
+   });
+ }
+ 
++void addRefinement(Suite& suite, const RefineSpec& s) {
++  if (std::string(s.grid) == "dsg") {
++    addRefinement<DeltasSparseGrid>(suite, s);
++  } else {
++    addRefinement<SparseGrid>(suite, s);
++  }
++}
++
+ void addRefinementCases(Suite& suite) {
+   // Cheap integrands (bookkeeping: engine, grid update, indicator walk)
+   addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1});
+@@ -617,6 +643,10 @@
+   addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1});
+   addRefinement(suite, {"gauss", 20, 1, 0, "product", 5, 20000, "c100us", true, 1});
+   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 4});
++  // DeltasSparseGrid (same sets as the SparseGrid counterparts above), then a second quantity
++  addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1, "dsg", true});
++  addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 1, "dsg", true});
++  addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1, "dsg", true});
+ }
+ 
+ }  // namespace
+--- a/combigrid/benchmarks/perf/perf_reference.cpp
++++ b/combigrid/benchmarks/perf/perf_reference.cpp
+@@ -21,7 +21,9 @@
+  * Group refine/ (dimension-adaptive refinement): the configurations of the e2e group refine/ at
+  * smaller budgets with the cheap integrands; values = the gain indicator's integrals, ints also the
+  * refined closure with its coefficients and the requested points (a different refined set is a
+- * functional change).
++ * functional change). DeltasSparseGrid cases (refine/dsg/...): the same refinement on a deltas
++ * sparse grid (the same set as the SparseGrid case of the same configuration), plus the value of
++ * the quadrature of Genz osc on the refined grid.
+  *
+  * Usage: perf_reference [--list] [--filter REGEX] [--threads N]
+  * The check is performed by combigrid/perf/scripts/perf.py refcheck.
+@@ -465,6 +467,7 @@
+   size_t budget;
+   bool cached;
+   size_t nOutputs;  // > 1: perf::genzGaussVector
++  bool dsg = false;  // DeltasSparseGrid (then also the quadrature of Genz osc on the refined grid)
+ };
+ 
+ double genzExact(const RefineRef& r, const size_t output) {
+@@ -538,11 +541,12 @@
+ /// Refinement from a complete start grid (cc, unit cube) in r.calls calls with a fixed bulk size
+ /// (thread-count-independent sets): the integrals of the gain indicator and the structure of the
+ /// refined grid (closure with coefficients).
++template <typename Grid>
+ CaseFunc refineCase(const std::string& name, const RefineRef& r) {
+   return [=]() {
+     CompleteSGGenInstr genInstr(r.startLvl, r.nDim);
+     perf::configure(genInstr, "cc", r.boundary, perf::unitDomain(r.nDim));
+-    SparseGrid grid(genInstr);
++    Grid grid(genInstr);
+     RefineFunc func(r);
+     DimAdaptRefCriteria criteria;
+     criteria.maxBulk = 64;
+@@ -561,6 +565,11 @@
+       record.exact.push_back(genzExact(r, j));
+       record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
+     }
++    if (r.dsg) {
++      record.values.push_back(sgpp::combigrid::quadrature(SourceFunc(perf::genzOsc), grid));
++      record.exact.push_back(perf::genzOscIntegral(r.nDim));
++      record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
++    }
+     addStructure(record, grid);
+     const sgpp::combigrid::CTCoeffMIClosure& closure = grid.getCTCoeffMIClosure();
+     record.ints.emplace_back("closureSize", std::to_string(closure.size()));
+@@ -578,7 +587,7 @@
+ std::string refineRefName(const RefineRef& r) {
+   const std::string boundary = r.boundary == NO_BOUNDARY ? "none" : std::to_string(r.boundary);
+   const std::string start = r.startLvl > 0 ? "L" + std::to_string(r.startLvl) : "root";
+-  return "refine/sg/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
++  return std::string("refine/") + (r.dsg ? "dsg" : "sg") + "/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
+          r.indicator + "/s" + std::to_string(r.calls) + "/n" + std::to_string(r.budget) + "/" +
+          r.genz + (r.nOutputs > 1 ? "-m" + std::to_string(r.nOutputs) : "") +
+          (r.cached ? "-cached" : "");
+@@ -596,9 +605,14 @@
+       {"gauss", 50, 1, 0, "product", 10, 50000, true, 1},
+       {"gauss", 10, 1, 3, "product", 1, 50000, true, 1},
+       {"gauss", 50, 1, 0, "product", 10, 50000, true, 16},
++      // DeltasSparseGrid counterparts (the same sets as the SparseGrid cases above)
++      {"gauss", 100, 1, 0, "product", 10, 50000, false, 1, true},
++      {"gauss", 50, 1, 0, "product", 10, 50000, true, 1, true},
++      {"cont", 2, 0, 0, "product", 10, 200000, false, 1, true},
+   };
+   for (const RefineRef& r : refs) {
+-    cases.emplace_back(refineRefName(r), refineCase(refineRefName(r), r));
++    cases.emplace_back(refineRefName(r), r.dsg ? refineCase<DeltasSparseGrid>(refineRefName(r), r)
++                                               : refineCase<SparseGrid>(refineRefName(r), r));
+   }
+ }
+ 
+--- a/combigrid/perf/reference/reference.jsonl
++++ b/combigrid/perf/reference/reference.jsonl
+@@ -153,3 +153,6 @@
+ {"case":"refine/sg/cc/b1/d50/root/product/s10/n50000/gauss-cached","op":"refine","values":[0.3079747555540292],"exact":[0.30762321712546831],"magnitude":1,"sumAbsCoeffs":4871,"sumGP":43094,"ints":{"nTG":"1430","sumGP":"43094","tgHash":"b1a2a1ba14f94660","closureSize":"1454","closureCoeffHash":"8df4f2a1910ece4e","requestedPoints":"44653"},"floats":{"nodeChecksum":1564316.1089103785},"info":{"cacheInserts":25745}}
+ {"case":"refine/sg/cc/b1/d10/L3/product/s1/n50000/gauss-cached","op":"refine","values":[0.30996512565601902],"exact":[0.30997295226122107],"magnitude":1,"sumAbsCoeffs":1067,"sumGP":61115,"ints":{"nTG":"371","sumGP":"61115","tgHash":"6fe2d675b716114f","closureSize":"402","closureCoeffHash":"b99a59b6fbf2822a","requestedPoints":"49824"},"floats":{"nodeChecksum":61336.117589482237},"info":{"cacheInserts":26897}}
+ {"case":"refine/sg/cc/b1/d50/root/product/s10/n50000/gauss-m16-cached","op":"refine","values":[0.30790156502232174,0.30847714051906616,0.30532390975896945,0.3155616236088763,0.29130371016352119,0.2970681095541704,0.31487418586423965,0.30035640177878981,0.30384504986837174,0.31119892637090862,0.30570952389051465,0.31349641427036606,0.2992297075858954,0.30108129597055294,0.31617550316626553,0.29554591321924606],"exact":[0.30762321712546831,0.30844840595232181,0.30520260082142081,0.31530484208808462,0.29134422763197731,0.29686382705448899,0.31470493951029405,0.3003580546423017,0.30357805021527129,0.31113566936836323,0.3056236812903787,0.3132227631107653,0.29924995450069192,0.30090290003152326,0.31596928492032367,0.29557165635604571],"magnitude":1,"sumAbsCoeffs":4885,"sumGP":45164,"ints":{"nTG":"1448","sumGP":"45164","tgHash":"f3dec5fea107ed02","closureSize":"1474","closureCoeffHash":"31617004b38ce796","requestedPoints":"46893"},"floats":{"nodeChecksum":1578894.0134871218},"info":{"cacheInserts":26801}}
++{"case":"refine/dsg/cc/b1/d100/root/product/s10/n50000/gauss","op":"refine","values":[0.30788977874089435,0.4266722315404895],"exact":[0.30754147039680135,0.42667056742193293],"magnitude":1,"sumAbsCoeffs":5701,"sumGP":27705,"ints":{"nTG":"1686","sumGP":"27705","tgHash":"b11dd19697079081","closureSize":"1686","closureCoeffHash":"c347d7b5c49df17e","requestedPoints":"46333"},"floats":{"nodeChecksum":4805731.1337076928},"info":{"nEvals":46334}}
++{"case":"refine/dsg/cc/b1/d50/root/product/s10/n50000/gauss-cached","op":"refine","values":[0.3079747555540292,0.42767524821646397],"exact":[0.30762321712546831,0.42767347240113435],"magnitude":1,"sumAbsCoeffs":4871,"sumGP":25745,"ints":{"nTG":"1454","sumGP":"25745","tgHash":"1c97b03552adb8a8","closureSize":"1454","closureCoeffHash":"8df4f2a1910ece4e","requestedPoints":"44653"},"floats":{"nodeChecksum":1350014.0155193598},"info":{"cacheInserts":25745}}
++{"case":"refine/dsg/cc/b0/d2/root/product/s10/n200000/cont","op":"refine","values":[0.32638613831954738,0.34925087511467345],"exact":[0.32638586093594452,0.34925087511467462],"magnitude":1,"sumAbsCoeffs":19,"sumGP":36865,"ints":{"nTG":"68","sumGP":"36865","tgHash":"eb194e9a2b86b0fc","closureSize":"68","closureCoeffHash":"344d78706e77c09e","requestedPoints":"118989"},"floats":{"nodeChecksum":28784.720436766558},"info":{"nEvals":118998}}

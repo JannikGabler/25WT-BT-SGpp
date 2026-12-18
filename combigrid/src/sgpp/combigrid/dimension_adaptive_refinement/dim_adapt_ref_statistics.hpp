@@ -17,11 +17,11 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief What one refinement call (@c SparseGrid::refine) did: why it stopped, what it added and
- * requested, the final error estimate and ranking values, and its times.
+ * @brief What one refinement call (@c SparseGridBase::refine) did: why it stopped, what it added
+ * and requested, the final error estimate and ranking values, and its times.
  *
- * Counts refer to the downwards-closed multi-index set the refinement works on (a @c SparseGrid
- * stores only its multi-indices with a non-zero coefficient, so @c nTG() is smaller).
+ * Counts refer to the downwards-closed multi-index set the refinement works on (the grid's whole
+ * closure, @c TGSelection::All; the default selection of a @c SparseGrid, @c nTG(), is smaller).
  */
 struct DimAdaptRefStatistics {
   /// Why the call stopped.

@@ -20,7 +20,7 @@ namespace combigrid {
 
 /**
  * @brief Stopping criteria and bulk-marking parameters of one refinement call
- * (@c SparseGrid::refine); a plain struct, every field has a default.
+ * (@c SparseGridBase::refine); a plain struct, every field has a default.
  *
  * The call stops as soon as one criterion holds (@c DimAdaptRefStopReason). At least one
  * criterion that bounds the call must be set (a tolerance, @ref maxTensorGrids,

@@ -3,8 +3,8 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-// Python bindings of the dimension-adaptive refinement (SparseGrid.refine): criteria, statistics,
-// stop reason and the built-in indicators.
+// Python bindings of the dimension-adaptive refinement (refine of SparseGrid and DeltasSparseGrid):
+// criteria, statistics, stop reason and the built-in indicators.
 //
 // %include'd by combigrid.i after SourceFunc.i (registries, exception handling) and before the
 // grids, whose refine method takes these types.
@@ -188,18 +188,3 @@ bool raisePendingIndicatorError(const sgpp::combigrid::DimAdaptRefIndicator* ind
 }
 %include "combigrid/src/sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp"
 
-// SparseGrid.refine (wrapped with the grid): re-raises the exception of a Python source function of
-// the indicator (arg2), else translates C++ exceptions as the global handler does.
-%exception sgpp::combigrid::SparseGrid::refine {
-  try {
-    $action
-  } catch (const std::exception& e) {
-    if (sgpp::combigrid::python::raisePendingIndicatorError(arg2)) {
-      SWIG_fail;
-    }
-    SWIG_exception(SWIG_RuntimeError, e.what());
-  }
-  if (sgpp::combigrid::python::raisePendingIndicatorError(arg2)) {
-    SWIG_fail;
-  }
-}
