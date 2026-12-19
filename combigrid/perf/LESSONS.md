@@ -179,6 +179,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - WP-127 (12-15): **micro A/Bs and the foreign-load WARN**: with 1-s rounds a single blip (midnight logrotate, one round
   at 2.1–2.5 %) trips the 2 % WARN → repeat the affected micro A/B (repeats were consistent within ±2 %); avoid runs
   around midnight. Tooling change (two flagged rounds / longer window) is an open owner question.
+- WP-07 (12-19): **lookup cost of shared caches** (stand-alone model + one micro run, no A/B; `results/WP-07/lookup-cost.md`):
+  locked map +20–60 ns per lookup at 1 t, 2.5–7.9 µs at 16 t with all threads on one entry; `call_once` ≈ +5–15 ns, atomic
+  pointer ≈ 0; `NodeStorage::getLines` hit 98 (unit) – 252 ns (unit / shifted) per key.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -496,3 +499,13 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-94 forcing `hasTrivialResult` back inline into the scalar `interpolate` (attribute / header-inline;
   `micro/interp/barycentric_1d/opt_cc/n9` 0.984, +0.5 ns, ≈ +3 % instructions): not tried — no operator calls the scalar
   `interpolate` since WP-06; revisit if an operator (e.g. WP-110 indicators) starts calling it per point.
+- WP-07 barycentric weights on the node line, `NodeLine::barycentricWeights(includeBoundary)` (design only): lookup ≈ 0–2 ns,
+  but the node layer would know an operator's formula, one member per future operator → owner: no.
+- WP-07 `NodeLine::derivedData<T>(includeBoundary)` (type-keyed data on the line; design only): neutral, the owner prefers
+  separate caches and an unchanged `NodeLine`.
+- WP-07 weights as a per-grid cross-call entry (design only): recomputed per grid and after every `refine` step → weakest
+  fit for WP-110.
+- WP-07 map inside the interpolation method keyed by the nodes' address (design only): no API change, but compares nodes per
+  lookup (+20–60 ns at 1 t), needs its own eviction, contended lock (2.5–7.9 µs per call at 16 t in a tight loop).
+- WP-07 one storage for all caches (design only): type erasure, shared lock and retention, weakens the rule that generation
+  never queries its own storage.
