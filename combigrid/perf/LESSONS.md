@@ -6,6 +6,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Allocator state of `refine/sg` d100** (WP-136): `refine/sg/cc-gauss/*/d100/root/*` moved 0.960–0.982 with peak +5–21 %
+  without a cause in the code: one unchanged binary switches between 47 and 56 MiB when only the length of its command line
+  changes. Judge d100 differences below ≈ 5 % also with `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. Generation
+  outliers at 16 t (mivec d20 0.40 → 69 ms) = OpenBLAS window: gone with `OPENBLAS_NUM_THREADS=1` (cf. WP-123).
 - **RP-8 (12-18)**: (1) micro `gen/dsg/*` values depend on node lines retained from earlier cases in the same process
   (`gen/dsg/equi/b0/d3/L16` 0.172x rp-7 → rp-8, alone both 853–863 µs) → compare such cases alone; (2) since WP-109
   the DSG b1 `generation` metric reacts ±10 ms to the allocator state (glibc trim; d15 / d20 11.3 / 20.4 ms default vs.
@@ -509,3 +513,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   lookup (+20–60 ns at 1 t), needs its own eviction, contended lock (2.5–7.9 µs per call at 16 t in a tight loop).
 - WP-07 one storage for all caches (design only): type erasure, shared lock and retention, weakens the rule that generation
   never queries its own storage.
+- WP-136 `NodeLineData` as `std::vector<double>` (cold generation of large node lines, 16 t): zero fill costs up to +100 %
+  for large equi lines (levels 0–20: 3.6 → 6.5 ms unit, 7.5 → 14.4 ms unit + domain), cc 44.2 → 47.0 / 49.3 → 54.9 ms; small
+  lines equal or faster → kept the uninitialized array + count.
+- WP-136 one-thread OpenMP region kept for serial cache batches (tested as the cause of the `refine` d100 state): same
+  allocator state, so not the cause; costs ≈ 1.2 µs per batch → dropped.

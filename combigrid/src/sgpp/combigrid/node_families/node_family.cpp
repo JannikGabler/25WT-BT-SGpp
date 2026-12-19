@@ -122,7 +122,7 @@ base::DataVector NodeFamily::genDeltaNodesWithoutBoundary(
 Getters
 **************/
 
-size_t NodeFamily::getSuggestedNodeStorageKeepThreshold() const { return 0; }
+size_t NodeFamily::getSuggestedNodeCacheKeepThreshold() const { return 0; }
 
 }  // namespace combigrid
 }  // namespace sgpp

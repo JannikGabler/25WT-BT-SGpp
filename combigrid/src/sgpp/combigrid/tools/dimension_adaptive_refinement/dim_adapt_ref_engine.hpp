@@ -67,7 +67,7 @@ class DimAdaptRefEngine {
    * @brief Prepares a call on @p closure (every argument must outlive the engine).
    * @param coreAttributes Core attributes of the grid (nodes, counts, domain, boundary offset).
    * @param closure        The set to grow (not empty).
-   * @param nodeHandler    Handler of regular nodes from the grid's node storage (updated to the
+   * @param nodeHandler    Handler of regular nodes from the grid's node cache (updated to the
    *                       closure's levels during the call).
    * @param indicator      The indicator.
    * @param criteria       The criteria.

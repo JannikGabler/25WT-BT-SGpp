@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-07 (2026-12-19; BLOCKED, no code change; commit pending) · Next free WP number: 138 ·
+Last processed: WP-136 (2026-12-19; accepted; commit pending) · Next free WP number: 139 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -39,7 +39,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
   - **Refinement design** (WP-102 … WP-128): engine + exchangeable `DimAdaptRefIndicator`, in-place `refine`; **simple
     code over exception guarantees** (after a failing call: destroy / reassign only); reproducibility nice-to-have
     only; reasonable generation time / memory increases accepted for centralized designs. Order: ~~R6 WP-109 (+ WP-115)~~ (accepted 12-18) →
-    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → WP-136 (owner 12-19) → WP-07 (owner 12-18) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
+    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → WP-07 (owner 12-18) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
     Python-callable norms, public `grid.addTensorGrids(mis)`, adaptive merge / parallel radix of the TG sort.
   - **Documentation concept (12-05, during WP-104; PLAN.md header)**: wiki (overview + references) · external PDF
     manual (main, exhaustive source: levels new user → advanced → developer / AI) · header docs (compact intro →
@@ -67,10 +67,10 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-133 | Application example: practical feasibility test part 2 (S3 ignition delay / Cantera, L2-Sea d 16, S5 preCICE elastic tube) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; after WP-132 if still needed) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked); WP-128: second mechanism (team shrink, fixed), tiny DSG `interpolate` now exposed; RP-8: still visible (mivec d15 +70–80 ms every round), RP-8 recommends the exploration |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
-| next | WP-136 | `SharedCache`: general cache template extracted from `NodeStorage` (phase 1 measurements + owner checkpoint → extraction) + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (owner 12-19; from WP-07; refactoring) | **ready** (prompt waits for the owner) |
-| then | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (type optimization; judged ≈ 0.01 s, value = WP-110) | **blocked** (12-19: waits for WP-136; interface needs the owner's approval in-session) |
+| next | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (type optimization; judged ≈ 0.01 s, value = WP-110) | **ready** (12-19: WP-136 accepted; prompt waits for the owner's go; interface needs the owner's approval in-session) |
 | then | WP-110, 129, 111 | R7 interpolation indicators (D9) → WP-129 (outputs of different magnitudes) → R8 tuning (256-core machine) | planned · **owner-placed** |
-| – | WP-137 | `SharedCache`: optimize lookup / concurrency (hit today 98–252 ns per key; only if WP-136 / WP-07 measurements justify it) (from WP-07) | planned · after WP-07, unsized |
+| – | WP-137 | `SharedCache`: optimize lookup / concurrency (hit today 98–252 ns per key; only if WP-136 / WP-07 measurements justify it) (from WP-07) | planned · after WP-07, low priority (WP-136: no library path contends today) |
+| – | WP-138 | Bug (existing): custom node families can get wrong nodes (cache keys use the family's address; also use-after-free when thresholds change); built-in families unaffected (from WP-136) | ready · **unranked** (owner 12-19; fix option A / B / C decided in-session) |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-63 | Count-based `isNested(n, m)` + index maps (DSG / `NewPointCount` for custom C++ growth; no standard CC growth, D7) | ready · optional, independent · **unranked** |
@@ -101,18 +101,18 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-136** (refactoring; `SharedCache` extracted from `NodeStorage`, then the rename to `NodeCache`) — **ready; prompt waits
-for the owner's go** (and for the commit of WP-07's summary / results). Then WP-07 (re-scoped, small, on the template) → WP-110
-(R7, feature; D9 in-session); WP-137 only if justified. WP-07's session ended BLOCKED 12-19 (no code change; decisions in its
-summary). WPs 132 / 133 / 134 / 135 wait for the owner's placement.
+**WP-07** (optimization; re-scoped, small, global weight cache on WP-136's `SharedCache`) — **ready; prompt waits for the
+owner's go** (and for the commit of WP-136). Then WP-110 (R7, feature; D9 in-session); WP-137 only if justified. WP-07's first
+session ended BLOCKED 12-19 (no code change; decisions in its summary). WPs 132 / 133 / 134 / 135 / 138 wait for the owner's placement.
 Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → ~~WP-128~~ (accepted 12-17) → ~~109~~ (R6 + WP-115, accepted 12-18) → ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → **WP-136** (owner 12-19) → WP-07 (owner 12-18) → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
-WPs on hold (owner 12-01; WP-44 revived 12-15) → the refinement sequence runs without interleaving otherwise. WPs 80, 81, 63, 112, 132, 133, 134, 135 wait for the owner. Hygiene →
+~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → ~~WP-128~~ (accepted 12-17) → ~~109~~ (R6 + WP-115, accepted 12-18) → ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → **WP-07** (owner 12-18) → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
+WPs on hold (owner 12-01; WP-44 revived 12-15) → the refinement sequence runs without interleaving otherwise. WPs 80, 81, 63, 112, 132, 133, 134, 135, 138 wait for the owner. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
 
 ## Open decisions for the owner
 
+- **WP-138** (existing bug, custom node families): placement (owner 12-19: unranked; the fix is decided in its session).
 - RP-7 / RP-8 follow-ups to place (owner): WP-78 + WP-130 as one caching session (RP-8: ≈ −0.06 s each + teardown ≈ −0.09 s
   on `refine/ expensive` + ≈ 160 MiB at d50)? WP-123 still present after WP-128 (RP-8: mivec d15 +70–80 ms in every round;
   RP-8 recommends the exploration) — stays unranked? WP-134 re-scoped (≈ −40…−50 ms per high-d generation, not judged).
@@ -177,11 +177,13 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-19 WP-07 session **BLOCKED** (no code change; commit pending): a method cannot identify its node line from a span;
+- 2026-12-19 WP-136 **accepted** (owner; commit pending; refactoring): bitwise, suite 1.000x, lookups 3.1–3.7x. WP-07 → ready,
+  next; prompt waits for the owner's go. New **WP-138** (custom node families, existing bug): unranked, fix decided in-session. PLAN: "From WP-136" in WP-07 / 98 / 110 / 137, Docs AD; LESSONS: 2 dropped
+  lines, 1 measurement note. Rule-7 counter stays 0 (refactoring, no group ≥ 1.3x).
+- 2026-12-19 WP-07 session committed b8fb70ef8 (hash recorded). **WP-136** prompt issued, status in progress.
+- 2026-12-19 WP-07 session **BLOCKED** (no code change; b8fb70ef8): a method cannot identify its node line from a span;
   owner decided in-session: general cache template extracted from `NodeStorage` first (new **WP-136**, incl. the rename to
   `NodeCache`, `clearGlobalCaches()` and the approved `perf_e2e.cpp` hook), then WP-07 (re-scoped), then WP-110; new WP-137
   (optimize the template, only if justified). Notes in WP-60 / 98 / 110, Docs AC, LESSONS (5 dropped, 1 note). Owner
   approved the order (measure → extract → rename → WP-07 → optimize) and that WP-136 updates the renamed names in CLAUDE.md +
   `combigrid/claude/*.md`; wait before the next prompt.
-- 2026-12-18 RP-8 committed 8a08a72da (hash recorded). Owner: go for **WP-07** (optimization; generic weights cached
-  per node line, cache place decided in-session); prompt issued, status in progress.

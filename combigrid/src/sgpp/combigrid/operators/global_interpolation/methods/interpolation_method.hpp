@@ -26,7 +26,7 @@ namespace combigrid {
  * threads), so an implementation must not modify shared state without synchronization.
  *
  * A concrete subclass implements the scalar @ref interpolate. The operators pass the node lines
- * of the grid's @c NodeStorage directly (no copies).
+ * of the grid's @c NodeCache directly (no copies).
  *
  * For vector-valued source functions, the operators interpolate m outputs at once with the
  * overload taking @c nOutputs. Its default applies the scalar @ref interpolate to every output;

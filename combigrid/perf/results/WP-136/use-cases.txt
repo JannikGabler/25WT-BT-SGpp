@@ -1,0 +1,5 @@
+pass 0: barycentric 23446.90 us, quadrature 18.65 us, weights bitwise yes, sum 1
+pass 1: barycentric 2.86 us, quadrature 2.79 us, weights bitwise yes, sum 1
+grid with x^1 nodes: middle node 0.5000, expected 0.5000
+grid with x^2 nodes: middle node 0.5000, expected 0.2500
+grid with x^3 nodes: middle node 0.5000, expected 0.1250

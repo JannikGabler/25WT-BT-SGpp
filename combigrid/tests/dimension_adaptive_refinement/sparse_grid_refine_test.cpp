@@ -434,7 +434,7 @@ BOOST_AUTO_TEST_CASE(engine_keeps_every_multi_index_for_whole_set_grids) {
   criteria.maxTensorGrids = 25;
   sgpp::combigrid::CTCoeffMIClosure closure = grid.getCTCoeffMIClosure();
   // The regular nodes of the set (the grid's are delta nodes)
-  sgpp::combigrid::misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
+  sgpp::combigrid::misc::SGNodeHandler nodes(grid.getNodeCache(), /*deltaNodes=*/false);
   const DimAdaptRefStatistics stats =
       sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure,
                                                                nodes, indicator, criteria)

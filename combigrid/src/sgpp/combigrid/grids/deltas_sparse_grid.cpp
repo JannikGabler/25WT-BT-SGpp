@@ -12,7 +12,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -27,7 +27,7 @@ namespace {
 
 /**
  * Returns @p coreAttributes after checking that their nodes are nested. Checked up front for all
- * dimensions and levels at once: the delta node generation of the node storage would report
+ * dimensions and levels at once: the delta node generation of the node cache would report
  * only the first non-nested pair of node counts it generates.
  */
 void checkedNested(const SGCoreAttributes& coreAttributes) {
@@ -40,14 +40,14 @@ void checkedNested(const SGCoreAttributes& coreAttributes) {
 
 }  // namespace
 
-DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeStorage& nodeStorage)
-    : DeltasSparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeStorage) {
+DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeCache& nodeCache)
+    : DeltasSparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeCache) {
   getClosure() = genInstr.genCTCoeffMIClosure();
   DeltasSparseGrid::updateClosureDependentData();
 }
 
-DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage)
-    : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeStorage, /*deltaNodes=*/true),
+DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache)
+    : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeCache, /*deltaNodes=*/true),
                      TGSelection::All) {
   checkedNested(coreAttributes);
 }
@@ -57,12 +57,12 @@ DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeS
 
 /**
  * The indicators compute their values on regular tensor grids: the engine grows the closure with
- * call-local regular nodes of the grid's storage; the update (delta nodes of the grown closure,
+ * call-local regular nodes of the grid's cache; the update (delta nodes of the grown closure,
  * order, meta values, cache) follows once at the end.
  */
 DimAdaptRefStatistics DeltasSparseGrid::refine(DimAdaptRefIndicator& indicator,
                                                const DimAdaptRefCriteria& criteria) {
-  misc::SGNodeHandler regularNodes(getNodeStorage(), /*deltaNodes=*/false);
+  misc::SGNodeHandler regularNodes(getNodeCache(), /*deltaNodes=*/false);
   DimAdaptRefEngine engine(getCoreAttributes(), getClosure(), regularNodes, indicator, criteria);
   const DimAdaptRefStatistics stats = engine.run();
 

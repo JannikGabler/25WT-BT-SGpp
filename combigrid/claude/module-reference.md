@@ -41,10 +41,13 @@ functions/
 node_families/         NodeFamily (abstract 1D node family), EquidistantNodes,
                        FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (= Clenshaw-Curtis;
                        namespace node_families), getter/ (static singletons, get*Nodes())
-node_storage/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), NodeStorage (lazy
-                       shared 1D node lines), getGlobalNodeStorage() (WP-91; grids take their
-                       lines from it since WP-92); internals in miscellaneous/node_storage/
-                       (NodeLineData, NodeStorageEntry)
+node_cache/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), NodeCache (lazy
+                       shared 1D node lines), getGlobalNodeCache() (WP-91; grids take their
+                       lines from it since WP-92); internals in miscellaneous/node_cache/
+                       (NodeLineData = the nodes, NodeLineCachePolicy = cost and retention), on top of
+                       misc::SharedCache
+global_caches/         clearGlobalCaches(): clears the process-wide data caches (the global node
+                       cache), not caches owned by objects
 grids/
   tensor_grid            stand-alone anisotropic tensor grid (per-dim node lists)
   tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + the grid's node
@@ -73,7 +76,7 @@ miscellaneous/         (namespace misc)
                          sums, value buffer for m outputs)
   sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
-                         index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeStorage&
+                         index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeCache&
                          (as a pointer); WP-92, WP-99)
   tensor_grid/           TensorGridCTData {mi, coefficient, tensorGrid} (owning copy) and
                          TensorGridCTDataView (what the domain / unit accessors and ranges of a grid yield)
@@ -285,11 +288,11 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   arguments); index access takes any i < `nTG(All)` (c ≠ 0 is a prefix); meta values cover the
   default selection, node slots the whole closure; `getDomainNodes(dim, lvl)` / `getUnitNodes(dim, lvl)` (spans; per (dim,
   level) the nodes on the domain / on [0,1], levels 0 … `maxLvl(dim)` (0 for an empty MI set),
-  `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes), `getNodeStorage()` (WP-92). The nodes
+  `nNodes(dim, lvl)`; SG: regular nodes, DSG: delta nodes), `getNodeCache()` (WP-92). The nodes
   are slots (`misc::SGNodeHandler`, `getSGNodeHandler()`, internal; WP-125: renamed from
   `SGNodesHandler`, one node kind fixed at construction, `update(coreAttributes, maxLvls)` = no-op
   if the levels are unchanged, else rebuilt aside and moved in) into shared `NodeLine`s of a
-  `NodeStorage` (constructor argument, default `getGlobalNodeStorage()`; a custom one must outlive
+  `NodeCache` (constructor argument, default `getGlobalNodeCache()`; a custom one must outlive
   the grid): the update (keys / boundary choices from `tools::sparse_grid_node_generation::
   unitLineKey` / `includesBoundary`) collects per (dim,
   level) the unit key — regular `(f, func(l), 0, [0,1])`, boundary view iff `l ≥ offset`; delta
@@ -346,8 +349,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   node rows / coefficient paths): colex tail +3.5 %, all sorted by size +1.8 % on DSG b1 d20 L6.
   Grid-type structure (WP-104; WP-125 unified update, owner 2026-12-11): `SparseGridBase` knows
   nothing about node kinds or MI-set structure. Every type has a protected
-  `(const SGCoreAttributes&, NodeStorage&)` constructor without tensor grids that passes a
-  `misc::SGNodeHandler(storage, deltaNodes)` of its kind (SG regular, DSG delta; nested check in
+  `(const SGCoreAttributes&, NodeCache&)` constructor without tensor grids that passes a
+  `misc::SGNodeHandler(nodeCache, deltaNodes)` of its kind (SG regular, DSG delta; nested check in
   the DSG constructor) and its default `TGSelection` to the base. Every change of the tensor grids
   (public constructors: `getClosure() = genInstr.genCTCoeffMIClosure()`; `refine` of SG / DSG: the
   engine on the closure in place) ends with the protected virtual `updateClosureDependentData()` (cache
@@ -361,7 +364,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   call the parent's first and rebuild their state; pitfall: double construction work if they pass
   the instruction instead of `static_cast<const SGCoreAttributes&>` (CLAUDE.md §6). A grid without
   tensor grids allows only the update, destruction, `nDim`, `nTG`, `getCoreAttributes`,
-  `getNodeStorage`. A change invalidates tensor-grid views / ranges / iterators and coefficient
+  `getNodeCache`. A change invalidates tensor-grid views / ranges / iterators and coefficient
   spans; node spans of (dim, level) pairs the new set keeps stay valid (lines never move).
   WP-125 removed `assignTensorGrids`, `setTensorGrids`, `tensorGridsUpdated` (replacing all tensor
   grids = building a new grid, owner).
@@ -392,8 +395,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   global weights with the 1D quadrature weights replaced by the 1D basis values at x
   (`InterpolationMethod::basisValues`: barycentric formulas O(n) per row, user methods O(n²) by
   probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, per (dim, level) the
-  regular nodes (spans into the regular unit lines of the grid's `NodeStorage`, one batch, WP-92;
-  the index holds the `NodeLine` handles, so they survive `NodeStorage::clear()`; no copies since
+  regular nodes (spans into the regular unit lines of the grid's `NodeCache`, one batch, WP-92;
+  the index holds the `NodeLine` handles, so they survive `NodeCache::clear()`; no copies since
   WP-94, `memoryBytes()` counts handles + spans, not the shared lines), method and
   delta order. Per call, one parallel region: basis values per row
   (largest first), then `dsg_weighted_sum::processDeltaTensorGrid` per delta TG (in the grid's
@@ -450,7 +453,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `TensorGridView::toTensorGrid()` takes the lines of the view's slots from the grid's
   `misc::SGNodeHandler` (the view holds a cold `const SGNodeHandler*`, 40 B; unit vs. domain
   slots by comparing `slots_` with `unitSlots().data()`; boundary choice = slot size == stored
-  nodes), so the copy has the view's node addresses and outlives the grid and its storage; a view
+  nodes), so the copy has the view's node addresses and outlives the grid and its node cache; a view
   without a handler (`nullptr`, synthetic test views) throws `std::logic_error` there.
 - `TensorGridCTData`
   ([miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp](../src/sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp)):
@@ -576,7 +579,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   formulas override it: factors once per node) are no longer called by an operator (only by the
   defaults, tests, benchmarks and user code). Since WP-94 every node / value / output parameter of
   `InterpolationMethod` (and of the protected `hasTrivialResult` / `hasTrivialBasisValues`) is a
-  `std::span` (`const double` for inputs): the operators pass the `NodeStorage` lines directly;
+  `std::span` (`const double` for inputs): the operators pass the `NodeCache` lines directly;
   `std::vector`s convert implicitly, braced lists do not before C++26; views are valid only during
   the call, and calls may run concurrently. Not bound in Python (`InterpolationMethod` is not
   wrapped).
@@ -604,32 +607,46 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   in the set of m, bitwise the regular nodes of n at their positions; level ℓ of a growth f is the
   pair (f(ℓ), f(ℓ−1)), level 0 (f(0), 0) = the regular nodes. Equi / CC: nested iff (m+1) | (n+1)
   (any ratio, not only doubling); cheb1: only (n, 0) and (n, n); a non-nested pair throws
-  `std::invalid_argument`. `getSuggestedNodeStorageKeepThreshold()` (virtual, default 0) is the family's S_f
-  for the `NodeStorage` retention rule.
+  `std::invalid_argument`. `getSuggestedNodeCacheKeepThreshold()` (virtual, default 0) is the family's S_f
+  for the `NodeCache` retention rule.
   Identity is the singleton pointer (node-line keys compare `NodeFamily*`; `operator==`
   compares the dynamic type); node families, interpolation methods and quadrature rules carry no
   ids (removed in WP-88 with their FNV-1a hashing). The generic `getBarycentricFormula()` is one
   stateless instance shared by every family that uses it (equi, cheb1), the CC formula is
   `getOptBarycentricFormula()`.
-- `NodeStorage` ([node_storage/node_storage.hpp](../src/sgpp/combigrid/node_storage/node_storage.hpp),
-  WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe storage of 1D node
+- `NodeCache` ([node_cache/node_cache.hpp](../src/sgpp/combigrid/node_cache/node_cache.hpp),
+  WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe cache of 1D node
   lines keyed by `NodeLineKey` (family pointer, nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
   line), interval (bitwise; [0, 1] = unit line)); no levels or dimensions. Every line stores
   `[0, inner…, 1]` in one allocation that never moves; `NodeLine::nodes(includeBoundary)` is the
   whole line or its inner sub-span. Domain lines are `tools::mapToDomain` copies of the unit line;
   the [0, 1] key returns the unit line itself. Users hold `NodeLine` handles (`shared_ptr`); the
-  storage keeps `{weak, retained}` per key: unit lines with n stored nodes ≤ min{max{K, S_f}, R}
-  (K = 4096, R = 2^20: `constants::node_storage`) are retained until `clear()`, domain lines never.
-  `clear()` drops only the storage's references (lines in use stay valid and findable); the
-  threshold setters re-classify. Batches (`getLines`): unit lines of the domain keys first, then one
-  lock pass (create missing lines; duplicates share), own lines generated outside the lock (OpenMP,
-  largest first, `constants::node_storage::MIN_NODES_FOR_CONCURRENCY` (4096 since WP-128, was
-  16384; gate 0 measured worse: worker-arena line placement), serial inside a parallel region;
-  per-line
-  `exception_ptr`, failed lines removed, first error rethrown), then waiting (`atomic::wait`) for
-  lines other callers generate. Deadlock rule: generation never queries the storage or waits.
-  `getGlobalNodeStorage()`: function-local `static NodeStorage*`, never destroyed. Tests:
-  `tests/node_storage/node_storage_test.cpp`; TSan: `combigrid/perf/results/WP-91/tsan.sh`.
+  cache keeps `{weak, retained}` per key: unit lines with n stored nodes ≤ min{max{K, S_f}, R}
+  (K = 4096, R = 2^20: `constants::node_cache`) are retained until `clear()`, domain lines never.
+  `clear()` drops only the cache's references (lines in use stay valid and findable); the
+  threshold setters re-classify. `NodeCache` (until WP-136: `NodeStorage`) is a thin class around a
+  `misc::SharedCache` (below): it adds the generation of unit lines and their mapping to domain lines (`getLines` with domain keys
+  first queries the unit lines of all keys, then the keys) and the policy `misc::NodeLineCachePolicy`
+  (cost = stored nodes, parallel from `constants::node_cache::MIN_NODES_FOR_CONCURRENCY` (4096
+  since WP-128, was 16384; gate 0 measured worse: worker-arena line placement), retention rule).
+  Known defect: lines are keyed by the family's address, so a custom family created at the address
+  of a destroyed one gets the retained lines of the old one, and the threshold setters call
+  destroyed families of live lines (built-in families are singletons: not affected).
+  `getGlobalNodeCache()`: function-local `static NodeCache*`, never destroyed. Tests:
+  `tests/node_cache/node_cache_test.cpp`; TSan: `combigrid/perf/results/WP-136/tsan.sh`.
+- `misc::SharedCache<Key, Value, Hash, Policy>`
+  ([miscellaneous/shared_cache/](../src/sgpp/combigrid/miscellaneous/shared_cache/), WP-136; internal):
+  generic cache of shared, immutable, lazily generated objects; every cache is its own instance (typed,
+  own lock, retention, `clear()`). `getOrGenerate(keys, generate)` → handles (`shared_ptr<const
+  SharedCacheItem>` = key, value, state); the generator is passed per call and gets (key, index in the
+  batch). One lock pass creates the missing items, the batch generates its own ones outside the lock
+  (OpenMP, most expensive first; serial without any parallel region below the policy's gate or inside a
+  region), failed ones are removed and the first error rethrown, then it waits (`atomic::wait`) for
+  items of other callers (and generates an item itself if its caller failed). Deadlock rule: a
+  generator never queries its own cache. `Policy` (concept `SharedCachePolicy`): static `cost`,
+  `valueBytes`, `MIN_COST_FOR_CONCURRENCY`; `isRetained`. Not used by `SourceFuncCache` (millions of tiny entries) and
+  `CrossCallOperatorDataCache` (few objects of different types per grid). Tests:
+  `tests/miscellaneous/shared_cache_test.cpp`.
 - `Lvl2GPCntFunc`: function pointer; `linearLvl2GPCntFunction` (ℓ+1),
   `doublingLvl2GPCntFunction` (2^{ℓ+1}−1 inner nodes, CC-compatible; the Doxygen comment has a typo,
   the code is `tools::pow(2, lvl+1) - 1`).
@@ -721,7 +738,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   cleared; a call that adds nothing leaves the grid as it is; the engine lives until after the
   update: releasing it earlier moved allocations, −24 % … +2 % per call). Handler: SG its own
   (`getNodeHandler()`, extended in place, so the update's `SGNodeHandler::update` is a no-op), DSG a
-  call-local regular `SGNodeHandler` of the grid's storage ( 12 / 18 / 28 µs at d10 / 50 / 100 with the lines present, ≈ 0.03 % of a d100 call; a
+  call-local regular `SGNodeHandler` of the grid's node cache ( 12 / 18 / 28 µs at d10 / 50 / 100 with the lines present, ≈ 0.03 % of a d100 call; a
   persistent one was not worth its state). Semantics on a DSG (owner D2): identical to the SG — the
   indicators see regular TGs (the gain computes Q_ℓ on the full regular TG with the SG quadrature
   kernel, Δ_ℓQ over the backward box; nothing of the DSG operators is used), budgets /
@@ -757,7 +774,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   boundary rule (no nodes needed). `DimAdaptRefContext` (WP-122, owner: plain struct; C++ only —
   Python gets built-in indicators, owner D2 11-30) = public fields `coreAttributes`, `closure`
   (lookups, neighbours, coefficients, hashes), `nodeHandler` (WP-107, was `nodes`), `active` (span of flags), `nGP` (span of
-  saturating point counts, O(1)) + `getDomainTensorGrid` / `getUnitTensorGrid` / `getNodeStorage`;
+  saturating point counts, O(1)) + `getDomainTensorGrid` / `getUnitTensorGrid` / `getNodeCache`;
   the engine builds it per hook (the spans move). Statistics: `preparationSeconds` (WP-122, was
   `reconstructionSeconds`), `initialBatchSize` kept (owner). Indicator contract:
   hooks `beginRefinement` / `computeBatch` (largest first; values ≥ 0, not NaN, else
@@ -939,7 +956,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   source-function cache stores only values of evaluations that returned. Python callables never
   throw into the operators (the bindings store the Python exception and re-raise after the call).
   The DSG linear interpolation's transforms (no allocation, no user code) are not wrapped. Generation
-  (CT coefficients, node storage, MI-set helpers) is outside WP-85's scope.
+  (CT coefficients, node cache, MI-set helpers) is outside WP-85's scope.
 
 ## Vocabulary
 

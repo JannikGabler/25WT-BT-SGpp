@@ -15,7 +15,7 @@
 #include <sgpp/base/datatypes/DataMatrix.hpp>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -32,9 +32,9 @@ namespace combigrid {
  * this form are the elementary components of a combination-technique sparse grid.
  *
  * The nodes of dimension @f$k@f$ are those of a @c NodeLine (a shared 1D node line of a
- * @c NodeStorage): all its stored nodes or only its inner nodes (the boundary choice of the
+ * @c NodeCache): all its stored nodes or only its inner nodes (the boundary choice of the
  * dimension). A tensor grid holds a handle of each of its lines, so its nodes stay valid as long
- * as the tensor grid exists, independently of the grid or storage they came from. Copying a
+ * as the tensor grid exists, independently of the grid or cache they came from. Copying a
  * tensor grid copies the handles, not the nodes. A sparse grid does not store @c TensorGrid
  * objects (its tensor grids are views of its slots, see @c TensorGridView);
  * @c TensorGridView::toTensorGrid creates a stand-alone @c TensorGrid that shares the lines of

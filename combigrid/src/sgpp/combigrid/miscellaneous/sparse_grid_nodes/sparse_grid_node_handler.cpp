@@ -9,10 +9,10 @@
 #include <cstdint>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key_hash.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key_hash.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -75,18 +75,18 @@ std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
 }  // namespace
 
 /// Built aside and moved in: an exception leaves the object unchanged, and the old lines stay held
-/// while the storage is queried (kept pairs get the same lines, so their spans stay valid).
+/// while the cache is queried (kept pairs get the same lines, so their spans stay valid).
 void SGNodeHandler::update(const SGCoreAttributes& coreAttributes,
                            const std::span<const LvlType> maxLvls) {
   assert(maxLvls.size() == coreAttributes.nDim());
   if (!std::ranges::equal(maxLvls, maxLvlOfDim_)) {
-    SGNodeHandler next(*storage_, deltaNodes_);
+    SGNodeHandler next(*nodeCache_, deltaNodes_);
     next.build(coreAttributes, maxLvls);
     *this = std::move(next);
   }
 }
 
-/// The lines are the distinct keys, in the order of their first slot; the storage generates the
+/// The lines are the distinct keys, in the order of their first slot; the cache generates the
 /// missing ones in one batch (in parallel, largest first). The key index of a slot is the index
 /// of its line.
 void SGNodeHandler::build(const SGCoreAttributes& coreAttributes,
@@ -96,7 +96,7 @@ void SGNodeHandler::build(const SGCoreAttributes& coreAttributes,
   const std::vector<bool> includeBoundary =
       collectBoundaryChoices(coreAttributes, maxLvls, deltaNodes_);
 
-  lines_ = storage_->getLines(keys);
+  lines_ = nodeCache_->getLines(keys);
   maxLvlOfDim_.assign(maxLvls.begin(), maxLvls.end());
   setSlots(includeBoundary);
 }

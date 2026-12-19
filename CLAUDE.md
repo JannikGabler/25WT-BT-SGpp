@@ -7,7 +7,7 @@ Read on demand:
 
 | Topic | File |
 |---|---|
-| Directory layout, key classes (grids, operators, caches, node storage, MI sets, refinement), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
+| Directory layout, key classes (grids, operators, caches, node cache, MI sets, refinement), design rationale, vocabulary, base dependencies, known limitations, thesis discrepancies | [combigrid/claude/module-reference.md](combigrid/claude/module-reference.md) |
 | SCons internals, flag sources, optional deps (Eigen/Armadillo/Dakota), test options, CI matrix | [combigrid/claude/build-and-ci.md](combigrid/claude/build-and-ci.md) |
 | Python bindings (pysgpp) | [combigrid/claude/python-bindings.md](combigrid/claude/python-bindings.md) |
 | Thesis (math, proofs, algorithms, benchmarks) | [combigrid/claude/bachelor-thesis/README.md](combigrid/claude/bachelor-thesis/README.md) |
@@ -49,11 +49,12 @@ reference.
   (sharing the node lines).
 - **Nodes**: weights, basis values and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`);
   f is evaluated at `getDomainNodes(dim, lvl)` (via `tools::mapToDomain`, bitwise the points of all
-  operators). `NodeStorage` (default `getGlobalNodeStorage()`, process-wide, never destroyed; grids
-  take a `NodeStorage&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
+  operators). `NodeCache` (default `getGlobalNodeCache()`, process-wide, never destroyed; grids
+  take a `NodeCache&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
   (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
-  use valid. `NodeFamily` delta generators take counts (`genDeltaNodes*(n, m, …)`; span and
-  out-of-place overloads only).
+  use valid. `clearGlobalCaches()` clears all process-wide data caches. New global caches are
+  instances of the internal template `misc::SharedCache` (module reference). `NodeFamily` delta
+  generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place overloads only).
 - **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
   (`SparseGrid` only, [operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)): naive
   serial reference versions and test oracles (same results within round-off, same evaluation
@@ -215,8 +216,8 @@ Grids, MI sets, nodes:
   selections), not the caller's order, not stable across refinement. Same MI set → same sequence;
   `operator==` compares closures as sequences. Results do not depend on the input order (DSG
   `interpolate`: round-off differences until it gets the compensated combination).
-- **New grid types**: a protected `(const SGCoreAttributes&, NodeStorage&)` constructor passes a
-  `misc::SGNodeHandler(storage, deltaNodes)` and its default `TGSelection` to the base; public
+- **New grid types**: a protected `(const SGCoreAttributes&, NodeCache&)` constructor passes a
+  `misc::SGNodeHandler(nodeCache, deltaNodes)` and its default `TGSelection` to the base; public
   constructors = that one + `getClosure() = genInstr.genCTCoeffMIClosure();` + a qualified call of its
   own `updateClosureDependentData()`. Every closure change goes through the protected `getClosure()`
   and ends with the protected virtual `updateClosureDependentData()` (cache cleared, node update,
@@ -227,9 +228,9 @@ Grids, MI sets, nodes:
   the interface, default argument, invalidation and exception rules) or throws before any change;
   SG and DSG run the engine (SG on its own handler, DSG on call-local regular nodes), then the
   virtual update.
-- A custom `NodeStorage` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
+- A custom `NodeCache` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
   `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
-  (`toTensorGrid()`) holds line handles and outlives grid and storage.
+  (`toTensorGrid()`) holds line handles and outlives grid and cache.
 - Operators get 1D quadrature rules from `NodeFamily::getQuadRule(n, includeBoundary)`
   (`includeBoundary` = `lvl >= offset`; pure virtual). Built-ins have rules with and without boundary
   nodes: equi Simpson (odd n) / trapezoidal (even n), without boundary with extended end panels; CC (=

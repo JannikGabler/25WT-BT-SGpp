@@ -1,0 +1,27 @@
+== run 1 / 3
+Running 21 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "SharedCacheTSan" has passed with:
+  21 test cases out of 35 passed
+  14 test cases out of 35 skipped
+  165 assertions out of 165 passed
+
+== run 2 / 3
+Running 21 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "SharedCacheTSan" has passed with:
+  21 test cases out of 35 passed
+  14 test cases out of 35 skipped
+  165 assertions out of 165 passed
+
+== run 3 / 3
+Running 21 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "SharedCacheTSan" has passed with:
+  21 test cases out of 35 passed
+  14 test cases out of 35 skipped
+  165 assertions out of 165 passed
+

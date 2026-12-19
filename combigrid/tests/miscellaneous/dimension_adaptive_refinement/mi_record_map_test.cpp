@@ -22,7 +22,7 @@
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -56,7 +56,7 @@ std::vector<MI> boxOrder() {
 struct ContextOf {
   explicit ContextOf(const CTCoeffMIClosure& closure)
       : attributes(closure.nDim()),
-        nodes(sgpp::combigrid::getGlobalNodeStorage(), /*deltaNodes=*/false),
+        nodes(sgpp::combigrid::getGlobalNodeCache(), /*deltaNodes=*/false),
         active(closure.size(), 0),
         nGP(closure.size(), 1),
         context{attributes, closure, nodes, active, nGP} {}

@@ -14,7 +14,7 @@
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -39,9 +39,9 @@ namespace misc {
  * nodes of the grid (@c misc::SGNodeHandler::slotIdx). A row holds the
  * nodes of the tensor grids of level l in dimension j (the regular nodes, as the
  * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
- * boundary level offset; a view into the regular unit line of the grid's @c NodeStorage, whose
+ * boundary level offset; a view into the regular unit line of the grid's @c NodeCache, whose
  * handle the index holds, so the nodes stay valid while the index lives, also after
- * @c NodeStorage::clear()), their 1D interpolation method, and
+ * @c NodeCache::clear()), their 1D interpolation method, and
  * the delta order: entry k is the
  * index (in the regular nodes) of the k-th node in delta order, i.e. the delta nodes of the
  * levels 0, 1, ..., l, each in the order of the deltas sparse grid's tensor grids (as
@@ -85,7 +85,7 @@ class DSGGlobalInterpIndex {
   std::span<const size_t> rowsBySize() const noexcept { return rowsBySize_; }
 
   /// @brief Returns the regular nodes of row @p row (normalized, as the @c SparseGrid operator; a
-  /// view into a node line of the grid's storage, valid while the index lives).
+  /// view into a node line of the grid's cache, valid while the index lives).
   std::span<const double> nodes(const size_t row) const noexcept { return rowNodes_[row]; }
 
   /// @brief Returns the 1D interpolation method of row @p row.
@@ -107,12 +107,12 @@ class DSGGlobalInterpIndex {
   size_t maxRowSize() const noexcept { return maxRowSize_; }
 
   /// @brief Returns the memory of the index in bytes (the object and its heap memory; the node
-  /// lines are shared with the node storage and other grids and are not counted).
+  /// lines are shared with the node cache and other grids and are not counted).
   size_t memoryBytes() const noexcept;
 
  private:
   /// @brief Returns per row the regular unit line of its (dimension, level), obtained from the node
-  /// storage of @p deltasSparseGrid in one batch.
+  /// cache of @p deltasSparseGrid in one batch.
   std::vector<NodeLine> getRegularLines(const DeltasSparseGrid& deltasSparseGrid) const;
 
   /// @brief Appends the rows of dimension @p dim (nodes from @ref rowLines_, method, delta order,

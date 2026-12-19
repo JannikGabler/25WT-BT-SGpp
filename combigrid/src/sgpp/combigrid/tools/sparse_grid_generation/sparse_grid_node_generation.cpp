@@ -5,7 +5,7 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 

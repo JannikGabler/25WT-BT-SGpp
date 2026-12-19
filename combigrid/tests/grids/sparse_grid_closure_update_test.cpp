@@ -11,7 +11,7 @@
  * the same tensor grids (structure incl. the order of the tensor grids, node lines, meta values,
  * operator results bitwise) for growing and shrinking sets, coefficients that turn zero or
  * non-zero, all built-in node families, boundary level offsets 0 / 1 / 2, unit and non-unit
- * domains and a custom @c NodeStorage; node spans of kept (dimension, level) pairs stay valid;
+ * domains and a custom @c NodeCache; node spans of kept (dimension, level) pairs stay valid;
  * the cross-call operator data cache is empty afterwards; after an exception during the node
  * generation the nodes are unchanged and the grid can be updated again (at one and at all
  * threads). A grid type derived from @c SparseGrid with its own state (the pattern for new grid
@@ -41,12 +41,12 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
@@ -70,8 +70,8 @@ using sgpp::combigrid::GPCntType;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
 using sgpp::combigrid::MIVecSGGenInstr;
+using sgpp::combigrid::NodeCache;
 using sgpp::combigrid::NodeFamily;
-using sgpp::combigrid::NodeStorage;
 using sgpp::combigrid::QuadratureOptions;
 using sgpp::combigrid::SGCoreAttributes;
 using sgpp::combigrid::SGGenInstr;
@@ -117,7 +117,7 @@ class OwnStateSG : public SparseGrid {
  public:
   explicit OwnStateSG(const SGGenInstr& genInstr)
       : SparseGrid(static_cast<const SGCoreAttributes&>(genInstr),
-                   sgpp::combigrid::getGlobalNodeStorage()) {
+                   sgpp::combigrid::getGlobalNodeCache()) {
     getClosure() = genInstr.genCTCoeffMIClosure();
     OwnStateSG::updateClosureDependentData();
   }
@@ -267,7 +267,7 @@ std::vector<uint64_t> operatorResults(const DeltasSparseGrid& grid) {
 }
 
 /// Checks that @p assigned has exactly the state of @p fresh (built from the
-/// same storage).
+/// same cache).
 void checkStructureEqual(const SparseGridBase& assigned, const SparseGridBase& fresh) {
   BOOST_REQUIRE_EQUAL(assigned.nDim(), fresh.nDim());
   BOOST_REQUIRE_EQUAL(assigned.nTG(), fresh.nTG());
@@ -276,12 +276,12 @@ void checkStructureEqual(const SparseGridBase& assigned, const SparseGridBase& f
                                 assigned.getCoefficients().end(), fresh.getCoefficients().begin(),
                                 fresh.getCoefficients().end());
   BOOST_CHECK(assigned.getCoreAttributes() == fresh.getCoreAttributes());
-  BOOST_CHECK(&assigned.getNodeStorage() == &fresh.getNodeStorage());
+  BOOST_CHECK(&assigned.getNodeCache() == &fresh.getNodeCache());
   for (size_t dim = 0; dim < fresh.nDim(); dim++) {
     BOOST_REQUIRE_EQUAL(assigned.maxLvl(dim), fresh.maxLvl(dim));
     for (LvlType lvl = 0; lvl <= fresh.maxLvl(dim); lvl++) {
       BOOST_CHECK_EQUAL(assigned.nNodes(dim, lvl), fresh.nNodes(dim, lvl));
-      // Same storage, lines alive in both grids: the same node lines
+      // Same cache, lines alive in both grids: the same node lines
       BOOST_CHECK(assigned.getDomainNodes(dim, lvl).data() ==
                   fresh.getDomainNodes(dim, lvl).data());
       BOOST_CHECK(assigned.getUnitNodes(dim, lvl).data() == fresh.getUnitNodes(dim, lvl).data());
@@ -297,7 +297,7 @@ void checkStructureEqual(const SparseGridBase& assigned, const SparseGridBase& f
 template <typename Assignable, typename Grid>
 void assignAndCompare(Assignable& grid, const SGGenInstr& genInstr) {
   grid.assign(genInstr);
-  const Grid fresh(genInstr, grid.getNodeStorage());
+  const Grid fresh(genInstr, grid.getNodeCache());
   checkStructureEqual(grid, fresh);
   const std::vector<uint64_t> assignedResults = operatorResults(grid);
   const std::vector<uint64_t> freshResults = operatorResults(fresh);
@@ -308,8 +308,8 @@ void assignAndCompare(Assignable& grid, const SGGenInstr& genInstr) {
 /// Grows a grid of level 2 to level 4, then shrinks it to level 1; compares
 /// after each step.
 template <typename Assignable, typename Grid>
-void checkGrowAndShrink(const size_t nDim, const Settings& settings, NodeStorage& storage) {
-  Assignable grid(completeInstr(2, nDim, settings), storage);
+void checkGrowAndShrink(const size_t nDim, const Settings& settings, NodeCache& cache) {
+  Assignable grid(completeInstr(2, nDim, settings), cache);
   assignAndCompare<Assignable, Grid>(grid, completeInstr(4, nDim, settings));
   assignAndCompare<Assignable, Grid>(grid, completeInstr(1, nDim, settings));
 }
@@ -390,8 +390,8 @@ void checkStatesEqual(const GridState& after, const GridState& before) {
 /// is already the new one); the grid can be updated again.
 template <typename Assignable, typename Grid>
 void checkUpdateAgainAfterFailure(const Settings& settings) {
-  NodeStorage storage;
-  Assignable grid(completeInstr(2, 3, settings), storage);
+  NodeCache cache;
+  Assignable grid(completeInstr(2, 3, settings), cache);
   operatorResults(grid);  // Fills the cross-call cache (DSG defaults)
   const GridState before = stateOf(grid);
 
@@ -424,10 +424,10 @@ BOOST_AUTO_TEST_CASE(Update_Equals_Fresh_Grid) {
                                        << unitDomain << ", nDim " << nDim) {
             const Settings settings{family, offset, unitDomain};
             checkGrowAndShrink<AssignableSG, SparseGrid>(nDim, settings,
-                                                         sgpp::combigrid::getGlobalNodeStorage());
+                                                         sgpp::combigrid::getGlobalNodeCache());
             if (nested) {
               checkGrowAndShrink<AssignableDSG, DeltasSparseGrid>(
-                  nDim, settings, sgpp::combigrid::getGlobalNodeStorage());
+                  nDim, settings, sgpp::combigrid::getGlobalNodeCache());
             }
           }
         }
@@ -468,25 +468,25 @@ BOOST_AUTO_TEST_CASE(Coefficients_Turning_Zero_And_Non_Zero) {
   assignAndCompare<AssignableDSG, DeltasSparseGrid>(dsg, oldInstr);
 }
 
-BOOST_AUTO_TEST_CASE(Custom_Node_Storage) {
+BOOST_AUTO_TEST_CASE(Custom_Node_Cache) {
   const Settings settings{sgpp::combigrid::getEquidistantNodes(), 0, false};
-  NodeStorage storage;
-  AssignableSG sg(completeInstr(1, 2, settings), storage);
-  AssignableDSG dsg(completeInstr(1, 2, settings), storage);
-  const size_t nLinesBefore = storage.nLines();
+  NodeCache cache;
+  AssignableSG sg(completeInstr(1, 2, settings), cache);
+  AssignableDSG dsg(completeInstr(1, 2, settings), cache);
+  const size_t nLinesBefore = cache.nLines();
 
   assignAndCompare<AssignableSG, SparseGrid>(sg, completeInstr(3, 2, settings));
   assignAndCompare<AssignableDSG, DeltasSparseGrid>(dsg, completeInstr(3, 2, settings));
-  BOOST_CHECK(&sg.getNodeStorage() == &storage);
-  BOOST_CHECK(&dsg.getNodeStorage() == &storage);
-  BOOST_CHECK_GT(storage.nLines(),
+  BOOST_CHECK(&sg.getNodeCache() == &cache);
+  BOOST_CHECK(&dsg.getNodeCache() == &cache);
+  BOOST_CHECK_GT(cache.nLines(),
                  nLinesBefore);  // The new levels' lines come from it
 }
 
 BOOST_AUTO_TEST_CASE(Node_Spans_Of_Kept_Levels_Stay_Valid) {
   const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
-  NodeStorage storage(0);  // Retains no line: a released line would be generated anew
-  AssignableSG grid(completeInstr(3, 2, settings), storage);
+  NodeCache cache(0);  // Retains no line: a released line would be generated anew
+  AssignableSG grid(completeInstr(3, 2, settings), cache);
   std::vector<std::span<const double>> domainSpans, unitSpans;
   std::vector<std::vector<double>> domainCopies;
   for (size_t dim = 0; dim < 2; dim++) {

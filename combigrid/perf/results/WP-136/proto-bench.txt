@@ -1,0 +1,46 @@
+ns per batch and thread; last three: overhead with 1 / 10 / 100 us of private work between the batches (16 t)
+
+| variant | keys | allocs | serial | 2 t | 16 t | 16 t, 1 us | 16 t, 10 us | 16 t, 100 us |
+|---|---|---|---|---|---|---|---|---|
+| library (NodeStorage)        | d20L6 | 18 |    4392 |    9161 |    48005 |   47974 |   37616 |    2341 |
+| library (NodeStorage)        | d2L20 |  5 |    2264 |    4749 |    40859 |   41196 |   34278 |    -709 |
+| library (NodeStorage)        | n1    |  5 |    1369 |    3230 |     8095 |    7515 |    1963 |   -2588 |
+| template, as today           | d20L6 | 18 |    3777 |    8915 |    57313 |   58223 |   50399 |   11181 |
+| template, as today           | d2L20 |  5 |    2350 |    5021 |    44575 |   45520 |   38459 |    6848 |
+| template, as today           | n1    |  5 |    1315 |    3268 |     8641 |    8018 |    3689 |    2845 |
+| + no region                  | d20L6 | 18 |    1264 |    6477 |    52482 |   53855 |   45084 |   -2898 |
+| + no region                  | d2L20 |  5 |    1024 |    4332 |    40256 |   42800 |   48979 |   -2049 |
+| + no region                  | n1    |  5 |     255 |     448 |     8233 |    7310 |    -743 |   -5990 |
+| + hit path                   | d20L6 |  2 |     570 |    2792 |    28342 |   32214 |   32842 |    1761 |
+| + hit path                   | d2L20 |  2 |     877 |    3561 |    35713 |   42612 |   49937 |    3600 |
+| + hit path                   | n1    |  2 |     127 |     998 |     6696 |    7019 |     657 |     279 |
+| + copy of retained           | d20L6 |  2 |     552 |    2926 |    26176 |   29394 |   24588 |   -4951 |
+| + copy of retained           | d2L20 |  2 |     842 |    3322 |    36242 |   38368 |   44394 |   -3138 |
+| + copy of retained           | n1    |  2 |     105 |     997 |     6213 |    6172 |   -1202 |   -6312 |
+| hit path, shared_mutex       | d20L6 |  2 |     573 |    1017 |     8402 |    7212 |    2207 |    1441 |
+| hit path, shared_mutex       | d2L20 |  2 |     855 |    1597 |    11393 |    9298 |    4576 |    2560 |
+| hit path, shared_mutex       | n1    |  2 |     122 |     205 |     3203 |    1989 |     411 |     426 |
+| same + copy of retained      | d20L6 |  2 |     562 |     969 |     7975 |    6775 |     667 |   -5762 |
+| same + copy of retained      | d2L20 |  2 |     836 |    1395 |    10707 |    8725 |    2399 |   -4785 |
+| same + copy of retained      | n1    |  2 |     106 |     166 |     2805 |    1098 |   -1112 |   -6977 |
+| hit path, caller's buffer    | d20L6 |  0 |     483 |    2110 |    24611 |   28428 |   24983 |    1664 |
+| hit path, caller's buffer    | d2L20 |  0 |     701 |    2882 |    34917 |   37282 |   42065 |    2177 |
+| hit path, caller's buffer    | n1    |  0 |      82 |    1219 |     5256 |    6003 |     391 |     836 |
+| handle copies only           | d20L6 |  1 |     127 |     684 |     8077 |    7759 |    5841 |     439 |
+| handle copies only           | d2L20 |  1 |     179 |     920 |    11198 |   11065 |    8961 |     936 |
+| handle copies only           | n1    |  1 |      31 |      72 |     1077 |     162 |     186 |      71 |
+
+cold cc d2L20 (ms)
+
+| variant | threads | ms |
+|---|---|---|
+| library (NodeStorage)        |  1 |   95.93 |
+| library (NodeStorage)        | 16 |   43.99 |
+| template, as today           |  1 |   95.57 |
+| template, as today           | 16 |   44.08 |
+| + no region                  |  1 |   95.84 |
+| + no region                  | 16 |   43.79 |
+| large lines in chunks        |  1 |   97.13 |
+| large lines in chunks        | 16 |    8.68 |
+
+chunked lines bitwise equal: yes

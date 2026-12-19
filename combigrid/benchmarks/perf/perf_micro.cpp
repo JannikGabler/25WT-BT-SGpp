@@ -21,6 +21,7 @@
  */
 
 #include <malloc.h>
+#include <omp.h>
 
 #include <algorithm>
 #include <bit>
@@ -46,12 +47,12 @@
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
@@ -97,10 +98,10 @@ using sgpp::combigrid::GPCntType;
 using sgpp::combigrid::HyperCubeArea;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
+using sgpp::combigrid::NodeCache;
 using sgpp::combigrid::NodeFamily;
 using sgpp::combigrid::NodeLine;
 using sgpp::combigrid::NodeLineKey;
-using sgpp::combigrid::NodeStorage;
 using sgpp::combigrid::SourceFunc;
 using sgpp::combigrid::SparseGrid;
 using sgpp::combigrid::TensorGrid;
@@ -1401,7 +1402,7 @@ void addDSGAssignment(Suite& suite, const std::string& nodes, const LvlType boun
 }
 
 /*******************************************************************************
-Node storage
+Node cache
 *******************************************************************************/
 
 /// Keys of the regular unit lines of levels 0 ... maxLvl of one node family (doubling growth),
@@ -1423,33 +1424,54 @@ std::vector<NodeLineKey> regularLineKeys(const NodeFamily* nodeFamily, const Lvl
 /// A batch query whose lines all exist (held by the benchmark): the lookup cost per grid
 /// construction (the keys of a d-dimensional grid of one family; d20L6: unit and shifted lines of
 /// levels 0-6, d2L20: unit lines of levels 0-20). Items: keys.
-void addNodeStorageLookupHit(Suite& suite, const std::string& name, const LvlType maxLvl,
-                             const bool alsoShifted) {
+void addNodeCacheLookupHit(Suite& suite, const std::string& name, const LvlType maxLvl,
+                           const bool alsoShifted) {
   suite.addMicro("micro/node_storage/lookup_hit/" + name, [=](MicroRun& run) {
-    NodeStorage storage;
+    NodeCache cache;
     const std::vector<NodeLineKey> keys =
         regularLineKeys(cg::getClenshawCurtisNodes(), maxLvl, alsoShifted);
-    const std::vector<NodeLine> held = storage.getLines(keys);
+    const std::vector<NodeLine> held = cache.getLines(keys);
     run.setItems(static_cast<double>(keys.size()));
     run.measure([&]() {
-      const std::vector<NodeLine> lines = storage.getLines(keys);
+      const std::vector<NodeLine> lines = cache.getLines(keys);
       doNotOptimize(lines.data());
     });
   });
 }
 
+/// The same lookup (all lines exist) by all threads of a team at once, each with batches of its own
+/// on one shared cache: the contention of concurrent user calls (worst case: the threads do
+/// nothing but look up). To be run with 16 threads; with 1 thread it equals lookup_hit. Items: keys
+/// of all threads, i.e. the reported time per item is the inverse throughput.
+void addNodeCacheLookupHitConcurrent(Suite& suite, const std::string& name,
+                                     const std::vector<NodeLineKey>& keys) {
+  suite.addMicro("micro/node_storage/lookup_hit_concurrent/" + name, [=](MicroRun& run) {
+    constexpr size_t BATCHES_PER_THREAD = 256;
+    NodeCache cache;
+    const std::vector<NodeLine> held = cache.getLines(keys);
+    run.setItems(static_cast<double>(keys.size() * BATCHES_PER_THREAD) * omp_get_max_threads());
+    run.measure([&]() {
+#pragma omp parallel
+      for (size_t i = 0; i < BATCHES_PER_THREAD; i++) {
+        const std::vector<NodeLine> lines = cache.getLines(keys);
+        doNotOptimize(lines.data());
+      }
+    });
+  });
+}
+
 /// Cold generation of the regular unit lines of levels 0-20 (the unit nodes of a d = 2, L = 20
-/// grid with boundary level offset 0) in a fresh storage per call; to be run with 16 threads and
+/// grid with boundary level offset 0) in a fresh cache per call; to be run with 16 threads and
 /// compared with micro/gen/sg/cc/b0/d2/L20 (which also maps the domain table). Items: nodes.
-void addNodeStorageCold(Suite& suite, const std::string& nodes) {
+void addNodeCacheCold(Suite& suite, const std::string& nodes) {
   suite.addMicro("micro/node_storage/cold/" + nodes + "/d2L20", [=](MicroRun& run) {
     const std::vector<NodeLineKey> keys = regularLineKeys(perf::nodeFamilyByName(nodes), 20, false);
     size_t nNodes = 0;
     for (const NodeLineKey& key : keys) nNodes += key.nStoredNodes();
     run.setItems(static_cast<double>(nNodes));
     run.measure([&]() {
-      NodeStorage storage;
-      const std::vector<NodeLine> lines = storage.getLines(keys);
+      NodeCache cache;
+      const std::vector<NodeLine> lines = cache.getLines(keys);
       doNotOptimize(lines.back().nodes(true).data());
     });
   });
@@ -1880,7 +1902,7 @@ int main(int argc, char** argv) {
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 0, 3, 16);
   // WP-77: the grid also computes the largest-first tensor-grid order (19448 tensor grids)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 1, 10, 7);
-  // WP-92: grids on the node storage ([0, 1]: the domain nodes are the unit lines; shifted: domain
+  // WP-92: grids on the node cache ([0, 1]: the domain nodes are the unit lines; shifted: domain
   // lines of their own)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 0, 2, 20);
   addGridConstruction<SparseGrid>(suite, "sg", "cc", 0, 2, 20, true);
@@ -1894,11 +1916,15 @@ int main(int argc, char** argv) {
     addDSGAssignment(suite, "equi", 1, 15, 7, shuffled);
     addDSGAssignment(suite, "equi", 1, 20, 6, shuffled);
   }
-  // WP-91: node storage (lookup of existing lines; cold generation, run with 16 threads)
-  addNodeStorageLookupHit(suite, "d20L6", 6, true);
-  addNodeStorageLookupHit(suite, "d2L20", 20, false);
-  addNodeStorageCold(suite, "cc");
-  addNodeStorageCold(suite, "equi");
+  // WP-91: node cache (lookup of existing lines; cold generation, run with 16 threads)
+  addNodeCacheLookupHit(suite, "d20L6", 6, true);
+  addNodeCacheLookupHit(suite, "d2L20", 20, false);
+  addNodeCacheLookupHitConcurrent(suite, "d20L6",
+                                  regularLineKeys(cg::getClenshawCurtisNodes(), 6, true));
+  addNodeCacheLookupHitConcurrent(suite, "n1",
+                                  regularLineKeys(cg::getClenshawCurtisNodes(), 0, false));
+  addNodeCacheCold(suite, "cc");
+  addNodeCacheCold(suite, "equi");
   // The closing constructor of MIDownwardsClosure (WP-126; replaces the retired cases
   // micro/mivec/downwards_closure (MIVec::downwardsClosure) and micro/mivec/pareto_maxima of the
   // same multi-index sets)

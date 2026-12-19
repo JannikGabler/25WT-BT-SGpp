@@ -15,8 +15,8 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -45,7 +45,7 @@ class DimAdaptRefIndicator;
  * combined; unlike for a @c SparseGrid, they are part of the default selection,
  * @c TGSelection::All: the operators use them) and the delta tensor grid. The
  * nodes of every (dimension, level) are its delta nodes, on the unit interval and on the domain
- * (delta node lines of a @c NodeStorage); for nested nodes, the lists of a dimension together are
+ * (delta node lines of a @c NodeCache); for nested nodes, the lists of a dimension together are
  * the nodes of its finest level, each stored once. The grid copies the core attributes of the
  * generation instruction
  * (@c SparseGridBase::getCoreAttributes), not the instruction itself: it does not depend on the
@@ -62,13 +62,12 @@ class DeltasSparseGrid : public SparseGridBase {
    * @param genInstruction Generation instruction, only used during the construction (the grid
    *                       copies its core attributes); its nodes must be nested in every
    *                       dimension.
-   * @param nodeStorage    Storage of the node lines (see @c SparseGridBase::getNodeStorage);
+   * @param nodeCache    Cache of the node lines (see @c SparseGridBase::getNodeCache);
    *                       must outlive the grid.
    * @throws std::invalid_argument if the nodes are not nested in some dimension (see
    * @c SGCoreAttributes::areNodesOfAllDimsNested).
    */
-  DeltasSparseGrid(const SGGenInstr& genInstruction,
-                   NodeStorage& nodeStorage = getGlobalNodeStorage());
+  DeltasSparseGrid(const SGGenInstr& genInstruction, NodeCache& nodeCache = getGlobalNodeCache());
 
   /// @}
 
@@ -84,7 +83,7 @@ class DeltasSparseGrid : public SparseGridBase {
    * The refinement decides the multi-index set only; the indicators compute their values on the
    * regular tensor grids of the candidates (e.g. the quadrature increment from tensor-grid
    * quadratures, with the kernel of the @c SparseGrid quadrature), not on delta tensor grids: the
-   * call uses regular nodes of the grid's node storage, the grid gets the delta nodes of the grown
+   * call uses regular nodes of the grid's node cache, the grid gets the delta nodes of the grown
    * closure at the end. @c maxEvaluations and @c DimAdaptRefStatistics::requestedPoints
    * therefore count the regular points of the new tensor grids; the distinct points the grid
    * evaluates afterwards are fewer. With a cached source function (@c CachedSourceFunc) each
@@ -107,10 +106,10 @@ class DeltasSparseGrid : public SparseGridBase {
    * @c SparseGridBase, <b>Implementing a grid type</b>).
    * @param coreAttributes Grid-defining attributes (copied); the nodes must be nested in every
    *                       dimension.
-   * @param nodeStorage    Storage of the node lines; must outlive the grid.
+   * @param nodeCache    Cache of the node lines; must outlive the grid.
    * @throws std::invalid_argument if the nodes are not nested in some dimension.
    */
-  DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
+  DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache);
 };
 
 }  // namespace combigrid

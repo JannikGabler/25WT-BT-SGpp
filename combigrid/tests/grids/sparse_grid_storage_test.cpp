@@ -7,7 +7,7 @@
  * @file sparse_grid_storage_test.cpp
  * @brief Boost.Test cases for the storage of the tensor grids shared by @c SparseGrid and
  * @c DeltasSparseGrid (@c SparseGridBase): the struct of arrays (levels, coefficients), the nodes
- * (@c misc::SGNodeHandler: per (dimension, level) a slot into a node line of a @c NodeStorage, on
+ * (@c misc::SGNodeHandler: per (dimension, level) a slot into a node line of a @c NodeCache, on
  * the unit interval and on the domain; lines shared between dimensions, grids and grid types), the
  * views (@c TensorGridView, @c TensorGridCTDataView), the iterator, the cached maxima and the
  * equality.
@@ -41,13 +41,13 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
@@ -332,11 +332,11 @@ BOOST_AUTO_TEST_CASE(Dimensions_Have_Their_Own_Maximum_Levels) {
 }
 
 BOOST_AUTO_TEST_CASE(Grids_Share_Node_Lines) {
-  NodeStorage storage;
+  NodeCache cache;
   const HyperCubeArea unit(2, {0.0, 1.0});
-  const SparseGrid sg0(makeGenInstr(4, "cc", unit, 0), storage);
-  const SparseGrid sg2(makeGenInstr(4, "cc", unit, 2), storage);
-  const DeltasSparseGrid dsg(makeGenInstr(4, "cc", unit, 0), storage);
+  const SparseGrid sg0(makeGenInstr(4, "cc", unit, 0), cache);
+  const SparseGrid sg2(makeGenInstr(4, "cc", unit, 2), cache);
+  const DeltasSparseGrid dsg(makeGenInstr(4, "cc", unit, 0), cache);
 
   // Different boundary level offsets: the same lines, the boundary nodes in or out of the view
   for (LvlType lvl = 0; lvl <= 4; lvl++) {
@@ -351,27 +351,27 @@ BOOST_AUTO_TEST_CASE(Grids_Share_Node_Lines) {
     BOOST_CHECK(unitLineStart(sg0, 0, lvl) != unitLineStart(dsg, 0, lvl));
   }
   // 5 regular lines + 4 delta lines (level 0 shared)
-  BOOST_CHECK_EQUAL(storage.nLines(), 9u);
-  BOOST_CHECK_EQUAL(&sg0.getNodeStorage(), &storage);
+  BOOST_CHECK_EQUAL(cache.nLines(), 9u);
+  BOOST_CHECK_EQUAL(&sg0.getNodeCache(), &cache);
 }
 
 BOOST_AUTO_TEST_CASE(Custom_Storage_And_Clear) {
-  // A grid on a custom storage takes all its lines from it (the global storage is not used), and
-  // its nodes stay valid after the storage was cleared
+  // A grid on a custom cache takes all its lines from it (the global cache is not used), and
+  // its nodes stay valid after the cache was cleared
   const HyperCubeArea domain{{-0.25, 1.5}, {0.0, 1.0}};
   const CompleteSGGenInstr genInstr = makeGenInstr(5, "ec", domain, 1);
-  const size_t nGlobalLines = getGlobalNodeStorage().nLines();
-  NodeStorage storage;
+  const size_t nGlobalLines = getGlobalNodeCache().nLines();
+  NodeCache cache;
   {
-    const SparseGrid sg(genInstr, storage);
-    const DeltasSparseGrid dsg(genInstr, storage);
-    BOOST_CHECK_EQUAL(&sg.getNodeStorage(), &storage);
-    BOOST_CHECK_EQUAL(&dsg.getNodeStorage(), &storage);
-    BOOST_CHECK_EQUAL(getGlobalNodeStorage().nLines(), nGlobalLines);
-    BOOST_CHECK(storage.nLines() > 0);
+    const SparseGrid sg(genInstr, cache);
+    const DeltasSparseGrid dsg(genInstr, cache);
+    BOOST_CHECK_EQUAL(&sg.getNodeCache(), &cache);
+    BOOST_CHECK_EQUAL(&dsg.getNodeCache(), &cache);
+    BOOST_CHECK_EQUAL(getGlobalNodeCache().nLines(), nGlobalLines);
+    BOOST_CHECK(cache.nLines() > 0);
 
-    storage.clear();
-    BOOST_CHECK_EQUAL(storage.nRetainedLines(), 0u);
+    cache.clear();
+    BOOST_CHECK_EQUAL(cache.nRetainedLines(), 0u);
     // The lines in use stay valid (and findable): the distinct lines of both grids (level 0 is
     // shared, on the unit interval and on the shifted one)
     std::set<const double*> distinct;
@@ -382,16 +382,16 @@ BOOST_AUTO_TEST_CASE(Custom_Storage_And_Clear) {
     }
     BOOST_CHECK_EQUAL(distinct.size(), sg.getSGNodeHandler().lines().size() +
                                            dsg.getSGNodeHandler().lines().size() - 3);
-    BOOST_CHECK_EQUAL(storage.nLines(), distinct.size());
+    BOOST_CHECK_EQUAL(cache.nLines(), distinct.size());
     checkNodesAndViews(sg, false);
     checkNodesAndViews(dsg, true);
   }
   // Without users, only the retained lines are left (none after the clear)
-  BOOST_CHECK_EQUAL(storage.nLines(), 0u);
+  BOOST_CHECK_EQUAL(cache.nLines(), 0u);
 
-  // The default: the global storage
+  // The default: the global cache
   const SparseGrid sg(genInstr);
-  BOOST_CHECK_EQUAL(&sg.getNodeStorage(), &getGlobalNodeStorage());
+  BOOST_CHECK_EQUAL(&sg.getNodeCache(), &getGlobalNodeCache());
 }
 
 BOOST_AUTO_TEST_CASE(Struct_Of_Arrays_And_Views) {

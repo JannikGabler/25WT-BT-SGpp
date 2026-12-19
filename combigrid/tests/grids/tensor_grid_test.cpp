@@ -9,7 +9,7 @@
  * sparse grid (@c TensorGridView::toTensorGrid, @c TensorGridCTDataView::toTensorGridCTData):
  * golden grid points (d = 1, boundary and inner-only dimensions, shifted domain and unit
  * interval), the agreement of every accessor and iterator with the view, the sharing of the node
- * lines (no node copy; the copy outlives the grid and its storage), and the construction from
+ * lines (no node copy; the copy outlives the grid and its cache), and the construction from
  * node lines.
  */
 
@@ -29,14 +29,14 @@
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -268,19 +268,19 @@ BOOST_AUTO_TEST_CASE(Copies_Share_The_Lines_Of_The_Grid) {
   }
 }
 
-// A copy holds its lines: it stays valid after the grid and even its (custom) storage are gone.
-// The storage retains no line (keep threshold 0), so the lines live only through the copies.
+// A copy holds its lines: it stays valid after the grid and even its (custom) cache are gone.
+// The cache retains no line (keep threshold 0), so the lines live only through the copies.
 BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
   std::vector<TensorGridCTData> copies;
   std::vector<Points> expected;
   {
-    auto storage = std::make_unique<NodeStorage>(0, 0);
+    auto cache = std::make_unique<NodeCache>(0, 0);
     CompleteSGGenInstr genInstr(4, 2);
     genInstr.setDomain({{-1.0, 3.0}, {0.0, 1.0}});
     genInstr.setNodeFamily(getClenshawCurtisNodes());
     genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     genInstr.setBoundaryLevelOffset(1);
-    const auto sg = std::make_unique<SparseGrid>(genInstr, *storage);
+    const auto sg = std::make_unique<SparseGrid>(genInstr, *cache);
     for (const bool onDomain : {true, false}) {
       for (size_t tgIdx = 0; tgIdx < sg->nTG(); tgIdx++) {
         const TensorGridCTDataView view =
@@ -289,8 +289,8 @@ BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
         expected.push_back(indexedPoints(view.tensorGrid));
       }
     }
-    BOOST_CHECK_EQUAL(storage->nRetainedLines(), 0u);
-  }  // Grid, then storage destroyed
+    BOOST_CHECK_EQUAL(cache->nRetainedLines(), 0u);
+  }  // Grid, then cache destroyed
 
   for (size_t i = 0; i < copies.size(); i++) {
     BOOST_CHECK(iteratedPoints(copies[i].tensorGrid) == expected[i]);
@@ -298,11 +298,11 @@ BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
 }
 
 BOOST_AUTO_TEST_CASE(Construction_From_Lines) {
-  NodeStorage storage;
+  NodeCache cache;
   const std::vector<NodeLineKey> keys = {{getEquidistantNodes(), 3, 0, {0.0, 1.0}},
                                          {getClenshawCurtisNodes(), 1, 0, {-2.0, 2.0}},
                                          {getEquidistantNodes(), 3, 1, {0.0, 1.0}}};
-  const std::vector<NodeLine> lines = storage.getLines(keys);
+  const std::vector<NodeLine> lines = cache.getLines(keys);
   const TensorGrid tg(lines, {true, false, false});
 
   BOOST_CHECK_EQUAL(tg.nDim(), 3u);
@@ -338,7 +338,7 @@ BOOST_AUTO_TEST_CASE(Empty_Tensor_Grids) {
   BOOST_CHECK(TensorGrid(std::vector<NodeLine>{}, {}) == empty);
 
   // A dimension without nodes: the inner part of a line without inner nodes
-  const TensorGrid noPoints(getGlobalNodeStorage().getLines(std::vector<NodeLineKey>{
+  const TensorGrid noPoints(getGlobalNodeCache().getLines(std::vector<NodeLineKey>{
                                 {getEquidistantNodes(), 0}, {getEquidistantNodes(), 1}}),
                             {false, true});
   BOOST_CHECK(noPoints.getGPCntPerDim() == GPMI({0, 3}));
@@ -347,7 +347,7 @@ BOOST_AUTO_TEST_CASE(Empty_Tensor_Grids) {
 }
 
 BOOST_AUTO_TEST_CASE(Invalid_Arguments_Throw) {
-  const std::vector<NodeLine> lines = getGlobalNodeStorage().getLines(
+  const std::vector<NodeLine> lines = getGlobalNodeCache().getLines(
       std::vector<NodeLineKey>{{getEquidistantNodes(), 1}, {getEquidistantNodes(), 3}});
   BOOST_CHECK_THROW(TensorGrid(lines, {true}), std::invalid_argument);
   BOOST_CHECK_THROW(TensorGrid(lines, {true, true, true}), std::invalid_argument);

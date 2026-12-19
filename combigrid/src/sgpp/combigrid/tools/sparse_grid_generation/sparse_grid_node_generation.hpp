@@ -11,7 +11,7 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
 namespace sgpp {

@@ -39,10 +39,10 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -484,23 +484,23 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(Kept_Index_Survives_Clearing_The_Node_Storage) {
-  // The index kept on the grid uses the regular unit lines of the grid's node storage; clearing
-  // the storage (which drops its own references) must leave them valid for later calls
+BOOST_AUTO_TEST_CASE(Kept_Index_Survives_Clearing_The_Node_Cache) {
+  // The index kept on the grid uses the regular unit lines of the grid's node cache; clearing
+  // the cache (which drops its own references) must leave them valid for later calls
   for (const LvlType boundary : {0u, 1u}) {
-    NodeStorage storage;
+    NodeCache cache;
     CompleteSGGenInstr genInstr(5, 2);
     genInstr.setNodeFamily(getClenshawCurtisNodes());
     genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     genInstr.setBoundaryLevelOffset(boundary);
     genInstr.setDomain({-1.0, 2.5});
-    const DeltasSparseGrid dsg(genInstr, storage);
+    const DeltasSparseGrid dsg(genInstr, cache);
     const SparseGrid sg(genInstr);
     const std::vector<DataVector> points = testPoints(genInstr.getDomain());
     std::vector<double> before;
     for (const DataVector& point : points)
       before.push_back(interpolate(SourceFunc(testFunc), point, dsg));
-    storage.clear();
+    cache.clear();
     BOOST_TEST_CONTEXT("b" << boundary) {
       for (size_t i = 0; i < points.size(); i++) {
         BOOST_CHECK_EQUAL(interpolate(SourceFunc(testFunc), points[i], dsg), before[i]);
@@ -512,7 +512,7 @@ BOOST_AUTO_TEST_CASE(Kept_Index_Survives_Clearing_The_Node_Storage) {
 }
 
 BOOST_AUTO_TEST_CASE(Index_Memory_Holds_No_Node_Copies) {
-  // The rows view the node lines of the storage: per node, the index holds its delta-order entry
+  // The rows view the node lines of the cache: per node, the index holds its delta-order entry
   // and its slot of the weight layout, but no copy of the node (d = 1, deep levels: the nodes
   // dominate the memory)
   for (const LvlType boundary : {0u, 1u}) {

@@ -164,15 +164,15 @@ constexpr size_t RADIX_MAX_BUCKETS = 4096;
 }  // namespace sparse_grid_storage
 
 /**
- * @brief Constants of the node storage (@c NodeStorage): parallel generation and the default
+ * @brief Constants of the node cache (@c NodeCache): parallel generation and the default
  * thresholds of the retention rule (a unit line with n stored nodes, incl. the two boundary nodes,
  * is retained iff n <= min{max{K, S_f}, R},
- * S_f = @c NodeFamily::getSuggestedNodeStorageKeepThreshold()).
+ * S_f = @c NodeFamily::getSuggestedNodeCacheKeepThreshold()).
  */
-namespace node_storage {
+namespace node_cache {
 
 /**
- * Minimum number of nodes of the lines a @c NodeStorage batch generates for generating them in
+ * Minimum number of nodes of the lines a @c NodeCache batch generates for generating them in
  * parallel (two lines at least).
  * Measured on a Ryzen 7 5825U (8 cores, 16 threads), generation of sparse grids at 4 and 16
  * threads, gate 4096 vs. 16384: lines of up to 8193 nodes 1.8x faster (d = 1 and 2, level 12: 359
@@ -193,7 +193,7 @@ constexpr size_t DEFAULT_KEEP_THRESHOLD = 4096;
  */
 constexpr size_t DEFAULT_RELEASE_THRESHOLD = size_t{1} << 20;
 
-}  // namespace node_storage
+}  // namespace node_cache
 
 /**
  * @brief Constants controlling combination-technique coefficient

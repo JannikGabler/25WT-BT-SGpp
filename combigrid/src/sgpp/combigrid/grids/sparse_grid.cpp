@@ -12,7 +12,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -25,14 +25,14 @@ namespace combigrid {
 /// @name Constructors
 /// @{
 
-SparseGrid::SparseGrid(const SGGenInstr& genInstr, NodeStorage& nodeStorage)
-    : SparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeStorage) {
+SparseGrid::SparseGrid(const SGGenInstr& genInstr, NodeCache& nodeCache)
+    : SparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeCache) {
   getClosure() = genInstr.genCTCoeffMIClosure();
   SparseGrid::updateClosureDependentData();
 }
 
-SparseGrid::SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage)
-    : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeStorage, /*deltaNodes=*/false),
+SparseGrid::SparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache)
+    : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeCache, /*deltaNodes=*/false),
                      TGSelection::NonZeroCoeff) {}
 
 /// @}

@@ -22,7 +22,7 @@
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -102,7 +102,7 @@ class DimAdaptRefIndicator;
  * the unit nodes. The nodes are held by a @c misc::SGNodeHandler (@ref getSGNodeHandler,
  * internal to the operators): per (dimension, level) and coordinate kind a slot, i.e. a span into
  * a shared 1D node line (@c NodeLine) with the boundary nodes of the level included or not
- * (boundary level offset). The lines come from a @c NodeStorage (@ref getNodeStorage; by default
+ * (boundary level offset). The lines come from a @c NodeCache (@ref getNodeCache; by default
  * the global one, a custom one must outlive the grid); the handler holds the lines of its slots
  * as long as the grid uses them. A line is shared by all slots with the same node family, node
  * count and interval: across the dimensions of the grid and across grids (also grids with other
@@ -127,7 +127,7 @@ class DimAdaptRefIndicator;
  * never move, and the grid keeps holding them. The closure stays the same object. A
  * stand-alone copy (@c TensorGridCTDataView::toTensorGridCTData,
  * @c TensorGridView::toTensorGrid) holds its own handles of the node lines and stays valid after
- * the grid and its node storage are gone.
+ * the grid and its node cache are gone.
  *
  * <b>Thread safety.</b> All const member functions may be called concurrently, also while
  * operators run on the grid (the cross-call operator data cache and the closure's lazily built
@@ -135,8 +135,8 @@ class DimAdaptRefIndicator;
  *
  * <b>Implementing a grid type</b> (derived classes).
  * - Every grid type has a protected constructor from <tt>(const SGCoreAttributes&,
- *   NodeStorage&)</tt> that leaves the grid without tensor grids: it passes a
- *   @c misc::SGNodeHandler of its kind of nodes (regular or delta, from that storage) and its
+ *   NodeCache&)</tt> that leaves the grid without tensor grids: it passes a
+ *   @c misc::SGNodeHandler of its kind of nodes (regular or delta, from that cache) and its
  *   default selection to the base. Its public constructors delegate to it, put the generated
  *   tensor grids into the closure and update the grid: <tt>getClosure() =
  *   genInstr.genCTCoeffMIClosure();</tt> then its own @ref updateClosureDependentData (qualified).
@@ -156,7 +156,7 @@ class DimAdaptRefIndicator;
  *   updates the tensor grids, so that would happen twice (correct, but twice the work, without a
  *   warning).
  * - A grid without tensor grids (after that constructor) may only be updated, destroyed or asked
- *   for @ref nDim, @ref nTG (0), @ref getCoreAttributes and @ref getNodeStorage.
+ *   for @ref nDim, @ref nTG (0), @ref getCoreAttributes and @ref getNodeCache.
  * - Meta values (@ref getMaxTGGPCnt, ...) cover the default selection; the nodes cover the whole
  *   closure (with the regular combination technique its per-dimension maxima are those of the
  *   tensor grids with a non-zero coefficient; a strategy with zero coefficients on maximal
@@ -323,9 +323,9 @@ class SparseGridBase {
   /// none): the grid has the nodes of the levels 0, ..., maxLvl(dim).
   LvlType maxLvl(const size_t dim) const noexcept { return nodeHandler_.maxLvl(dim); }
 
-  /// @brief Returns the node storage the grid obtained its node lines from (and queries later
+  /// @brief Returns the node cache the grid obtained its node lines from (and queries later
   /// node lines from, e.g. for operator data).
-  NodeStorage& getNodeStorage() const noexcept { return nodeHandler_.storage(); }
+  NodeCache& getNodeCache() const noexcept { return nodeHandler_.nodeCache(); }
 
   /// @brief Returns the nodes of the grid (lines and slots); internal to the operators.
   const misc::SGNodeHandler& getSGNodeHandler() const noexcept { return nodeHandler_; }
@@ -452,7 +452,7 @@ class SparseGridBase {
    * @param coreAttributes   Grid-defining attributes, e.g. those of a generation instruction
    *                         (copied; their dimensionality is that of the grid).
    * @param nodeHandler      Handler of the grid type's kind of nodes (regular or delta), without
-   *                         levels; its node storage must outlive the grid.
+   *                         levels; its node cache must outlive the grid.
    * @param defaultSelection The tensor grids the grid type's operators use (see
    *                         @ref getDefaultTGSelection).
    */

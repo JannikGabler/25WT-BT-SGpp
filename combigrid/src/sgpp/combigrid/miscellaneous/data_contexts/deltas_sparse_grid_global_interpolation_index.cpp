@@ -12,10 +12,10 @@
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
@@ -67,7 +67,7 @@ std::vector<NodeLine> DSGGlobalInterpIndex::getRegularLines(
           deltasSparseGrid.getCoreAttributes(), dim, lvl, false));
     }
   }
-  return deltasSparseGrid.getNodeStorage().getLines(keys);
+  return deltasSparseGrid.getNodeCache().getLines(keys);
 }
 
 void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid,

@@ -306,8 +306,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-134 | Complete-SG closure generation at high d: `CompleteSGGenInstr(4, 50)` / `(3, 100)` take 74–80 ms at 16 t and barely scale with threads; RP-8: **kernel 60 %** (page faults of fresh MI / closure buffers) + `memset` 4.7 % → re-scoped (owner 12-18) to first touch / zero-fill / copies of the MI buffers, weighing code complexity (from WP-128) | planned · **unranked** (owner places it) | RP-8: ≈ −40…−50 ms per complete-SG generation at d50 / d100 (start grids of high-d refinement); not a judged item |
 | 11 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
 | – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
-| next | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **ready** (owner 2026-12-19 in WP-07; refactoring; prompt waits for the owner) | neutral (nodes bitwise, no regression); measurements in phase 1 decide WP-137 |
-| after WP-136 | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **blocked** (2026-12-19: no code change; waits for WP-136; its interface needs the owner's approval) | judged ≈ 0.01 s; 1D generic call n = 65 37.6 µs → ≈ 0.1 µs, basis-value fill 4.5–7x; main value WP-110 |
+| – | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **accepted** (owner 2026-12-19; refactoring) | result: bitwise, suite 35.320 → 35.318 s, memory 1.006, `lookup_hit` 3.1–3.7x |
+| – | WP-138 | Bug (existing): custom node families can get wrong nodes from the cache (key = family address) + use-after-free on threshold changes (from WP-136) | ready · **unranked** (owner 2026-12-19; fix decided in-session) | correctness; neutral; built-in families unaffected |
+| next | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **ready** (2026-12-19: WP-136 accepted; prompt waits for the owner's go; its interface needs the owner's approval in-session) | judged ≈ 0.01 s; 1D generic call n = 65 37.6 µs → ≈ 0.1 µs, basis-value fill 4.5–7x; main value WP-110 |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned (after WP-07) | unsized; hit today 98–252 ns per key |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important; WP-106: refinement from a root start 0 duplicates, whole-closure first call 0.3–0.8 % → low priority) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
@@ -666,6 +667,9 @@ After WP-07 (session 2026-12-19: **BLOCKED**, no code change; owner decided in-s
 extraction + `NodeCache` rename, refactoring) before WP-07, new **WP-137** (its optimization, only if justified) after it;
 WP-07 re-scoped to a small WP on the template; notes in WP-60, WP-98, WP-110; Documentation backlog AC; LESSONS: 5
 dropped lines + 1 measurement note. Rule-7 counter stays 0. Numbered ranks unchanged.
+After WP-136 (accepted 2026-12-19; refactoring): WP-07 → ready, next; new **WP-138** (custom node families, existing
+bug; owner: unranked, fix decided in its session); "From WP-136" in WP-07, WP-98, WP-110, WP-137 (stays low priority: no library path contends today);
+Documentation backlog AD; LESSONS: 2 dropped lines + 1 measurement note. Rule-7 counter stays 0. Ranks unchanged.
 
 ---
 
@@ -1142,7 +1146,14 @@ dropped lines + 1 measurement note. Rule-7 counter stays 0. Numbered ranks uncha
   in the session**: 8.6 ns · n² ≈ 77 ns at n = 3 and ≈ 420 ns at n = 7 → for the smallest lines a lookup costs as much as
   the weights; it pays there only through reuse across TGs / rows → measure tiny grids (few TGs, low levels, one point
   per call) as well as `basis_values_sg/*`, and choose the no-entry bound (n ≤ 2 or higher) from that.
-- **Status** (2026-12-19): **blocked** on WP-136; then next, before WP-110. Type stays optimization.
+- **From WP-136** (accepted 2026-12-19): recipe, compiled and bitwise in `results/WP-136/proto/use_cases.cpp`: instance of
+  `misc::SharedCache`, key {family, inner count, boundary}, value `std::vector<double>`, cost n², policy like
+  `misc::NodeLineCachePolicy` (static `cost`, `valueBytes`, `MIN_COST_FOR_CONCURRENCY`; `isRetained`). Pass the nodes the
+  caller holds through the generator's key index; never query the same cache in a generator. Add the cache to
+  `clearGlobalCaches()` + its test (`perf_e2e` needs no change). A hit costs ≈ 0.25 µs for 1 key → fetch per call, not
+  per TG. A key with the family's address has WP-138's weakness (existing bug, custom families only; owner 12-19: unranked,
+  not part of WP-07) → build the key so that WP-138's fix covers both caches, and document the restriction.
+- **Status** (2026-12-19): **ready** · next, before WP-110 (prompt waits for the owner's go). Type stays optimization.
 
 ## WP-08 — Linear interpolation: corner loop
 - **Location**: `operators/linear_interpolation/linear_interpolation.cpp`, `TensorGrid::getNeighborsForLinInterpolation`.
@@ -5045,6 +5056,9 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
 - **Dependencies**: WP-92 accepted. **Status**: needs decision (interface).
 - **From WP-07** (2026-12-19): WP-136 extracts the storage's generation machinery into a template → WP-98 only after it;
   WP-136's phase 1 checks that "one value generated in parallel chunks" stays possible with the template's interface.
+- **From WP-136** (2026-12-19): possible without an interface change of the template (items above a cost are generated
+  outside the parallel loop, their generator opens its own region): prototype cold cc d2 L20 44 → 8.7 ms at 16 t, bitwise
+  (model for CC). The `NodeFamily` question (A / B) remains the owner's.
 
 ## WP-100 — Stable code placement of hot loops under LTO (from WP-99; measurement → owner decision)
 - **Source**: WP-99 summary, follow-up 1; owner 2026-11-29: add it, the session measures every option, the
@@ -5465,6 +5479,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-07** (2026-12-19): order WP-136 → WP-07 → WP-110; the indicators fetch the cached weights once per
   (dimension, level) and evaluate many points; basis values at a point belong in a plain (dimension, level, point) table
   per call / indicator, not in a global cache.
+- **From WP-136** (2026-12-19): the cache fits refinement: handles keep lines across steps, a batch may mix hits and
+  misses, hits no longer allocate.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -6484,14 +6500,41 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   snapshot after the extraction (before the rename and the harness edit) and judge the performance on that one.
 - **Tests**: `node_storage_test`, TSan (`results/WP-91/tsan.sh`), ASan, Python checks; template tests with a non-node
   value type. **E2E filter**: full suite once; `generation` metric. **Risk**: medium (concurrency code, API rename).
-- **Effort**: 1–2 sessions. **Dependencies**: none. **Status**: **ready** · next (owner 12-19; prompt waits for the owner).
+- **Effort**: 1–2 sessions. **Dependencies**: none. **Status**: **accepted** (owner 2026-12-19).
+- **Result** (`summaries/WP-136-shared-cache.md`): `misc::SharedCache<Key, Value, Hash, Policy>`, `NodeCache` = thin class
+  around one instance (`.cpp` 356 → 115 lines; generic part ≈ 570 lines incl. docs), `clearGlobalCaches()`, rename done.
+  `perf_reference` bitwise at 1 / 16 t; suite 1.000x, `refine/` 0.986x (allocator state at d100, not the code), memory
+  1.006 (4 `MEM+`, same cause); `lookup_hit` 3.1–3.7x; slower: `lookup_hit_concurrent/d20L6` 0.917 (all threads only look
+  up; no library path). Stale nodes after address reuse: confirmed, deferred by the owner → WP-138.
 
 ## WP-137 — `SharedCache`: optimization of lookup / concurrency (from WP-07)
 - **Source**: WP-07 summary (order proposal). **Type**: optimization.
 - **Scope**: the improvements WP-136's phase 1 measured but left out; only if the numbers justify it, judged with two real
   users (node lines, barycentric weights). **Expected gain**: unsized; a hit costs 98–252 ns per key (d20 L6: 14 keys =
   3.5 µs per batch), judged suite ≈ 0.
-- **Dependencies**: WP-136, WP-07. **Status**: planned · after WP-07, unranked until sized.
+- **From WP-136** (2026-12-19; prototype, ns per batch of 14 keys, serial / 16 t only looking up; "no region" variant, i.e.
+  what WP-136 implements: 1264 / 52482): hit path `find(keys, out)` 570 / 28342; + `shared_mutex` 573 / 8402 (reference
+  counts alone 127 / 8077 → shards cannot beat it); handle copied instead of `weak_ptr::lock` ≈ −3 %; caller's result
+  buffer 483 serial. All fit without changing existing methods; no library path contends today → low priority.
+- **Dependencies**: WP-136, WP-07. **Status**: planned · after WP-07, low priority, unranked.
+
+## WP-138 — Custom node families can get wrong nodes from the cache (existing bug; from WP-136)
+- **Source**: WP-136 summary, follow-ups; `results/WP-136/decisions.md` no. 4 (owner 2026-12-19: later WP). **Type**: bug fix
+  (refactoring / clean-up criteria: correct nodes, built-in families bitwise, performance neutral).
+- **Observation**: node lines are keyed by the `NodeFamily`'s address and retained. (1) A family created at the address of a
+  destroyed one silently gets the old nodes (local "x^p" family, p = 1, 2, 3: middle node 0.5 each time instead of 0.5 /
+  0.25 / 0.125; `results/WP-136/proto/use_cases.cpp`). (2) `setKeepThreshold` / `setReleaseThreshold` call the family of
+  every live line, also destroyed ones: ASan heap-use-after-free (`proto/dangling_family.cpp`). Built-in families are
+  static singletons → unaffected.
+- **Options** (open; the session presents them, also other ones it finds, and the owner decides in-session before the
+  implementation): (A; recommended by WP-136 + master) unique id per `NodeFamily` object in the cache's internal key only, suggested
+  threshold read at the query, ≈ 30 lines, the pointer stays in `NodeLineKey`; (B) `~NodeFamily` removes its entries from
+  all caches (registry of caches); (C) document only. Master, to check with (A): copying / assigning a family object (a
+  copy needs its own id; an assignment changes the nodes of an existing object).
+- **Tests**: both prototypes as regression tests (the second under ASan), copy / assignment. **Benchmarks**:
+  `micro/node_storage/*`, `micro/gen/*`; e2e `generation` metric. **Effort**: ≤ 1 session. **Risk**: low.
+- **Dependencies**: WP-136 (accepted). Interaction: WP-07's weight cache has the same key weakness → after WP-07 the fix must
+  cover both caches. **Status**: ready · **unranked** (owner 2026-12-19).
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6988,3 +7031,8 @@ source in brackets and, where known, the target (manual level: new user / advanc
   indicator. Separate cache instances instead of one storage: typed keys, own lock and retention, and generation never
   queries its own cache (no deadlock). Never look up under a lock inside a tensor-grid loop: fetch handles once per call
   (n = 63, 16 t: 223 ns vs. 2.5–6.0 µs). (manual: developer (caches, custom interpolation methods).)
+- **AD. Node families and global caches** [WP-136]: a custom node family must outlive every use of its lines, incl. lines
+  the cache retains (until WP-138 is fixed). `clearGlobalCaches()` clears only process-wide data caches, not custom node
+  caches, cross-call data of grids or source-function caches. `#pragma omp parallel if (false)` still costs ≈ 1.2 µs (≈ 2 µs
+  inside a region) → branch around the region on hot small paths. New global caches: instance of `misc::SharedCache`
+  (key + hash, value, policy, generator, getter). (manual: advanced user (custom families), developer (caches, OpenMP).)

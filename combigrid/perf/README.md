@@ -188,8 +188,8 @@ those judged numbers measure the operators' own work.
   `OMP_WAIT_POLICY=passive python3 combigrid/perf/scripts/perf.py ab e2e A B --filter '^refine/'`. `perf.py` passes the
   environment on, and the report's environment line shows the policy.
 
-**Per-run node-storage reset** (WP-95): `perf_e2e` clears the global `NodeStorage` before every warm-up and sample
-(harness hook, outside the timed region). Every run therefore starts cold, like a program's first grid, instead of
+**Per-run node-cache reset** (WP-95): `perf_e2e` clears the global `NodeCache` before every warm-up and sample
+(`clearGlobalCaches()` since WP-136: every process-wide data cache; harness hook, outside the timed region). Every run therefore starts cold, like a program's first grid, instead of
 finding small lines retained by the previous run (WP-91 / 92).
 - Measured effect on the generation metric (full A/B, 5 rounds): median +10 µs per case, at most +0.47 ms
   (`quad/sg/cc-uq/b0/d2/L20`), at most 0.19 % of a case's total.
@@ -228,7 +228,7 @@ cross-section for runtime-neutral changes was used by WP-11/13/14 and the WP-28 
 
 Warm runs: every pipeline runs `--warmups` times before the measured samples (first runs pay
 for OpenMP thread creation, page faults and the OpenBLAS thread pool that Armadillo pulls in).
-The global node storage is cleared before every run (see above), so "warm" refers to the process,
+The global node cache is cleared before every run (see above), so "warm" refers to the process,
 not to the node lines.
 
 ## A/B methodology

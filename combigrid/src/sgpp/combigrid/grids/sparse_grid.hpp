@@ -14,8 +14,8 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -41,7 +41,7 @@ class DimAdaptRefIndicator;
  * @c TGSelection::NonZeroCoeff). It stores the downwards closure of their level multi-indices with
  * the coefficients (also those with coefficient 0, after the others; see @c SparseGridBase), the
  * 1D nodes once per (dimension, level), on the unit interval and mapped onto the domain of the
- * generation instruction, in shared node lines of a @c NodeStorage, and a copy of the
+ * generation instruction, in shared node lines of a @c NodeCache, and a copy of the
  * instruction's core attributes (@c SparseGridBase::getCoreAttributes), not the instruction
  * itself. Grows by dimension-adaptive refinement (@c SparseGridBase::refine).
  */
@@ -59,10 +59,10 @@ class SparseGrid : public SparseGridBase {
    *
    * @param genInstruction Generation instruction that fully describes the
    * sparse grid; only used during the construction (the grid copies its core attributes).
-   * @param nodeStorage    Storage of the node lines (see @c SparseGridBase::getNodeStorage);
+   * @param nodeCache    Cache of the node lines (see @c SparseGridBase::getNodeCache);
    * must outlive the grid.
    */
-  SparseGrid(const SGGenInstr& genInstruction, NodeStorage& nodeStorage = getGlobalNodeStorage());
+  SparseGrid(const SGGenInstr& genInstruction, NodeCache& nodeCache = getGlobalNodeCache());
 
   /// @}
 
@@ -122,9 +122,9 @@ class SparseGrid : public SparseGridBase {
    * @brief Constructs a sparse grid without tensor grids (regular nodes; see
    * @c SparseGridBase, <b>Implementing a grid type</b>).
    * @param coreAttributes Grid-defining attributes (copied).
-   * @param nodeStorage    Storage of the node lines; must outlive the grid.
+   * @param nodeCache    Cache of the node lines; must outlive the grid.
    */
-  SparseGrid(const SGCoreAttributes& coreAttributes, NodeStorage& nodeStorage);
+  SparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache);
 };
 
 }  // namespace combigrid

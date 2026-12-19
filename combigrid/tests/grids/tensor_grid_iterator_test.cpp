@@ -29,13 +29,13 @@
 #include <sgpp/combigrid/miscellaneous/bounding_boxes/discrete_rectangular_bounding_box.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
@@ -71,7 +71,7 @@ TensorGrid randomTensorGrid(const GPMI& nGPPerDim) {
                                {lower, lower + randGen.getUniformRN(0.5, 4.0)}});
     includeBoundary.push_back(boundary);
   }
-  return TensorGrid(getGlobalNodeStorage().getLines(keys), includeBoundary);
+  return TensorGrid(getGlobalNodeCache().getLines(keys), includeBoundary);
 }
 
 /// Random tensor grid with 1 to @p maxDim dimensions and 1 to @p maxCnt nodes per dimension.
@@ -187,7 +187,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D_Grid) {
   // Dimension 0: the boundary nodes of [0.25, 0.75] (no inner node); dimension 1: 0, 1 and 2
   // (one equidistant inner node with the boundary of [0, 2])
   const TensorGrid tg(
-      getGlobalNodeStorage().getLines(std::vector<NodeLineKey>{
+      getGlobalNodeCache().getLines(std::vector<NodeLineKey>{
           {getEquidistantNodes(), 0, 0, {0.25, 0.75}}, {getEquidistantNodes(), 1, 0, {0.0, 2.0}}}),
       {true, true});
   const std::vector<std::vector<GPCntType>> expectedMI = {{0, 0}, {1, 0}, {0, 1},

@@ -215,16 +215,16 @@ class NodeFamily {
   virtual bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const = 0;
 
   /**
-   * @brief Suggested keep threshold @f$S_f@f$ of a @c NodeStorage for the lines of this family:
-   * the storage retains a unit line of the family with n stored nodes (incl. the boundary nodes)
-   * iff n <= min{max{K, S_f}, R} (keep threshold K, release threshold R of the storage).
+   * @brief Suggested keep threshold @f$S_f@f$ of a @c NodeCache for the lines of this family:
+   * the cache retains a unit line of the family with n stored nodes (incl. the boundary nodes)
+   * iff n <= min{max{K, S_f}, R} (keep threshold K, release threshold R of the cache).
    *
    * A family whose nodes are expensive to generate may suggest keeping larger lines; the
    * built-in families (closed-form nodes) suggest nothing.
    *
    * @return Stored nodes; default 0 (no suggestion: K applies).
    */
-  virtual size_t getSuggestedNodeStorageKeepThreshold() const;
+  virtual size_t getSuggestedNodeCacheKeepThreshold() const;
 
   /// @}
 

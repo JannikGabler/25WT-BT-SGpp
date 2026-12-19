@@ -16,7 +16,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <span>
 
 namespace sgpp {
@@ -34,7 +34,7 @@ namespace combigrid {
  *   @c backwardNeighbour), coefficients and hashes are the indicator's.
  * - Every multi-index has a tensor grid (@ref getDomainTensorGrid), also those with coefficient 0
  *   and candidates the grid does not have yet; its nodes are the grid's regular nodes (as a
- *   @c SparseGrid has them), from the grid's node storage.
+ *   @c SparseGrid has them), from the grid's node cache.
  * - Valid during the hook it is passed to (the engine adds multi-indices afterwards, which moves
  *   the views). Everything may be read concurrently (e.g. by the threads of a parallel batch).
  *
@@ -71,8 +71,8 @@ struct DimAdaptRefContext {
                           nodeHandler.unitSlots().data(), &nodeHandler);
   }
 
-  /// @brief Returns the node storage of the grid.
-  NodeStorage& getNodeStorage() const noexcept { return nodeHandler.storage(); }
+  /// @brief Returns the node cache of the grid.
+  NodeCache& getNodeCache() const noexcept { return nodeHandler.nodeCache(); }
 };
 
 }  // namespace combigrid

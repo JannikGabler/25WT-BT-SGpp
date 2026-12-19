@@ -59,7 +59,7 @@ namespace std {
 %include "CachedSourceFunc.i"
 
 // ---------------------------------------------------------------------------
-// Node storage
+// Node cache
 // ---------------------------------------------------------------------------
 
 // NodeLineKey: the C++ aggregate with its four fields (nodeFamily is a non-owning pointer to a
@@ -79,13 +79,13 @@ namespace std {
 
   size_t __hash__() const { return sgpp::combigrid::NodeLineKeyHash()(*$self); }
 }
-%include "combigrid/src/sgpp/combigrid/node_storage/node_line_key.hpp"
+%include "combigrid/src/sgpp/combigrid/node_cache/node_line_key.hpp"
 
 // NodeLine: a shared handle (owned by Python, copies share the line). nodes(includeBoundary)
 // returns a DataVector copy of the nodes (C++: a std::span into the line); key() a reference into
 // the line (_owner). Null handles (C++ default constructor) cannot be created from Python.
 %ignore sgpp::combigrid::NodeLine::NodeLine();
-%ignore sgpp::combigrid::NodeLine::NodeLine(std::shared_ptr<const misc::NodeLineData>);
+%ignore sgpp::combigrid::NodeLine::NodeLine(std::shared_ptr<const misc::NodeLineItem>);
 %ignore sgpp::combigrid::NodeLine::nodes;
 %ignore sgpp::combigrid::NodeLine::operator bool;
 %rename(nodes) sgpp::combigrid::NodeLine::nodesCopy;
@@ -100,34 +100,37 @@ namespace std {
     return result;
   }
 }
-%include "combigrid/src/sgpp/combigrid/node_storage/node_line.hpp"
+%include "combigrid/src/sgpp/combigrid/node_cache/node_line.hpp"
 
 namespace std {
-  // NodeStorage.getLines (keys as a list / tuple of NodeLineKey, result as a tuple of NodeLine)
+  // NodeCache.getLines (keys as a list / tuple of NodeLineKey, result as a tuple of NodeLine)
   %template(NodeLineKeyVector) vector<sgpp::combigrid::NodeLineKey>;
   %template(NodeLineVector) vector<sgpp::combigrid::NodeLine>;
 }
 
 // With %feature("kwargs") SWIG copies the default arguments of the constructor verbatim into the
-// wrapper (constants::node_storage::...), which is compiled at global scope: the alias makes them
+// wrapper (constants::node_cache::...), which is compiled at global scope: the alias makes them
 // resolve there.
 %{
 namespace constants = sgpp::combigrid::constants;
 %}
-// NodeStorage: NodeStorage(keepThreshold=4096, releaseThreshold=2**20) with keywords; getLines
-// takes a sequence of keys (C++: std::span) and returns a tuple of handles. getGlobalNodeStorage()
-// returns a non-owning proxy of the process-wide storage (never destroyed). Lines obtained from a
-// storage stay valid after the storage was cleared or deleted.
-%feature("kwargs") sgpp::combigrid::NodeStorage::NodeStorage;
-%ignore sgpp::combigrid::NodeStorage::getLines(std::span<const NodeLineKey>);
-%extend sgpp::combigrid::NodeStorage {
+// NodeCache: NodeCache(keepThreshold=4096, releaseThreshold=2**20) with keywords; getLines
+// takes a sequence of keys (C++: std::span) and returns a tuple of handles. getGlobalNodeCache()
+// returns a non-owning proxy of the process-wide cache (never destroyed). Lines obtained from a
+// cache stay valid after the cache was cleared or deleted.
+%feature("kwargs") sgpp::combigrid::NodeCache::NodeCache;
+%ignore sgpp::combigrid::NodeCache::getLines(std::span<const NodeLineKey>);
+%extend sgpp::combigrid::NodeCache {
   std::vector<sgpp::combigrid::NodeLine> getLines(
       const std::vector<sgpp::combigrid::NodeLineKey>& keys) {
     return $self->getLines(keys);
   }
 }
-%include "combigrid/src/sgpp/combigrid/node_storage/node_storage.hpp"
-%include "combigrid/src/sgpp/combigrid/node_storage/node_storage_getter.hpp"
+%include "combigrid/src/sgpp/combigrid/node_cache/node_cache.hpp"
+%include "combigrid/src/sgpp/combigrid/node_cache/node_cache_getter.hpp"
+
+// clearGlobalCaches(): clears the process-wide data caches (the global node cache)
+%include "combigrid/src/sgpp/combigrid/global_caches/clear_global_caches.hpp"
 
 // ---------------------------------------------------------------------------
 // Sparse grid generation instructions
@@ -274,18 +277,18 @@ namespace std {
 //  - getDomainNodes(dim, lvl) / getUnitNodes(dim, lvl): copy of the nodes of (dim, lvl) in domain
 //    coordinates / on the unit interval (C++: a std::span into the grid's node line);
 //    nNodes(dim, lvl), maxLvl(dim): their number and the levels (the same in both coordinates).
-//  - getNodeStorage: the NodeStorage the grid obtained its node lines from (a non-owning proxy).
+//  - getNodeCache: the NodeCache the grid obtained its node lines from (a non-owning proxy).
 //  - refine(indicator, criteria=DimAdaptRefCriteria()): dimension-adaptive refinement in place
 //    (declared by each grid class, the override of the pure virtual SparseGridBase::refine, so
 //    wrapped as declared; both grid types grow the same set); only its exception handler is part
 //    of the macro. It keeps nothing alive: the indicator is used during the call only. Re-raises
 //    the exception of a Python source function of the indicator (DimensionAdaptiveRefinement.i).
 //  - operator== compares grids of the same class only.
-// Keep-alive references: getNodeStorage returns a reference owned elsewhere (_owner:
+// Keep-alive references: getNodeCache returns a reference owned elsewhere (_owner:
 // the grid). The grid does not reference its generation instruction, so the instruction need not
-// be kept alive by the grid. A custom NodeStorage passed to the constructor
-// (SparseGrid(genInstr, nodeStorage)) must outlive the grid: the grid keeps it alive
-// (_nodeStorage, see below).
+// be kept alive by the grid. A custom NodeCache passed to the constructor
+// (SparseGrid(genInstr, nodeCache)) must outlive the grid: the grid keeps it alive
+// (_nodeCache, see below).
 // (No '#' comments inside the %pythoncode of the macro: '#' is the stringification operator of
 // SWIG macros.)
 %define COMBIGRID_SPARSE_GRID_BASE_METHODS(Class)
@@ -304,11 +307,11 @@ namespace std {
     SWIG_fail;
   }
 }
-%pythonappend sgpp::combigrid::Class::getNodeStorage %{
+%pythonappend sgpp::combigrid::Class::getNodeCache %{
   val._owner = self
 %}
 %pythonappend sgpp::combigrid::Class::Class %{
-  self._nodeStorage = args[1] if len(args) > 1 else None
+  self._nodeCache = args[1] if len(args) > 1 else None
 %}
 %newobject sgpp::combigrid::Class::getDomainTensorGrid(const sgpp::combigrid::LvlMI&) const;
 %newobject sgpp::combigrid::Class::getUnitTensorGrid(const sgpp::combigrid::LvlMI&) const;
@@ -445,7 +448,7 @@ namespace std {
 
   sgpp::combigrid::LvlType maxLvl(size_t dim) const { return $self->maxLvl(dim); }
 
-  sgpp::combigrid::NodeStorage& getNodeStorage() const { return $self->getNodeStorage(); }
+  sgpp::combigrid::NodeCache& getNodeCache() const { return $self->getNodeCache(); }
 
   size_t getMaxTGGPCnt() const { return $self->getMaxTGGPCnt(); }
 

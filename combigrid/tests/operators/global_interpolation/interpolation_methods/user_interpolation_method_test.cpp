@@ -31,13 +31,13 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
-#include <sgpp/combigrid/node_storage/node_line_key.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
@@ -211,14 +211,13 @@ BOOST_AUTO_TEST_CASE(User_Method_With_Default_Basis_Values) {
 }
 
 BOOST_AUTO_TEST_CASE(Methods_Take_Views_Of_Node_Lines_And_Buffers) {
-  // All methods take views: the nodes of a storage line and the values inside a larger buffer
+  // All methods take views: the nodes of a cache line and the values inside a larger buffer
   // give bitwise the results of the same data as vectors (scalar, multi-output, weights)
   constexpr size_t N_OUTPUTS = 3;
   for (NodeFamily* const family : {getClenshawCurtisNodes(), getEquidistantNodes()}) {
     for (const GPCntType nInner : {1u, 3u, 7u, 15u}) {
-      NodeStorage storage;
-      const NodeLine line =
-          storage.getLine(NodeLineKey{.nodeFamily = family, .nInnerNodes = nInner});
+      NodeCache cache;
+      const NodeLine line = cache.getLine(NodeLineKey{.nodeFamily = family, .nInnerNodes = nInner});
       const std::span<const double> nodes = line.nodes(true);
       const std::vector<double> nodeVector(nodes.begin(), nodes.end());
       const size_t n = nodes.size();

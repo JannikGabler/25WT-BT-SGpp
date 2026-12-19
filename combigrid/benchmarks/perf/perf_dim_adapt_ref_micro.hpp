@@ -125,7 +125,7 @@ class AssignableSG : public SparseGrid {
   static DimAdaptRefStatistics runEngine(const SparseGridBase& grid, CTCoeffMIClosure& closure,
                                          DimAdaptRefIndicator& indicator,
                                          const DimAdaptRefCriteria& criteria) {
-    misc::SGNodeHandler nodes(grid.getNodeStorage(), /*deltaNodes=*/false);
+    misc::SGNodeHandler nodes(grid.getNodeCache(), /*deltaNodes=*/false);
     return tools::dim_adapt_ref::DimAdaptRefEngine(grid.getCoreAttributes(), closure, nodes,
                                                    indicator, criteria)
         .run();

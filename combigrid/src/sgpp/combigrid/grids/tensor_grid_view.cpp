@@ -9,7 +9,7 @@
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>

@@ -1,0 +1,3 @@
+perf_reference: WP-136-before vs. WP-136-extract
+t1: bitwise identical (158 lines)
+t16: bitwise identical (158 lines)

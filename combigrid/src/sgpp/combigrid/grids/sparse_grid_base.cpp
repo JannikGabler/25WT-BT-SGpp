@@ -14,7 +14,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -56,7 +56,7 @@ SparseGridBase::const_iterator SparseGridBase::findTensorGrid(const TensorGridRa
 
 /**
  * The canonical order makes equal sets of tensor grids equal sequences; the nodes are compared
- * per (dimension, level) slot (the same node line in the common case of a shared storage).
+ * per (dimension, level) slot (the same node line in the common case of a shared cache).
  */
 bool SparseGridBase::operator==(const SparseGridBase& other) const {
   if (nDim() != other.nDim() || nTG() != other.nTG() || !(closure_ == other.closure_)) {

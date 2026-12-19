@@ -13,7 +13,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <sgpp/combigrid/node_storage/node_line.hpp>
+#include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -21,7 +21,8 @@
 namespace sgpp {
 namespace combigrid {
 
-class NodeStorage;
+// Forward declarations
+class NodeCache;
 class SGCoreAttributes;
 
 namespace misc {
@@ -29,15 +30,15 @@ namespace misc {
 /**
  * @brief The 1D nodes of a @c SparseGrid or @c DeltasSparseGrid (internal storage of
  * @c SparseGridBase) or of the regular nodes of a refinement call, of one kind (regular or delta
- * nodes) from one @c NodeStorage, kept up to date with @ref update.
+ * nodes) from one @c NodeCache, kept up to date with @ref update.
  *
  * - Constructed without levels; @ref update gives it the levels @f$0, \ldots,@f$ @c maxLvls[k] of
  *   every dimension @f$k@f$ (e.g. the maxima of a downwards closure) and keeps them until the
  *   next update that changes them. Pass the same core attributes to every update.
- * - The lines are obtained from the @c NodeStorage and shared with every other user of the same
+ * - The lines are obtained from the @c NodeCache and shared with every other user of the same
  *   lines (other grids, other dimensions of the same grid); on the unit interval @f$[0, 1]@f$ the
  *   domain slots point into the unit lines. Nodes never move: the spans of the (dimension, level)
- *   pairs an update keeps stay valid, also after a move of the object. The storage must outlive
+ *   pairs an update keeps stay valid, also after a move of the object. The cache must outlive
  *   the object.
  *
  * The nodes of a tensor grid of level @f$\vec{\ell}@f$ in dimension @f$k@f$ depend only on
@@ -52,12 +53,12 @@ class SGNodeHandler {
  public:
   /**
    * @brief Constructs a handler without levels (no dimensions, no slots).
-   * @param storage    Storage the lines come from (kept as a pointer; must outlive the object).
+   * @param nodeCache  Cache the lines come from (kept as a pointer; must outlive the object).
    * @param deltaNodes Whether the slots hold the delta nodes of their levels
    *                   (@c DeltasSparseGrid) or the regular nodes (@c SparseGrid).
    */
-  SGNodeHandler(NodeStorage& storage, bool deltaNodes) noexcept
-      : storage_(&storage), deltaNodes_(deltaNodes) {}
+  SGNodeHandler(NodeCache& nodeCache, bool deltaNodes) noexcept
+      : nodeCache_(&nodeCache), deltaNodes_(deltaNodes) {}
 
   /**
    * @brief Holds exactly the levels 0, ..., @p maxLvls[k] of every dimension @c k afterwards.
@@ -66,7 +67,7 @@ class SGNodeHandler {
    * level) the unit line @c tools::sparse_grid_node_generation::unitLineKey, its boundary nodes
    * included iff @c tools::sparse_grid_node_generation::includesBoundary; the domain line is the
    * same key on the domain interval of the dimension (on [0, 1]: the unit line itself). All
-   * distinct keys are queried from the storage in one batch; lines it holds already are the same
+   * distinct keys are queried from the cache in one batch; lines it holds already are the same
    * lines again, lines no longer needed are released.
    *
    * @param coreAttributes Core attributes (nodes, counts, domain, boundary level offset; the same
@@ -135,8 +136,8 @@ class SGNodeHandler {
   /// @brief Returns the distinct lines the slots point into.
   std::span<const NodeLine> lines() const noexcept { return lines_; }
 
-  /// @brief Returns the storage the lines come from.
-  NodeStorage& storage() const noexcept { return *storage_; }
+  /// @brief Returns the cache the lines come from.
+  NodeCache& nodeCache() const noexcept { return *nodeCache_; }
 
  private:
   /// @brief Builds the slots of the levels 0, ..., @p maxLvls[k] into this (empty) object.
@@ -148,7 +149,7 @@ class SGNodeHandler {
   /// @brief Sets @ref firstSlotOfDim_ and returns the number of slots.
   size_t computeFirstSlots();
 
-  NodeStorage* storage_;                    ///< See @ref storage (never null; a pointer keeps the
+  NodeCache* nodeCache_;                    ///< See @ref nodeCache (never null; a pointer keeps the
                                             ///< object movable).
   bool deltaNodes_;                         ///< See @ref deltaNodes.
   std::vector<NodeLine> lines_;             ///< See @ref lines.

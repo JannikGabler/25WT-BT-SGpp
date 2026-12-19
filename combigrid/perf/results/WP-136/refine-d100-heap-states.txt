@@ -1,0 +1,17 @@
+Peak RSS (KiB) of refine/sg d100 cases, 16 t, 1 warm-up + 3 samples; only the command line of the process varies:
+plain | --json | a filter padded by 64, 300, 1500 characters that match nothing
+bnone/d100/root/product/s10/n1M WP-136-before: plain=56188 json=47292 pad64=52872 pad300=47476 pad1500=56508
+bnone/d100/root/product/s10/n1M WP-136-extract: plain=47560 json=47504 pad64=56148 pad300=57520 pad1500=54140
+bnone/d100/root/product/s10/n1M rp-7: plain=56532 json=56612 pad64=56980 pad300=56872 pad1500=47912
+b1/d100/root/product/s10/n2M WP-136-before: plain=35084 json=35064 pad64=35116 pad300=34568 pad1500=34484
+b1/d100/root/product/s10/n2M WP-136-extract: plain=36548 json=36456 pad64=36536 pad300=31088 pad1500=36964
+b1/d100/root/product/s10/n2M rp-7: plain=36476 json=36416 pad64=36432 pad300=36308 pad1500=36748
+b1/d100/root/product/s1/n2M WP-136-before: plain=34396 json=34552 pad64=34420 pad300=34076 pad1500=36524
+b1/d100/root/product/s1/n2M WP-136-extract: plain=36232 json=36188 pad64=36044 pad300=36256 pad1500=36552
+b1/d100/root/product/s1/n2M rp-7: plain=36000 json=36036 pad64=36028 pad300=36132 pad1500=36688
+
+Conclusion: these cases have (at least) two allocator states (glibc's dynamic mmap threshold / reuse of freed large buffers of the
+engine); the same binary switches between them when only its command line changes. The 2-4 % and the MEM+ flags of
+WP-136-before vs. -extract (e2e-extract.md, refine-d100-default.md) are such a switch: with a fixed threshold
+(GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072, refine-d100-mmap128k.md) the peaks agree (1.00) and the times are within noise,
+except one case at 0.992 [0.986, 0.998]. Restoring the one-thread OpenMP region (snapshot WP-136-v-region) changes nothing.

@@ -1,0 +1,37 @@
+--- a/combigrid/benchmarks/perf/perf_e2e.cpp
++++ b/combigrid/benchmarks/perf/perf_e2e.cpp
+@@ -51,8 +51,8 @@
+  * with the same cost, plain SourceFunc) on the refined grid; it rebuilds the operator's data
+  * (cleared by the refinement) and evaluates every distinct point once.
+  *
+- * Every pipeline run (warm-up or sample) starts with a cleared global node storage, so that node
+- * lines retained by an earlier run do not make the generation warm.
++ * Every pipeline run (warm-up or sample) starts with cleared global caches (clearGlobalCaches), so
++ * that data retained by an earlier run (e.g. node lines) does not make the run warm.
+  *
+  * Usage: see perf_harness.hpp, normally driven by combigrid/perf/scripts/perf.py.
+  */
+@@ -76,11 +76,10 @@
+ #include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
++#include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
+ #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
+-#include <sgpp/combigrid/node_storage/node_storage.hpp>
+-#include <sgpp/combigrid/node_storage/node_storage_getter.hpp>
+ #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
+ #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
+ #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
+@@ -719,8 +718,8 @@
+   // Dimension-adaptive refinement (group refine/)
+   addRefinementCases(suite);
+ 
+-  // Every run starts with a cold node storage (outside of the timed region)
+-  suite.setBeforePipelineRun([]() { sgpp::combigrid::getGlobalNodeStorage().clear(); });
++  // Every run starts with cold global caches (outside of the timed region)
++  suite.setBeforePipelineRun([]() { sgpp::combigrid::clearGlobalCaches(); });
+ 
+   return suite.main(argc, argv);
+ }
