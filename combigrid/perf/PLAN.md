@@ -307,9 +307,10 @@ lower ranks are low / unsized (see their entries).
 | 11 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
 | – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
 | – | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **accepted** (owner 2026-12-19; refactoring) | result: bitwise, suite 35.320 → 35.318 s, memory 1.006, `lookup_hit` 3.1–3.7x |
-| – | WP-138 | Bug (existing): custom node families can get wrong nodes from the cache (key = family address) + use-after-free on threshold changes (from WP-136) | ready · **unranked** (owner 2026-12-19; fix decided in-session) | correctness; neutral; built-in families unaffected |
-| next | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **ready** (2026-12-19: WP-136 accepted; prompt waits for the owner's go; its interface needs the owner's approval in-session) | judged ≈ 0.01 s; 1D generic call n = 65 37.6 µs → ≈ 0.1 µs, basis-value fill 4.5–7x; main value WP-110 |
-| – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned (after WP-07) | unsized; hit today 98–252 ns per key |
+| next | WP-138 | Node families, interpolation methods, quadrature rules + related caches: exploration → re-design proposal → plan agreed with the owner (incl. the custom-family cache bug from WP-136) | **in progress** (owner 2026-12-20: re-scoped + placed next; prompt issued 2026-12-20) | simpler, consistent, modular architecture; performance neutral |
+| then | WP-139 | Implementation of WP-138's agreed re-design plan | planned · **owner-placed** after WP-138 (before WP-110: master's proposal) | set by the plan; neutral |
+| – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
+| – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
 | – | WP-87 | Caching: wait on in-flight keys in `SourceFuncCache` (a second thread missing a key that is being evaluated waits instead of evaluating it again) (from WP-77) | planned (optional, later; owner 2026-11-25: not important; WP-106: refinement from a root start 0 duplicates, whole-closure first call 0.3–0.8 % → low priority) | WP-77: cached SG quad d10 L4 c100us 0.927 / interp cached 0.976 after the largest-first order (97.1–98.0 k instead of 90.56 k evaluations, ≈ 7 k duplicate 100 µs evaluations per call); waiting would turn the +7 % into a gain; caching callers only |
 | – | WP-91 | `NodeStorage` core: lazy shared node lines (`NodeLineKey` / `NodeLine` / `NodeStorage`, global instance, retention `min{max{K, S_f}, R}`), count-based `NodeFamily` delta API (from WP-90) | accepted (11-29) | architecture: nodes bitwise, `^quad/dsg/` 0.999x, memory 1.009 (0 flags) |
@@ -670,6 +671,10 @@ dropped lines + 1 measurement note. Rule-7 counter stays 0. Numbered ranks uncha
 After WP-136 (accepted 2026-12-19; refactoring): WP-07 → ready, next; new **WP-138** (custom node families, existing
 bug; owner: unranked, fix decided in its session); "From WP-136" in WP-07, WP-98, WP-110, WP-137 (stays low priority: no library path contends today);
 Documentation backlog AD; LESSONS: 2 dropped lines + 1 measurement note. Rule-7 counter stays 0. Ranks unchanged.
+After WP-07 (accepted 2026-12-20; optimization, suite 0.998x): the owner wants it polished and finds the representation of node
+families / interpolation methods / quadrature rules inconsistent → **WP-138 re-scoped** from the bug fix to a re-design exploration
+and placed next; new **WP-139** (implementation; master's proposal: before WP-110). "From WP-07" in WP-60, WP-110, WP-137;
+Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7 counter 1. Numbered ranks unchanged.
 
 ---
 
@@ -1153,7 +1158,11 @@ Documentation backlog AD; LESSONS: 2 dropped lines + 1 measurement note. Rule-7 
   `clearGlobalCaches()` + its test (`perf_e2e` needs no change). A hit costs ≈ 0.25 µs for 1 key → fetch per call, not
   per TG. A key with the family's address has WP-138's weakness (existing bug, custom families only; owner 12-19: unranked,
   not part of WP-07) → build the key so that WP-138's fix covers both caches, and document the restriction.
-- **Status** (2026-12-19): **ready** · next, before WP-110 (prompt waits for the owner's go). Type stays optimization.
+- **Status**: **accepted** (owner 2026-12-20; commit pending). Result: HISTORY.md, `summaries/WP-07-barycentric-weight-cache.md`,
+  owner decisions `results/WP-07/decisions.md` (caching hidden in `BarycentricFormula`; `getInterpolationMethod(n,
+  includeBoundary)` returns a `shared_ptr`; cache public in C++ only; own threshold; key of three fields). Owner: needs
+  polishing → WP-138 / WP-139. Open: slow mode of tiny grids at 16 t (LESSONS.md, no WP); SG `interpolate` builds the method table for all levels
+  0 … L, also those without a TG with c ≠ 0 (d = 1: cold weights 4/3 of the needed work).
 
 ## WP-08 — Linear interpolation: corner loop
 - **Location**: `operators/linear_interpolation/linear_interpolation.cpp`, `TensorGrid::getNeighborsForLinInterpolation`.
@@ -3542,6 +3551,8 @@ Documentation backlog AD; LESSONS: 2 dropped lines + 1 measurement note. Rule-7 
 - **From WP-07** (2026-12-19): the 1D quadrature weights (`misc::QuadWeightTable` rows) depend only on (unit line, boundary
   choice) → they could be one more global `SharedCache` instance (WP-136), shared across grids and by SG + DSG (SG
   `quadrature` recomputes them per call by default). Unsized; a design option if this WP is revived.
+- **From WP-07** (accepted 2026-12-20): the barycentric weights now are such an instance, the quadrature weights are not → the asymmetry
+  is an input of WP-138.
 
 ## WP-61 — SG quadrature: bitwise thread-count-independent results (ordered per-TG sums) (from WP-56)
 - **Source**: WP-56 summary, follow-up 4; planned low by the owner 2026-11-15.
@@ -5481,6 +5492,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   per call / indicator, not in a global cache.
 - **From WP-136** (2026-12-19): the cache fits refinement: handles keep lines across steps, a batch may mix hits and
   misses, hits no longer allocate.
+- **From WP-07** (accepted 2026-12-20): fetch `getInterpolationMethod(n, includeBoundary)` once per (dimension, level) — or build a
+  `misc::InterpMethodTable` on the refinement's node handler — and evaluate many points; weights survive `refine` steps. The
+  interface may change with WP-138 / WP-139 → write this WP's prompt against their result.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -6516,25 +6530,48 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   what WP-136 implements: 1264 / 52482): hit path `find(keys, out)` 570 / 28342; + `shared_mutex` 573 / 8402 (reference
   counts alone 127 / 8077 → shards cannot beat it); handle copied instead of `weak_ptr::lock` ≈ −3 %; caller's result
   buffer 483 serial. All fit without changing existing methods; no library path contends today → low priority.
-- **Dependencies**: WP-136, WP-07. **Status**: planned · after WP-07, low priority, unranked.
+- **From WP-07** (accepted 2026-12-20): hits cost 74–77 ns; with two real users still no contention in a library path → stays low priority.
+- **Dependencies**: WP-136, WP-07 (both accepted). **Status**: planned · low priority, unranked.
 
-## WP-138 — Custom node families can get wrong nodes from the cache (existing bug; from WP-136)
-- **Source**: WP-136 summary, follow-ups; `results/WP-136/decisions.md` no. 4 (owner 2026-12-19: later WP). **Type**: bug fix
-  (refactoring / clean-up criteria: correct nodes, built-in families bitwise, performance neutral).
-- **Observation**: node lines are keyed by the `NodeFamily`'s address and retained. (1) A family created at the address of a
+## WP-138 — Node families, interpolation methods, quadrature rules: re-design exploration (owner 2026-12-20)
+- **Type**: exploration (until 2026-12-20: bug fix "custom node families can get wrong nodes from the cache"; now one
+  requirement of the re-design). Success = a re-design plan **agreed with the owner** that WP-139 can implement. No library change.
+- **Source** (owner 2026-12-20, accepting WP-07): node families, interpolation methods and quadrature rules are represented and
+  stored in a way that is not ideal and not consistent; WP-07 increased the inconsistencies and the resulting complexity.
+- **Procedure** (owner): (1) the session waits for the owner's own points before it starts exploring; (2) analysis of how these
+  concepts and everything related are implemented today: problems, complex code that could be simpler, architecture improvements,
+  inconsistencies; (3) it may discuss topics and ask the owner at any time; (4) it presents a re-design proposal; (5) discussion →
+  agreed plan; (6) a follow-up WP (WP-139) implements it.
+- **Goals** (owner): represent the concepts such that the code using them is simple, efficient, modular, …. (Significant) API
+  changes are expected and probably required.
+- **Inputs**: `summaries/WP-07-barycentric-weight-cache.md`, `results/WP-07/{decisions,interface-options}.md` (the owner's decisions there
+  are a starting point and may be revisited with the owner), `summaries/WP-136-shared-cache.md`, `summaries/WP-90-node-storage-design.md`, WP-84
+  (rules with / without boundary nodes), WP-88 (ids removed, identity = address), WP-94 (spans). Known asymmetries: methods come
+  as `shared_ptr` for exactly n nodes, node getters as raw pointers to singletons; barycentric weights are cached globally, 1D quadrature
+  weights per grid / call (`misc::QuadWeightTable`, cf. WP-60).
+- **Related entries the plan should place** (absorb, keep, drop or enable): WP-63 (count-based `isNested(n, m)`, index maps), WP-98
+  (sub-range generator), WP-60, WP-112 (FFT / Chebyshev weights), WP-137, WP-09, WP-110 (first new user); hygiene N, R, AE; not implemented
+  today: Leja nodes, dimension-wise boundary offsets.
+- **Known bug to cover** (from WP-136; `results/WP-136/decisions.md` no. 4): node lines (since WP-07 also barycentric weights) are keyed by the `NodeFamily`'s address and retained. (1) A family created at the address of a
   destroyed one silently gets the old nodes (local "x^p" family, p = 1, 2, 3: middle node 0.5 each time instead of 0.5 /
   0.25 / 0.125; `results/WP-136/proto/use_cases.cpp`). (2) `setKeepThreshold` / `setReleaseThreshold` call the family of
   every live line, also destroyed ones: ASan heap-use-after-free (`proto/dangling_family.cpp`). Built-in families are
   static singletons → unaffected.
-- **Options** (open; the session presents them, also other ones it finds, and the owner decides in-session before the
-  implementation): (A; recommended by WP-136 + master) unique id per `NodeFamily` object in the cache's internal key only, suggested
+- **Options for the bug** (input; the re-design may remove it by construction): (A; recommended by WP-136 + master) unique id per `NodeFamily` object in the cache's internal key only, suggested
   threshold read at the query, ≈ 30 lines, the pointer stays in `NodeLineKey`; (B) `~NodeFamily` removes its entries from
   all caches (registry of caches); (C) document only. Master, to check with (A): copying / assigning a family object (a
   copy needs its own id; an assignment changes the nodes of an existing object).
-- **Tests**: both prototypes as regression tests (the second under ASan), copy / assignment. **Benchmarks**:
-  `micro/node_storage/*`, `micro/gen/*`; e2e `generation` metric. **Effort**: ≤ 1 session. **Risk**: low.
-- **Dependencies**: WP-136 (accepted). Interaction: WP-07's weight cache has the same key weakness → after WP-07 the fix must
-  cover both caches. **Status**: ready · **unranked** (owner 2026-12-19).
+- **Tests for the bug** (with WP-139): both prototypes as regression tests (the second under ASan), copy / assignment.
+- **Deliverables**: `results/WP-138/` (owner's points, analysis, proposal, decisions, agreed plan), summary. **Effort**: 1–2
+  sessions. **Dependencies**: WP-07, WP-136 (accepted). **Status**: **in progress** (prompt issued 2026-12-20).
+
+## WP-139 — Node families, interpolation methods, quadrature rules: implementation of the re-design (from WP-138)
+- **Source**: owner 2026-12-20. **Type**: refactoring / clean-up (with API changes agreed in WP-138). **Scope**: `results/WP-138/plan.md`;
+  split into several WPs if the plan proposes it. Includes the fix of the custom-family cache bug.
+- **Success**: the agreed design; results bitwise for the built-in families unless agreed otherwise, no significant
+  regression, Python bindings / examples, docs (CLAUDE.md, module reference) updated.
+- **Dependencies**: WP-138. **Order**: before WP-110 (master's proposal, owner to confirm: WP-110 uses these interfaces).
+  **Status**: planned · **owner-placed** (after WP-138).
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -7036,3 +7073,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   caches, cross-call data of grids or source-function caches. `#pragma omp parallel if (false)` still costs ≈ 1.2 µs (≈ 2 µs
   inside a region) → branch around the region on hot small paths. New global caches: instance of `misc::SharedCache`
   (key + hash, value, policy, generator, getter). (manual: advanced user (custom families), developer (caches, OpenMP).)
+- **AE. Interpolation methods are bound to a node set** [WP-07]: `NodeFamily::getInterpolationMethod(n, includeBoundary)` returns a method
+  valid for exactly these n unit nodes (equi / cheb1 hold cached weights); arbitrary nodes → `getBarycentricFormula()` (computes
+  O(n²) weights per call). Custom families should return `getBarycentricFormula(*this, n, includeBoundary)` to share cached
+  weights. Fetch methods outside hot loops. (manual: advanced user (custom families), developer; wording depends on WP-138 / WP-139.)

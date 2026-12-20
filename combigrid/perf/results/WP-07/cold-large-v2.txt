@@ -1,0 +1,30 @@
+WP-07-v2, 16 threads
+  sg/cheb1/d1/L5     cold     5.997 ms   warm     5.998 ms
+  sg/cheb1/d1/L6     cold     0.122 ms   warm     0.011 ms
+  sg/cheb1/d1/L7     cold     0.202 ms   warm     0.013 ms
+  sg/cheb1/d1/L8     cold     0.488 ms   warm     0.018 ms
+  sg/cheb1/d1/L10    cold     5.566 ms   warm     0.047 ms
+  sg/cheb1/d2/L5     cold     0.093 ms   warm     0.012 ms
+  sg/cheb1/d2/L6     cold     0.127 ms   warm     0.016 ms
+  sg/cheb1/d2/L7     cold     0.214 ms   warm     0.025 ms
+  sg/cheb1/d2/L8     cold     0.502 ms   warm     0.041 ms
+  sg/cheb1/d2/L9     cold     1.580 ms   warm     0.073 ms
+  sg/cheb1/d2/L10    cold     5.665 ms   warm     0.144 ms
+  dsg/equi/d2/L6     cold     0.141 ms   warm     0.020 ms
+  dsg/equi/d2/L8     cold     0.519 ms   warm     0.036 ms
+  dsg/equi/d2/L10    cold     5.799 ms   warm     0.105 ms
+WP-07-v2, 1 threads
+  sg/cheb1/d1/L5     cold     0.062 ms   warm     0.008 ms
+  sg/cheb1/d1/L6     cold     0.212 ms   warm     0.009 ms
+  sg/cheb1/d1/L7     cold     0.801 ms   warm     0.011 ms
+  sg/cheb1/d1/L8     cold     3.074 ms   warm     0.014 ms
+  sg/cheb1/d1/L10    cold    47.895 ms   warm     0.034 ms
+  sg/cheb1/d2/L5     cold     0.077 ms   warm     0.024 ms
+  sg/cheb1/d2/L6     cold     0.251 ms   warm     0.047 ms
+  sg/cheb1/d2/L7     cold     0.890 ms   warm     0.096 ms
+  sg/cheb1/d2/L8     cold     3.271 ms   warm     0.208 ms
+  sg/cheb1/d2/L9     cold    12.509 ms   warm     0.456 ms
+  sg/cheb1/d2/L10    cold    49.019 ms   warm     0.950 ms
+  dsg/equi/d2/L6     cold     0.250 ms   warm     0.040 ms
+  dsg/equi/d2/L8     cold     3.200 ms   warm     0.129 ms
+  dsg/equi/d2/L10    cold    48.719 ms   warm     0.491 ms

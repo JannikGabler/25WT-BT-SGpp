@@ -4,6 +4,7 @@
 // sgpp.sparsegrids.org
 
 #include <cassert>
+#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
@@ -86,8 +87,9 @@ QuadRule* EquidistantNodes::getQuadRule(const GPCntType nNodes, const bool inclu
   }
 }
 
-InterpolationMethod* EquidistantNodes::getInterpolationMethod(const GPCntType nNodes) const {
-  return getBarycentricFormula();
+std::shared_ptr<const InterpolationMethod> EquidistantNodes::getInterpolationMethod(
+    const GPCntType nNodes, const bool includeBoundary) const {
+  return getBarycentricFormula(*this, nNodes, includeBoundary);
 }
 
 bool EquidistantNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {

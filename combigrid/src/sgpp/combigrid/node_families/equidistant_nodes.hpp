@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
@@ -66,7 +67,8 @@ class EquidistantNodes : public NodeFamily {
   QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
 
   /// @copydoc NodeFamily::getInterpolationMethod
-  InterpolationMethod* getInterpolationMethod(GPCntType nNodes) const override;
+  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
+      GPCntType nNodes, bool includeBoundary) const override;
 
   /// @copydoc NodeFamily::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;

@@ -1,0 +1,23 @@
+threads 1
+WP-07 python checks: OK (0 failures)
+threads 16
+WP-07 python checks: OK (0 failures)
+WP-136 checks: rc 0 python checks: 0 failure(s)
+WP-109 checks: rc 0 WP-109 python checks passed
+WP-127 checks: rc 0 WP-127 python checks OK, 71 multi-indices
+rc 0 cached_func_full_sg_quadrature_interpolation.py
+rc 0 extended_const_func_full_sg_interpolation.py
+rc 0 extended_const_func_full_sg_quadrature.py
+rc 0 gauss_func_dimension_adaptive_quadrature.py
+rc 0 simple_const_func_full_sg_interpolation.py
+rc 0 simple_const_func_full_sg_quadrature.py
+rc 0 sin_func_deltas_sg_quadrature_interpolation.py
+rc 0 sin_func_full_sg_interpolation.py
+rc 0 sin_func_full_sg_quadrature.py
+rc 0 sin_func_multiindex_vector_sg_interpolation.py
+rc 0 sin_func_multiindex_vector_sg_quadrature.py
+rc 0 sin_func_textbook_operators.py
+rc 0 vector_func_dimension_adaptive_quadrature.py
+rc 0 vector_func_full_sg_quadrature_interpolation.py
+WP-92 checks (names after WP-136): rc 0 python checks: OK (0 failures)
+WP-93 checks (names after WP-136): rc 0 python checks: OK (0 failures)

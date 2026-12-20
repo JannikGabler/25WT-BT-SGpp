@@ -1,0 +1,20 @@
+default                            before   4.45  4.49  4.45  4.43  4.45  4
+default                            after    6.43  6.43  6.40  6.40  6.40  6
+tcache off                         before   5.54  5.54  5.59  5.57  5.57  5
+tcache off                         after    5.93  5.93  5.95  5.89  5.92  5
+one arena                          before   4.95  4.93  4.92  4.91  4.91  4
+one arena                          after    6.61  6.60  6.56  6.60  6.58  6
+32 arenas                          before   4.47  4.47  4.49  4.49  4.45  4
+32 arenas                          after    6.42  6.40  6.42  6.46  6.43  6
+OMP_WAIT_POLICY=active             before   4.41  4.46  4.47  4.45  4.40  4
+OMP_WAIT_POLICY=active             after    6.44  6.38  6.41  6.41  6.42  6
+OMP_PLACES=cores (8 t)             before   3.01  3.00  2.99  2.96  3.01  3
+OMP_PLACES=cores (8 t)             after    4.59  4.61  4.55  4.57  4.61  4
+GOMP stack 8M                      before   4.43  4.43  4.47  4.45  4.43  4
+GOMP stack 8M                      after    6.39  6.40  6.39  6.38  6.37  6
+perturb                            before   4.48  4.44  4.41  4.46  4.43  4
+perturb                            after    6.69  6.66  6.67  6.63  6.66  6
+env length +40                     before   4.41  4.45  4.46  4.44  4.42  4
+env length +40                     after    6.38  6.42  6.40  6.37  6.37  6
+default again                      before   4.48  4.46  4.42  4.45  4.48  4
+default again                      after    6.34  6.47  6.39  6.45  6.42  6

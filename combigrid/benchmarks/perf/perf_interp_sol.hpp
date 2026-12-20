@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
@@ -140,7 +141,7 @@ double globalKernelTG(const SourceFunc& f, const NodesPerDim& unit, const NodesP
 /// 1D rules of the operator: the interpolation methods of the node families.
 class ProductionRule {
  public:
-  explicit ProductionRule(const std::vector<const InterpolationMethod*>& methods)
+  explicit ProductionRule(const std::vector<std::shared_ptr<const InterpolationMethod>>& methods)
       : methods(&methods) {}
   double operator()(const size_t k, const double pos, const std::vector<double>& nodes,
                     const std::vector<double>& values) const {
@@ -148,7 +149,7 @@ class ProductionRule {
   }
 
  private:
-  const std::vector<const InterpolationMethod*>* methods;
+  const std::vector<std::shared_ptr<const InterpolationMethod>>* methods;
 };
 
 /**

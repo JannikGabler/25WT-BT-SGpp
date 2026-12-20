@@ -196,6 +196,30 @@ constexpr size_t DEFAULT_RELEASE_THRESHOLD = size_t{1} << 20;
 }  // namespace node_cache
 
 /**
+ * @brief Constants of the weights of the generic barycentric formula and their cache
+ * (@c BarycentricWeightCache).
+ */
+namespace barycentric_weight_cache {
+
+/**
+ * Default keep threshold (number of nodes): everything is retained. n weights take 8 n bytes and
+ * about 8.6 ns * n^2 to compute (n = 4097: 32 KiB, 0.14 s; all n up to 1000: 4 MB, 2.9 s), so the
+ * cache stays small compared with the work it saves.
+ */
+constexpr size_t DEFAULT_KEEP_THRESHOLD = SIZE_MAX;
+
+/**
+ * Minimum number of nodes for computing the weights of one node set in parallel
+ * (@c tools::barycentricFormulaWeights; n rows of n logarithms).
+ * Measured on a Ryzen 7 5825U (8 cores, 16 threads), serial vs. parallel at 4 / 16 threads: 100
+ * nodes 88 vs. 42 / 16 us, 257 nodes 583 vs. 255 / 70 us. Smaller sets would gain at most about 30
+ * us once per node set; they stay serial.
+ */
+constexpr size_t MIN_NODES_FOR_CONCURRENCY = 100;
+
+}  // namespace barycentric_weight_cache
+
+/**
  * @brief Constants controlling combination-technique coefficient
  * computation.
  */

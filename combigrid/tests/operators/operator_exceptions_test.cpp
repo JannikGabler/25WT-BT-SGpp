@@ -309,15 +309,13 @@ class ArmedNodeFamily : public cg::node_families::EquidistantNodes {
     return armed.get();
   }
 
-  InterpolationMethod* getInterpolationMethod(const GPCntType nNodes) const override {
+  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
+      const GPCntType nNodes, const bool includeBoundary) const override {
     if (throwInGetter.load()) {
       throw sgpp::base::not_implemented_exception("No interpolation method");
     }
-    InterpolationMethod* const method = EquidistantNodes::getInterpolationMethod(nNodes);
-    const std::lock_guard<std::mutex> lock(mutex_);
-    std::unique_ptr<ArmedMethod>& armed = methods_[method];
-    if (armed == nullptr) armed = std::make_unique<ArmedMethod>(*method, throwInBasisValues);
-    return armed.get();
+    return std::make_shared<ArmedMethod>(
+        EquidistantNodes::getInterpolationMethod(nNodes, includeBoundary), throwInBasisValues);
   }
 
  private:
@@ -343,30 +341,29 @@ class ArmedNodeFamily : public cg::node_families::EquidistantNodes {
 
   class ArmedMethod : public InterpolationMethod {
    public:
-    ArmedMethod(const InterpolationMethod& method, const std::atomic<bool>& armed)
-        : method_(method), armed_(armed) {}
+    ArmedMethod(std::shared_ptr<const InterpolationMethod> method, const std::atomic<bool>& armed)
+        : method_(std::move(method)), armed_(armed) {}
     double interpolate(const double pos, const std::span<const double> nodes,
                        const std::span<const double> values) const override {
       check();
-      return method_.interpolate(pos, nodes, values);
+      return method_->interpolate(pos, nodes, values);
     }
     void basisValues(const double pos, const std::span<const double> nodes,
                      const std::span<double> out) const override {
       check();
-      method_.basisValues(pos, nodes, out);
+      method_->basisValues(pos, nodes, out);
     }
 
    private:
     void check() const {
       if (armed_.load()) throw sgpp::base::not_implemented_exception("No basis values");
     }
-    const InterpolationMethod& method_;
+    const std::shared_ptr<const InterpolationMethod> method_;
     const std::atomic<bool>& armed_;
   };
 
   mutable std::mutex mutex_;
   mutable std::map<const QuadRule*, std::unique_ptr<ArmedRule>> rules_;
-  mutable std::map<const InterpolationMethod*, std::unique_ptr<ArmedMethod>> methods_;
 };
 
 /// As checkThrowAndRecover, with a clean source function and @p armed of @p family thrown.

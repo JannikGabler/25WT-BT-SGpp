@@ -196,11 +196,12 @@ double roundOffScale(const SparseGrid& sg, const DataVector& point) {
     for (size_t j = 0; j < sg.nDim(); j++) {
       const GPCntType nNodes = tgData.tensorGrid.getGPCntPerDim()[j];
       const NodeFamily* nodeFamily = coreAttributes.getNodeFamilyForDim(j);
-      const DataVector nodesVec =
-          nodeFamily->genNodes(nNodes, tgData.mi[j] >= coreAttributes.getBoundaryLevelOffset());
+      const bool includeBoundary = tgData.mi[j] >= coreAttributes.getBoundaryLevelOffset();
+      const DataVector nodesVec = nodeFamily->genNodes(nNodes, includeBoundary);
       const std::vector<double> nodes(nodesVec.begin(), nodesVec.end());
       std::vector<double> weights(nNodes);
-      nodeFamily->getInterpolationMethod(nNodes)->basisValues(normPoint[j], nodes, weights);
+      nodeFamily->getInterpolationMethod(nNodes, includeBoundary)
+          ->basisValues(normPoint[j], nodes, weights);
       double lebesgue = 0.0;
       for (const double w : weights) lebesgue += std::abs(w);
       product *= lebesgue;

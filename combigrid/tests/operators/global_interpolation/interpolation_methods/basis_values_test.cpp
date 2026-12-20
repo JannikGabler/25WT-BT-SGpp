@@ -21,6 +21,7 @@
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -96,12 +97,12 @@ BOOST_AUTO_TEST_CASE(Built_In_Formulas_Equal_Interpolant_And_Default) {
       NodeFamily* const cheb1 = getFirstTypeChebyshevNodes();
       NodeFamily* const equi = getEquidistantNodes();
       NodeFamily* const cc = getClenshawCurtisNodes();
-      checkMethod(*cheb1->getInterpolationMethod(nNodes), nodesOf(*cheb1, nNodes, false), pos,
-                  "generic cheb1");
-      checkMethod(*equi->getInterpolationMethod(nNodes), nodesOf(*equi, nNodes, nNodes >= 2), pos,
-                  "generic equi");
-      checkMethod(*cc->getInterpolationMethod(nNodes), nodesOf(*cc, nNodes, nNodes >= 2), pos,
-                  "optimized cc");
+      checkMethod(*cheb1->getInterpolationMethod(nNodes, false), nodesOf(*cheb1, nNodes, false),
+                  pos, "generic cheb1");
+      checkMethod(*equi->getInterpolationMethod(nNodes, nNodes >= 2),
+                  nodesOf(*equi, nNodes, nNodes >= 2), pos, "generic equi");
+      checkMethod(*cc->getInterpolationMethod(nNodes, nNodes >= 2),
+                  nodesOf(*cc, nNodes, nNodes >= 2), pos, "optimized cc");
     }
   }
 }
@@ -118,7 +119,7 @@ BOOST_AUTO_TEST_CASE(Default_Probes_The_Scalar_Interpolant) {
 
 BOOST_AUTO_TEST_CASE(Trivial_Cases) {
   NodeFamily* const cc = getClenshawCurtisNodes();
-  const InterpolationMethod& method = *cc->getInterpolationMethod(5);
+  const InterpolationMethod& method = *getOptBarycentricFormula();
 
   std::vector<double> one(1);
   method.basisValues(0.7, std::vector<double>{0.5}, one);

@@ -10,14 +10,13 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/global_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/scalar_values.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
@@ -71,11 +70,12 @@ std::vector<double> estimateTensorGrids(const SourceFunc& sourceFunc,
                                         const base::DataVector& normPoint,
                                         const SparseGrid& sparseGrid) {
   std::vector<double> values(sparseGrid.nTG());
-  const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
+  const misc::InterpMethodTable methods(sparseGrid.getCoreAttributes(),
+                                        sparseGrid.getSGNodeHandler());
   forEachTensorGrid(sparseGrid, 0, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
     values[tgIdx] =
         processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                          sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, coreAttributes, scratch);
+                          sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, methods, scratch);
   });
   return values;
 }
@@ -85,10 +85,11 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const VectorSourceFunc& sourc
                                                    const SparseGrid& sparseGrid) {
   const size_t nOutputs = sourceFunc.nOutputs();
   misc::FlatNestedVec<double, 2> values(sparseGrid.nTG(), nOutputs);
-  const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
+  const misc::InterpMethodTable methods(sparseGrid.getCoreAttributes(),
+                                        sparseGrid.getSGNodeHandler());
   forEachTensorGrid(sparseGrid, nOutputs, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
     processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                      sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, coreAttributes, scratch,
+                      sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, methods, scratch,
                       values[tgIdx]);
   });
   return values;
@@ -96,19 +97,19 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const VectorSourceFunc& sourc
 
 double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& normPoint,
                          const TensorGridView& tg, const TensorGridView& unitTG,
-                         const SGCoreAttributes& coreAttributes, GlobalInterpScratch& scratch) {
+                         const misc::InterpMethodTable& methods, GlobalInterpScratch& scratch) {
   if (tg.nDim() == 0 || tg.nGP() == 0) {
     return 0;
   }
 
-  prepareTensorGrid(normPoint, tg, unitTG, coreAttributes, scratch);
+  prepareTensorGrid(normPoint, tg, unitTG, methods, scratch);
 
   return weighted_sum::sumOverRows(misc::ScalarValues(sourceFunc), scratch.rows);
 }
 
 void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVector& normPoint,
                        const TensorGridView& tg, const TensorGridView& unitTG,
-                       const SGCoreAttributes& coreAttributes, GlobalInterpScratch& scratch,
+                       const misc::InterpMethodTable& methods, GlobalInterpScratch& scratch,
                        const std::span<double> out) {
   assert(out.size() == sourceFunc.nOutputs());
   assert(scratch.rows.valueBuffer.size() ==
@@ -119,7 +120,7 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
     return;
   }
 
-  prepareTensorGrid(normPoint, tg, unitTG, coreAttributes, scratch);
+  prepareTensorGrid(normPoint, tg, unitTG, methods, scratch);
 
   const misc::VectorValues values(sourceFunc, scratch.rows.valueBuffer);
   values.store(weighted_sum::sumOverRows(values, scratch.rows), out.data());
@@ -127,44 +128,42 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
 
 double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& normPoint,
                          const TensorGridView& tg, const TensorGridView& unitTG,
-                         const SGCoreAttributes& coreAttributes) {
+                         const misc::InterpMethodTable& methods) {
   GlobalInterpScratch scratch(tg.nDim(), tg.sumOfGPCntsPerDim());
-  return processTensorGrid(sourceFunc, normPoint, tg, unitTG, coreAttributes, scratch);
+  return processTensorGrid(sourceFunc, normPoint, tg, unitTG, methods, scratch);
 }
 
 void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVector& normPoint,
                        const TensorGridView& tg, const TensorGridView& unitTG,
-                       const SGCoreAttributes& coreAttributes, const std::span<double> out) {
+                       const misc::InterpMethodTable& methods, const std::span<double> out) {
   GlobalInterpScratch scratch(tg.nDim(), tg.sumOfGPCntsPerDim(), sourceFunc.nOutputs());
-  processTensorGrid(sourceFunc, normPoint, tg, unitTG, coreAttributes, scratch, out);
+  processTensorGrid(sourceFunc, normPoint, tg, unitTG, methods, scratch, out);
 }
 
 void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView& tg,
-                       const TensorGridView& unitTG, const SGCoreAttributes& coreAttributes,
+                       const TensorGridView& unitTG, const misc::InterpMethodTable& methods,
                        GlobalInterpScratch& scratch) {
-  fillBasisValues(normPoint, unitTG, coreAttributes, scratch);
+  fillBasisValues(normPoint, unitTG, methods, scratch);
   weighted_sum::setUpIterDims(tg, scratch.rows);
 }
 
 void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& unitTG,
-                     const SGCoreAttributes& coreAttributes, GlobalInterpScratch& scratch) {
+                     const misc::InterpMethodTable& methods, GlobalInterpScratch& scratch) {
   assert(normPoint.size() >= unitTG.nDim());
 
   base::DataVector& basisValues = scratch.basisValues;
   basisValues.resize(unitTG.sumOfGPCntsPerDim());
+  const LvlMIView lvls = unitTG.getLevels();
   size_t offset = 0;
 
   for (size_t dim = 0; dim < unitTG.nDim(); dim++) {
-    const GPCntType nNodes = unitTG.nGPInDim(dim);
-    const std::span<const double> nodes = unitTG.nodesInDim(dim);
-    const InterpolationMethod* const method =
-        coreAttributes.getNodeFamilyForDim(dim)->getInterpolationMethod(nNodes);
-
     // The nodes straight from the grid's node line (no copy)
-    method->basisValues(normPoint[dim], nodes,
-                        std::span<double>(basisValues.data() + offset, nNodes));
+    const std::span<const double> nodes = unitTG.nodesInDim(dim);
+    methods.method(dim, lvls[dim])
+        .basisValues(normPoint[dim], nodes,
+                     std::span<double>(basisValues.data() + offset, nodes.size()));
     scratch.rows.weightsOfDim[dim] = basisValues.data() + offset;
-    offset += nNodes;
+    offset += nodes.size();
   }
 }
 

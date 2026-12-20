@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -63,7 +64,8 @@ class SecondTypeChebyshevNodes : public NodeFamily {
   QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
 
   /// @copydoc NodeFamily::getInterpolationMethod
-  InterpolationMethod* getInterpolationMethod(const GPCntType nNodes) const override;
+  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
+      GPCntType nNodes, bool includeBoundary) const override;
 
   /// @copydoc NodeFamily::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;

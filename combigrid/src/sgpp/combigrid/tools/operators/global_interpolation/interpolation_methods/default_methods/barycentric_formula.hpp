@@ -3,6 +3,9 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
+// TODO: Move the functionality directly into the barycentric interpolation method (anonymous
+// namespace)?
+
 /**
  * @file barycentric_formula.hpp
  * @brief Helper for the barycentric Lagrange interpolation method.
@@ -22,6 +25,9 @@ namespace tools {
  * The returned vector @f$w@f$ satisfies @f$w_i = 1 / \prod_{j\neq i} (x_i - x_j)@f$
  * (up to a common factor) and is the input to the barycentric formula of the
  * second kind.
+ *
+ * Costs @f$O(n^2)@f$; large node sets are computed in parallel (outside of parallel regions), with
+ * the same result for every number of threads.
  *
  * @param nodes 1D node positions.
  * @return Newly allocated vector with the same length as @p nodes.

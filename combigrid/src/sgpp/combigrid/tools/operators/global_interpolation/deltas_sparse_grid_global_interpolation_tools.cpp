@@ -41,8 +41,8 @@ namespace {
 
 /**
  * The passes of a call in one parallel region: fills the basis values of the query point into
- * @p weights (all rows, largest first: generic rules cost O(n^2) per row), then, after the barrier
- * of the first loop, calls process(tgIdx, scratch) for every delta tensor grid of
+ * @p weights (all rows, largest first), then, after the barrier of the first loop, calls
+ * process(tgIdx, scratch) for every delta tensor grid of
  * @p deltasSparseGrid in the grid's order (largest first; dynamic scheduling as in the deltas
  * sparse grid quadrature: they differ in size by orders of magnitude), with a scratch per thread
  * (m = @p nOutputs, 0 for a scalar source function). The first exception inside the region

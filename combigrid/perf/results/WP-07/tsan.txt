@@ -1,0 +1,27 @@
+== run 1 / 3
+Running 30 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "WeightCacheTSan" has passed with:
+  30 test cases out of 44 passed
+  14 test cases out of 44 skipped
+  877 assertions out of 877 passed
+
+== run 2 / 3
+Running 30 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "WeightCacheTSan" has passed with:
+  30 test cases out of 44 passed
+  14 test cases out of 44 skipped
+  877 assertions out of 877 passed
+
+== run 3 / 3
+Running 30 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "WeightCacheTSan" has passed with:
+  30 test cases out of 44 passed
+  14 test cases out of 44 skipped
+  877 assertions out of 877 passed
+

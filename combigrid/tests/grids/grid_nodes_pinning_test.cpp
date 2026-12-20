@@ -221,7 +221,11 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
               const NodeLine line = dsg.getNodeCache().getLine(
                   tools::sparse_grid_node_generation::unitLineKey(genInstr, dim, lvl, false));
               BOOST_CHECK_EQUAL(index.nodes(row).data(), line.nodes(includeBoundary).data());
-              BOOST_CHECK_EQUAL(&index.method(row), family->getInterpolationMethod(nNodes));
+              std::vector<double> basis(nNodes), expectedBasis(nNodes);
+              index.method(row).basisValues(0.3141, index.nodes(row), basis);
+              family->getInterpolationMethod(nNodes, includeBoundary)
+                  ->basisValues(0.3141, expected, expectedBasis);
+              BOOST_CHECK(std::ranges::equal(basis, expectedBasis, bitwiseEqual));
             }
           }
         }

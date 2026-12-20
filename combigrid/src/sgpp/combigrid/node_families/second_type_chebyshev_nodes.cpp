@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -82,9 +83,11 @@ QuadRule* SecondTypeChebyshevNodes::getQuadRule(const GPCntType nNodes,
   return includeBoundary ? getClenshawCurtisQuadRule() : getFejerSecondQuadRule();
 }
 
-InterpolationMethod* SecondTypeChebyshevNodes::getInterpolationMethod(
-    const GPCntType nNodes) const {
-  return getOptBarycentricFormula();
+std::shared_ptr<const InterpolationMethod> SecondTypeChebyshevNodes::getInterpolationMethod(
+    const GPCntType nNodes, const bool includeBoundary) const {
+  // One shared, stateless instance for all node sets: a pointer without ownership
+  return std::shared_ptr<const InterpolationMethod>(std::shared_ptr<void>(),
+                                                    getOptBarycentricFormula());
 }
 
 bool SecondTypeChebyshevNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {

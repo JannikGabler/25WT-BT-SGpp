@@ -35,6 +35,7 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
+#include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
@@ -42,6 +43,7 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
@@ -55,6 +57,7 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -828,11 +831,12 @@ void addInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, cons
     const DataVector normPoint = cg::tools::normalizeDataVector(point, domain);
     const TensorGridCTDataView tgData = largestDomainTensorGrid(sg);
     const cg::TensorGridView unitTG = sg.getUnitTensorGrid(largestTGIdx(sg)).tensorGrid;
+    const cg::misc::InterpMethodTable methods(sg.getCoreAttributes(), sg.getSGNodeHandler());
 
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));
     run.measure([&]() {
       doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
-          sourceFunc, normPoint, tgData.tensorGrid, unitTG, sg.getCoreAttributes()));
+          sourceFunc, normPoint, tgData.tensorGrid, unitTG, methods));
     });
   });
 }
@@ -855,6 +859,46 @@ void addGlobalSGOperator(Suite& suite, const std::string& nodes, const size_t nD
     run.setItems(sumOfGridPoints(sg));
     run.measure([&]() { doNotOptimize(sgpp::combigrid::interpolate(sourceFunc, point, sg)); });
   });
+}
+
+/**
+ * One call of the global interpolation operator without data kept by earlier calls (the grid exists
+ * and holds its nodes): micro/interp/sg_cold and micro/interp/dsg_cold clear the process-wide
+ * caches (clearGlobalCaches) before every call, micro/interp/dsg_fresh_index does not; the deltas
+ * sparse grid operator builds its index in every call. Counterparts of micro/interp/sg and
+ * micro/interp/dsg (repeated calls) on small grids.
+ */
+void addGlobalOperatorFirstCall(Suite& suite, const std::string& nodes, const size_t nDim,
+                                const LvlType maxLvl) {
+  const auto add = [&](const std::string& kind, const bool deltas, const bool clear) {
+    suite.addMicro("micro/interp/" + kind + "/" + cfg(nodes, 0, nDim, maxLvl), [=](MicroRun& run) {
+      const HyperCubeArea domain = perf::shiftedDomain(nDim);
+      CompleteSGGenInstr genInstr(maxLvl, nDim);
+      perf::configure(genInstr, nodes, 0, domain);
+      const SparseGrid sg(genInstr);
+      const SourceFunc sourceFunc(perf::cosProd);
+      const DataVector point = perf::randomPoints(domain, 1, 97)[0];
+      run.setItems(sumOfGridPoints(sg));
+      if (deltas) {
+        const DeltasSparseGrid dsg(genInstr);
+        const cg::GlobalInterpolationOptions options{.useCrossCallOperatorDataCache = false};
+        run.measure([&]() {
+          if (clear) cg::clearGlobalCaches();
+          doNotOptimize(cg::interpolate(sourceFunc, point, dsg, options));
+        });
+      } else {
+        run.measure([&]() {
+          if (clear) cg::clearGlobalCaches();
+          doNotOptimize(cg::interpolate(sourceFunc, point, sg));
+        });
+      }
+    });
+  };
+  add("sg_cold", false, true);
+  if (nodes != "cheb1") {  // not nested
+    add("dsg_cold", true, true);
+    add("dsg_fresh_index", true, false);
+  }
 }
 
 /**
@@ -882,12 +926,12 @@ void addSGBasisValues(Suite& suite, const std::string& nodes, const size_t nDim,
       items += static_cast<double>(unitTGs.back().sumOfGPCntsPerDim());
     }
     cg::misc::GlobalInterpScratch scratch(nDim, maxSum);
+    const cg::misc::InterpMethodTable methods(sg.getCoreAttributes(), sg.getSGNodeHandler());
 
     run.setItems(items);
     run.measure([&]() {
       for (const cg::TensorGridView& unitTG : unitTGs) {
-        cg::tools::global_interpolation::fillBasisValues(normPoint, unitTG, sg.getCoreAttributes(),
-                                                         scratch);
+        cg::tools::global_interpolation::fillBasisValues(normPoint, unitTG, methods, scratch);
         doNotOptimize(scratch.basisValues.data());
       }
       perf::clobberMemory();
@@ -975,10 +1019,10 @@ void addSolInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, c
     const TensorGrid tg = sg.getUnitTensorGrid(largestTGIdx(sg)).tensorGrid.toTensorGrid();
     sol::NodesPerDim unit, mapped;
     sol::tgNodes(tg, domain, unit, mapped);
-    std::vector<const cg::InterpolationMethod*> methods;
-    for (size_t k = 0; k < nDim; k++) {
+    std::vector<std::shared_ptr<const cg::InterpolationMethod>> methods;
+    for (size_t k = 0; k < nDim; k++) {  // boundary level offset 0: all levels with boundary nodes
       methods.push_back(sg.getCoreAttributes().getNodeFamilyForDim(k)->getInterpolationMethod(
-          static_cast<GPCntType>(unit[k].size())));
+          static_cast<GPCntType>(unit[k].size()), true));
     }
     sol::GlobalScratch scratch(nDim);
 
@@ -1184,13 +1228,13 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_scalar_x_m/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const std::vector<SourceFunc> funcs = cosProdScalarFuncs(m);
-    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
+    const cg::misc::InterpMethodTable methods(s.sg->getCoreAttributes(), s.sg->getSGNodeHandler());
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
       for (const SourceFunc& f : funcs) {
-        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
-            f, s.normPoint, *s.tg, *s.unitTG, coreAttributes));
+        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg,
+                                                                         *s.unitTG, methods));
       }
     });
   });
@@ -1198,21 +1242,21 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_vec/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const cg::VectorSourceFunc f = cosProdVectorFunc(m);
-    const cg::SGCoreAttributes& coreAttributes = s.sg->getCoreAttributes();
+    const cg::misc::InterpMethodTable methods(s.sg->getCoreAttributes(), s.sg->getSGNodeHandler());
     std::vector<double> result(m), scalars;
 
-    cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG,
-                                                       coreAttributes, result);
+    cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, methods,
+                                                       result);
     for (const SourceFunc& fk : cosProdScalarFuncs(m)) {
-      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(
-          fk, s.normPoint, *s.tg, *s.unitTG, coreAttributes));
+      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(fk, s.normPoint, *s.tg,
+                                                                           *s.unitTG, methods));
     }
     compareResults(run, name, result, scalars);
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
-      cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG,
-                                                         coreAttributes, result);
+      cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, methods,
+                                                         result);
       doNotOptimize(result.data());
       perf::clobberMemory();
     });
@@ -1829,6 +1873,25 @@ int main(int argc, char** argv) {
   addGlobalSGOperator(suite, "cc", 1, 6);
   addGlobalSGOperator(suite, "cc", 2, 4);
   addGlobalSGOperator(suite, "cc", 3, 3);
+  // Tiny grids of the generic formula (1 to 10 tensor grids: what a call costs beside its
+  // tensor grids), with cc controls, and higher levels
+  for (const std::string nodes : {"equi", "cheb1", "cc"}) {
+    addGlobalSGOperator(suite, nodes, 1, 0);
+    addGlobalSGOperator(suite, nodes, 2, 1);
+    addGlobalSGOperator(suite, nodes, 3, 2);
+  }
+  addGlobalSGOperator(suite, "equi", 2, 3);
+  addGlobalSGOperator(suite, "equi", 2, 7);
+  addGlobalSGOperator(suite, "cheb1", 3, 6);
+  addGlobalDSGOperator(suite, "equi", 1, 0, 0);
+  addGlobalDSGOperator(suite, "equi", 2, 1, 0);
+  addGlobalDSGOperator(suite, "equi", 3, 2, 0);
+  addGlobalDSGOperator(suite, "equi", 2, 7, 0);
+  addGlobalOperatorFirstCall(suite, "equi", 1, 0);
+  addGlobalOperatorFirstCall(suite, "equi", 2, 1);
+  addGlobalOperatorFirstCall(suite, "equi", 3, 2);
+  addGlobalOperatorFirstCall(suite, "equi", 2, 7);
+  addGlobalOperatorFirstCall(suite, "cheb1", 2, 1);
   // WP-94: the 1D basis values of all tensor grids (operator configurations: per-call node
   // handling of the SparseGrid operator)
   addSGBasisValues(suite, "cc", 8, 2);

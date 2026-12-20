@@ -129,7 +129,8 @@ namespace constants = sgpp::combigrid::constants;
 %include "combigrid/src/sgpp/combigrid/node_cache/node_cache.hpp"
 %include "combigrid/src/sgpp/combigrid/node_cache/node_cache_getter.hpp"
 
-// clearGlobalCaches(): clears the process-wide data caches (the global node cache)
+// clearGlobalCaches(): clears the process-wide data caches (the global node cache and the global
+// cache of barycentric weights, which is not bound itself)
 %include "combigrid/src/sgpp/combigrid/global_caches/clear_global_caches.hpp"
 
 // ---------------------------------------------------------------------------

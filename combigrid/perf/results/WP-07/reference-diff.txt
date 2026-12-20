@@ -1,0 +1,3 @@
+perf_reference: WP-07-before vs. WP-07-after
+t1: bitwise identical (158 lines)
+t16: bitwise identical (158 lines)

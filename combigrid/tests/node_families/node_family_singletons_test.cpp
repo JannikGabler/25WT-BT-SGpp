@@ -13,11 +13,13 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <memory>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
@@ -41,33 +43,47 @@ BOOST_AUTO_TEST_CASE(getters_return_stable_singletons) {
   BOOST_CHECK(*getClenshawCurtisNodes() == *getSecondTypeChebyshevNodes());
 }
 
-BOOST_AUTO_TEST_CASE(interpolation_method_per_family_and_node_count) {
+BOOST_AUTO_TEST_CASE(interpolation_method_per_family_and_node_set) {
   const InterpolationMethod* const generic = getBarycentricFormula();
   BOOST_REQUIRE(generic != nullptr);
   BOOST_CHECK_EQUAL(getBarycentricFormula(), generic);
   BOOST_CHECK_NE(getOptBarycentricFormula(), generic);
 
   for (const GPCntType nNodes : {1u, 2u, 3u, 7u, 65u}) {
-    BOOST_TEST_CONTEXT("n" << nNodes) {
-      BOOST_CHECK_EQUAL(getEquidistantNodes()->getInterpolationMethod(nNodes), generic);
-      BOOST_CHECK_EQUAL(getFirstTypeChebyshevNodes()->getInterpolationMethod(nNodes), generic);
-      BOOST_CHECK_EQUAL(getClenshawCurtisNodes()->getInterpolationMethod(nNodes),
-                        getOptBarycentricFormula());
+    for (const bool includeBoundary : {false, true}) {
+      BOOST_TEST_CONTEXT("n" << nNodes << " boundary " << includeBoundary) {
+        // Up to two nodes the generic formula needs no weights, i.e. no instance per node set
+        for (const NodeFamily* const family :
+             {getEquidistantNodes(), getFirstTypeChebyshevNodes()}) {
+          const auto method = family->getInterpolationMethod(nNodes, includeBoundary);
+          BOOST_REQUIRE(method != nullptr);
+          BOOST_CHECK_EQUAL(method.get() == generic, nNodes <= 2);
+          BOOST_CHECK(dynamic_cast<const global_interpolation::BarycentricFormula*>(method.get()) !=
+                      nullptr);
+        }
+        BOOST_CHECK_EQUAL(
+            getClenshawCurtisNodes()->getInterpolationMethod(nNodes, includeBoundary).get(),
+            getOptBarycentricFormula());
+      }
     }
   }
 }
 
-BOOST_AUTO_TEST_CASE(concurrent_lookup_returns_the_same_instance) {
+BOOST_AUTO_TEST_CASE(concurrent_lookup_returns_equal_methods) {
   const int nThreads = 8;
-  std::vector<const InterpolationMethod*> seen(nThreads, nullptr);
+  std::vector<std::shared_ptr<const InterpolationMethod>> seen(nThreads);
 
 #pragma omp parallel for num_threads(nThreads)
   for (int t = 0; t < nThreads; t++) {
-    seen[t] = getFirstTypeChebyshevNodes()->getInterpolationMethod(5);
+    seen[t] = getFirstTypeChebyshevNodes()->getInterpolationMethod(5, false);
   }
 
-  for (const InterpolationMethod* const method : seen) {
-    BOOST_CHECK_EQUAL(method, getBarycentricFormula());
+  const auto nodes = getFirstTypeChebyshevNodes()->genNodes(5, false);
+  const std::vector<double> values{1.0, -2.0, 0.5, 3.0, 0.25};
+  const double expected = getBarycentricFormula()->interpolate(0.3, nodes, values);
+  for (const auto& method : seen) {
+    BOOST_REQUIRE(method != nullptr);
+    BOOST_CHECK_EQUAL(method->interpolate(0.3, nodes, values), expected);
   }
 }
 

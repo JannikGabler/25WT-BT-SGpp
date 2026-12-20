@@ -63,7 +63,10 @@
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
 
-// Process-wide data caches
+// Process-wide data caches (the cache of barycentric weights is not bound in Python)
+#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_cache.hpp>
+#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_cache_getter.hpp>
+#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_key.hpp>
 #include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
 
 // Sparse grid generation instructions

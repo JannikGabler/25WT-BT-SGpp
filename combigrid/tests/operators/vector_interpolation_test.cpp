@@ -35,6 +35,7 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
@@ -202,6 +203,7 @@ VectorSourceFunc recordingVectorFunc(const size_t nOutputs, std::vector<DataVect
 std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVector& normPoint,
                                            const size_t nOutputs) {
   const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
+  const misc::InterpMethodTable methods(coreAttributes, sg.getSGNodeHandler());
   std::vector<DataVector> vectorPoints, scalarPoints;
   const VectorSourceFunc vectorFunc = recordingVectorFunc(nOutputs, vectorPoints);
   std::vector<double> scales(nOutputs, 0.0);
@@ -212,7 +214,7 @@ std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVecto
     std::vector<double> out(nOutputs, std::numeric_limits<double>::quiet_NaN());
     vectorPoints.clear();
     tools::global_interpolation::processTensorGrid(vectorFunc, normPoint, tgData.tensorGrid, unitTG,
-                                                   coreAttributes, out);
+                                                   methods, out);
     const std::vector<double> tgScales =
         absLagrangeSums(unitTG, coreAttributes.getDomain(), normPoint, nOutputs);
 
@@ -223,7 +225,7 @@ std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVecto
         return component(x, k);
       });
       const double scalar = tools::global_interpolation::processTensorGrid(
-          fk, normPoint, tgData.tensorGrid, unitTG, coreAttributes);
+          fk, normPoint, tgData.tensorGrid, unitTG, methods);
       BOOST_CHECK_SMALL(out[k] - scalar, ULP_TOL * EPS * tgScales[k] + 1e-300);
       BOOST_REQUIRE_EQUAL(vectorPoints.size(), scalarPoints.size());
       for (size_t i = 0; i < vectorPoints.size(); i++) {

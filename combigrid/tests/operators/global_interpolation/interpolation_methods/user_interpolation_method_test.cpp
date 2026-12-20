@@ -97,16 +97,18 @@ class UserNodeFamily : public node_families::SecondTypeChebyshevNodes {
  public:
   explicit UserNodeFamily(const bool probing) : probing_(probing) {}
 
-  InterpolationMethod* getInterpolationMethod(const GPCntType nNodes) const override {
-    const InterpolationMethod* const builtIn =
-        SecondTypeChebyshevNodes::getInterpolationMethod(nNodes);
+  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
+      const GPCntType nNodes, const bool includeBoundary) const override {
+    const InterpolationMethod* const builtIn =  // a shared instance, lives forever
+        SecondTypeChebyshevNodes::getInterpolationMethod(nNodes, includeBoundary).get();
     const std::lock_guard<std::mutex> lock(mutex_);
     std::unique_ptr<InterpolationMethod>& method = methods_[builtIn];
     if (method == nullptr) {
       method = probing_ ? std::unique_ptr<InterpolationMethod>(new ProbedUserMethod(*builtIn))
                         : std::make_unique<UserMethod>(*builtIn, basisValuesCalls);
     }
-    return method.get();
+    // The family owns its methods
+    return std::shared_ptr<const InterpolationMethod>(std::shared_ptr<void>(), method.get());
   }
 
   mutable std::atomic<size_t> basisValuesCalls{0};  ///< Calls of UserMethod::basisValues
@@ -228,8 +230,9 @@ BOOST_AUTO_TEST_CASE(Methods_Take_Views_Of_Node_Lines_And_Buffers) {
       const std::vector<double> valueVector(values.begin(), values.end());
       const std::span<const double> scalarValues = values.first(n);
       const std::vector<double> scalarVector(scalarValues.begin(), scalarValues.end());
-      const InterpolationMethod& method =
-          *family->getInterpolationMethod(static_cast<GPCntType>(n));
+      const std::shared_ptr<const InterpolationMethod> methodPtr =
+          family->getInterpolationMethod(static_cast<GPCntType>(n), true);
+      const InterpolationMethod& method = *methodPtr;
 
       for (const double pos : {0.137, 0.5, 0.93}) {
         BOOST_TEST_CONTEXT("n " << n << " pos " << pos) {

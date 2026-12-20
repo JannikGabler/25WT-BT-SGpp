@@ -46,8 +46,11 @@ node_cache/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), 
                        lines from it since WP-92); internals in miscellaneous/node_cache/
                        (NodeLineData = the nodes, NodeLineCachePolicy = cost and retention), on top of
                        misc::SharedCache
+barycentric_weight_cache/  BarycentricWeightKey (+ Hash), BarycentricWeightCache (weights of the generic
+                       barycentric formula), getGlobalBarycentricWeightCache() (WP-07; public in C++, not
+                       bound in Python); policy in miscellaneous/barycentric_weight_cache/
 global_caches/         clearGlobalCaches(): clears the process-wide data caches (the global node
-                       cache), not caches owned by objects
+                       cache, the global barycentric weight cache), not caches owned by objects
 grids/
   tensor_grid            stand-alone anisotropic tensor grid (per-dim node lists)
   tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + the grid's node
@@ -394,7 +397,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `Σ_p W_p(x) f(p)` with `W_p = Σ_{ℓ ≥ m(p)} c_ℓ Π_k L_{k,ℓ_k,p_k}(x_k)`, i.e. the DSG quadrature's
   global weights with the 1D quadrature weights replaced by the 1D basis values at x
   (`InterpolationMethod::basisValues`: barycentric formulas O(n) per row, user methods O(n²) by
-  probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, per (dim, level) the
+  probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, `misc::InterpMethodTable`, per (dim, level) the
   regular nodes (spans into the regular unit lines of the grid's `NodeCache`, one batch, WP-92;
   the index holds the `NodeLine` handles, so they survive `NodeCache::clear()`; no copies since
   WP-94, `memoryBytes()` counts handles + spans, not the shared lines), method and
@@ -588,7 +591,15 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   (callable returns a sequence of m numbers; [python-bindings.md](python-bindings.md)).
 - `NodeFamily`
   ([node_families/node_family.hpp](../src/sgpp/combigrid/node_families/node_family.hpp)):
-  abstract 1D node family; also returns the matching 1D `QuadRule*` and `InterpolationMethod*`.
+  abstract 1D node family; also returns the matching 1D `QuadRule*` and interpolation method.
+  The pure virtual `getInterpolationMethod(n, includeBoundary)` (WP-07; replaced the one-argument
+  raw-pointer version) returns a `std::shared_ptr<const InterpolationMethod>` **for exactly these n
+  nodes**: equi / cheb1 a `BarycentricFormula` with the weights of the node set from the global
+  `BarycentricWeightCache` (n ≤ 2: the shared instance, no weights needed), CC the shared
+  `getOptBarycentricFormula()` without ownership. `InterpolationMethod` itself knows nothing about
+  caching. A call may take a lock or compute O(n²) weights → fetch once, evaluate many points: SG
+  `interpolate` per call and the DSG index per grid build a `misc::InterpMethodTable` ((dim, level) →
+  method; a dimension equal to the previous one copies its methods) before their parallel loops.
   The pure virtual `getQuadRule(n, includeBoundary)` (WP-83; the one-argument overload was removed
   in WP-88) returns the rule of the n nodes with or without the boundary nodes; the operators call
   it with `lvl >= boundaryLevelOffset`. All three families distinguish the two node sets (equi / CC
@@ -611,8 +622,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   for the `NodeCache` retention rule.
   Identity is the singleton pointer (node-line keys compare `NodeFamily*`; `operator==`
   compares the dynamic type); node families, interpolation methods and quadrature rules carry no
-  ids (removed in WP-88 with their FNV-1a hashing). The generic `getBarycentricFormula()` is one
-  stateless instance shared by every family that uses it (equi, cheb1), the CC formula is
+  ids (removed in WP-88 with their FNV-1a hashing). `getBarycentricFormula()` is one
+  stateless instance for any nodes (computes the weights in every call);
+  `getBarycentricFormula(family, n, includeBoundary)` is bound to a node set (cached weights, bitwise the
+  same results; custom families without an optimized formula should return it). The CC formula is
   `getOptBarycentricFormula()`.
 - `NodeCache` ([node_cache/node_cache.hpp](../src/sgpp/combigrid/node_cache/node_cache.hpp),
   WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe cache of 1D node
@@ -634,6 +647,17 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   destroyed families of live lines (built-in families are singletons: not affected).
   `getGlobalNodeCache()`: function-local `static NodeCache*`, never destroyed. Tests:
   `tests/node_cache/node_cache_test.cpp`; TSan: `combigrid/perf/results/WP-136/tsan.sh`.
+- `BarycentricWeightCache`
+  ([barycentric_weight_cache/](../src/sgpp/combigrid/barycentric_weight_cache/), WP-07): thin class around a
+  `misc::SharedCache` with key `BarycentricWeightKey` {family pointer, inner count, includeBoundary} and the
+  weights (`tools::barycentricFormulaWeights`) as value, computed from the family's own nodes (`genNodes`,
+  bitwise the nodes of the `NodeCache` lines, so it also serves grids on a custom `NodeCache`).
+  `getWeights(key)` → `shared_ptr<const vector<double>>` (≈ 0.08 µs per hit; computing 3 weights takes
+  0.16 µs, so every n ≥ 3 is cached). One keep threshold (default: retain all until `clear()`; 8 n bytes vs.
+  8.6 ns · n²). Sets of ≥ `constants::barycentric_weight_cache::MIN_NODES_FOR_CONCURRENCY` nodes are computed
+  in parallel (rows; thread-count independent). Same known defect as `NodeCache`: keyed by the family's
+  address, so a custom family must outlive every use of its data. Tests:
+  `tests/barycentric_weight_cache/`, `tests/operators/global_interpolation/generic_formula_operators_test.cpp`.
 - `misc::SharedCache<Key, Value, Hash, Policy>`
   ([miscellaneous/shared_cache/](../src/sgpp/combigrid/miscellaneous/shared_cache/), WP-136; internal):
   generic cache of shared, immutable, lazily generated objects; every cache is its own instance (typed,
@@ -902,8 +926,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   row loop (`weighted_sum::sumOverRows`, shared with the quadrature; basis values in place of the
   quadrature weights). The DSG overload
   combines the basis values across tensor grids (global weights, WP-45). Barycentric weights in log
-  space; the generic formula (equidistant, Chebyshev 1st kind) recomputes them in O(n²) per
-  `basisValues` / 1D call (not cached); Chebyshev 2nd kind uses closed-form weights.
+  space; O(n²), computed once per node set and kept in the global `BarycentricWeightCache` (equidistant,
+  Chebyshev 1st kind; WP-07); Chebyshev 2nd kind uses closed-form weights.
 - **Quadrature rules** per dimension by node type and parity, each for the node set with and
   without the boundary nodes (`getXxxQuadRule(includeBoundary)`, two singletons per rule; cheb2:
   two rule classes, `getClenshawCurtisQuadRule()` / `getFejerSecondQuadRule()`):
@@ -943,8 +967,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   threw). The first exception (in time) is captured (`std::exception_ptr`), later work items skip
   (one relaxed atomic load each), every thread still reaches every worksharing construct, and the
   caller rethrows after the region (`rethrowIfFailed`), unchanged (type, message). Sources: user
-  `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamily::getInterpolationMethod` (SG global
-  interpolation gets the methods per tensor grid), user `InterpolationMethod::basisValues`, user
+  `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamily::getInterpolationMethod` (called
+  serially before the region, throws directly), user `InterpolationMethod::basisValues`, user
   `QuadRule::genWeightsInplace` (SG weight table), `bad_alloc`. With one throwing work item, the
   same exception arrives at every thread count; with several, which one arrives first may depend
   on the threads. No `try` inside hot loops (per work item; the non-throwing path costs nothing).

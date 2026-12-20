@@ -52,7 +52,9 @@ reference.
   operators). `NodeCache` (default `getGlobalNodeCache()`, process-wide, never destroyed; grids
   take a `NodeCache&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
   (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
-  use valid. `clearGlobalCaches()` clears all process-wide data caches. New global caches are
+  use valid. `clearGlobalCaches()` clears all process-wide data caches.
+  `getGlobalBarycentricWeightCache()` (C++ only) keeps the O(n²) weights of the generic barycentric
+  formula per (family, inner count, boundary choice). New global caches are
   instances of the internal template `misc::SharedCache` (module reference). `NodeFamily` delta
   generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place overloads only).
 - **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
@@ -103,8 +105,8 @@ const double val = interpolate(SourceFunc(myFunc), point, sg);
 ```
 
 Examples: [combigrid/examples/c++/](combigrid/examples/c++/). Umbrella header
-[combigrid/src/sgpp_combigrid.hpp](combigrid/src/sgpp_combigrid.hpp) = exactly the public (Python-bound)
-API; internal helpers are included directly. Parallelism thresholds:
+[combigrid/src/sgpp_combigrid.hpp](combigrid/src/sgpp_combigrid.hpp) = exactly the public API (Python-bound,
+except the barycentric weight cache); internal helpers are included directly. Parallelism thresholds:
 [constants.hpp](combigrid/src/sgpp/combigrid/constants.hpp); integer types:
 [type_defs.hpp](combigrid/src/sgpp/combigrid/type_defs.hpp).
 
@@ -203,6 +205,12 @@ Grids, MI sets, nodes:
   neither afterwards.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same** singleton.
+- `NodeFamily::getInterpolationMethod(n, includeBoundary)` returns a `shared_ptr` to a method **for
+  exactly these n unit nodes** (equi / cheb1: with cached weights; other nodes give wrong results, only
+  the count is asserted); any nodes: `getBarycentricFormula()`. It may take a lock or compute O(n²)
+  weights: fetch outside the hot loops (operators: `misc::InterpMethodTable`).
+- Node lines and barycentric weights are kept by the family's address: a custom `NodeFamily` must
+  outlive every use of its cached data.
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
 - Both grid types store the whole closure (also c = 0 MIs); they differ in nodes (regular / delta)
   and default `TGSelection` (what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the

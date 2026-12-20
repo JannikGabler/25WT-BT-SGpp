@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <span>
 #include <vector>
@@ -23,15 +24,30 @@ namespace global_interpolation {
  * @brief Barycentric Lagrange interpolation (second form) for arbitrary
  * node families.
  *
- * The barycentric weights @f$w_i@f$ are computed from the given nodes; given a query @f$x@f$ the
- * interpolant is evaluated as
+ * Use @c NodeFamily::getInterpolationMethod for the nodes of a family and
+ * @c getBarycentricFormula() for any other nodes; whether the weights are precomputed changes the
+ * run time only, not the results.
+ *
+ * With the barycentric weights @f$w_i@f$ of the nodes, the interpolant at a query @f$x@f$ is
  * @f[
  *   p(x) = \frac{\sum_i \tfrac{w_i}{x - x_i}\, f_i}
  *               {\sum_i \tfrac{w_i}{x - x_i}}.
  * @f]
+ * The weights cost @f$O(n^2)@f$, the formula @f$O(n)@f$. An instance constructed with the weights
+ * of a node set is valid for exactly these nodes; a default-constructed one computes them in every
+ * call from the given nodes.
  */
 class BarycentricFormula : public InterpolationMethod {
  public:
+  /// @brief Formula for any nodes: computes the weights in every call.
+  BarycentricFormula() = default;
+
+  /**
+   * @brief Formula for one node set with its precomputed weights.
+   * @param weights Weights of the nodes (@c tools::barycentricFormulaWeights); not null.
+   */
+  explicit BarycentricFormula(std::shared_ptr<const std::vector<double>> weights);
+
   /**
    * @brief Evaluates the 1D interpolant at @p pos (scalar formula).
    * @param pos    Evaluation position.
@@ -67,9 +83,18 @@ class BarycentricFormula : public InterpolationMethod {
                    std::span<double> out) const override;
 
  private:
-  // TODO: Optimize (caching) (double long could be used in pre-computation)
   /**
-   * @brief Evaluates the barycentric formula directly (no caching).
+   * @brief Returns the weights of @p nodes: the precomputed ones, else computes them into
+   * @p computed.
+   * @param nodes    1D node positions.
+   * @param computed Storage of computed weights (must outlive the use of the result).
+   * @return View of the n weights.
+   */
+  std::span<const double> weightsOf(std::span<const double> nodes,
+                                    std::vector<double>& computed) const;
+
+  /**
+   * @brief Evaluates the barycentric formula (no trivial case).
    * @param pos    Evaluation position.
    * @param nodes  1D node positions.
    * @param values Values at the nodes.
@@ -77,6 +102,9 @@ class BarycentricFormula : public InterpolationMethod {
    */
   double evaluateFormula(const double pos, std::span<const double> nodes,
                          std::span<const double> values) const;
+
+  /// Weights of the node set of this instance; null: computed in every call.
+  std::shared_ptr<const std::vector<double>> weights_;
 };
 
 }  // namespace global_interpolation

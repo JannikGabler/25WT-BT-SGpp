@@ -1,0 +1,12 @@
+d1 L0: library 6.34 | table kept 6.18 | table per call 6.48 | table per call (2) 6.43 | kept + malloc(16) 6.18 | kept + malloc(100) 6.16
+d1 L0: library 6.58 | table kept 5.86 | table per call 6.20 | table per call (2) 6.20 | kept + malloc(16) 6.07 | kept + malloc(100) 5.88
+d1 L6: library 6.01 | table kept 5.81 | table per call 5.90 | table per call (2) 5.95 | kept + malloc(16) 5.89 | kept + malloc(100) 5.78
+d1 L6: library 5.88 | table kept 5.69 | table per call 5.90 | table per call (2) 5.89 | kept + malloc(16) 5.89 | kept + malloc(100) 5.70
+d2 L1: library 5.98 | table kept 5.92 | table per call 6.05 | table per call (2) 6.01 | kept + malloc(16) 6.10 | kept + malloc(100) 5.93
+d2 L1: library 5.98 | table kept 5.81 | table per call 6.02 | table per call (2) 6.00 | kept + malloc(16) 6.10 | kept + malloc(100) 5.94
+d1 L0: library 6.39 | table kept 6.22 | table per call 6.41 | table per call (2) 6.41 | kept + malloc(16) 6.17 | kept + malloc(100) 6.00
+d1 L0: library 6.18 | table kept 5.84 | table per call 6.19 | table per call (2) 6.23 | kept + malloc(16) 6.08 | kept + malloc(100) 5.90
+d1 L6: library 5.88 | table kept 5.73 | table per call 5.85 | table per call (2) 5.95 | kept + malloc(16) 5.85 | kept + malloc(100) 5.66
+d1 L6: library 5.82 | table kept 5.69 | table per call 5.92 | table per call (2) 5.90 | kept + malloc(16) 5.86 | kept + malloc(100) 5.68
+d2 L1: library 5.96 | table kept 5.90 | table per call 6.00 | table per call (2) 5.96 | kept + malloc(16) 6.09 | kept + malloc(100) 5.93
+d2 L1: library 5.94 | table kept 5.77 | table per call 5.95 | table per call (2) 5.99 | kept + malloc(16) 6.07 | kept + malloc(100) 5.88

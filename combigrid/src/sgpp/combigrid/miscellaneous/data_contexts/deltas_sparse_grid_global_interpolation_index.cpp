@@ -30,6 +30,7 @@ namespace misc {
 
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
     : nodes_(deltasSparseGrid.getSGNodeHandler()),
+      methods_(deltasSparseGrid.getCoreAttributes(), nodes_),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                  deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {
   rowLines_ = getRegularLines(deltasSparseGrid);
@@ -48,7 +49,7 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
   return sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) + vectorBytes(rowsBySize_) +
-         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + vectorBytes(rowMethods) +
+         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + methods_.heapBytes() +
          vectorBytes(deltaOrder_) + vectorBytes(weightStart_) + weightLayout_.heapBytes();
 }
 
@@ -82,7 +83,7 @@ void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid
   weightLayout_.appendSubVec(1);  // weights[dim]
 
   for (LvlType lvl = 0; lvl <= maxLvl(dim); lvl++) {
-    // The nodes and the method of the tensor grids of level lvl in the SparseGrid operator
+    // The nodes of the tensor grids of level lvl in the SparseGrid operator
     const bool withBoundary = (lvl >= boundaryLvlOffset);
     const GPCntType nNodes = lvl2GPCntFunc(lvl) + (withBoundary ? 2 : 0);
     const std::span<const double> nodes = rowLines_[row(dim, lvl)].nodes(withBoundary);
@@ -90,7 +91,6 @@ void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid
 
     rowNodes_.push_back(nodes);
     rowDim_.push_back(dim);
-    rowMethods.push_back(nodeFamily->getInterpolationMethod(nNodes));
     weightStart_.push_back(deltaOrder_.size());
 
     for (LvlType deltaLvl = 0; deltaLvl <= lvl; deltaLvl++) {

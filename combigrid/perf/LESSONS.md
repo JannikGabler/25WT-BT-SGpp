@@ -6,6 +6,12 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Tiny cc grids at 16 t have two modes** (WP-07; open): stand-alone tiny calls take 4.4–5.3 or 6.2–6.4 µs depending on process and
+  allocator state (smaller gap without tcache); the library before WP-07 never showed the slow mode (cc d1 L0 4.3 → 7.2 µs in the
+  micro suite). The per-call method table explains only 0.1–0.3 µs (a driver copy keeping its table is slow too). Untried: `perf
+  c2c`-like tools, aligned per-thread scratch (cf. WP-32). Data: `results/WP-07/tiny-*.txt`.
+- **16-t micro runs need `OPENBLAS_NUM_THREADS=1`** (WP-07): without it calls of a few µs measured ≈ 2 ms (cf. WP-123).
+- `micro/sol/interp_tg/cheb1` uses cached weights since WP-07: not comparable with older snapshots.
 - **Allocator state of `refine/sg` d100** (WP-136): `refine/sg/cc-gauss/*/d100/root/*` moved 0.960–0.982 with peak +5–21 %
   without a cause in the code: one unchanged binary switches between 47 and 56 MiB when only the length of its command line
   changes. Judge d100 differences below ≈ 5 % also with `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. Generation
@@ -518,3 +524,10 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   lines equal or faster → kept the uninitialized array + count.
 - WP-136 one-thread OpenMP region kept for serial cache batches (tested as the cause of the `refine` d100 state): same
   allocator state, so not the cause; costs ≈ 1.2 µs per batch → dropped.
+- WP-07 caching through the `InterpolationMethod` interface (`prepareFor` virtual, opaque data + overloads, weights vector;
+  prototypes): same speed as the kept design; owner: caching stays inside `BarycentricFormula`, no general concept of
+  interpolation methods (`results/WP-07/interface-options.md`).
+- WP-07 weight lookup inside every 1D call (prototype, hidden in the formula): locked 6.5 µs at 16 t; with a thread-local table +8 ns
+  (1 t) / +28 ns (16 t), but weights stay alive after `clear()` → methods fetched once per call instead.
+- WP-07 batch query of all node sets of a call: not faster than one query per set (a hit costs ≈ 75 ns since WP-136).
+- WP-07 no cache entry for n ≤ 3 / 5 / 9 (small node sets): never faster than caching every n ≥ 3.
