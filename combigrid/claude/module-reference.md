@@ -595,9 +595,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   The pure virtual `getInterpolationMethod(n, includeBoundary)` (WP-07; replaced the one-argument
   raw-pointer version) returns a `std::shared_ptr<const InterpolationMethod>` **for exactly these n
   nodes**: equi / cheb1 a `BarycentricFormula` with the weights of the node set from the global
-  `BarycentricWeightCache` (n ≤ 2: the shared instance, no weights needed), CC the shared
-  `getOptBarycentricFormula()` without ownership. `InterpolationMethod` itself knows nothing about
-  caching. A call may take a lock or compute O(n²) weights → fetch once, evaluate many points: SG
+  `BarycentricWeightCache` (n ≤ 2: the shared instance, no weights needed), CC with boundary nodes the
+  shared `getOptBarycentricFormula()` without ownership, CC without boundary nodes the generic formula
+  like equi / cheb1 (the closed-form weights do not fit these nodes from four nodes on).
+  `InterpolationMethod` itself knows nothing about caching. A call may take a lock or compute O(n²) weights → fetch once, evaluate many points: SG
   `interpolate` per call and the DSG index per grid build a `misc::InterpMethodTable` ((dim, level) →
   method; a dimension equal to the previous one copies its methods) before their parallel loops.
   The pure virtual `getQuadRule(n, includeBoundary)` (WP-83; the one-argument overload was removed
@@ -608,8 +609,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Getters (raw pointers to process-lifetime singletons — never delete or wrap):
   `getEquidistantNodes()` (Simpson / trapezoidal by parity),
   `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same singleton; CC
-  quadrature, closed-form barycentric weights), `getFirstTypeChebyshevNodes()` (generic
-  barycentric weights; quadrature since WP-83: `FejerFirstQuadRule`, see "Quadrature rules").
+  quadrature; closed-form barycentric weights with boundary nodes, generic ones without),
+  `getFirstTypeChebyshevNodes()` (generic barycentric weights; quadrature since WP-83: `FejerFirstQuadRule`, see "Quadrature rules").
   Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
   out-of-place `DataVector` overloads; the in-place `DataVector&` ones were removed in WP-92; the
   virtual one is `genNodesWithoutBoundary(n, std::span<double>)`, the families keep `using
@@ -625,8 +626,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   ids (removed in WP-88 with their FNV-1a hashing). `getBarycentricFormula()` is one
   stateless instance for any nodes (computes the weights in every call);
   `getBarycentricFormula(family, n, includeBoundary)` is bound to a node set (cached weights, bitwise the
-  same results; custom families without an optimized formula should return it). The CC formula is
-  `getOptBarycentricFormula()`.
+  same results; custom families without an optimized formula should return it). The formula of the CC
+  nodes with boundary nodes is `getOptBarycentricFormula()` (not valid without them).
 - `NodeCache` ([node_cache/node_cache.hpp](../src/sgpp/combigrid/node_cache/node_cache.hpp),
   WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe cache of 1D node
   lines keyed by `NodeLineKey` (family pointer, nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
@@ -927,7 +928,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   quadrature weights). The DSG overload
   combines the basis values across tensor grids (global weights, WP-45). Barycentric weights in log
   space; O(n²), computed once per node set and kept in the global `BarycentricWeightCache` (equidistant,
-  Chebyshev 1st kind; WP-07); Chebyshev 2nd kind uses closed-form weights.
+  Chebyshev 1st kind, Chebyshev 2nd kind without boundary nodes; WP-07); Chebyshev 2nd kind with boundary
+  nodes uses closed-form weights.
 - **Quadrature rules** per dimension by node type and parity, each for the node set with and
   without the boundary nodes (`getXxxQuadRule(includeBoundary)`, two singletons per rule; cheb2:
   two rule classes, `getClenshawCurtisQuadRule()` / `getFejerSecondQuadRule()`):

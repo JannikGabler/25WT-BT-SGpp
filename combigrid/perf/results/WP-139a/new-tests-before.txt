@@ -1,0 +1,354 @@
+New / extended tests on the unchanged library (debug build): number of failed checks per test case
+    270 interpolation_without_boundary_nodes/Clenshaw_Curtis_Levels_Reproduce_Polynomials
+    204 interpolation_without_boundary_nodes/Clenshaw_Curtis_Tensor_Grids_Reproduce_Polynomials
+     66 interpolation_without_boundary_nodes/Equal_Node_Counts_With_And_Without_Boundary_Nodes
+   1260 textbook_operators/global_interpolation_equals_optimized
+   1004 textbook_operators/global_interpolation_equals_optimized_on_deltas_sparse_grids
+
+Failed checks per configuration (the remaining configurations pass)
+      3 DSG interpolate cc d1 L2 b3 shifted
+      3 DSG interpolate cc d1 L2 b3 unit
+      3 DSG interpolate cc d1 L2 without boundary shifted
+      3 DSG interpolate cc d1 L2 without boundary unit
+      3 DSG interpolate cc d1 L3 without boundary shifted
+      3 DSG interpolate cc d1 L3 without boundary unit
+      3 DSG interpolate cc d1 L4 without boundary shifted
+      3 DSG interpolate cc d1 L4 without boundary unit
+      4 DSG interpolate cc d2 L2 b3 shifted
+      4 DSG interpolate cc d2 L2 b3 unit
+      4 DSG interpolate cc d2 L2 without boundary shifted
+      4 DSG interpolate cc d2 L2 without boundary unit
+      3 DSG interpolate cc d2 L3 b3 shifted
+      3 DSG interpolate cc d2 L3 b3 unit
+      4 DSG interpolate cc d2 L3 without boundary shifted
+      4 DSG interpolate cc d2 L3 without boundary unit
+      3 DSG interpolate cc d2 L4 b3 shifted
+      3 DSG interpolate cc d2 L4 b3 unit
+      4 DSG interpolate cc d2 L4 without boundary shifted
+      4 DSG interpolate cc d2 L4 without boundary unit
+      4 DSG interpolate cc d2 mivec without boundary shifted
+      4 DSG interpolate cc d3 L2 b3 shifted
+      4 DSG interpolate cc d3 L2 b3 unit
+      4 DSG interpolate cc d3 L2 without boundary shifted
+      4 DSG interpolate cc d3 L2 without boundary unit
+      4 DSG interpolate cc d3 L3 b3 shifted
+      4 DSG interpolate cc d3 L3 b3 unit
+      4 DSG interpolate cc d3 L3 without boundary shifted
+      4 DSG interpolate cc d3 L3 without boundary unit
+      4 DSG interpolate cc d3 mivec without boundary shifted
+      4 DSG interpolate cc d4 L2 b3 shifted
+      4 DSG interpolate cc d4 L2 b3 unit
+      4 DSG interpolate cc d4 L2 without boundary shifted
+      4 DSG interpolate cc d4 L2 without boundary unit
+      4 DSG interpolate cc d4 L3 b3 shifted
+      4 DSG interpolate cc d4 L3 b3 unit
+      4 DSG interpolate cc d4 L3 without boundary shifted
+      4 DSG interpolate cc d4 L3 without boundary unit
+      4 DSG interpolate cc d4 mivec without boundary shifted
+      3 DSG interpolate cc equi d2 L2 b3 shifted
+      3 DSG interpolate cc equi d2 L2 b3 unit
+      3 DSG interpolate cc equi d2 L2 without boundary shifted
+      3 DSG interpolate cc equi d2 L2 without boundary unit
+      3 DSG interpolate cc equi d2 L3 b3 shifted
+      3 DSG interpolate cc equi d2 L3 b3 unit
+      3 DSG interpolate cc equi d2 L3 without boundary shifted
+      3 DSG interpolate cc equi d2 L3 without boundary unit
+      2 DSG interpolate cc equi d2 L4 b3 shifted
+      3 DSG interpolate cc equi d2 L4 b3 unit
+      2 DSG interpolate cc equi d2 L4 without boundary shifted
+      1 DSG interpolate cc equi d2 L4 without boundary unit
+      3 DSG interpolate cc equi d2 mivec without boundary shifted
+      4 DSG interpolate cc equi d3 L2 b3 shifted
+      4 DSG interpolate cc equi d3 L2 b3 unit
+      4 DSG interpolate cc equi d3 L2 without boundary shifted
+      4 DSG interpolate cc equi d3 L2 without boundary unit
+      4 DSG interpolate cc equi d3 L3 b3 shifted
+      4 DSG interpolate cc equi d3 L3 b3 unit
+      4 DSG interpolate cc equi d3 L3 without boundary shifted
+      4 DSG interpolate cc equi d3 L3 without boundary unit
+      4 DSG interpolate cc equi d3 mivec without boundary shifted
+      4 DSG interpolate cc equi d4 L2 b3 shifted
+      4 DSG interpolate cc equi d4 L2 b3 unit
+      4 DSG interpolate cc equi d4 L2 without boundary shifted
+      4 DSG interpolate cc equi d4 L2 without boundary unit
+      4 DSG interpolate cc equi d4 L3 b3 shifted
+      4 DSG interpolate cc equi d4 L3 b3 unit
+      4 DSG interpolate cc equi d4 L3 without boundary shifted
+      4 DSG interpolate cc equi d4 L3 without boundary unit
+      3 DSG interpolate cc equi d4 mivec without boundary shifted
+      9 DSG vector interpolate cc d1 L2 b3 shifted
+      9 DSG vector interpolate cc d1 L2 b3 unit
+      9 DSG vector interpolate cc d1 L2 without boundary shifted
+      9 DSG vector interpolate cc d1 L2 without boundary unit
+      9 DSG vector interpolate cc d1 L3 without boundary shifted
+      9 DSG vector interpolate cc d1 L3 without boundary unit
+      9 DSG vector interpolate cc d1 L4 without boundary shifted
+      9 DSG vector interpolate cc d1 L4 without boundary unit
+     12 DSG vector interpolate cc d2 L2 b3 shifted
+     12 DSG vector interpolate cc d2 L2 b3 unit
+     12 DSG vector interpolate cc d2 L2 without boundary shifted
+     12 DSG vector interpolate cc d2 L2 without boundary unit
+      9 DSG vector interpolate cc d2 L3 b3 shifted
+      9 DSG vector interpolate cc d2 L3 b3 unit
+     12 DSG vector interpolate cc d2 L3 without boundary shifted
+     12 DSG vector interpolate cc d2 L3 without boundary unit
+      9 DSG vector interpolate cc d2 L4 b3 shifted
+      9 DSG vector interpolate cc d2 L4 b3 unit
+     12 DSG vector interpolate cc d2 L4 without boundary shifted
+     12 DSG vector interpolate cc d2 L4 without boundary unit
+     12 DSG vector interpolate cc d2 mivec without boundary shifted
+     12 DSG vector interpolate cc d3 L2 b3 shifted
+     12 DSG vector interpolate cc d3 L2 b3 unit
+     12 DSG vector interpolate cc d3 L2 without boundary shifted
+     12 DSG vector interpolate cc d3 L2 without boundary unit
+     12 DSG vector interpolate cc d3 L3 b3 shifted
+     12 DSG vector interpolate cc d3 L3 b3 unit
+     12 DSG vector interpolate cc d3 L3 without boundary shifted
+     12 DSG vector interpolate cc d3 L3 without boundary unit
+     12 DSG vector interpolate cc d3 mivec without boundary shifted
+     12 DSG vector interpolate cc d4 L2 b3 shifted
+     12 DSG vector interpolate cc d4 L2 b3 unit
+     12 DSG vector interpolate cc d4 L2 without boundary shifted
+     12 DSG vector interpolate cc d4 L2 without boundary unit
+     12 DSG vector interpolate cc d4 L3 b3 shifted
+     12 DSG vector interpolate cc d4 L3 b3 unit
+     12 DSG vector interpolate cc d4 L3 without boundary shifted
+     12 DSG vector interpolate cc d4 L3 without boundary unit
+     12 DSG vector interpolate cc d4 mivec without boundary shifted
+      9 DSG vector interpolate cc equi d2 L2 b3 shifted
+      9 DSG vector interpolate cc equi d2 L2 b3 unit
+      9 DSG vector interpolate cc equi d2 L2 without boundary shifted
+      9 DSG vector interpolate cc equi d2 L2 without boundary unit
+      9 DSG vector interpolate cc equi d2 L3 b3 shifted
+      9 DSG vector interpolate cc equi d2 L3 b3 unit
+      9 DSG vector interpolate cc equi d2 L3 without boundary shifted
+      9 DSG vector interpolate cc equi d2 L3 without boundary unit
+      8 DSG vector interpolate cc equi d2 L4 b3 shifted
+      9 DSG vector interpolate cc equi d2 L4 b3 unit
+      7 DSG vector interpolate cc equi d2 L4 without boundary shifted
+      4 DSG vector interpolate cc equi d2 L4 without boundary unit
+      9 DSG vector interpolate cc equi d2 mivec without boundary shifted
+     12 DSG vector interpolate cc equi d3 L2 b3 shifted
+     12 DSG vector interpolate cc equi d3 L2 b3 unit
+     12 DSG vector interpolate cc equi d3 L2 without boundary shifted
+     12 DSG vector interpolate cc equi d3 L2 without boundary unit
+     12 DSG vector interpolate cc equi d3 L3 b3 shifted
+     12 DSG vector interpolate cc equi d3 L3 b3 unit
+     12 DSG vector interpolate cc equi d3 L3 without boundary shifted
+     12 DSG vector interpolate cc equi d3 L3 without boundary unit
+     12 DSG vector interpolate cc equi d3 mivec without boundary shifted
+     12 DSG vector interpolate cc equi d4 L2 b3 shifted
+     12 DSG vector interpolate cc equi d4 L2 b3 unit
+     12 DSG vector interpolate cc equi d4 L2 without boundary shifted
+     12 DSG vector interpolate cc equi d4 L2 without boundary unit
+     12 DSG vector interpolate cc equi d4 L3 b3 shifted
+     12 DSG vector interpolate cc equi d4 L3 b3 unit
+     12 DSG vector interpolate cc equi d4 L3 without boundary shifted
+     12 DSG vector interpolate cc equi d4 L3 without boundary unit
+      9 DSG vector interpolate cc equi d4 mivec without boundary shifted
+      3 interpolate cc d1 L2 b3 shifted
+      3 interpolate cc d1 L2 b3 unit
+      3 interpolate cc d1 L2 without boundary shifted
+      3 interpolate cc d1 L2 without boundary unit
+      3 interpolate cc d1 L3 without boundary shifted
+      3 interpolate cc d1 L3 without boundary unit
+      3 interpolate cc d1 L4 without boundary shifted
+      3 interpolate cc d1 L4 without boundary unit
+      4 interpolate cc d2 L2 b3 shifted
+      4 interpolate cc d2 L2 b3 unit
+      4 interpolate cc d2 L2 without boundary shifted
+      4 interpolate cc d2 L2 without boundary unit
+      3 interpolate cc d2 L3 b3 shifted
+      3 interpolate cc d2 L3 b3 unit
+      4 interpolate cc d2 L3 without boundary shifted
+      4 interpolate cc d2 L3 without boundary unit
+      3 interpolate cc d2 L4 b3 shifted
+      3 interpolate cc d2 L4 b3 unit
+      4 interpolate cc d2 L4 without boundary shifted
+      4 interpolate cc d2 L4 without boundary unit
+      4 interpolate cc d2 mivec without boundary shifted
+      4 interpolate cc d3 L2 b3 shifted
+      4 interpolate cc d3 L2 b3 unit
+      4 interpolate cc d3 L2 without boundary shifted
+      4 interpolate cc d3 L2 without boundary unit
+      4 interpolate cc d3 L3 b3 shifted
+      4 interpolate cc d3 L3 b3 unit
+      4 interpolate cc d3 L3 without boundary shifted
+      4 interpolate cc d3 L3 without boundary unit
+      4 interpolate cc d3 mivec without boundary shifted
+      4 interpolate cc d4 L2 b3 shifted
+      4 interpolate cc d4 L2 b3 unit
+      4 interpolate cc d4 L2 without boundary shifted
+      4 interpolate cc d4 L2 without boundary unit
+      4 interpolate cc d4 L3 b3 shifted
+      4 interpolate cc d4 L3 b3 unit
+      4 interpolate cc d4 L3 without boundary shifted
+      4 interpolate cc d4 L3 without boundary unit
+      4 interpolate cc d4 mivec without boundary shifted
+      3 interpolate cc equi d2 L2 b3 shifted
+      3 interpolate cc equi d2 L2 b3 unit
+      3 interpolate cc equi d2 L2 without boundary shifted
+      3 interpolate cc equi d2 L2 without boundary unit
+      3 interpolate cc equi d2 L3 b3 shifted
+      3 interpolate cc equi d2 L3 b3 unit
+      3 interpolate cc equi d2 L3 without boundary shifted
+      3 interpolate cc equi d2 L3 without boundary unit
+      2 interpolate cc equi d2 L4 b3 shifted
+      3 interpolate cc equi d2 L4 b3 unit
+      2 interpolate cc equi d2 L4 without boundary shifted
+      1 interpolate cc equi d2 L4 without boundary unit
+      3 interpolate cc equi d2 mivec without boundary shifted
+      4 interpolate cc equi d3 L2 b3 shifted
+      4 interpolate cc equi d3 L2 b3 unit
+      4 interpolate cc equi d3 L2 without boundary shifted
+      4 interpolate cc equi d3 L2 without boundary unit
+      4 interpolate cc equi d3 L3 b3 shifted
+      4 interpolate cc equi d3 L3 b3 unit
+      4 interpolate cc equi d3 L3 without boundary shifted
+      4 interpolate cc equi d3 L3 without boundary unit
+      4 interpolate cc equi d3 mivec without boundary shifted
+      4 interpolate cc equi d4 L2 b3 shifted
+      4 interpolate cc equi d4 L2 b3 unit
+      4 interpolate cc equi d4 L2 without boundary shifted
+      4 interpolate cc equi d4 L2 without boundary unit
+      4 interpolate cc equi d4 L3 b3 shifted
+      4 interpolate cc equi d4 L3 b3 unit
+      4 interpolate cc equi d4 L3 without boundary shifted
+      4 interpolate cc equi d4 L3 without boundary unit
+      3 interpolate cc equi d4 mivec without boundary shifted
+      4 interpolate cheb1 cc equi d3 L2 b3 shifted
+      4 interpolate cheb1 cc equi d3 L2 b3 unit
+      4 interpolate cheb1 cc equi d3 L2 without boundary shifted
+      4 interpolate cheb1 cc equi d3 L2 without boundary unit
+      4 interpolate cheb1 cc equi d3 L3 b3 shifted
+      4 interpolate cheb1 cc equi d3 L3 b3 unit
+      4 interpolate cheb1 cc equi d3 L3 without boundary shifted
+      4 interpolate cheb1 cc equi d3 L3 without boundary unit
+      4 interpolate cheb1 cc equi d4 L2 b3 shifted
+      4 interpolate cheb1 cc equi d4 L2 b3 unit
+      4 interpolate cheb1 cc equi d4 L2 without boundary shifted
+      4 interpolate cheb1 cc equi d4 L2 without boundary unit
+      4 interpolate cheb1 cc equi d4 L3 b3 shifted
+      4 interpolate cheb1 cc equi d4 L3 b3 unit
+      4 interpolate cheb1 cc equi d4 L3 without boundary shifted
+      4 interpolate cheb1 cc equi d4 L3 without boundary unit
+      9 vector interpolate cc d1 L2 b3 shifted
+      9 vector interpolate cc d1 L2 b3 unit
+      9 vector interpolate cc d1 L2 without boundary shifted
+      9 vector interpolate cc d1 L2 without boundary unit
+      9 vector interpolate cc d1 L3 without boundary shifted
+      9 vector interpolate cc d1 L3 without boundary unit
+      9 vector interpolate cc d1 L4 without boundary shifted
+      9 vector interpolate cc d1 L4 without boundary unit
+     12 vector interpolate cc d2 L2 b3 shifted
+     12 vector interpolate cc d2 L2 b3 unit
+     12 vector interpolate cc d2 L2 without boundary shifted
+     12 vector interpolate cc d2 L2 without boundary unit
+      9 vector interpolate cc d2 L3 b3 shifted
+      9 vector interpolate cc d2 L3 b3 unit
+     12 vector interpolate cc d2 L3 without boundary shifted
+     12 vector interpolate cc d2 L3 without boundary unit
+      9 vector interpolate cc d2 L4 b3 shifted
+      9 vector interpolate cc d2 L4 b3 unit
+     12 vector interpolate cc d2 L4 without boundary shifted
+     12 vector interpolate cc d2 L4 without boundary unit
+     12 vector interpolate cc d2 mivec without boundary shifted
+     12 vector interpolate cc d3 L2 b3 shifted
+     12 vector interpolate cc d3 L2 b3 unit
+     12 vector interpolate cc d3 L2 without boundary shifted
+     12 vector interpolate cc d3 L2 without boundary unit
+     12 vector interpolate cc d3 L3 b3 shifted
+     12 vector interpolate cc d3 L3 b3 unit
+     12 vector interpolate cc d3 L3 without boundary shifted
+     12 vector interpolate cc d3 L3 without boundary unit
+     12 vector interpolate cc d3 mivec without boundary shifted
+     12 vector interpolate cc d4 L2 b3 shifted
+     12 vector interpolate cc d4 L2 b3 unit
+     12 vector interpolate cc d4 L2 without boundary shifted
+     12 vector interpolate cc d4 L2 without boundary unit
+     12 vector interpolate cc d4 L3 b3 shifted
+     12 vector interpolate cc d4 L3 b3 unit
+     12 vector interpolate cc d4 L3 without boundary shifted
+     12 vector interpolate cc d4 L3 without boundary unit
+     12 vector interpolate cc d4 mivec without boundary shifted
+      9 vector interpolate cc equi d2 L2 b3 shifted
+      9 vector interpolate cc equi d2 L2 b3 unit
+      9 vector interpolate cc equi d2 L2 without boundary shifted
+      9 vector interpolate cc equi d2 L2 without boundary unit
+      9 vector interpolate cc equi d2 L3 b3 shifted
+      9 vector interpolate cc equi d2 L3 b3 unit
+      9 vector interpolate cc equi d2 L3 without boundary shifted
+      9 vector interpolate cc equi d2 L3 without boundary unit
+      8 vector interpolate cc equi d2 L4 b3 shifted
+      9 vector interpolate cc equi d2 L4 b3 unit
+      7 vector interpolate cc equi d2 L4 without boundary shifted
+      4 vector interpolate cc equi d2 L4 without boundary unit
+      9 vector interpolate cc equi d2 mivec without boundary shifted
+     12 vector interpolate cc equi d3 L2 b3 shifted
+     12 vector interpolate cc equi d3 L2 b3 unit
+     12 vector interpolate cc equi d3 L2 without boundary shifted
+     12 vector interpolate cc equi d3 L2 without boundary unit
+     12 vector interpolate cc equi d3 L3 b3 shifted
+     12 vector interpolate cc equi d3 L3 b3 unit
+     12 vector interpolate cc equi d3 L3 without boundary shifted
+     12 vector interpolate cc equi d3 L3 without boundary unit
+     12 vector interpolate cc equi d3 mivec without boundary shifted
+     12 vector interpolate cc equi d4 L2 b3 shifted
+     12 vector interpolate cc equi d4 L2 b3 unit
+     12 vector interpolate cc equi d4 L2 without boundary shifted
+     12 vector interpolate cc equi d4 L2 without boundary unit
+     12 vector interpolate cc equi d4 L3 b3 shifted
+     12 vector interpolate cc equi d4 L3 b3 unit
+     12 vector interpolate cc equi d4 L3 without boundary shifted
+     12 vector interpolate cc equi d4 L3 without boundary unit
+      9 vector interpolate cc equi d4 mivec without boundary shifted
+     12 vector interpolate cheb1 cc equi d3 L2 b3 shifted
+     12 vector interpolate cheb1 cc equi d3 L2 b3 unit
+     12 vector interpolate cheb1 cc equi d3 L2 without boundary shifted
+     12 vector interpolate cheb1 cc equi d3 L2 without boundary unit
+     12 vector interpolate cheb1 cc equi d3 L3 b3 shifted
+     12 vector interpolate cheb1 cc equi d3 L3 b3 unit
+     12 vector interpolate cheb1 cc equi d3 L3 without boundary shifted
+     12 vector interpolate cheb1 cc equi d3 L3 without boundary unit
+     12 vector interpolate cheb1 cc equi d4 L2 b3 shifted
+     12 vector interpolate cheb1 cc equi d4 L2 b3 unit
+     12 vector interpolate cheb1 cc equi d4 L2 without boundary shifted
+     12 vector interpolate cheb1 cc equi d4 L2 without boundary unit
+     12 vector interpolate cheb1 cc equi d4 L3 b3 shifted
+     12 vector interpolate cheb1 cc equi d4 L3 b3 unit
+     12 vector interpolate cheb1 cc equi d4 L3 without boundary shifted
+     12 vector interpolate cheb1 cc equi d4 L3 without boundary unit
+     15     cc n 7
+     18     cc n 7 swapped
+     15     cc n 9
+     18     cc n 9 swapped
+     15     DSG d2 b3
+     18     DSG d2 without boundary
+     18     DSG d3 b3
+     18     DSG d3 without boundary
+     15     DSG d4 b3
+     18     DSG d4 without boundary
+     15     DSG L2 b3
+     15     DSG L2 b5
+     15     DSG L2 without boundary
+     15     DSG L3 b5
+     15     DSG L3 without boundary
+     15     DSG L4 b5
+     15     DSG L4 without boundary
+     15     DSG L5 without boundary
+     15     DSG L6 without boundary
+     15     SG d2 b3
+     18     SG d2 without boundary
+     18     SG d3 b3
+     18     SG d3 without boundary
+     15     SG d4 b3
+     18     SG d4 without boundary
+     15     SG L2 b3
+     15     SG L2 b5
+     15     SG L2 without boundary
+     15     SG L3 b5
+     15     SG L3 without boundary
+     15     SG L4 b5
+     15     SG L4 without boundary
+     15     SG L5 without boundary
+     15     SG L6 without boundary

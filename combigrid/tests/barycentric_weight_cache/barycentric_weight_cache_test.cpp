@@ -113,9 +113,12 @@ BOOST_AUTO_TEST_CASE(Weights_Do_Not_Depend_On_The_Number_Of_Threads) {
 BOOST_AUTO_TEST_CASE(Methods_Of_The_Families_Equal_The_Formula_Without_Weights) {
   constexpr size_t N_OUTPUTS = 3;
   const InterpolationMethod& generic = *getBarycentricFormula();
-  for (const NodeFamily* const family : {getEquidistantNodes(), getFirstTypeChebyshevNodes()}) {
+  for (const NodeFamily* const family :
+       {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
     for (const GPCntType n : {1u, 2u, 3u, 4u, 5u, 9u, 17u, 33u}) {
       for (const bool includeBoundary : {false, true}) {
+        // Clenshaw-Curtis nodes with boundary nodes have a formula of their own
+        if (family == getClenshawCurtisNodes() && includeBoundary) continue;
         const auto nodes = family->genNodes(n, includeBoundary);
         const auto method = family->getInterpolationMethod(n, includeBoundary);
         std::vector<double> values(n * N_OUTPUTS);

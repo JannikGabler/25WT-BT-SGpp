@@ -54,16 +54,18 @@ BOOST_AUTO_TEST_CASE(interpolation_method_per_family_and_node_set) {
       BOOST_TEST_CONTEXT("n" << nNodes << " boundary " << includeBoundary) {
         // Up to two nodes the generic formula needs no weights, i.e. no instance per node set
         for (const NodeFamily* const family :
-             {getEquidistantNodes(), getFirstTypeChebyshevNodes()}) {
+             {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
           const auto method = family->getInterpolationMethod(nNodes, includeBoundary);
           BOOST_REQUIRE(method != nullptr);
+          if (family == getClenshawCurtisNodes() && includeBoundary) {
+            // The closed-form weights are those of the node sets with boundary nodes
+            BOOST_CHECK_EQUAL(method.get(), getOptBarycentricFormula());
+            continue;
+          }
           BOOST_CHECK_EQUAL(method.get() == generic, nNodes <= 2);
           BOOST_CHECK(dynamic_cast<const global_interpolation::BarycentricFormula*>(method.get()) !=
                       nullptr);
         }
-        BOOST_CHECK_EQUAL(
-            getClenshawCurtisNodes()->getInterpolationMethod(nNodes, includeBoundary).get(),
-            getOptBarycentricFormula());
       }
     }
   }

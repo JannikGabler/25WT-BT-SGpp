@@ -99,8 +99,8 @@ class UserNodeFamily : public node_families::SecondTypeChebyshevNodes {
 
   std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
       const GPCntType nNodes, const bool includeBoundary) const override {
-    const InterpolationMethod* const builtIn =  // a shared instance, lives forever
-        SecondTypeChebyshevNodes::getInterpolationMethod(nNodes, includeBoundary).get();
+    const std::shared_ptr<const InterpolationMethod> builtIn =
+        SecondTypeChebyshevNodes::getInterpolationMethod(nNodes, includeBoundary);
     const std::lock_guard<std::mutex> lock(mutex_);
     std::unique_ptr<InterpolationMethod>& method = methods_[builtIn];
     if (method == nullptr) {
@@ -116,7 +116,9 @@ class UserNodeFamily : public node_families::SecondTypeChebyshevNodes {
  private:
   const bool probing_;
   mutable std::mutex mutex_;
-  mutable std::map<const InterpolationMethod*, std::unique_ptr<InterpolationMethod>> methods_;
+  /// Per built-in method (kept alive by the key): the user method around it
+  mutable std::map<std::shared_ptr<const InterpolationMethod>, std::unique_ptr<InterpolationMethod>>
+      methods_;
 };
 
 double testFunc(const DataVector& x) {

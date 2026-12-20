@@ -31,8 +31,8 @@ namespace node_families {
  * The matching 1D quadrature is Clenshaw-Curtis with the boundary nodes and
  * Fejér's second rule without them (@c quadrature_rules::ClenshawCurtisQuadRule /
  * @c quadrature_rules::FejerSecondQuadRule; both the integral of the polynomial
- * interpolant), and the matching
- * interpolation method is the optimized barycentric Lagrange formula.
+ * interpolant). The matching interpolation method is the barycentric Lagrange formula: with
+ * closed-form weights for node sets with the boundary nodes, with computed ones without them.
  */
 class SecondTypeChebyshevNodes : public NodeFamily {
  public:
@@ -63,7 +63,12 @@ class SecondTypeChebyshevNodes : public NodeFamily {
   /// @copydoc NodeFamily::getQuadRule
   QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
 
-  /// @copydoc NodeFamily::getInterpolationMethod
+  /**
+   * @brief Interpolation method of the nodes (@ref NodeFamily::getInterpolationMethod): with the
+   * boundary nodes the formula with closed-form weights (@c getOptBarycentricFormula), without
+   * them the generic one, whose weights are computed once per node set (@f$O(n^2)@f$) and cached
+   * (@c BarycentricWeightCache).
+   */
   std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
       GPCntType nNodes, bool includeBoundary) const override;
 

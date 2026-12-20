@@ -308,8 +308,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
 | – | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **accepted** (owner 2026-12-19; refactoring) | result: bitwise, suite 35.320 → 35.318 s, memory 1.006, `lookup_hit` 3.1–3.7x |
 | – | WP-138 | Node families, interpolation methods, quadrature rules + related caches: re-design exploration | **accepted** (owner 2026-12-20; exploration) | result: agreed plan `results/WP-138/plan.md` → WP-139a–d; cc interpolation bug found |
-| next | WP-139a | Bug fix: cc `interpolate` without boundary nodes (from WP-138) | ready · **owner-placed** | correct results at offset ≥ 3 / no boundary; neutral |
-| then | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | ready after 139a · **owner-placed** | simpler code; neutral |
+| next | WP-139a | Bug fix: cc `interpolate` without boundary nodes (from WP-138) | **accepted** (owner 2026-12-20; bug fix) | result: correct (d1 L4 2.2e-6 → 3e-15), judged cases neutral; interim O(n²) first call + accuracy loss at high levels until 139b1 |
+| next | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | **ready** · **owner-placed** | simpler code; neutral; restores accuracy + first-call cost of cc without boundary at high levels |
+| then | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes (from WP-139a) | planned · after 139b1 · **owner-placed** (2026-12-20) | refcheck covers inner-only node sets before 139b2 / c; no library change |
 | then | WP-139b2 | Re-design part 2: families as values, per-call rule / method, indicator, Python, docs | planned · after 139b1 · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
 | then | WP-139c | Nestedness by node positions + `GrowthFunction` | planned · after 139b2 · **owner-placed** | DSG for any nested growth; neutral |
 | then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
@@ -682,6 +683,8 @@ Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7
 After WP-138 (accepted 2026-12-20; exploration): plan agreed; WP-139 split into **139a → 139b1 → 139b2 → 139c → 139d**, then WP-110
 (owner; 139b split so that each part is reviewed, measured and committed on its own). WP-63 dropped (absorbed by 139c), WP-60 to be closed after
 139b1; "From WP-138" in WP-09, 60, 98, 110, 112, 137; hygiene N, R, AE; Documentation backlog AF. Rule-7 counter stays 1. Numbered ranks unchanged.
+After WP-139a (accepted 2026-12-20; bug fix, neutral): WP-139b1 → ready, next, with an accuracy criterion; new **WP-140** (protected reference
+case) after 139b1 (owner); Numerics backlog C, Documentation backlog AG. Rule-7 counter stays 1. Numbered ranks unchanged.
 
 ---
 
@@ -6582,7 +6585,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   copy needs its own id; an assignment changes the nodes of an existing object).
 - **Tests for the bug** (with WP-139): both prototypes as regression tests (the second under ASan), copy / assignment.
 - **Deliverables**: `results/WP-138/` (owner's points, analysis, proposal, decisions, agreed plan), summary. **Effort**: 1–2
-  sessions. **Dependencies**: WP-07, WP-136 (accepted). **Status**: **accepted** (owner 2026-12-20; commit pending). Result:
+  sessions. **Dependencies**: WP-07, WP-136 (accepted). **Status**: **accepted** (owner 2026-12-20; ce44ad9d9). Result:
   `results/WP-138/plan.md` (agreed as a whole), `summaries/WP-138-node-family-redesign.md`.
 
 ## WP-139a … 139d — Re-design of node families, rules, methods, growth functions: implementation (from WP-138)
@@ -6600,7 +6603,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Change**: today's architecture, `getBarycentricFormula(*this, nNodes, false)` for node sets without boundary. Offset 2: last bits may change.
 - **Tests**: oracle comparison (`tests/operators/textbook_operators_test.cpp`) to offset 3 and "no boundary", SG + DSG, scalar + vector;
   polynomial exactness per level (`results/WP-138/proto/inner_cc_interpolation.cpp`).
-- **Judge**: refcheck unchanged (no reference case has offset ≥ 2); `ab e2e '^interp/'` neutral. **Status**: ready.
+- **Note** (master): the generic weights cost O(n²) per node set (cached afterwards) → cc without boundary at high levels (d1 / d2) gets an
+  expensive first call until 139b1's closed form; the session measures it per level and asks the owner if it matters.
+- **Judge**: refcheck unchanged (no reference case has offset ≥ 2); `ab e2e '^interp/'` neutral. **Status**: **accepted** (owner 2026-12-20; `summaries/WP-139a-cc-interpolation-without-boundary.md`).
 
 ### WP-139b1 — Handle, `NodeSet`, stateless rules / methods, weight table (plan 139b, steps 1–2)
 - **Type**: refactoring. **Dependencies**: 139a. **Effort**: 1–2 sessions.
@@ -6615,7 +6620,27 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Tests**: pin before: all operators, offsets 0–3 and none, mixed families, 1 / 16 t. New: custom rule, custom method, family with nodes +
   rule only, exceptions from `genWeights` in the parallel region, `NodeSet` generates no nodes for built-in rules.
 - **Judge**: full e2e; micro `quad/`, `interp/`, `quadrule/`, `node_storage/`, `gen/` at 1 / 16 t (`OPENBLAS_NUM_THREADS=1`). Watch: tiny
-  grids, `quad/sg/cc*/b0/d2/L20` (no barrier before the TG loop), first-type cases. **Status**: ready after 139a.
+  grids, `quad/sg/cc*/b0/d2/L20` (no barrier before the TG loop), first-type cases. **Status**: ready.
+- **From WP-139a** (accepted 2026-12-20):
+  - cc without boundary nodes uses the generic O(n²) weights for now: first call at 16 t L12 85 ms, L14 1.35 s, L16 21.6 s (was ≤ 3.5 ms); error
+    for smooth f L10 1.7e-11, L12 2.4e-10, L14 2.0e-8 at the domain ends (round-off of the log sums). The closed form must restore both.
+  - **Acceptance test**: error ≤ ~1e-12 at L12–L14 without boundary nodes, incl. x = 0 and x = 1; first-call cost back to about ms.
+  - Closed form (−1)^i sin²θ_i, or from the nodes alone (−1)^i x_i (1 − x_i): equally accurate, ≤ 3.2e-14 up to n = 32767
+    (`results/WP-139a/proto/weight_accuracy.txt`, `weights_from_nodes.txt`); fits weights computed from a `NodeSet`.
+  - Results of cc without boundary nodes change by more than last bits at high levels (more accurate): expected, not a regression.
+  - cheb1 (same log sums) probably loses accuracy near the ends at high levels, too (not measured): measure before / after.
+  - `tests/operators/global_interpolation/interpolation_without_boundary_nodes_test.cpp` uses none of the removed classes and must stay green.
+
+### WP-140 — Protected reference case(s): cc interpolation without boundary nodes (from WP-139a)
+- **Type**: refactoring / clean-up (test coverage; no library change). **Dependencies**: 139b1 (owner 2026-12-20: values from the more accurate
+  closed-form weights); before 139b2, whose refactoring it then guards. **Effort**: < 1 session (small).
+- **Problem**: no judged or reference interpolation case has a level with more than one inner node and no boundary nodes → refcheck could not see
+  the WP-139a bug.
+- **Change**: at least one `interp/…/bnone` case in `perf_reference` (cc, SG; DSG if cheap), recorded values checked against the textbook
+  operator. Benchmark and reference results are protected: the session prepares the patch, the owner applies and rehashes. Existing
+  reference values stay untouched.
+- **Optional** (owner decides when the prompt is written): offset b2 / b3 cases and `quad/sg/cheb1-*` in the same patch (STATUS open decision).
+- **Judge**: existing reference cases bitwise; the new case fails on ce44ad9d9 (bug) and passes on HEAD. **Status**: planned (after 139b1).
 
 ### WP-139b2 — Families as values, per-call rule / method, indicator, Python, docs (plan 139b, steps 3–6)
 - **Type**: refactoring with agreed breaking API changes. **Dependencies**: 139b1. **Effort**: 1–2 sessions.
@@ -6909,6 +6934,9 @@ remarks; the numerics phase verifies, measures and plans them. Source in bracket
   genWeightsInplace` / `forwardRealDFT` untouched; the final build bitwise again; owner accepted the intermediate
   state as "A"). New option: `-ffp-contract=off` locally (function attribute / pragma) on the weight generators only →
   layout-independent weights (changes results once; owner decision).
+- **C. Generic barycentric weights at high n** [WP-139a]: round-off of the O(n²) log sums grows with n (cc without boundary nodes: error 1.7e-11 at
+  n = 2047, 2.0e-8 at 32767, at the domain ends only; inside ≤ 4.2e-12). Both Chebyshev families get closed forms in WP-139b1; custom
+  families (and equi, useless there anyway) keep the sums. Compensated sums: 9.0e-11 at 32767, still O(n²).
 - Related, recorded elsewhere: CC weights with `-ffp-contract=off` (STATUS open decisions, "not now"
   11-15); the refcheck WARN case `interp/sg/equi/b0/d2/L5/cos-shifted` (Lebesgue ≈ 1e16; FMA placement
   in `BarycentricFormula::evaluateFormula`); textbook Lagrange product range (LESSONS.md, WP-79).
@@ -7147,3 +7175,6 @@ source in brackets and, where known, the target (manual level: new user / advanc
   cheb1 nodes are nested for 1, 3, 9, 27. After WP-139b / c, AC – AE need rewording (no global weight cache; methods no longer bound to a
   node set; cached lines keep their family alive). SWIG: no trailing `requires` on members, `%ignore` only the template constructor
   of a handle. (manual: new user (choice of nodes), advanced user (custom families / rules / growths), developer (SWIG).)
+- **AG. Interpolation without boundary nodes** [WP-139a]: near the domain ends it is an extrapolation (outside the inner nodes), its condition
+  grows with n; `getOptBarycentricFormula()` only for second-type nodes with boundary nodes; generic weights cost O(n²) at the first call
+  (custom families; cc only until WP-139b1). (manual: new user (boundary offset), advanced user (custom families).)

@@ -206,9 +206,10 @@ Grids, MI sets, nodes:
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same** singleton.
 - `NodeFamily::getInterpolationMethod(n, includeBoundary)` returns a `shared_ptr` to a method **for
-  exactly these n unit nodes** (equi / cheb1: with cached weights; other nodes give wrong results, only
-  the count is asserted); any nodes: `getBarycentricFormula()`. It may take a lock or compute O(n²)
-  weights: fetch outside the hot loops (operators: `misc::InterpMethodTable`).
+  exactly these n unit nodes** (equi / cheb1 / cc without boundary nodes: with cached weights; other
+  nodes give wrong results, only the count is asserted); any nodes: `getBarycentricFormula()`. It may
+  take a lock or compute O(n²) weights: fetch outside the hot loops (operators:
+  `misc::InterpMethodTable`).
 - Node lines and barycentric weights are kept by the family's address: a custom `NodeFamily` must
   outlive every use of its cached data.
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).

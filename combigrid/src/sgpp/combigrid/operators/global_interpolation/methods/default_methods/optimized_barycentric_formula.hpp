@@ -5,14 +5,13 @@
 
 /**
  * @file optimized_barycentric_formula.hpp
- * @brief Barycentric Lagrange formula specialized for Clenshaw-Curtis nodes.
+ * @brief Barycentric Lagrange formula specialized for Clenshaw-Curtis nodes with boundary nodes.
  */
 #pragma once
 
 #include <cstddef>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -21,11 +20,15 @@ namespace global_interpolation {
 
 /**
  * @brief Barycentric Lagrange interpolation specialized for Clenshaw-Curtis
- * nodes.
+ * nodes with the boundary nodes 0 and 1.
  *
  * Uses the closed-form barycentric weights for Clenshaw-Curtis nodes
  * (alternating signs with halved magnitudes at the endpoints), which
  * avoids deriving the weights from the nodes at runtime.
+ *
+ * @warning The weights do not fit the Clenshaw-Curtis nodes without the boundary nodes: from four
+ * nodes on, the result would not be the polynomial interpolant (and nothing checks it). Use
+ * @c NodeFamily::getInterpolationMethod, which chooses the method for both node sets.
  */
 class OptBarycentricFormula : public InterpolationMethod {
  public:

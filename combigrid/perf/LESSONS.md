@@ -538,3 +538,5 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   default compares the nodes.
 - WP-138 closed-form barycentric weights for equidistant nodes (prototype, accuracy; `results/WP-138/proto/closed_form_end_to_end.txt`):
   better up to level 4, but the (already useless) results from level 5 on up to ≈ 370x worse → equi keeps the generic weights.
+- WP-139a compensated O(n²) log sums for the generic barycentric weights (prototype, cc without boundary nodes; `results/WP-139a/proto/`):
+  error 2.0e-8 → 9.0e-11 at n = 32767, but still O(n²) and worse than the closed form (≤ 3.2e-14, ≈ 1 ms) → closed form in WP-139b1.

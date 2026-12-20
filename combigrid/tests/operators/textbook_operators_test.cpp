@@ -7,9 +7,10 @@
  * @file textbook_operators_test.cpp
  * @brief Boost.Test cases for the textbook operators (@c textbookQuadrature,
  * @c textbookInterpolate, @c textbookInterpolateLinear): equal to the optimized @c SparseGrid
- * operators up to round-off (scalar and vector-valued, node families, boundary-level offsets,
- * domains, complete and anisotropic grids), exact on functions of the grid's span, the same
- * evaluation points (bitwise, as multisets), one @c finishOperatorCall per call, and the
+ * operators up to round-off (scalar and vector-valued, node families, also mixed, boundary-level
+ * offsets, also without any boundary nodes, domains, complete and anisotropic grids), the global
+ * interpolation also to that of the @c DeltasSparseGrid; exact on functions of the grid's span,
+ * the same evaluation points (bitwise, as multisets), one @c finishOperatorCall per call, and the
  * argument checks.
  */
 
@@ -22,16 +23,19 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
+#include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
@@ -55,12 +59,15 @@ namespace {
 constexpr double REL_TOL = 1e-11;
 
 /**
- * Relative tolerance of the global interpolation with 33 equidistant nodes (level 4 with boundary
- * nodes): the Lebesgue constant is about 1e7 near the ends of the interval, so the product
- * formula of the textbook operator and the barycentric formula of interpolate differ by about
- * eps * 1e7 * |f| (measured: up to 3e-8 relative at the point near the lower corner).
+ * Round-off of the global interpolation per unit of its condition number (@ref conditionAt): the
+ * product formula of the textbook operator and the barycentric formula of interpolate differ by a
+ * multiple of eps * condition * |f|. The condition is small for Chebyshev nodes and large for many
+ * equidistant nodes, above all outside the inner nodes of levels without boundary nodes.
  */
-constexpr double EQUI_33_NODES_REL_TOL = 1e-6;
+constexpr double REL_TOL_PER_CONDITION = 1e-13;
+
+/// Boundary level offset of grids without any boundary nodes.
+constexpr LvlType NO_BOUNDARY = std::numeric_limits<LvlType>::max();
 
 /// Output k: exp(-|x - c_k|^2) * (1 + 0.5 k x_0) - 0.5 + 0.25 k with c_k = 0.2 + 0.15 k.
 double component(const DataVector& x, const size_t k) {
@@ -101,7 +108,7 @@ NodeFamily* nodeFamilyByName(const std::string& nodes) {
 /// One test configuration: grid generation parameters (complete grid of @c level, or the
 /// closure of the anisotropic MIs 3 e_0, (1, ..., 1), 2 e_{d-1} if @c mivec).
 struct Config {
-  std::string nodes;
+  std::vector<std::string> nodes;  ///< Node families, repeated over the dimensions.
   size_t nDim;
   LvlType level;
   LvlType boundary;
@@ -109,29 +116,71 @@ struct Config {
   bool mivec;
 
   std::string name() const {
-    return nodes + " d" + std::to_string(nDim) + (mivec ? " mivec" : " L" + std::to_string(level)) +
-           " b" + std::to_string(boundary) + (unitDomain ? " unit" : " shifted");
+    std::string families;
+    for (const std::string& family : nodes) families += family + " ";
+    return families + "d" + std::to_string(nDim) +
+           (mivec ? " mivec" : " L" + std::to_string(level)) +
+           (boundary == NO_BOUNDARY ? " without boundary" : " b" + std::to_string(boundary)) +
+           (unitDomain ? " unit" : " shifted");
   }
+
+  /// First-type Chebyshev nodes are not nested: no @c DeltasSparseGrid.
+  bool isNested() const { return std::ranges::find(nodes, "cheb1") == nodes.end(); }
 };
 
-/// Builds the sparse grid of @p config (@p miVec must outlive the grid).
-SparseGrid makeGrid(const Config& config, LvlMIVec& miVec) {
+/// Returns the generation instruction of @p config.
+std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config) {
   std::unique_ptr<SGGenInstr> genInstr;
   if (config.mivec) {
     LvlMI first(config.nDim, 0), ones(config.nDim, 1), last(config.nDim, 0);
     first[0] = 3;
     last[config.nDim - 1] = 2;
-    miVec = LvlMIVec(std::vector<LvlMI>{first, ones, last});
-    genInstr = std::make_unique<MIVecSGGenInstr>(miVec);
+    genInstr = std::make_unique<MIVecSGGenInstr>(LvlMIVec(std::vector<LvlMI>{first, ones, last}));
   } else {
     genInstr = std::make_unique<CompleteSGGenInstr>(config.level, config.nDim);
   }
-  genInstr->setNodeFamily(nodeFamilyByName(config.nodes));
+  for (size_t dim = 0; dim < config.nDim; dim++) {
+    genInstr->setNodeFamilyForDim(nodeFamilyByName(config.nodes[dim % config.nodes.size()]), dim);
+  }
   genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr->setBoundaryLevelOffset(config.boundary);
   genInstr->setDomain(config.unitDomain ? HyperCubeArea(config.nDim, {0.0, 1.0})
                                         : shiftedDomain(config.nDim));
-  return SparseGrid(*genInstr);
+  return genInstr;
+}
+
+/// Builds the sparse grid of @p config.
+SparseGrid makeGrid(const Config& config) { return SparseGrid(*makeGenInstr(config)); }
+
+/// Returns sum_i |L_i(pos)| of the Lagrange basis polynomials L_i of @p nodes (Lebesgue function).
+double lebesgueFunction(const std::span<const double> nodes, const double pos) {
+  double sum = 0.0;
+  for (size_t i = 0; i < nodes.size(); i++) {
+    double basis = 1.0;
+    for (size_t j = 0; j < nodes.size(); j++) {
+      if (j != i) basis *= (pos - nodes[j]) / (nodes[i] - nodes[j]);
+    }
+    sum += std::abs(basis);
+  }
+  return sum;
+}
+
+/// Returns the condition number of the global interpolation on @p sg at @p point: the sum of
+/// |coefficient| * prod_k (Lebesgue function of dimension k) over the tensor grids.
+double conditionAt(const SparseGrid& sg, const DataVector& point) {
+  const HyperCubeArea& domain = sg.getCoreAttributes().getDomain();
+  double condition = 0.0;
+  for (size_t i = 0; i < sg.nTG(); i++) {
+    const auto tg = sg.getUnitTensorGrid(i);
+    double product = std::abs(static_cast<double>(tg.coefficient));
+    for (size_t dim = 0; dim < point.size(); dim++) {
+      const auto [lower, upper] = domain[dim];
+      product *= lebesgueFunction(sg.getUnitNodes(dim, tg.mi[dim]),
+                                  (point[dim] - lower) / (upper - lower));
+    }
+    condition += product;
+  }
+  return condition;
 }
 
 /// Query points: generic, first coordinate on the domain's midpoint (a node of most grids),
@@ -152,15 +201,19 @@ std::vector<DataVector> testPoints(const HyperCubeArea& domain) {
   return points;
 }
 
-/// Configurations: d 1-4, levels 0-4 (smaller at higher d), b0 / b1 / b2, unit and shifted
-/// domains, equidistant / Clenshaw-Curtis / first-type Chebyshev nodes, complete and anisotropic.
+/// Configurations: d 1-4, levels 0-4 (smaller at higher d), boundary level offsets 0-3 and no
+/// boundary nodes, unit and shifted domains, equidistant / Clenshaw-Curtis / first-type Chebyshev
+/// nodes and mixtures of them, complete and anisotropic.
 std::vector<Config> configs() {
+  const std::vector<std::vector<std::string>> families = {
+      {"equi"}, {"cc"}, {"cheb1"}, {"cc", "equi"}, {"cheb1", "cc", "equi"}};
   std::vector<Config> result;
-  for (const std::string nodes : {"equi", "cc", "cheb1"}) {
-    for (size_t nDim = 1; nDim <= 4; nDim++) {
+  for (const std::vector<std::string>& nodes : families) {
+    for (size_t nDim = nodes.size(); nDim <= 4; nDim++) {
       const LvlType maxLevel = (nDim <= 2) ? 4 : 3;
       for (LvlType level = 0; level <= maxLevel; level++) {
-        for (const LvlType boundary : {0, 1, 2}) {
+        for (const LvlType boundary :
+             {LvlType{0}, LvlType{1}, LvlType{2}, LvlType{3}, NO_BOUNDARY}) {
           for (const bool unitDomain : {true, false}) {
             result.push_back({nodes, nDim, level, boundary, unitDomain, false});
           }
@@ -169,6 +222,7 @@ std::vector<Config> configs() {
       if (nDim >= 2) {
         result.push_back({nodes, nDim, 0, 1, false, true});
         result.push_back({nodes, nDim, 0, 0, true, true});
+        result.push_back({nodes, nDim, 0, NO_BOUNDARY, false, true});
       }
     }
   }
@@ -223,8 +277,7 @@ BOOST_AUTO_TEST_CASE(quadrature_equals_optimized) {
   const SourceFunc f(scalarFunc);
   const VectorSourceFunc vf(components, 3);
   for (const Config& config : configs()) {
-    LvlMIVec miVec(config.nDim, 0);
-    const SparseGrid sg = makeGrid(config, miVec);
+    const SparseGrid sg = makeGrid(config);
     checkClose(textbookQuadrature(f, sg), quadrature(f, sg), "quadrature " + config.name());
     const DataVector textbook = textbookQuadrature(vf, sg), optimized = quadrature(vf, sg);
     for (size_t k = 0; k < 3; k++) {
@@ -237,11 +290,9 @@ BOOST_AUTO_TEST_CASE(global_interpolation_equals_optimized) {
   const SourceFunc f(scalarFunc);
   const VectorSourceFunc vf(components, 3);
   for (const Config& config : configs()) {
-    LvlMIVec miVec(config.nDim, 0);
-    const SparseGrid sg = makeGrid(config, miVec);
-    const bool equi33Nodes = config.nodes == "equi" && config.level == 4 && !config.mivec;
-    const double relTol = equi33Nodes ? EQUI_33_NODES_REL_TOL : REL_TOL;
+    const SparseGrid sg = makeGrid(config);
     for (const DataVector& point : testPoints(sg.getCoreAttributes().getDomain())) {
+      const double relTol = std::max(REL_TOL, REL_TOL_PER_CONDITION * conditionAt(sg, point));
       checkClose(textbookInterpolate(f, point, sg), interpolate(f, point, sg),
                  "interpolate " + config.name() + " at " + point.toString(), relTol);
       const DataVector textbook = textbookInterpolate(vf, point, sg);
@@ -253,12 +304,32 @@ BOOST_AUTO_TEST_CASE(global_interpolation_equals_optimized) {
   }
 }
 
+BOOST_AUTO_TEST_CASE(global_interpolation_equals_optimized_on_deltas_sparse_grids) {
+  const SourceFunc f(scalarFunc);
+  const VectorSourceFunc vf(components, 3);
+  for (const Config& config : configs()) {
+    if (!config.isNested()) continue;
+    const std::unique_ptr<SGGenInstr> genInstr = makeGenInstr(config);
+    const SparseGrid sg(*genInstr);
+    const DeltasSparseGrid dsg(*genInstr);
+    for (const DataVector& point : testPoints(sg.getCoreAttributes().getDomain())) {
+      const double relTol = std::max(REL_TOL, REL_TOL_PER_CONDITION * conditionAt(sg, point));
+      checkClose(textbookInterpolate(f, point, sg), interpolate(f, point, dsg),
+                 "DSG interpolate " + config.name() + " at " + point.toString(), relTol);
+      const DataVector textbook = textbookInterpolate(vf, point, sg);
+      const DataVector optimized = interpolate(vf, point, dsg);
+      for (size_t k = 0; k < 3; k++) {
+        checkClose(textbook[k], optimized[k], "DSG vector interpolate " + config.name(), relTol);
+      }
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE(linear_interpolation_equals_optimized) {
   const SourceFunc f(scalarFunc);
   const VectorSourceFunc vf(components, 3);
   for (const Config& config : configs()) {
-    LvlMIVec miVec(config.nDim, 0);
-    const SparseGrid sg = makeGrid(config, miVec);
+    const SparseGrid sg = makeGrid(config);
     for (const DataVector& point : testPoints(sg.getCoreAttributes().getDomain())) {
       checkClose(textbookInterpolateLinear(f, point, sg), interpolateLinear(f, point, sg),
                  "interpolateLinear " + config.name() + " at " + point.toString());
@@ -275,8 +346,7 @@ BOOST_AUTO_TEST_CASE(scalar_equals_vector_output) {
   // Output 0 of the vector-valued function is the scalar function: one computation for both
   const SourceFunc f(scalarFunc);
   const VectorSourceFunc vf(components, 2);
-  LvlMIVec miVec(3, 0);
-  const SparseGrid sg = makeGrid({"cc", 3, 3, 1, false, false}, miVec);
+  const SparseGrid sg = makeGrid({{"cc"}, 3, 3, 1, false, false});
   const DataVector point = testPoints(sg.getCoreAttributes().getDomain())[0];
   BOOST_CHECK_EQUAL(textbookQuadrature(f, sg), textbookQuadrature(vf, sg)[0]);
   BOOST_CHECK_EQUAL(textbookInterpolate(f, point, sg), textbookInterpolate(vf, point, sg)[0]);
@@ -288,8 +358,7 @@ BOOST_AUTO_TEST_CASE(exact_on_the_span_of_the_grid) {
   // Complete Clenshaw-Curtis grid of level 3 in 2D with boundary: the tensor grid (2, 1) has 9 x 5
   // nodes, so x^7 y^3 lies in the span; Clenshaw-Curtis with n nodes integrates degree n - 1
   const SourceFunc poly([](const DataVector& x) { return std::pow(x[0], 7) * std::pow(x[1], 3); });
-  LvlMIVec miVec(2, 0);
-  const SparseGrid sg = makeGrid({"cc", 2, 3, 0, false, false}, miVec);
+  const SparseGrid sg = makeGrid({{"cc"}, 2, 3, 0, false, false});
   const HyperCubeArea& domain = sg.getCoreAttributes().getDomain();
   const auto [a0, b0] = domain[0];
   const auto [a1, b1] = domain[1];
@@ -306,7 +375,7 @@ BOOST_AUTO_TEST_CASE(exact_on_the_span_of_the_grid) {
   // boundary (equidistant nodes without boundary nodes)
   const SourceFunc multilinear(
       [](const DataVector& x) { return 1.0 + 2.0 * x[0] - x[1] + 3.0 * x[0] * x[1] * x[2]; });
-  const SparseGrid sgLin = makeGrid({"equi", 3, 3, 1, false, false}, miVec);
+  const SparseGrid sgLin = makeGrid({{"equi"}, 3, 3, 1, false, false});
   for (const DataVector& point : testPoints(sgLin.getCoreAttributes().getDomain())) {
     BOOST_CHECK_CLOSE_FRACTION(textbookInterpolateLinear(multilinear, point, sgLin),
                                multilinear.evaluate(point), 1e-12);
@@ -316,8 +385,7 @@ BOOST_AUTO_TEST_CASE(exact_on_the_span_of_the_grid) {
 BOOST_AUTO_TEST_CASE(same_evaluation_points_as_optimized) {
   for (const Config& config : configs()) {
     if (config.nDim > 3) continue;
-    LvlMIVec miVec(config.nDim, 0);
-    const SparseGrid sg = makeGrid(config, miVec);
+    const SparseGrid sg = makeGrid(config);
     const DataVector point = testPoints(sg.getCoreAttributes().getDomain())[1];
     PointRecorder textbook, optimized;
     const SourceFunc textbookFunc([&](const DataVector& x) { return textbook.record(x); });
@@ -339,8 +407,7 @@ BOOST_AUTO_TEST_CASE(same_evaluation_points_as_optimized) {
 }
 
 BOOST_AUTO_TEST_CASE(finish_operator_call_once_per_call) {
-  LvlMIVec miVec(2, 0);
-  const SparseGrid sg = makeGrid({"cc", 2, 2, 0, true, false}, miVec);
+  const SparseGrid sg = makeGrid({{"cc"}, 2, 2, 0, true, false});
   const DataVector point(2, 0.3);
   FinishCountingFunc f;
   FinishCountingVectorFunc vf;
@@ -357,8 +424,7 @@ BOOST_AUTO_TEST_CASE(finish_operator_call_once_per_call) {
 }
 
 BOOST_AUTO_TEST_CASE(argument_checks) {
-  LvlMIVec miVec(2, 0);
-  const SparseGrid sg = makeGrid({"cc", 2, 2, 0, true, false}, miVec);
+  const SparseGrid sg = makeGrid({{"cc"}, 2, 2, 0, true, false});
   const SourceFunc f(scalarFunc);
   const DataVector wrongPoint(3, 0.3);
 
