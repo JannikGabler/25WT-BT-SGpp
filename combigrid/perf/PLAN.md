@@ -307,8 +307,12 @@ lower ranks are low / unsized (see their entries).
 | 11 | WP-78 | Caching: overhead of `CachedSourceFunc` at ≈ 1 µs functions × 16 t (shard contention / insert path) (from WP-76) | planned (owner places it; caching callers only) | WP-76: `expensive/...-cached` interplin/sg d8 c1us efficiency 0.20; quad/sg d10 L4 c100us cached 0.576 s ≈ DSG 0.571 s (cache works at 100 µs) |
 | – | WP-44 | DSG row loop: placement pin (WP-100's `[[gnu::used]]`, folded in 2026-12-15) + single-pass row weights + header-inline `compRowWeights`, no blocks / pragmas (from WP-04 / WP-100 / RP-7) | **accepted** (owner 2026-12-16; optimization) | **result: `quad/dsg` 18.14 → 17.01 s (1.066x, 9 / 9 faster), bitwise, memory 0.999**; planned: pin ≈ 0.42–0.45 s (RP-7 placement loss; WP-100 pin −0.447 s) + row weights ≈ 1/3 of WP-04's instruction gain (≈ −5 of 227 instr/point, ≈ 0.2–0.3 s; not measured e2e); RP-4: 0.2–0.3 s at b0 d7/d10 (trie work 3.21 s), ≈ 1.5–2 % of quad/dsg b0 |
 | – | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **accepted** (owner 2026-12-19; refactoring) | result: bitwise, suite 35.320 → 35.318 s, memory 1.006, `lookup_hit` 3.1–3.7x |
-| next | WP-138 | Node families, interpolation methods, quadrature rules + related caches: exploration → re-design proposal → plan agreed with the owner (incl. the custom-family cache bug from WP-136) | **in progress** (owner 2026-12-20: re-scoped + placed next; prompt issued 2026-12-20) | simpler, consistent, modular architecture; performance neutral |
-| then | WP-139 | Implementation of WP-138's agreed re-design plan | planned · **owner-placed** after WP-138 (before WP-110: master's proposal) | set by the plan; neutral |
+| – | WP-138 | Node families, interpolation methods, quadrature rules + related caches: re-design exploration | **accepted** (owner 2026-12-20; exploration) | result: agreed plan `results/WP-138/plan.md` → WP-139a–d; cc interpolation bug found |
+| next | WP-139a | Bug fix: cc `interpolate` without boundary nodes (from WP-138) | ready · **owner-placed** | correct results at offset ≥ 3 / no boundary; neutral |
+| then | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | ready after 139a · **owner-placed** | simpler code; neutral |
+| then | WP-139b2 | Re-design part 2: families as values, per-call rule / method, indicator, Python, docs | planned · after 139b1 · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
+| then | WP-139c | Nestedness by node positions + `GrowthFunction` | planned · after 139b2 · **owner-placed** | DSG for any nested growth; neutral |
+| then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
@@ -675,6 +679,9 @@ After WP-07 (accepted 2026-12-20; optimization, suite 0.998x): the owner wants i
 families / interpolation methods / quadrature rules inconsistent → **WP-138 re-scoped** from the bug fix to a re-design exploration
 and placed next; new **WP-139** (implementation; master's proposal: before WP-110). "From WP-07" in WP-60, WP-110, WP-137;
 Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7 counter 1. Numbered ranks unchanged.
+After WP-138 (accepted 2026-12-20; exploration): plan agreed; WP-139 split into **139a → 139b1 → 139b2 → 139c → 139d**, then WP-110
+(owner; 139b split so that each part is reviewed, measured and committed on its own). WP-63 dropped (absorbed by 139c), WP-60 to be closed after
+139b1; "From WP-138" in WP-09, 60, 98, 110, 112, 137; hygiene N, R, AE; Documentation backlog AF. Rule-7 counter stays 1. Numbered ranks unchanged.
 
 ---
 
@@ -1158,7 +1165,7 @@ Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7
   `clearGlobalCaches()` + its test (`perf_e2e` needs no change). A hit costs ≈ 0.25 µs for 1 key → fetch per call, not
   per TG. A key with the family's address has WP-138's weakness (existing bug, custom families only; owner 12-19: unranked,
   not part of WP-07) → build the key so that WP-138's fix covers both caches, and document the restriction.
-- **Status**: **accepted** (owner 2026-12-20; commit pending). Result: HISTORY.md, `summaries/WP-07-barycentric-weight-cache.md`,
+- **Status**: **accepted** (owner 2026-12-20; 43671da60). Result: HISTORY.md, `summaries/WP-07-barycentric-weight-cache.md`,
   owner decisions `results/WP-07/decisions.md` (caching hidden in `BarycentricFormula`; `getInterpolationMethod(n,
   includeBoundary)` returns a `shared_ptr`; cache public in C++ only; own threshold; key of three fields). Owner: needs
   polishing → WP-138 / WP-139. Open: slow mode of tiny grids at 16 t (LESSONS.md, no WP); SG `interpolate` builds the method table for all levels
@@ -1286,6 +1293,7 @@ Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7
   per-TG sums (scalar + vector; `compensatedSum(s)`, ≈ 2 ns/TG) → every operator's result storage-order independent in
   practice. Its result bits change once; expect refcheck WARN on the round-off-dominated `interp/dsg/equi/b0` d1 L6 /
   d2 L5 cases (owner-accepted kind, like `interp/sg/equi/b0/d2/L5`). Dependency: WP-117 (loops in storage order).
+- **From WP-138** (accepted 2026-12-20): enabled by WP-139b: weights once per (dimension, level) in a per-grid table, many points on it; write the prompt against that state.
 
 ## WP-10 — Do not link Armadillo when Eigen provides the FFT (from D-3)
 - **Source**: D-3. Owner, 2026-10-24: keep the WP; if it only reduces start-up times it is
@@ -3553,6 +3561,8 @@ Documentation backlog AE; LESSONS: 4 dropped lines + 3 measurement notes. Rule-7
   `quadrature` recomputes them per call by default). Unsized; a design option if this WP is revived.
 - **From WP-07** (accepted 2026-12-20): the barycentric weights now are such an instance, the quadrature weights are not → the asymmetry
   is an input of WP-138.
+- **From WP-138** (accepted 2026-12-20): mostly absorbed by WP-139b1 (DSG quadrature rows from the shared `NodeWeightTable`) → close this WP after
+  139b1 if nothing is left.
 
 ## WP-61 — SG quadrature: bitwise thread-count-independent results (ordered per-TG sums) (from WP-56)
 - **Source**: WP-56 summary, follow-up 4; planned low by the owner 2026-11-15.
@@ -3761,6 +3771,8 @@ D8 (bitwise thread-count-independent η / stopping required?), naming ("adaptive
 
 **Status** (WP-102, 2026-12-01): WP-63 ready (optional, independent; unranked) · WP-64 … 68 dropped (superseded by
 WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
+- **From WP-138** (accepted 2026-12-20): **WP-63 dropped**, absorbed by WP-139c (nestedness from node positions, works for any nested growth; the growth
+  1, 3, 5, 9 = a small custom `GrowthFunctionBase` class).
 
 ## WP-73 — Cross-call operator data cache: user control + per-operator flags (owner 2026-11-17; feature / API)
 - **Source**: owner 2026-11-17 (question on cross-call weight tables). The owner's rule: data is stored
@@ -5070,6 +5082,7 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
 - **From WP-136** (2026-12-19): possible without an interface change of the template (items above a cost are generated
   outside the parallel loop, their generator opens its own region): prototype cold cc d2 L20 44 → 8.7 ms at 16 t, bitwise
   (model for CC). The `NodeFamily` question (A / B) remains the owner's.
+- **From WP-138** (accepted 2026-12-20): stays independent; the virtual would go into `NodeFamilyBase` → decide / implement after WP-139b2.
 
 ## WP-100 — Stable code placement of hot loops under LTO (from WP-99; measurement → owner decision)
 - **Source**: WP-99 summary, follow-up 1; owner 2026-11-29: add it, the session measures every option, the
@@ -5495,6 +5508,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-07** (accepted 2026-12-20): fetch `getInterpolationMethod(n, includeBoundary)` once per (dimension, level) — or build a
   `misc::InterpMethodTable` on the refinement's node handler — and evaluate many points; weights survive `refine` steps. The
   interface may change with WP-138 / WP-139 → write this WP's prompt against their result.
+- **From WP-138** (accepted 2026-12-20): write the prompt against WP-139b / c: no global weight cache and no `InterpMethodTable` any more; weights come
+  from `NodeWeightTable` / `genWeights(NodeSet, out)`, and the indicator keeps its own weight table across `refine` steps. Supersedes the
+  WP-07 notes above. Generic (equidistant) O(n²) weights are then computed once per grid / indicator.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -5591,6 +5607,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Expected gain**: none judged; O(p²) → O(m log m) for linear growth / custom counts (minutes → ms at m ≈ 10⁵);
   lasting complexity should drop (simplification review). **Risk**: low–medium (bitwise weights, backend branches).
 - **Dependencies**: WP-84 accepted. **Status**: ready · unranked (owner places it).
+- **From WP-138** (accepted 2026-12-20): stays independent; the rule formulas stay as functions inside the new rule classes → locations change with WP-139b1.
 
 ## WP-113 — Complete-SG generation inside a caller's parallel region: silently wrong grid (from WP-85)
 - **Source**: WP-85 summary, "Profile shift / follow-ups" (bug found, not fixed); reproducer
@@ -6532,6 +6549,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   buffer 483 serial. All fit without changing existing methods; no library path contends today → low priority.
 - **From WP-07** (accepted 2026-12-20): hits cost 74–77 ns; with two real users still no contention in a library path → stays low priority.
 - **Dependencies**: WP-136, WP-07 (both accepted). **Status**: planned · low priority, unranked.
+- **From WP-138** (accepted 2026-12-20): WP-139b1 removes the barycentric weight cache → one user left (node lines); stays low. WP-139d asks whether
+  `SharedCache` is still worth a template (the plan keeps it for later weight caches).
 
 ## WP-138 — Node families, interpolation methods, quadrature rules: re-design exploration (owner 2026-12-20)
 - **Type**: exploration (until 2026-12-20: bug fix "custom node families can get wrong nodes from the cache"; now one
@@ -6563,15 +6582,61 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   copy needs its own id; an assignment changes the nodes of an existing object).
 - **Tests for the bug** (with WP-139): both prototypes as regression tests (the second under ASan), copy / assignment.
 - **Deliverables**: `results/WP-138/` (owner's points, analysis, proposal, decisions, agreed plan), summary. **Effort**: 1–2
-  sessions. **Dependencies**: WP-07, WP-136 (accepted). **Status**: **in progress** (prompt issued 2026-12-20).
+  sessions. **Dependencies**: WP-07, WP-136 (accepted). **Status**: **accepted** (owner 2026-12-20; commit pending). Result:
+  `results/WP-138/plan.md` (agreed as a whole), `summaries/WP-138-node-family-redesign.md`.
 
-## WP-139 — Node families, interpolation methods, quadrature rules: implementation of the re-design (from WP-138)
-- **Source**: owner 2026-12-20. **Type**: refactoring / clean-up (with API changes agreed in WP-138). **Scope**: `results/WP-138/plan.md`;
-  split into several WPs if the plan proposes it. Includes the fix of the custom-family cache bug.
-- **Success**: the agreed design; results bitwise for the built-in families unless agreed otherwise, no significant
-  regression, Python bindings / examples, docs (CLAUDE.md, module reference) updated.
-- **Dependencies**: WP-138. **Order**: before WP-110 (master's proposal, owner to confirm: WP-110 uses these interfaces).
-  **Status**: planned · **owner-placed** (after WP-138).
+## WP-139a … 139d — Re-design of node families, rules, methods, growth functions: implementation (from WP-138)
+- **Common**: scope and design = `results/WP-138/plan.md` (agreed with the owner 2026-12-20; §2 design, §3 result / API changes, §4 WPs, §6
+  risks); reasons and prototypes in `results/WP-138/` (`analysis.md`, `proposal.md`, `code-overview.md`, `proto/`). Names not used in the
+  owner's decisions may be adjusted. **Order**: a → b1 → b2 → c → d → WP-110; each WP is acceptable on its own. Every WP leaves all tests
+  green and the Python bindings building; CLAUDE.md / module reference are updated with the change they describe.
+- Bitwise for the built-in families except: cc interpolation without boundary nodes (139a), last bits of equi / cheb1 interpolation (139b1).
+
+### WP-139a — cc interpolation without boundary nodes (bug fix)
+- **Type**: bug fix (functional change agreed by the owner; judged like a refactoring: correct + neutral). **Effort**: < 1 session.
+- **Location**: `node_families/` `SecondTypeChebyshevNodes::getInterpolationMethod` (ignores `includeBoundary`).
+- **Problem**: global `interpolate` with cc nodes is wrong on levels ≥ 2 without boundary nodes (offset ≥ 3 or no boundary): a cubic is
+  off by up to 4.8e-4, the textbook operator by 1e-17. Verified for the SG; the DSG uses the same method. The oracle tests stop at offset 2.
+- **Change**: today's architecture, `getBarycentricFormula(*this, nNodes, false)` for node sets without boundary. Offset 2: last bits may change.
+- **Tests**: oracle comparison (`tests/operators/textbook_operators_test.cpp`) to offset 3 and "no boundary", SG + DSG, scalar + vector;
+  polynomial exactness per level (`results/WP-138/proto/inner_cc_interpolation.cpp`).
+- **Judge**: refcheck unchanged (no reference case has offset ≥ 2); `ab e2e '^interp/'` neutral. **Status**: ready.
+
+### WP-139b1 — Handle, `NodeSet`, stateless rules / methods, weight table (plan 139b, steps 1–2)
+- **Type**: refactoring. **Dependencies**: 139a. **Effort**: 1–2 sessions.
+- **Scope**: `SharedObject`, `NodeSet`; `QuadRuleBase` / `InterpolationMethodBase` with `genWeights(NodeSet, out)`; getters of rule / method without
+  arguments; one `basisValues` kernel; closed-form weights for both Chebyshev families, **generic weights for equidistant nodes**;
+  `misc::NodeWeightTable` for SG quadrature, SG / DSG interpolation, DSG quadrature, kept through the cross-call cache (new option for SG
+  `interpolate`, on by default; SG quadrature off); remove `InterpMethodTable`, `BarycentricWeightCache` and `InterpolationMethod::interpolate`.
+- **Interim state** (from the owner's split): node families are still `NodeFamily*` → `NodeSet` holds a pointer until 139b2; a kept table must not
+  outlive the grid's families (as today).
+- **Check first**: whether protected / pre-existing benchmarks besides the plan's list call `getQuadRule(n, …)` / `getInterpolationMethod(n, …)`
+  (e.g. micro `quadrule/`, `sol/interp_tg`) → patch for the owner.
+- **Tests**: pin before: all operators, offsets 0–3 and none, mixed families, 1 / 16 t. New: custom rule, custom method, family with nodes +
+  rule only, exceptions from `genWeights` in the parallel region, `NodeSet` generates no nodes for built-in rules.
+- **Judge**: full e2e; micro `quad/`, `interp/`, `quadrule/`, `node_storage/`, `gen/` at 1 / 16 t (`OPENBLAS_NUM_THREADS=1`). Watch: tiny
+  grids, `quad/sg/cc*/b0/d2/L20` (no barrier before the TG loop), first-type cases. **Status**: ready after 139a.
+
+### WP-139b2 — Families as values, per-call rule / method, indicator, Python, docs (plan 139b, steps 3–6)
+- **Type**: refactoring with agreed breaking API changes. **Dependencies**: 139b1. **Effort**: 1–2 sessions.
+- **Scope**: `NodeFamily` = handle in core attributes, cache keys (own their family), node handler; node getters and the per-family keep threshold removed;
+  `rule` / `method` option per call (C++ only); refinement indicator on the table (prototype first: rows taken over while levels are added;
+  if complicated keep `QuadWeightsPerLevel` and report); Python, examples, docs.
+- **Protected patches** (owner): `perf_problems.hpp` + one line each in the 5 files of plan §3.
+- **Covers the custom-family cache bug** (WP-138 entry above): both reproducers `results/WP-136/proto/` as regression tests (second under ASan).
+- **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: planned (after 139b1).
+
+### WP-139c — Nestedness by node positions + growth functions (absorbs WP-63)
+- **Type**: feature + clean-up. **Dependencies**: 139b2. **Effort**: 1–2 sessions.
+- **Scope**: `positionsInFinerSet` (default: compare nodes, tolerance 4e-15; overrides equi / second type), delta nodes, DSG check per dimension on
+  consecutive levels (construction + `refine`), one shared delta order; then `GrowthFunction` (`DoublingGrowth`, `LinearGrowth(first, step)`)
+  instead of `Lvl2GPCntFunc` (≈ 400 mechanical places), Python, examples, docs. Protected patches: `perf_problems.hpp`, `multiindex_vector_benchmark.cpp`.
+- **Tests**: the 43 combinations of `results/WP-138/proto/unusual_growths.cpp`; non-nested growths throw; DSG `refine` with a custom growth.
+- **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: planned.
+
+### WP-139d — Simplification review of the complete module (owner)
+- **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
+  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: planned.
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6731,7 +6796,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
 - **N. From WP-88** (WP-90: the banner of `node_families/node_family.{hpp,cpp}` → WP-91): the `node_families/getter/*.{hpp,cpp}` files lack the banner (pre-existing, = A1 / B2
   "node getters"; only the two rewritten barycentric getters got it); `NodeFamily` keeps `TODO: Document`
   blocks; `NodeFamily` is copyable since `const id_` is gone (delete its copy operations?); stale
-  git-ignored `*.os` / `*.lint` under `node_families/`.
+  git-ignored `*.os` / `*.lint` under `node_families/`. → covered by WP-139b2 (WP-138 plan §5).
 - **O. From WP-89**: `SGCoreAttributes::resize()` is unused, leaves null node families / count functions
   and can desynchronize `MIVecSGGenInstr::nDim()` from its `LvlMIVec` → remove?; `setLvl2GPCntFuncForDim`
   uses `.at`, the other per-dim setters do not (make consistent); `SparseGridBase::nDim_` duplicates
@@ -6745,7 +6810,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
 - **Q. From WP-93**: `miscellaneous/iterators/tensor_grid_iterator.hpp` file comment still names a
   `TensorGridPoint` type (the element is `TensorGridIteratorElement`); Python `TensorGrid.getGridPoint(idx)` is
   unchecked (as before; out-of-range index → UB from Python).
-- **R. From WP-101**: `level_to_grid_point_count_functions.hpp` docs say doubling = 2^{ℓ−1} + 1 ("standard nested CC
+- **R. From WP-101** (→ WP-139b / c, WP-138 plan §5): `level_to_grid_point_count_functions.hpp` docs say doubling = 2^{ℓ−1} + 1 ("standard nested CC
   growth") and linear = ℓ, the code returns 2^{ℓ+1} − 1 and ℓ + 1 **inner** nodes ("standard" also clashes with the
   plan's standard CC growth 1, 3, 5, 9; → WP-63 or clean-up); commented-out one-argument `getQuadRule(n)` in
   `node_family.hpp`; `NodeFamily::isNested` / `getNodeIdxMap*` "TODO: Document" (→ WP-63); untracked stale `.os` /
@@ -6808,7 +6873,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `generic_dsg_operator_context.hpp:22`, `sparse_grid_core_attributes.hpp:184`.
 - **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
   `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
-  (owner) — fold into a later API clean-up if the signature is touched again.
+  (owner) — fold into a later API clean-up if the signature is touched again. → gone with WP-139b1 (method `interpolate` removed).
 - **E. Owner files / docs outdated** (report to the owner; STATUS): ANALYSIS.md WP-29c symbol names; SG++ install docs
   (optional Boost ≥ 1.81 / xxHash ≥ 0.8, LMDB, CI `liblmdb-dev`). Done: CLAUDE.md §6 `getQuadRule` [WP-101 / WP-84] (WP-85,
   owner 12-04); CLAUDE.md §6 `tools::cross_operator_call` [WP-103], §6 order gotcha replacing "`operator==` is O(nTG²)" and
@@ -7077,3 +7142,8 @@ source in brackets and, where known, the target (manual level: new user / advanc
   valid for exactly these n unit nodes (equi / cheb1 hold cached weights); arbitrary nodes → `getBarycentricFormula()` (computes
   O(n²) weights per call). Custom families should return `getBarycentricFormula(*this, n, includeBoundary)` to share cached
   weights. Fetch methods outside hot loops. (manual: advanced user (custom families), developer; wording depends on WP-138 / WP-139.)
+- **AF. Nodes, rules, methods and growths** [WP-138]: document per rule / method which nodes it fits (a rule combined with unsuitable nodes gives
+  wrong results silently); global interpolation on equidistant nodes is usable up to about level 4 only; "growth" counts **inner** nodes (without 0 and 1);
+  cheb1 nodes are nested for 1, 3, 9, 27. After WP-139b / c, AC – AE need rewording (no global weight cache; methods no longer bound to a
+  node set; cached lines keep their family alive). SWIG: no trailing `requires` on members, `%ignore` only the template constructor
+  of a handle. (manual: new user (choice of nodes), advanced user (custom families / rules / growths), developer (SWIG).)

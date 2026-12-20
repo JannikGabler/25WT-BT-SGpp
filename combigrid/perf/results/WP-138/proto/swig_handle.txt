@@ -1,0 +1,5 @@
+cpp 0.75
+setNodeFamily(CCNodes()) -> 0.25
+== True
+list TypeError
+list ok 0.5

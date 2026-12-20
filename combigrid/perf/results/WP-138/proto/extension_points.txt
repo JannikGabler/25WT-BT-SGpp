@@ -1,0 +1,4 @@
+plain   weights computed 24 times for 8 x 3 requests
+cached  weights computed 3 times for 8 x 3 requests
+growth: doubling(3)=15 odd(3)=7 | equal: same function 1, other 0, copy of lambda 1, new lambda 0
+call: pointer 4.1 ns, value class 5.7 ns

@@ -6,6 +6,7 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **`steady_clock` costs ≈ 1.9 µs per read on this machine (HPET)** (WP-138): ad-hoc timers around short calls must subtract it.
 - **Tiny cc grids at 16 t have two modes** (WP-07; open): stand-alone tiny calls take 4.4–5.3 or 6.2–6.4 µs depending on process and
   allocator state (smaller gap without tcache); the library before WP-07 never showed the slow mode (cc d1 L0 4.3 → 7.2 µs in the
   micro suite). The per-call method table explains only 0.1–0.3 µs (a driver copy keeping its table is slow too). Untried: `perf
@@ -531,3 +532,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   (1 t) / +28 ns (16 t), but weights stay alive after `clear()` → methods fetched once per call instead.
 - WP-07 batch query of all node sets of a call: not faster than one query per set (a hit costs ≈ 75 ns since WP-136).
 - WP-07 no cache entry for n ≤ 3 / 5 / 9 (small node sets): never faster than caching every n ≥ 3.
+- WP-138 weights as functions of the node family (design draft 1; fewest classes): not modular, one subclass per rule × nodes
+  combination → rules / methods stay own concepts with weights as an argument.
+- WP-138 nestedness by a divisibility rule with default "not nested" (design): rejects valid combinations (e.g. cheb1 1, 3, 9, 27) →
+  default compares the nodes.
+- WP-138 closed-form barycentric weights for equidistant nodes (prototype, accuracy; `results/WP-138/proto/closed_form_end_to_end.txt`):
+  better up to level 4, but the (already useless) results from level 5 on up to ≈ 370x worse → equi keeps the generic weights.

@@ -1,0 +1,6 @@
+grid                   lines (ms)    first quad (ms)
+cc   d2 L12 b0             0.236              2.073
+cc   d5 L8  b0             0.025              5.358
+cc   d5 L12 b0             0.186            180.740
+equi d3 L16 b0             0.535             73.536
+cc   d2 L18 b0            13.273            136.500

@@ -1,0 +1,2 @@
+chebyshev   quad (0.25): default 0.2500000003, cells 0.254748 | interp(0.3) (0.027): default 0.0270000000, linear 0.037500
+power(1.5)  quad (0.25): default 0.2500000003, cells 0.194638 | interp(0.3) (0.027): default 0.0270000000, linear 0.031873
