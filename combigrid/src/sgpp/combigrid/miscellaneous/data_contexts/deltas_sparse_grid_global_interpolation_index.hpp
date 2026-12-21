@@ -12,7 +12,7 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
@@ -42,8 +42,9 @@ namespace misc {
  * @c SparseGrid operator uses them, including the boundary nodes if l is at least the
  * boundary level offset; a view into the regular unit line of the grid's @c NodeCache, whose
  * handle the index holds, so the nodes stay valid while the index lives, also after
- * @c NodeCache::clear()), their 1D interpolation method, and
- * the delta order: entry k is the
+ * @c NodeCache::clear()), the weights of their 1D interpolation method (a row of a
+ * @c NodeWeightTable, shared by the rows with the same nodes and computed on first use), and the
+ * delta order: entry k is the
  * index (in the regular nodes) of the k-th node in delta order, i.e. the delta nodes of the
  * levels 0, 1, ..., l, each in the order of the deltas sparse grid's tensor grids (as
  * @c tools::dsg_quadrature::comp1DWeights lists the quadrature weights).
@@ -89,10 +90,19 @@ class DSGGlobalInterpIndex {
   /// view into a node line of the grid's cache, valid while the index lives).
   std::span<const double> nodes(const size_t row) const noexcept { return rowNodes_[row]; }
 
-  /// @brief Returns the 1D interpolation method of row @p row.
-  const InterpolationMethod& method(const size_t row) const noexcept {
-    return methods_.methodOfSlot(row);
+  /// @brief Returns the 1D interpolation method of row @p row (the method of its dimension).
+  const InterpolationMethodBase& method(const size_t row) const noexcept {
+    return *methodOfDim_[rowDim_[row]];
   }
+
+  /// @brief Returns the weights of the interpolation method of row @p row (computes them on first
+  /// use; thread-safe).
+  std::span<const double> methodWeights(const size_t row) const {
+    return methodWeights_.weightsOfSlot(row);
+  }
+
+  /// @brief Returns the table of the weights of the interpolation methods.
+  const NodeWeightTable& methodWeightTable() const noexcept { return methodWeights_; }
 
   /// @brief Returns the delta order of row @p row (see the class description).
   std::span<const GPCntType> deltaOrder(const size_t row) const noexcept {
@@ -109,9 +119,9 @@ class DSGGlobalInterpIndex {
   /// @brief Returns the maximum number of nodes of a row.
   size_t maxRowSize() const noexcept { return maxRowSize_; }
 
-  /// @brief Returns the memory of the index in bytes (the object and its heap memory; the node
-  /// lines and the data of the interpolation methods are shared with process-wide caches and other
-  /// grids and are not counted).
+  /// @brief Returns the memory of the index in bytes (the object and its heap memory, all weights
+  /// of the interpolation methods; the node lines are shared with the node cache and other grids
+  /// and are not counted).
   size_t memoryBytes() const noexcept;
 
  private:
@@ -124,7 +134,8 @@ class DSGGlobalInterpIndex {
   void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim);
 
   const SGNodeHandler& nodes_;                     ///< Nodes of the grid (rows = its slots).
-  InterpMethodTable methods_;                      ///< 1D interpolation methods of the rows.
+  std::vector<InterpolationMethod> methodOfDim_;   ///< Per dimension: its interpolation method.
+  NodeWeightTable methodWeights_;                  ///< Weights of the interpolation methods.
   CTCoeffTrie coeffTrie_;                          ///< See @ref coeffTrie.
   std::vector<size_t> rowDim_;                     ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                 ///< See @ref rowsBySize.

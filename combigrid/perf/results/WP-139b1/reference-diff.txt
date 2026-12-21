@@ -1,0 +1,8 @@
+1 thread(s): 158 cases, 12 changed
+  interp/dsg/equi                4 cases, max rel change 1.5e+00 (interp/dsg/equi/b0/d2/L5/cos-shifted)
+  interp/sg/cheb1                4 cases, max rel change 1.2e-13 (interp/sg/cheb1/b0/d3/L4/cos-shifted)
+  interp/sg/equi                 4 cases, max rel change 1.3e+00 (interp/sg/equi/b0/d2/L5/cos-shifted)
+16 thread(s): 158 cases, 12 changed
+  interp/dsg/equi                4 cases, max rel change 1.5e+00 (interp/dsg/equi/b0/d2/L5/cos-shifted)
+  interp/sg/cheb1                4 cases, max rel change 1.2e-13 (interp/sg/cheb1/b0/d3/L4/cos-shifted)
+  interp/sg/equi                 4 cases, max rel change 1.3e+00 (interp/sg/equi/b0/d2/L5/cos-shifted)

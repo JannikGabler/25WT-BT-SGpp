@@ -4,15 +4,12 @@
 // sgpp.sparsegrids.org
 
 #include <cassert>
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/simpson_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/trapezoidal_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/equidistant_quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -79,17 +76,9 @@ void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
 Getters
 ******/
 
-QuadRule* EquidistantNodes::getQuadRule(const GPCntType nNodes, const bool includeBoundary) const {
-  if (nNodes & 1) {  // nNodes is odd
-    return getSimpsonQuadRule(includeBoundary);
-  } else {  // nNodes is even
-    return getTrapezoidalQuadRule(includeBoundary);
-  }
-}
-
-std::shared_ptr<const InterpolationMethod> EquidistantNodes::getInterpolationMethod(
-    const GPCntType nNodes, const bool includeBoundary) const {
-  return getBarycentricFormula(*this, nNodes, includeBoundary);
+QuadRule EquidistantNodes::getQuadRule() const {
+  static const QuadRule rule = quadrature_rules::EquidistantQuadRule();
+  return rule;
 }
 
 bool EquidistantNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {

@@ -7,8 +7,7 @@
  * @file vector_interpolation_test.cpp
  * @brief Boost.Test cases for the global (@c interpolate) and the linear (@c interpolateLinear)
  * interpolation of vector-valued source functions (@c VectorSourceFunc): output k equals the
- * scalar interpolation of output k up to round-off; and for the multi-output overload of
- * @c InterpolationMethod::interpolate (default and built-in overrides).
+ * scalar interpolation of output k up to round-off.
  *
  * The vector kernels perform the same operations per output as the scalar ones, but the
  * compiler may contract them differently to FMAs, and the thread results are combined in a
@@ -35,16 +34,13 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -203,7 +199,7 @@ VectorSourceFunc recordingVectorFunc(const size_t nOutputs, std::vector<DataVect
 std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVector& normPoint,
                                            const size_t nOutputs) {
   const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
-  const misc::InterpMethodTable methods(coreAttributes, sg.getSGNodeHandler());
+  const misc::GlobalInterpContext methods(sg);
   std::vector<DataVector> vectorPoints, scalarPoints;
   const VectorSourceFunc vectorFunc = recordingVectorFunc(nOutputs, vectorPoints);
   std::vector<double> scales(nOutputs, 0.0);
@@ -327,40 +323,6 @@ void checkOperator(const SparseGrid& sg, const DataVector& point, const size_t n
   }
 }
 
-/// An external interpolation method that overrides only the scalar overload (Lagrange form).
-class LagrangeMethod : public InterpolationMethod {
- public:
-  LagrangeMethod() = default;
-
-  double interpolate(const double pos, const std::span<const double> nodes,
-                     const std::span<const double> values) const override {
-    double result = 0.0;
-    for (size_t j = 0; j < nodes.size(); j++) {
-      result += values[j] * lagrangeBasis(nodes.data(), nodes.size(), j, pos);
-    }
-    return result;
-  }
-};
-
-/// m values per node (node-major) of the 1D test data.
-std::vector<double> nodeValues(const std::vector<double>& nodes, const size_t nOutputs) {
-  std::vector<double> values(nodes.size() * nOutputs);
-  DataVector x(1);
-  for (size_t i = 0; i < nodes.size(); i++) {
-    x[0] = nodes[i];
-    components(x, std::span<double>(values.data() + i * nOutputs, nOutputs));
-  }
-  return values;
-}
-
-/// The values of output @p k of @p values (m per node, node-major).
-std::vector<double> outputValues(const std::vector<double>& values, const size_t nOutputs,
-                                 const size_t k) {
-  std::vector<double> result(values.size() / nOutputs);
-  for (size_t i = 0; i < result.size(); i++) result[i] = values[i * nOutputs + k];
-  return result;
-}
-
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(vector_global_interpolation)
@@ -427,63 +389,6 @@ BOOST_AUTO_TEST_CASE(Wrong_Result_Size_Is_Rejected) {
                     std::invalid_argument);
   BOOST_CHECK_THROW(interpolateLinear(f, point, sg, std::span<double>(tooLarge)),
                     std::invalid_argument);
-}
-
-BOOST_AUTO_TEST_SUITE_END()
-
-BOOST_AUTO_TEST_SUITE(multi_output_interpolation_method)
-
-BOOST_AUTO_TEST_CASE(Default_Applies_Scalar_Formula_Per_Output) {
-  const LagrangeMethod method;
-  const InterpolationMethod& base = method;
-
-  for (const GPCntType nNodes : {1u, 2u, 3u, 5u, 9u}) {
-    const DataVector nodesVec = getClenshawCurtisNodes()->genNodes(nNodes, nNodes > 1);
-    const std::vector<double> nodes(nodesVec.begin(), nodesVec.end());
-    for (const size_t nOutputs : {1, 3, 4}) {
-      const std::vector<double> values = nodeValues(nodes, nOutputs);
-      std::vector<double> out(nOutputs, std::numeric_limits<double>::quiet_NaN());
-      base.interpolate(0.3141, nodes, values, nOutputs, out);
-      for (size_t k = 0; k < nOutputs; k++) {
-        BOOST_CHECK_EQUAL(out[k],
-                          method.interpolate(0.3141, nodes, outputValues(values, nOutputs, k)));
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Built_In_Overrides_Equal_Default) {
-  const std::vector<std::tuple<const char*, NodeFamily*, InterpolationMethod*>> methods = {
-      {"cc", getClenshawCurtisNodes(), getOptBarycentricFormula()},
-      {"equi", getEquidistantNodes(), getBarycentricFormula()},
-      {"cheb1", getFirstTypeChebyshevNodes(), getBarycentricFormula()}};
-
-  for (const auto& [name, nodeFamily, method] : methods) {
-    for (const GPCntType nNodes : {1u, 2u, 3u, 5u, 9u, 17u}) {
-      const bool boundary = nodeFamily != getFirstTypeChebyshevNodes() && nNodes > 1;
-      const DataVector nodesVec = nodeFamily->genNodes(nNodes, boundary);
-      const std::vector<double> nodes(nodesVec.begin(), nodesVec.end());
-      for (const double pos : {0.3141, 0.5, nodes.back()}) {
-        for (const size_t nOutputs : {1, 3, 4}) {
-          BOOST_TEST_CONTEXT("method " << name << " n" << nNodes << " pos " << pos << " m"
-                                       << nOutputs) {
-            const std::vector<double> values = nodeValues(nodes, nOutputs);
-            std::vector<double> out(nOutputs), expected(nOutputs);
-            method->interpolate(pos, nodes, values, nOutputs, out);
-            method->InterpolationMethod::interpolate(pos, nodes, values, nOutputs, expected);
-            for (size_t k = 0; k < nOutputs; k++) {
-              double scale = 0.0;
-              for (size_t i = 0; i < nodes.size(); i++) {
-                scale += std::abs(lagrangeBasis(nodes.data(), nodes.size(), i, pos) *
-                                  values[i * nOutputs + k]);
-              }
-              BOOST_CHECK_SMALL(out[k] - expected[k], ULP_TOL * EPS * scale + 1e-300);
-            }
-          }
-        }
-      }
-    }
-  }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

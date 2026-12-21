@@ -5,14 +5,14 @@
 
 #include <cassert>
 #include <cmath>
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/second_type_chebyshev_barycentric_formula.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/second_type_chebyshev_quadrature_rule.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -79,21 +79,15 @@ void SecondTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInn
 Getters
 ******/
 
-QuadRule* SecondTypeChebyshevNodes::getQuadRule(const GPCntType nNodes,
-                                                const bool includeBoundary) const {
-  return includeBoundary ? getClenshawCurtisQuadRule() : getFejerSecondQuadRule();
+QuadRule SecondTypeChebyshevNodes::getQuadRule() const {
+  static const QuadRule rule = quadrature_rules::SecondTypeChebyshevQuadRule();
+  return rule;
 }
 
-std::shared_ptr<const InterpolationMethod> SecondTypeChebyshevNodes::getInterpolationMethod(
-    const GPCntType nNodes, const bool includeBoundary) const {
-  if (!includeBoundary) {
-    return getBarycentricFormula(*this, nNodes, false);
-  }
-
-  // One shared, stateless instance for all node sets with boundary nodes: a pointer without
-  // ownership
-  return std::shared_ptr<const InterpolationMethod>(std::shared_ptr<void>(),
-                                                    getOptBarycentricFormula());
+InterpolationMethod SecondTypeChebyshevNodes::getInterpolationMethod() const {
+  static const InterpolationMethod method =
+      global_interpolation::SecondTypeChebyshevBarycentricFormula();
+  return method;
 }
 
 bool SecondTypeChebyshevNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {

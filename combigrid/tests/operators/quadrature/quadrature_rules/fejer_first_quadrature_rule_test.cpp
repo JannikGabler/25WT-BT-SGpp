@@ -21,9 +21,9 @@
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/fejer_first_quadrature_rule.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_first_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_first_weights.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <string>
 #include <vector>
@@ -31,8 +31,7 @@
 using sgpp::base::DataVector;
 using sgpp::combigrid::GPCntType;
 using sgpp::combigrid::NodeFamily;
-using sgpp::combigrid::QuadRule;
-using sgpp::combigrid::quadrature_rules::FejerFirstQuadRule;
+namespace quad = sgpp::combigrid::tools::quadrature;
 
 namespace {
 
@@ -50,12 +49,12 @@ const std::vector<double> BOUNDARY_N9{
     0.20264431376121492,   0.22403628117913832, 0.20264431376121492,
     0.13882402923050569,   0.05762462752982134, -0.011111111111111111};
 
-const FejerFirstQuadRule WITHOUT_BOUNDARY(false);
-const FejerFirstQuadRule WITH_BOUNDARY(true);
+constexpr bool WITHOUT_BOUNDARY = false;
+constexpr bool WITH_BOUNDARY = true;
 
-std::vector<double> weightsOf(const QuadRule& rule, const size_t nNodes) {
+std::vector<double> weightsOf(const bool includeBoundary, const size_t nNodes) {
   std::vector<double> weights(nNodes);
-  rule.genWeightsInplace(weights);
+  quad::genFejerFirstWeights(weights, includeBoundary);
   return weights;
 }
 
@@ -116,12 +115,10 @@ BOOST_AUTO_TEST_SUITE(fejer_first_quadrature_rule)
 BOOST_AUTO_TEST_CASE(small_rules) {
   BOOST_CHECK(weightsOf(WITHOUT_BOUNDARY, 0).empty());
   BOOST_CHECK(weightsOf(WITH_BOUNDARY, 0).empty());
-  for (const FejerFirstQuadRule* rule : {&WITHOUT_BOUNDARY, &WITH_BOUNDARY}) {
-    BOOST_CHECK(weightsOf(*rule, 1) == std::vector<double>{1.0});         // midpoint
-    BOOST_CHECK(weightsOf(*rule, 2) == (std::vector<double>{0.5, 0.5}));  // symmetric pair
+  for (const bool boundary : {WITHOUT_BOUNDARY, WITH_BOUNDARY}) {
+    BOOST_CHECK(weightsOf(boundary, 1) == std::vector<double>{1.0});         // midpoint
+    BOOST_CHECK(weightsOf(boundary, 2) == (std::vector<double>{0.5, 0.5}));  // symmetric pair
   }
-  BOOST_CHECK(WITH_BOUNDARY.includesBoundary());
-  BOOST_CHECK(!WITHOUT_BOUNDARY.includesBoundary());
   // The two rules differ (n = 3: the boundary nodes 0 and 1 vs. three inner nodes)
   BOOST_CHECK(weightsOf(WITH_BOUNDARY, 3) != weightsOf(WITHOUT_BOUNDARY, 3));
 }
@@ -176,29 +173,26 @@ BOOST_AUTO_TEST_CASE(fft_weights_match_naive_weights) {
   // Prime (8191, 131071 = 2^17 - 1 are Mersenne primes), odd, even, powers of two (+ 1)
   for (const size_t n : {3, 4, 5, 16, 17, 255, 256, 257, 1000, 2047, 8191}) {
     std::vector<double> fft(n), naive(n);
-    FejerFirstQuadRule::genFejerWeightsFFTInplace(fft);
-    FejerFirstQuadRule::genFejerWeightsNaiveInplace(naive);
+    quad::genFejerFirstWeightsFFT(fft);
+    quad::genFejerFirstWeightsNaive(naive);
     checkClose(fft, naive, 1e-16 * 4.0 / static_cast<double>(n) + 1e-17,
                "FFT vs. naive n" + std::to_string(n));
   }
 }
 #endif
 
-BOOST_AUTO_TEST_CASE(gen_weights_matches_gen_weights_inplace) {
-  for (const FejerFirstQuadRule* rule : {&WITHOUT_BOUNDARY, &WITH_BOUNDARY}) {
-    for (const GPCntType n : {0u, 1u, 3u, 10u, 33u}) {
-      const DataVector weights = rule->genWeights(n);
-      const std::vector<double> inplace = weightsOf(*rule, n);
-      BOOST_CHECK(std::equal(weights.begin(), weights.end(), inplace.begin(), inplace.end()));
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(node_families_return_their_rules) {
+BOOST_AUTO_TEST_CASE(node_family_rule_gives_these_weights) {
+  // One shared rule for all node sets of the family: the weights of these functions, bitwise
   const NodeFamily* const cheb1 = sgpp::combigrid::getFirstTypeChebyshevNodes();
-  for (const GPCntType n : {1u, 3u, 5u, 17u}) {
-    BOOST_CHECK(cheb1->getQuadRule(n, false) == sgpp::combigrid::getFejerFirstQuadRule(false));
-    BOOST_CHECK(cheb1->getQuadRule(n, true) == sgpp::combigrid::getFejerFirstQuadRule(true));
+  BOOST_CHECK(cheb1->getQuadRule() == cheb1->getQuadRule());
+  for (const GPCntType nInner : {0u, 1u, 2u, 3u, 7u, 15u, 100u, 511u}) {
+    for (const bool boundary : {WITHOUT_BOUNDARY, WITH_BOUNDARY}) {
+      const sgpp::combigrid::NodeSet set(*cheb1, nInner, boundary);
+      std::vector<double> weights(set.size());
+      cheb1->getQuadRule()->genWeights(set, weights);
+      BOOST_CHECK_MESSAGE(weights == weightsOf(boundary, set.size()),
+                          "inner nodes " << nInner << " boundary " << boundary);
+    }
   }
 }
 

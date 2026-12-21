@@ -32,17 +32,17 @@ namespace combigrid {
  * (the points of all tensor grids, each distinct point once; point with a global weight of 0 are
  * also evaluated) and weights it with its global weight @f$W_p(\vec{x}) = \sum_{\vec{\ell} \ni p}
  * c_{\vec{\ell}} \prod_k L_{k,\ell_k,p_k}(x_k)@f$, where @f$L_{k,\ell,i}(x)@f$ is the weight of
- * node i in the 1D interpolant of level @f$\ell@f$ (@c InterpolationMethod::basisValues; the
- * built-in barycentric formulas compute them in one pass over the nodes, other methods by one
- * interpolation per node). With nested nodes, most points are shared by many tensor grids (complete
- * grids with boundary level offset 0 and Clenshaw-Curtis nodes: 4.2 times fewer evaluations at d =
- * 10, level 2; 7.8 times at d = 5, level 6; 2.75 times at d = 2, level 12), and no 1D interpolation
- * per tensor grid is needed.
+ * node i in the 1D interpolant of level @f$\ell@f$ (@c InterpolationMethodBase::basisValues, from
+ * the weights of the method, see @c InterpolationMethodBase::genWeights). With nested nodes, most
+ * points are shared by many tensor grids (complete grids with boundary level offset 0 and
+ * Clenshaw-Curtis nodes: 4.2 times fewer evaluations at d = 10, level 2; 7.8 times at d = 5, level
+ * 6; 2.75 times at d = 2, level 12), and no 1D interpolation per tensor grid is needed.
  *
  * Per call, the operator computes the basis values of every (dimension, level) and, per delta
  * tensor grid, the projected sub-trie of the deltas sparse grid quadrature (memory: one double
  * per node of every level, plus the per-thread scratch of the quadrature). It needs an index of the
- * grid (the trie of the combination coefficients and the nodes of every level), which it keeps
+ * grid (the trie of the combination coefficients, the nodes of every level and the weights of their
+ * interpolation methods), which it keeps
  * across calls by default (see the note). Every call runs in parallel, also on small grids (no
  * work gate: it cannot see the cost of the source function; a cheap function on a tiny grid pays
  * a few microseconds for the parallel region).

@@ -5,9 +5,9 @@
 
 /**
  * @file basis_values_test.cpp
- * @brief Boost.Test cases for @c InterpolationMethod::basisValues: the weights of the values in
- * the 1D interpolant (default: one interpolation per node; overrides of the built-in barycentric
- * formulas: one pass).
+ * @brief Boost.Test cases for @c InterpolationMethodBase::basisValues of the built-in methods: the
+ * Lagrange basis polynomials of the node set, for the generic barycentric formula and the formulas
+ * of the families, and their trivial cases.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -16,125 +16,103 @@
 
 #include <cmath>
 #include <cstddef>
-#include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <string>
 #include <vector>
 
 using namespace sgpp::combigrid;
 
 namespace {
 
-/// A method that only provides the scalar interpolant (linear in the values): inherits the
-/// default basisValues.
-class LinearCombinationMethod : public InterpolationMethod {
- public:
-  LinearCombinationMethod() = default;
-
-  double interpolate(const double pos, const std::span<const double> nodes,
-                     const std::span<const double> values) const override {
-    double sum = 0.0;
-    for (size_t i = 0; i < nodes.size(); i++) sum += std::cos(pos * (1.0 + nodes[i])) * values[i];
-    return sum;
-  }
-  using InterpolationMethod::interpolate;
-};
-
-std::vector<double> nodesOf(const NodeFamily& nodeFamily, const GPCntType nNodes,
-                            const bool boundary) {
-  const sgpp::base::DataVector nodes = nodeFamily.genNodes(nNodes, boundary);
-  return std::vector<double>(nodes.begin(), nodes.end());
-}
-
-/// Values of a smooth function at the nodes.
-std::vector<double> valuesAt(const std::vector<double>& nodes) {
-  std::vector<double> values(nodes.size());
-  for (size_t i = 0; i < nodes.size(); i++) values[i] = std::exp(nodes[i]) * std::sin(3 * nodes[i]);
-  return values;
-}
-
-/// Checks sum_i out[i] * values[i] == interpolate within round-off (scaled by sum_i |out[i]|) and
-/// the override against the default of the base class.
-void checkMethod(const InterpolationMethod& method, const std::vector<double>& nodes,
-                 const double pos, const std::string& name) {
-  const std::vector<double> values = valuesAt(nodes);
-  std::vector<double> weights(nodes.size()), defaultWeights(nodes.size());
-  method.basisValues(pos, nodes, weights);
-  method.InterpolationMethod::basisValues(pos, nodes, defaultWeights);
-
-  double sum = 0.0, absSum = 0.0;
+/// The Lagrange basis polynomials of @p nodes at @p x (product form).
+std::vector<double> lagrangeBasis(const double x, const std::span<const double> nodes) {
+  std::vector<double> basis(nodes.size(), 1.0);
   for (size_t i = 0; i < nodes.size(); i++) {
-    sum += weights[i] * values[i];
-    absSum += std::abs(weights[i]);
-  }
-  const double expected = method.interpolate(pos, nodes, values);
-
-  BOOST_TEST_CONTEXT(name << " n " << nodes.size() << " pos " << pos) {
-    BOOST_CHECK_SMALL(sum - expected, 1e-14 * 8 * (1.0 + absSum));
-    for (size_t i = 0; i < nodes.size(); i++) {
-      BOOST_CHECK_SMALL(weights[i] - defaultWeights[i], 1e-14 * 8 * (1.0 + absSum));
+    for (size_t k = 0; k < nodes.size(); k++) {
+      if (k != i) basis[i] *= (x - nodes[k]) / (nodes[i] - nodes[k]);
     }
   }
+  return basis;
+}
+
+std::vector<double> basisValues(const InterpolationMethodBase& method, const NodeSet& set,
+                                const double x) {
+  std::vector<double> weights(set.size()), basis(set.size());
+  method.genWeights(set, weights);
+  method.basisValues(x, set.nodes(), weights, basis);
+  return basis;
 }
 
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(basis_values)
 
-BOOST_AUTO_TEST_CASE(Built_In_Formulas_Equal_Interpolant_And_Default) {
-  const std::vector<double> positions = {0.0, 0.137, 0.5, 0.7071, 1.0, -0.2, 1.3};
-  for (const GPCntType nNodes : {1u, 2u, 3u, 5u, 9u, 17u, 33u}) {
-    for (const double pos : positions) {
-      // Generic formula: Chebyshev nodes of the first type, equidistant nodes with boundary;
-      // optimized formula: Clenshaw-Curtis nodes with boundary
-      NodeFamily* const cheb1 = getFirstTypeChebyshevNodes();
-      NodeFamily* const equi = getEquidistantNodes();
-      NodeFamily* const cc = getClenshawCurtisNodes();
-      checkMethod(*cheb1->getInterpolationMethod(nNodes, false), nodesOf(*cheb1, nNodes, false),
-                  pos, "generic cheb1");
-      checkMethod(*equi->getInterpolationMethod(nNodes, nNodes >= 2),
-                  nodesOf(*equi, nNodes, nNodes >= 2), pos, "generic equi");
-      checkMethod(*cc->getInterpolationMethod(nNodes, nNodes >= 2),
-                  nodesOf(*cc, nNodes, nNodes >= 2), pos, "optimized cc");
+BOOST_AUTO_TEST_CASE(Built_In_Methods_Give_The_Lagrange_Basis) {
+  const global_interpolation::BarycentricFormula generic;
+  for (const NodeFamily* family :
+       {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
+    const InterpolationMethod own = family->getInterpolationMethod();
+    for (const bool boundary : {false, true}) {
+      for (const GPCntType nInner : {0u, 1u, 3u, 7u, 15u, 31u}) {
+        const NodeSet set(*family, nInner, boundary);
+        if (set.size() == 0) continue;
+        for (const double x : {0.0, 0.137, 0.5, 0.7071, 1.0, -0.2, 1.3}) {
+          // Outside of the nodes (extrapolation) the second barycentric form loses accuracy with
+          // the growth of the basis values: there only up to 9 nodes
+          const bool outside = x < set.nodes().front() || x > set.nodes().back();
+          if (outside && set.size() > 9) continue;
+          const std::vector<double> expected = lagrangeBasis(x, set.nodes());
+          double scale = 1.0;
+          for (const double l : expected) scale += std::abs(l);
+          for (const InterpolationMethodBase* method :
+               {&*own, static_cast<const InterpolationMethodBase*>(&generic)}) {
+            const std::vector<double> basis = basisValues(*method, set, x);
+            BOOST_TEST_CONTEXT("n " << set.size() << " boundary " << boundary << " x " << x) {
+              for (size_t i = 0; i < basis.size(); i++) {
+                BOOST_CHECK_SMALL(basis[i] - expected[i], 1e-12 * scale);
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
 
-BOOST_AUTO_TEST_CASE(Default_Probes_The_Scalar_Interpolant) {
-  const LinearCombinationMethod method;
-  const std::vector<double> nodes = {0.1, 0.4, 0.45, 0.9};
-  std::vector<double> weights(nodes.size());
-  method.basisValues(0.3, nodes, weights);
-  for (size_t i = 0; i < nodes.size(); i++) {
-    BOOST_CHECK_EQUAL(weights[i], std::cos(0.3 * (1.0 + nodes[i])));
-  }
-}
-
 BOOST_AUTO_TEST_CASE(Trivial_Cases) {
-  NodeFamily* const cc = getClenshawCurtisNodes();
-  const InterpolationMethod& method = *getOptBarycentricFormula();
+  const global_interpolation::BarycentricFormula formula;
+  const std::vector<double> noWeights(2, 0.0);
 
   std::vector<double> one(1);
-  method.basisValues(0.7, std::vector<double>{0.5}, one);
+  formula.basisValues(0.7, std::vector<double>{0.5}, std::span(noWeights).first(1), one);
   BOOST_CHECK_EQUAL(one[0], 1.0);
 
   std::vector<double> two(2);
-  method.basisValues(0.25, std::vector<double>{0.0, 1.0}, two);
+  formula.basisValues(0.25, std::vector<double>{0.0, 1.0}, noWeights, two);
   BOOST_CHECK_EQUAL(two[0], 0.75);
   BOOST_CHECK_EQUAL(two[1], 0.25);
 
-  // On a node (within the tolerance of interpolate): the unit vector of that node
-  const std::vector<double> nodes = nodesOf(*cc, 5, true);
-  std::vector<double> weights(5);
-  method.basisValues(nodes[3] + 1e-15, nodes, weights);
-  for (size_t i = 0; i < 5; i++) BOOST_CHECK_EQUAL(weights[i], (i == 3) ? 1.0 : 0.0);
+  // On a node (within the tolerance of the node search): the unit vector of that node
+  const NodeSet set(*getClenshawCurtisNodes(), 3, true);
+  const std::vector<double> basis = basisValues(formula, set, set.nodes()[3] + 1e-15);
+  for (size_t i = 0; i < 5; i++) BOOST_CHECK_EQUAL(basis[i], (i == 3) ? 1.0 : 0.0);
+}
+
+BOOST_AUTO_TEST_CASE(Families_Return_Shared_Methods) {
+  for (const NodeFamily* family :
+       {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
+    BOOST_CHECK(family->getInterpolationMethod() == family->getInterpolationMethod());
+  }
+  // Equidistant nodes: the default of NodeFamily
+  BOOST_CHECK(dynamic_cast<const global_interpolation::BarycentricFormula*>(
+                  &*getEquidistantNodes()->getInterpolationMethod()) != nullptr);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

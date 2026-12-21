@@ -3,37 +3,32 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-// TODO: Move the functionality directly into the barycentric interpolation method (anonymous
-// namespace)?
-
 /**
  * @file barycentric_formula.hpp
- * @brief Helper for the barycentric Lagrange interpolation method.
+ * @brief The barycentric weights of any nodes.
  */
 #pragma once
 
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
+
 namespace tools {
 
 /**
- * @brief Computes the barycentric weights @f$w_i@f$ for a generic node set.
+ * @brief Writes the barycentric weights @f$w_i = 1 / \prod_{j \ne i} (x_i - x_j)@f$ of @p nodes,
+ * scaled to a maximum absolute value of 1, to @p out.
  *
- * The returned vector @f$w@f$ satisfies @f$w_i = 1 / \prod_{j\neq i} (x_i - x_j)@f$
- * (up to a common factor) and is the input to the barycentric formula of the
- * second kind.
+ * Costs @f$O(n^2)@f$. The products are computed as sums of logarithms (no over- or underflow for
+ * any number of nodes).
  *
- * Costs @f$O(n^2)@f$; large node sets are computed in parallel (outside of parallel regions), with
- * the same result for every number of threads.
- *
- * @param nodes 1D node positions.
- * @return Newly allocated vector with the same length as @p nodes.
+ * @param nodes 1D nodes, pairwise different.
+ * @param out   Output, the same size as @p nodes; must not overlap them.
  */
-std::vector<double> barycentricFormulaWeights(std::span<const double> nodes);
+void genBarycentricWeights(std::span<const double> nodes, std::span<double> out);
 
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp

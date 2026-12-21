@@ -1,0 +1,18 @@
+/usr/bin/x86_64-linux-gnu-ld.bfd: /tmp/ccqklAq7.o: in function `main':
+tiny_call_split.cpp:(.text.startup+0x117): undefined reference to `sgpp::combigrid::interpolate(sgpp::combigrid::SourceFunc const&, sgpp::base::DataVector const&, sgpp::combigrid::SparseGrid const&, sgpp::combigrid::GlobalInterpolationOptions const&)'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tiny_call_split.cpp:(.text.startup+0x16d): undefined reference to `sgpp::combigrid::interpolate(sgpp::combigrid::SourceFunc const&, sgpp::base::DataVector const&, sgpp::combigrid::SparseGrid const&, sgpp::combigrid::GlobalInterpolationOptions const&)'
+== before
+/bin/bash: line 39: /tmp/claude-1000/s/861991857890/scratchpad/tcs-before: No such file or directory
+== v1
+whole call            7.126 us
+getContext (serial)   0.192 us
+empty region + loop   3.362 us
+tunables='default' t2: before 3.080 us, after 5.397 us
+tunables='default' t16: before 4.840 us, after 6.799 us
+tunables='glibc.malloc.trim_threshold=4294967295:glibc.malloc.top_pad=16777216' t2: before 3.057 us, after 5.341 us
+tunables='glibc.malloc.trim_threshold=4294967295:glibc.malloc.top_pad=16777216' t16: before 4.798 us, after 6.664 us
+tunables='default' t2: before 2.914 us, after 4.845 us
+tunables='glibc.malloc.tcache_count=0' t2: before 4.919 us, after 4.411 us
+tunables='glibc.malloc.tcache_count=64' t2: before 2.992 us, after 2.851 us
+tunables='glibc.malloc.arena_max=1' t2: before 3.016 us, after 5.321 us
+tunables='glibc.malloc.mxfast=0' t2: before 2.941 us, after 4.813 us

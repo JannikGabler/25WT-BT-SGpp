@@ -9,7 +9,6 @@
  */
 #pragma once
 
-#include <memory>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <span>
 
@@ -51,15 +50,15 @@ class FirstTypeChebyshevNodes : public NodeFamily {
   Getters
   ******/
   /**
-   * @brief Returns the interpolatory rule on the @p nNodes nodes
-   * (@c quadrature_rules::FejerFirstQuadRule): Fejér's first rule without the boundary nodes, the
-   * interpolatory rule on 0, the inner nodes and 1 with them.
+   * @brief Returns the interpolatory rule on the nodes
+   * (@c quadrature_rules::FirstTypeChebyshevQuadRule): Fejér's first rule without the boundary
+   * nodes, the interpolatory rule on 0, the inner nodes and 1 with them.
    */
-  QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
+  QuadRule getQuadRule() const override;
 
-  /// @copydoc NodeFamily::getInterpolationMethod
-  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
-      GPCntType nNodes, bool includeBoundary) const override;
+  /// @brief Returns the barycentric formula with closed-form weights
+  /// (@c global_interpolation::FirstTypeChebyshevBarycentricFormula).
+  InterpolationMethod getInterpolationMethod() const override;
 
   /// @copydoc NodeFamily::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;

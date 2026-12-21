@@ -18,22 +18,21 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/clenshaw_curtis_quadrature_rule.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/fejer_second_quadrature_rule.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/simpson_quadrature_rule.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/trapezoidal_quadrature_rule.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_second_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/simpson_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/trapezoidal_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_second_weights.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/simpson_weights.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/trapezoidal_weights.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -41,11 +40,7 @@
 using sgpp::base::DataVector;
 using sgpp::combigrid::GPCntType;
 using sgpp::combigrid::NodeFamily;
-using sgpp::combigrid::QuadRule;
-using sgpp::combigrid::quadrature_rules::ClenshawCurtisQuadRule;
-using sgpp::combigrid::quadrature_rules::FejerSecondQuadRule;
-using sgpp::combigrid::quadrature_rules::SimpsonQuadRule;
-using sgpp::combigrid::quadrature_rules::TrapezoidalQuadRule;
+namespace quad = sgpp::combigrid::tools::quadrature;
 
 namespace {
 
@@ -76,14 +71,21 @@ const std::vector<double> TRAPEZOID_N6{0.28571428571428571,  0.07142857142857142
                                        0.14285714285714286,  0.14285714285714286,
                                        0.071428571428571429, 0.28571428571428571};
 
-const FejerSecondQuadRule FEJER2;
-const SimpsonQuadRule INNER_SIMPSON(false);
-const TrapezoidalQuadRule INNER_TRAPEZOID(false);
+/// A weight formula of tools::quadrature for one node set.
+using Weights = std::function<void(std::span<double>)>;
 
-std::vector<double> weightsOf(const QuadRule& rule, const size_t nNodes) {
-  std::vector<double> weights(nNodes);
-  rule.genWeightsInplace(weights);
-  return weights;
+const Weights FEJER2 = [](const std::span<double> out) { quad::genFejerSecondWeights(out); };
+const Weights INNER_SIMPSON = [](const std::span<double> out) {
+  quad::genSimpsonWeights(out, false);
+};
+const Weights INNER_TRAPEZOID = [](const std::span<double> out) {
+  quad::genTrapezoidalWeights(out, false);
+};
+
+std::vector<double> weightsOf(const Weights& weights, const size_t nNodes) {
+  std::vector<double> result(nNodes);
+  weights(result);
+  return result;
 }
 
 void checkClose(const std::vector<double>& actual, const std::vector<double>& expected,
@@ -177,16 +179,14 @@ double absSumOf(const std::vector<double>& weights) {
 
 BOOST_AUTO_TEST_SUITE(inner_node_quadrature_rules)
 
-BOOST_AUTO_TEST_CASE(small_rules_and_flags) {
-  for (const QuadRule* rule : std::vector<const QuadRule*>{&FEJER2, &INNER_SIMPSON}) {
-    BOOST_CHECK(weightsOf(*rule, 1) == std::vector<double>{1.0});  // the midpoint
+BOOST_AUTO_TEST_CASE(small_rules) {
+  for (const Weights* weights : {&FEJER2, &INNER_SIMPSON}) {
+    BOOST_CHECK(weightsOf(*weights, 1) == std::vector<double>{1.0});  // the midpoint
   }
   BOOST_CHECK(weightsOf(INNER_TRAPEZOID, 1) == std::vector<double>{1.0});
   BOOST_CHECK(weightsOf(FEJER2, 0).empty());
   BOOST_CHECK(weightsOf(INNER_TRAPEZOID, 0).empty());
   BOOST_CHECK_THROW(weightsOf(INNER_SIMPSON, 4), std::invalid_argument);
-  BOOST_CHECK(!INNER_SIMPSON.includesBoundary() && SimpsonQuadRule(true).includesBoundary());
-  BOOST_CHECK(!INNER_TRAPEZOID.includesBoundary() && TrapezoidalQuadRule(true).includesBoundary());
 }
 
 BOOST_AUTO_TEST_CASE(weights_match_high_precision_reference) {
@@ -279,54 +279,47 @@ BOOST_AUTO_TEST_CASE(inner_trapezoid_exact_for_linear_functions_and_positive) {
 
 BOOST_AUTO_TEST_CASE(rules_with_boundary_unchanged) {
   // Closed composite rules (h = 1 / (n - 1)) and Clenshaw-Curtis exact up to degree n - 1
-  const std::vector<double> simpson = weightsOf(SimpsonQuadRule(true), 5);
+  const std::vector<double> simpson =
+      weightsOf([](const std::span<double> out) { quad::genSimpsonWeights(out, true); }, 5);
   checkClose(simpson, {1.0 / 12, 4.0 / 12, 2.0 / 12, 4.0 / 12, 1.0 / 12}, 1e-16, "Simpson n5");
-  const std::vector<double> trapezoid = weightsOf(TrapezoidalQuadRule(true), 4);
+  const std::vector<double> trapezoid =
+      weightsOf([](const std::span<double> out) { quad::genTrapezoidalWeights(out, true); }, 4);
   checkClose(trapezoid, {1.0 / 6, 1.0 / 3, 1.0 / 3, 1.0 / 6}, 1e-16, "trapezoidal n4");
   const NodeFamily* const cc = sgpp::combigrid::getClenshawCurtisNodes();
-  const ClenshawCurtisQuadRule clenshawCurtis;
   for (size_t n = 2; n <= 40; n++) {
-    const std::vector<double> w = weightsOf(clenshawCurtis, n);
+    const std::vector<double> w = weightsOf(quad::genClenshawCurtisWeights, n);
     BOOST_CHECK_SMALL(maxMomentError(w, cc->genNodes(static_cast<GPCntType>(n), true), n - 1),
                       1e-14);
   }
 }
 
-BOOST_AUTO_TEST_CASE(gen_weights_matches_gen_weights_inplace) {
-  const std::vector<const QuadRule*> rules{&FEJER2, &INNER_TRAPEZOID};
-  for (const QuadRule* rule : rules) {
-    for (const GPCntType n : {0u, 1u, 2u, 10u, 33u}) {
-      const DataVector weights = rule->genWeights(n);
-      const std::vector<double> inplace = weightsOf(*rule, n);
-      BOOST_CHECK(std::equal(weights.begin(), weights.end(), inplace.begin(), inplace.end()));
-    }
-  }
-  const DataVector simpson = INNER_SIMPSON.genWeights(33);
-  const std::vector<double> inplace = weightsOf(INNER_SIMPSON, 33);
-  BOOST_CHECK(std::equal(simpson.begin(), simpson.end(), inplace.begin(), inplace.end()));
-}
-
 BOOST_AUTO_TEST_CASE(node_families_return_their_rules) {
-  using sgpp::combigrid::getClenshawCurtisQuadRule;
-  using sgpp::combigrid::getFejerSecondQuadRule;
-  using sgpp::combigrid::getSimpsonQuadRule;
-  using sgpp::combigrid::getTrapezoidalQuadRule;
+  // One shared rule per family for all its node sets; its weights are those of the formulas,
+  // bitwise: equidistant nodes Simpson (odd counts) / trapezoidal (even counts), second-type
+  // Chebyshev nodes Clenshaw-Curtis (with boundary) / Fejér 2 (without)
   const NodeFamily* const equi = sgpp::combigrid::getEquidistantNodes();
   const NodeFamily* const cc = sgpp::combigrid::getClenshawCurtisNodes();
-  const NodeFamily* const cheb2 = sgpp::combigrid::getSecondTypeChebyshevNodes();
+  BOOST_CHECK(equi->getQuadRule() == equi->getQuadRule());
+  BOOST_CHECK(cc->getQuadRule() == sgpp::combigrid::getSecondTypeChebyshevNodes()->getQuadRule());
   for (const bool boundary : {false, true}) {
-    for (const GPCntType n : {1u, 2u, 3u, 4u, 17u}) {
-      const QuadRule* const equiRule =
-          (n % 2 == 1) ? getSimpsonQuadRule(boundary) : getTrapezoidalQuadRule(boundary);
-      BOOST_CHECK(equi->getQuadRule(n, boundary) == equiRule);
-      const QuadRule* const ccRule =
-          boundary ? getClenshawCurtisQuadRule() : getFejerSecondQuadRule();
-      BOOST_CHECK(cc->getQuadRule(n, boundary) == ccRule);
-      BOOST_CHECK(cheb2->getQuadRule(n, boundary) == ccRule);
+    for (const GPCntType nInner : {0u, 1u, 2u, 3u, 4u, 15u, 16u}) {
+      const sgpp::combigrid::NodeSet equiSet(*equi, nInner, boundary);
+      const sgpp::combigrid::NodeSet ccSet(*cc, nInner, boundary);
+      if (equiSet.size() == 0) continue;
+      std::vector<double> equiWeights(equiSet.size()), ccWeights(ccSet.size());
+      equi->getQuadRule()->genWeights(equiSet, equiWeights);
+      cc->getQuadRule()->genWeights(ccSet, ccWeights);
+      const Weights equiFormula = [&](const std::span<double> out) {
+        (out.size() % 2 == 1) ? quad::genSimpsonWeights(out, boundary)
+                              : quad::genTrapezoidalWeights(out, boundary);
+      };
+      const Weights ccFormula = boundary ? Weights(quad::genClenshawCurtisWeights) : FEJER2;
+      BOOST_TEST_CONTEXT("inner nodes " << nInner << " boundary " << boundary) {
+        BOOST_CHECK(equiWeights == weightsOf(equiFormula, equiSet.size()));
+        BOOST_CHECK(ccWeights == weightsOf(ccFormula, ccSet.size()));
+      }
     }
   }
-  BOOST_CHECK(getSimpsonQuadRule(false) != getSimpsonQuadRule(true));
-  BOOST_CHECK(getTrapezoidalQuadRule(false) != getTrapezoidalQuadRule(true));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

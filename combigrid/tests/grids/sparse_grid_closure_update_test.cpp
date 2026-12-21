@@ -343,8 +343,10 @@ struct GridState {
   std::vector<uint64_t> results;
 };
 
+/// The operators run first: the cache holds the data they keep.
 template <typename Grid>
 GridState stateOf(const Grid& grid) {
+  std::vector<uint64_t> results = operatorResults(grid);
   GridState state{LvlMIVec(grid.getTensorGridMIs()),
                   {grid.getCoefficients().begin(), grid.getCoefficients().end()},
                   {},
@@ -352,7 +354,7 @@ GridState stateOf(const Grid& grid) {
                   grid.getMaxTGGPCnt(),
                   grid.getMaxTGSumOverGPCntsPerDim(),
                   grid.getCrossCallOperatorDataCacheEntries().size(),
-                  operatorResults(grid)};
+                  std::move(results)};
   for (size_t dim = 0; dim < grid.nDim(); dim++) {
     for (LvlType lvl = 0; lvl <= grid.maxLvl(dim); lvl++) {
       state.domainNodes.push_back(grid.getDomainNodes(dim, lvl).data());

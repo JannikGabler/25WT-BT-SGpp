@@ -31,9 +31,12 @@
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
+#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
@@ -138,23 +141,42 @@ double globalKernelTG(const SourceFunc& f, const NodesPerDim& unit, const NodesP
   return collapseLaterDims(unit, rule, q, cnt, s);
 }
 
-/// 1D rules of the operator: the interpolation methods of the node families.
+/// 1D rules of the operator: the interpolation methods of the node families with their weights
+/// (computed once by the constructor, as the operator keeps them per grid): the basis values, then
+/// their dot product with the values.
 class ProductionRule {
  public:
-  explicit ProductionRule(const std::vector<std::shared_ptr<const InterpolationMethod>>& methods)
-      : methods(&methods) {}
+  /// @brief The rules of the tensor grid of level @p levels with the normalized nodes @p unit.
+  ProductionRule(const SGCoreAttributes& attributes, const NodesPerDim& unit,
+                 const LvlMIView levels) {
+    for (size_t k = 0; k < unit.size(); k++) {
+      const NodeFamily& family = *attributes.getNodeFamilyForDim(k);
+      const bool includeBoundary = levels[k] >= attributes.getBoundaryLevelOffset();
+      const NodeSet set(family, static_cast<GPCntType>(unit[k].size() - (includeBoundary ? 2 : 0)),
+                        includeBoundary);
+      methods.push_back(family.getInterpolationMethod());
+      weights.emplace_back(set.size());
+      methods.back()->genWeights(set, weights.back());
+    }
+  }
   double operator()(const size_t k, const double pos, const std::vector<double>& nodes,
                     const std::vector<double>& values) const {
-    return (*methods)[k]->interpolate(pos, nodes, values);
+    thread_local std::vector<double> basis;
+    basis.resize(nodes.size());
+    methods[k]->basisValues(pos, nodes, weights[k], basis);
+    double sum = 0.0;
+    for (size_t i = 0; i < nodes.size(); i++) sum += basis[i] * values[i];
+    return sum;
   }
 
  private:
-  const std::vector<std::shared_ptr<const InterpolationMethod>>* methods;
+  std::vector<InterpolationMethod> methods;
+  std::vector<std::vector<double>> weights;
 };
 
 /**
  * Generic barycentric formula with the weights computed once per tensor grid and dimension: the
- * arithmetic of @c BarycentricFormula::interpolate (trivial results, then
+ * arithmetic of the barycentric formula of the second form (trivial results, then
  * @f$\sum_i w_i v_i / (x - x_i) / \sum_i w_i / (x - x_i)@f$) with precomputed weights.
  */
 class CachedWeightsRule {
@@ -162,8 +184,8 @@ class CachedWeightsRule {
   /// @brief Weights of the normalized nodes @p unit (none for dimensions with < 3 nodes).
   explicit CachedWeightsRule(const NodesPerDim& unit) {
     for (const std::vector<double>& x : unit) {
-      weights.push_back(x.size() >= 3 ? tools::barycentricFormulaWeights(x)
-                                      : std::vector<double>());
+      weights.emplace_back(x.size() >= 3 ? x.size() : 0);
+      if (x.size() >= 3) tools::genBarycentricWeights(x, weights.back());
     }
   }
   double operator()(const size_t k, const double pos, const std::vector<double>& nodes,

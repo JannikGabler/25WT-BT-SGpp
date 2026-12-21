@@ -4,12 +4,13 @@
 // sgpp.sparsegrids.org
 
 /**
- * TODO: Document
+ * @file quadrature_context.hpp
+ * @brief Read-only data of one call of the quadrature on a @c SparseGrid.
  */
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -28,7 +29,7 @@ struct QuadratureContext {
   const SparseGrid& sparseGrid;  ///< The grid (its nodes on the domain and on [0, 1]).
 
   /// The 1D quadrature weights of the grid, shared by all threads (computed on first use).
-  const QuadWeightTable& weightTable;
+  const NodeWeightTable& weightTable;
 };
 
 }  // namespace misc

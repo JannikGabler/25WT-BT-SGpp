@@ -9,13 +9,9 @@
  */
 #pragma once
 
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_second_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
@@ -28,11 +24,11 @@ namespace node_families {
  * @brief Chebyshev nodes of the second kind on @f$[0,1]@f$ (also known as
  * Chebyshev-Lobatto / extrema nodes).
  *
- * The matching 1D quadrature is Clenshaw-Curtis with the boundary nodes and
- * Fejér's second rule without them (@c quadrature_rules::ClenshawCurtisQuadRule /
- * @c quadrature_rules::FejerSecondQuadRule; both the integral of the polynomial
- * interpolant). The matching interpolation method is the barycentric Lagrange formula: with
- * closed-form weights for node sets with the boundary nodes, with computed ones without them.
+ * The matching 1D quadrature is Clenshaw-Curtis with the boundary nodes and Fejér's second rule
+ * without them (@c quadrature_rules::SecondTypeChebyshevQuadRule; both the integral of the
+ * polynomial interpolant). The matching interpolation method is the barycentric formula with
+ * closed-form weights for both node sets (@c
+ * global_interpolation::SecondTypeChebyshevBarycentricFormula).
  */
 class SecondTypeChebyshevNodes : public NodeFamily {
  public:
@@ -60,17 +56,13 @@ class SecondTypeChebyshevNodes : public NodeFamily {
   /// @name Getters
   /// @{
 
-  /// @copydoc NodeFamily::getQuadRule
-  QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
+  /// @brief Returns Clenshaw-Curtis quadrature with the boundary nodes and Fejér's second rule
+  /// without them (@c quadrature_rules::SecondTypeChebyshevQuadRule).
+  QuadRule getQuadRule() const override;
 
-  /**
-   * @brief Interpolation method of the nodes (@ref NodeFamily::getInterpolationMethod): with the
-   * boundary nodes the formula with closed-form weights (@c getOptBarycentricFormula), without
-   * them the generic one, whose weights are computed once per node set (@f$O(n^2)@f$) and cached
-   * (@c BarycentricWeightCache).
-   */
-  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
-      GPCntType nNodes, bool includeBoundary) const override;
+  /// @brief Returns the barycentric formula with closed-form weights, with and without the boundary
+  /// nodes (@c global_interpolation::SecondTypeChebyshevBarycentricFormula).
+  InterpolationMethod getInterpolationMethod() const override;
 
   /// @copydoc NodeFamily::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;

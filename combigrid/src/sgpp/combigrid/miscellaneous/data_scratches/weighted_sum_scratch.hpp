@@ -26,7 +26,7 @@ namespace misc {
  * grid points p of one tensor grid (see @c tools::weighted_sum::sumOverRows).
  *
  * The 1D weights @f$w_{k,i}@f$ are the quadrature weights for the quadrature (in the weight table
- * of the quadrature call, @c misc::QuadWeightTable) and the 1D basis values at the query point for
+ * of the quadrature call, @c misc::NodeWeightTable) and the 1D basis values at the query point for
  * the global interpolation (in @c misc::GlobalInterpScratch). The scratch points to them
  * (@ref weightsOfDim) and holds the state of the row-wise iteration over the grid points; the
  * nodes are read from the node lines of the sparse grid (in domain coordinates). Its size does

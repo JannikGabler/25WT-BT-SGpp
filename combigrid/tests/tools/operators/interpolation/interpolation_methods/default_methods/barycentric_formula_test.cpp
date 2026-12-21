@@ -23,6 +23,13 @@ static sgpp::base::RandomNumberGenerator& randGen =
 
 namespace {
 
+/// The weights of @c tools::genBarycentricWeights.
+std::vector<double> weightsOf(const std::vector<double>& nodes) {
+  std::vector<double> weights(nodes.size());
+  tools::genBarycentricWeights(nodes, weights);
+  return weights;
+}
+
 std::vector<double> naiveBarycentricWeights(const std::vector<double>& nodes) {
   const size_t n = nodes.size();
   std::vector<double> w(n, 0.0);
@@ -217,7 +224,7 @@ BOOST_AUTO_TEST_CASE(two_nodes_simple) {
   const std::vector<double> nodes = {0.0, 1.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-15L, 1e-15L);
 
@@ -237,7 +244,7 @@ BOOST_AUTO_TEST_CASE(two_nodes_negative) {
   const std::vector<double> nodes = {-2.0, 3.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-15L, 1e-15L);
 
@@ -252,7 +259,7 @@ BOOST_AUTO_TEST_CASE(three_nodes_fixed) {
   const std::vector<double> nodes = {-1.0, 0.0, 1.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-14L, 1e-15L);
 }
@@ -261,7 +268,7 @@ BOOST_AUTO_TEST_CASE(equidistant_four_nodes) {
   const std::vector<double> nodes = {0.0, 1.0, 2.0, 3.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-14L, 1e-15L);
 
@@ -284,7 +291,7 @@ BOOST_AUTO_TEST_CASE(symmetric_four_nodes) {
   const std::vector<double> nodes = {-2.0, -1.0, 1.0, 2.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-14L, 1e-15L);
 
@@ -317,7 +324,7 @@ BOOST_AUTO_TEST_CASE(rational_three_nodes) {
   const std::vector<double> nodes = {1.5, 2.5, 4.0};
 
   const auto expected = naiveBarycentricWeights(nodes);
-  const auto actual = tools::barycentricFormulaWeights(nodes);
+  const auto actual = weightsOf(nodes);
 
   checkWeightsEqualUpToScale(expected, actual, 1e-14L, 1e-15L);
 }
@@ -344,7 +351,7 @@ BOOST_AUTO_TEST_CASE(random_unique_nodes_medium) {
     }
 
     const auto expected = naiveBarycentricWeights(nodes);
-    const auto actual = tools::barycentricFormulaWeights(nodes);
+    const auto actual = weightsOf(nodes);
 
     checkWeightsEqualUpToScale(expected, actual, 1e-11L, 1e-13L);
   }
@@ -354,7 +361,7 @@ BOOST_AUTO_TEST_CASE(random_unique_nodes_medium) {
 //   std::vector<double> nodes = {0.0, 1.0, 1.0};  // duplicate 1.0
 
 //   try {
-//     const auto w = tools::barycentricFormulaWeights(nodes);
+//     const auto w = weightsOf(nodes);
 
 //     bool has_bad = false;
 //     for (double v : w) {
@@ -377,7 +384,7 @@ BOOST_AUTO_TEST_CASE(random_unique_nodes_medium) {
 //   std::vector<double> nodes = {0.0, std::numeric_limits<double>::infinity(), std::nan("")};
 
 //   try {
-//     const auto w = tools::barycentricFormulaWeights(nodes);
+//     const auto w = weightsOf(nodes);
 
 //     bool any_nonfinite = false;
 //     for (double v : w)

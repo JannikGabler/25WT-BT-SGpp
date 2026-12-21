@@ -7,13 +7,15 @@
 #include <memory>
 #include <optional>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/scalar_values.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
+#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
@@ -40,14 +42,17 @@ std::vector<double> estimateTensorGrids(const QuadratureContext& context,
 
   std::vector<double> estimates(nTG);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the parallel region
+  const bool computeRows =
+      !context.weightTable.allRowsComputed();  // The same choice in all threads
 
 #pragma omp parallel
   {
     std::optional<QuadratureScratch> scratch =
         exceptions.construct<QuadratureScratch>(sparseGrid.nDim());
-    context.weightTable.computeAllRows(exceptions);  // Nowait operation
+    if (computeRows) context.weightTable.computeAllRows(exceptions);  // Nowait
 
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
+    // first
 #pragma omp for schedule(dynamic) nowait
     for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
@@ -69,14 +74,17 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const QuadratureContext& cont
 
   misc::FlatNestedVec<double, 2> estimates(nTG, nOutputs);
   ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
+  const bool computeRows =
+      !context.weightTable.allRowsComputed();  // The same choice in all threads
 
 #pragma omp parallel
   {
     std::optional<QuadratureScratch> scratch =
         exceptions.construct<QuadratureScratch>(sparseGrid.nDim(), nOutputs);
-    context.weightTable.computeAllRows(exceptions);  // Nowait operation
+    if (computeRows) context.weightTable.computeAllRows(exceptions);  // Nowait
 
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
+    // first
 #pragma omp for schedule(dynamic) nowait
     for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
@@ -138,19 +146,24 @@ void getWeights(const QuadratureContext& context, const TensorGridView tg,
   const double** const weightsOfDim = scratch.rows.weightsOfDim.data();
 
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    weightsOfDim[dim] = context.weightTable.weights(dim, lvls[dim]);
+    weightsOfDim[dim] = context.weightTable.weights(dim, lvls[dim]).data();
   }
 }
 
-std::shared_ptr<const misc::QuadWeightTable> getWeightTable(const SparseGrid& sparseGrid,
+void genWeightsOfFamily(const NodeSet& set, const std::span<double> out) {
+  set.nodeFamily().getQuadRule()->genWeights(set, out);
+}
+
+/// The interpolation keeps a table of the same type: the keys tell them apart.
+std::shared_ptr<const misc::NodeWeightTable> getWeightTable(const SparseGrid& sparseGrid,
                                                             const bool useCache) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "quadrature (SparseGrid)",
-      .description = "1D quadrature weights per distinct unit node list of the grid",
-      .key = ""};
-  return cross_operator_call::getOperatorData<misc::QuadWeightTable>(
+      .description = "1D quadrature weights per distinct node set of the grid",
+      .key = "quadrature weights"};
+  return cross_operator_call::getOperatorData<misc::NodeWeightTable>(
       sparseGrid, useCache, DESCRIPTOR,
-      [&]() { return std::make_unique<misc::QuadWeightTable>(sparseGrid); });
+      [&]() { return std::make_unique<misc::NodeWeightTable>(sparseGrid, &genWeightsOfFamily); });
 }
 
 }  // namespace quadrature

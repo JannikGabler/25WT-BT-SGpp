@@ -1,0 +1,18 @@
+== before
+cc d2 L12: SG interpolate keeps 0 bytes, DSG interpolate 528120 bytes
+cc d3 L9: SG interpolate keeps 0 bytes, DSG interpolate 105808 bytes
+cc d5 L6: SG interpolate keeps 0 bytes, DSG interpolate 45560 bytes
+cc d7 L4: SG interpolate keeps 0 bytes, DSG interpolate 26072 bytes
+cc d10 L2: SG interpolate keeps 0 bytes, DSG interpolate 11296 bytes
+cheb1 d5 L4: SG interpolate keeps 0 bytes, DSG interpolate 0 bytes
+equi d3 L5: SG interpolate keeps 0 bytes, DSG interpolate 10224 bytes
+cc d2 L20: SG interpolate keeps 0 bytes, DSG interpolate 134224264 bytes
+== after
+cc d2 L12: SG interpolate keeps 132948 bytes, DSG interpolate 660820 bytes
+cc d3 L9: SG interpolate keeps 18088 bytes, DSG interpolate 123584 bytes
+cc d5 L6: SG interpolate keeps 3280 bytes, DSG interpolate 48448 bytes
+cc d7 L4: SG interpolate keeps 1640 bytes, DSG interpolate 27320 bytes
+cc d10 L2: SG interpolate keeps 988 bytes, DSG interpolate 11972 bytes
+cheb1 d5 L4: SG interpolate keeps 1568 bytes, DSG interpolate 0 bytes
+equi d3 L5: SG interpolate keeps 2088 bytes, DSG interpolate 12192 bytes
+cc d2 L20: SG interpolate keeps 33557556 bytes, DSG interpolate 167781316 bytes

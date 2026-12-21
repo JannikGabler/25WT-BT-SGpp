@@ -43,9 +43,9 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
@@ -55,17 +55,15 @@
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_first_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_linear_interpolation.hpp>
@@ -78,6 +76,8 @@
 #include <sgpp/combigrid/tools/operators/global_interpolation/interpolation_methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_first_weights.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
@@ -226,7 +226,7 @@ void addProcessTG(Suite& suite, const std::string& nodes, const LvlType boundary
     perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
     const SparseGrid sg(genInstr);
     const SourceFunc sourceFunc(perf::expSum);
-    const cg::misc::QuadWeightTable weightTable(sg);
+    const cg::misc::NodeWeightTable weightTable(sg, &cg::tools::quadrature::genWeightsOfFamily);
     const cg::misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
     cg::misc::QuadratureScratch scratch(nDim);
     const cg::TensorGridView tg = largestDomainTensorGrid(sg).tensorGrid;
@@ -248,7 +248,7 @@ void addProcessAllTGs(Suite& suite, const std::string& nodes, const LvlType boun
         perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
         const SparseGrid sg(genInstr);
         const SourceFunc sourceFunc(perf::expSum);
-        const cg::misc::QuadWeightTable weightTable(sg);
+        const cg::misc::NodeWeightTable weightTable(sg, &cg::tools::quadrature::genWeightsOfFamily);
         const cg::misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
         cg::misc::QuadratureScratch scratch(nDim);
         size_t nGP = 0;
@@ -343,7 +343,7 @@ struct VectorQuadSetup {
       : genInstr(maxLvl, nDim) {
     perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
     sg.emplace(genInstr);
-    weightTable.emplace(*sg);
+    weightTable.emplace(*sg, &cg::tools::quadrature::genWeightsOfFamily);
     tgs = selectTGs(*sg, allTGs);
     for (const auto& tgData : tgs) nGP += static_cast<double>(tgData.tensorGrid.nGP());
   }
@@ -354,7 +354,7 @@ struct VectorQuadSetup {
 
   CompleteSGGenInstr genInstr;
   std::optional<SparseGrid> sg;
-  std::optional<cg::misc::QuadWeightTable> weightTable;
+  std::optional<cg::misc::NodeWeightTable> weightTable;
   std::vector<TensorGridCTDataView> tgs;  ///< The largest tensor grid or all of them.
   double nGP = 0.0;
 };
@@ -457,10 +457,11 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
         x[k][i] = tgData.tensorGrid.nodesInDim(k)[i] * (domain[k].second - domain[k].first) +
                   domain[k].first;
       }
-      sg.getCoreAttributes()
-          .getNodeFamilyForDim(k)
-          ->getQuadRule(n, tgData.mi[k] >= boundary)
-          ->genWeightsInplace(w[k]);
+      const bool includeBoundary = tgData.mi[k] >= boundary;
+      cg::tools::quadrature::genWeightsOfFamily(
+          cg::NodeSet(*sg.getCoreAttributes().getNodeFamilyForDim(k), n - (includeBoundary ? 2 : 0),
+                      includeBoundary),
+          w[k]);
     }
 
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));
@@ -535,12 +536,11 @@ void addEvalNormalized(Suite& suite, const size_t nDim) {
 /// 1D Clenshaw-Curtis weights (generated once per tensor grid and dimension by quadrature()).
 void addCCWeights(Suite& suite, const GPCntType nNodes) {
   suite.addMicro("micro/quadrule/cc_weights/n" + std::to_string(nNodes), [=](MicroRun& run) {
-    cg::QuadRule* const rule = cg::getClenshawCurtisQuadRule();
     std::vector<double> weights(nNodes);
 
     run.setItems(static_cast<double>(nNodes));
     run.measure([&]() {
-      rule->genWeightsInplace(weights);
+      cg::tools::quadrature::genClenshawCurtisWeights(weights);
       doNotOptimize(weights.data());
     });
   });
@@ -553,32 +553,32 @@ void addCCWeights(Suite& suite, const GPCntType nNodes) {
 void addCheb1Weights(Suite& suite, const GPCntType nNodes, const bool includeBoundary) {
   const std::string name = includeBoundary ? "cheb1_weights" : "fejer1_weights";
   suite.addMicro("micro/quadrule/" + name + "/n" + std::to_string(nNodes), [=](MicroRun& run) {
-    cg::QuadRule* const rule = cg::getFejerFirstQuadRule(includeBoundary);
     std::vector<double> weights(nNodes);
 
     run.setItems(static_cast<double>(nNodes));
     run.measure([&]() {
-      rule->genWeightsInplace(weights);
+      cg::tools::quadrature::genFejerFirstWeights(weights, includeBoundary);
       doNotOptimize(weights.data());
     });
   });
 }
 
 /// 1D weights of the levels below a boundary level offset (inner nodes only; WP-84) as the
-/// quadrature operators obtain them (NodeFamily::getQuadRule(n, false)), at the inner node counts
-/// 2^(l+1) - 1 of the doubling growth: Fejér's second rule for "cc", the composite Simpson rule
-/// without boundary nodes for "equi" (before WP-84: the rules of the nodes with boundary).
+/// quadrature operators obtain them (the rule of the family for n inner nodes), at the inner node
+/// counts 2^(l+1) - 1 of the doubling growth: Fejér's second rule for "cc", the composite Simpson
+/// rule without boundary nodes for "equi" (before WP-84: the rules of the nodes with boundary).
 void addInnerWeights(Suite& suite, const std::string& nodes, const GPCntType nNodes) {
   suite.addMicro("micro/quadrule/inner_weights/" + nodes + "/n" + std::to_string(nNodes),
                  [=](MicroRun& run) {
                    const cg::NodeFamily* const family =
                        (nodes == "cc") ? cg::getClenshawCurtisNodes() : cg::getEquidistantNodes();
-                   cg::QuadRule* const rule = family->getQuadRule(nNodes, false);
+                   const cg::QuadRule rule = family->getQuadRule();
+                   const cg::NodeSet set(*family, nNodes, false);
                    std::vector<double> weights(nNodes);
 
                    run.setItems(static_cast<double>(nNodes));
                    run.measure([&]() {
-                     rule->genWeightsInplace(weights);
+                     rule->genWeights(set, weights);
                      doNotOptimize(weights.data());
                    });
                  });
@@ -831,7 +831,7 @@ void addInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, cons
     const DataVector normPoint = cg::tools::normalizeDataVector(point, domain);
     const TensorGridCTDataView tgData = largestDomainTensorGrid(sg);
     const cg::TensorGridView unitTG = sg.getUnitTensorGrid(largestTGIdx(sg)).tensorGrid;
-    const cg::misc::InterpMethodTable methods(sg.getCoreAttributes(), sg.getSGNodeHandler());
+    const cg::misc::GlobalInterpContext methods(sg);
 
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));
     run.measure([&]() {
@@ -864,9 +864,9 @@ void addGlobalSGOperator(Suite& suite, const std::string& nodes, const size_t nD
 /**
  * One call of the global interpolation operator without data kept by earlier calls (the grid exists
  * and holds its nodes): micro/interp/sg_cold and micro/interp/dsg_cold clear the process-wide
- * caches (clearGlobalCaches) before every call, micro/interp/dsg_fresh_index does not; the deltas
- * sparse grid operator builds its index in every call. Counterparts of micro/interp/sg and
- * micro/interp/dsg (repeated calls) on small grids.
+ * caches (clearGlobalCaches) before every call, micro/interp/sg_fresh_table and
+ * micro/interp/dsg_fresh_index do not; no operator reuses data kept on the grid. Counterparts of
+ * micro/interp/sg and micro/interp/dsg (repeated calls) on small grids.
  */
 void addGlobalOperatorFirstCall(Suite& suite, const std::string& nodes, const size_t nDim,
                                 const LvlType maxLvl) {
@@ -887,14 +887,16 @@ void addGlobalOperatorFirstCall(Suite& suite, const std::string& nodes, const si
           doNotOptimize(cg::interpolate(sourceFunc, point, dsg, options));
         });
       } else {
+        const cg::GlobalInterpolationOptions options{.useCrossCallOperatorDataCache = false};
         run.measure([&]() {
           if (clear) cg::clearGlobalCaches();
-          doNotOptimize(cg::interpolate(sourceFunc, point, sg));
+          doNotOptimize(cg::interpolate(sourceFunc, point, sg, options));
         });
       }
     });
   };
   add("sg_cold", false, true);
+  add("sg_fresh_table", false, false);
   if (nodes != "cheb1") {  // not nested
     add("dsg_cold", true, true);
     add("dsg_fresh_index", true, false);
@@ -926,7 +928,7 @@ void addSGBasisValues(Suite& suite, const std::string& nodes, const size_t nDim,
       items += static_cast<double>(unitTGs.back().sumOfGPCntsPerDim());
     }
     cg::misc::GlobalInterpScratch scratch(nDim, maxSum);
-    const cg::misc::InterpMethodTable methods(sg.getCoreAttributes(), sg.getSGNodeHandler());
+    const cg::misc::GlobalInterpContext methods(sg);
 
     run.setItems(items);
     run.measure([&]() {
@@ -939,22 +941,33 @@ void addSGBasisValues(Suite& suite, const std::string& nodes, const size_t nDim,
   });
 }
 
-/// One 1D barycentric interpolation (generic formula: cheb1 nodes; optimized: cc nodes).
+/**
+ * One 1D barycentric interpolation, weights included (generic formula: cheb1 nodes, O(n^2) weights
+ * from the nodes; optimized: cc nodes with boundary, closed-form weights): the weights
+ * (InterpolationMethodBase::genWeights), the basis values and their dot product with the values.
+ */
 void addBarycentric1D(Suite& suite, const bool optimized, const GPCntType nNodes) {
   suite.addMicro(
       std::string("micro/interp/barycentric_1d/") + (optimized ? "opt_cc" : "generic") + "/n" +
           std::to_string(nNodes),
       [=](MicroRun& run) {
         cg::NodeFamily* const nodeFamily = perf::nodeFamilyByName(optimized ? "cc" : "cheb1");
-        cg::InterpolationMethod* const method =
-            optimized ? cg::getOptBarycentricFormula() : cg::getBarycentricFormula();
-        const DataVector nodesVec = nodeFamily->genNodes(nNodes, optimized);
-        const std::vector<double> nodeValues(nodesVec.begin(), nodesVec.end());
-        std::vector<double> values(nNodes);
-        for (GPCntType i = 0; i < nNodes; i++) values[i] = std::cos(3.0 * nodeValues[i]);
+        const cg::InterpolationMethod method =
+            optimized ? nodeFamily->getInterpolationMethod()
+                      : cg::InterpolationMethod(cg::global_interpolation::BarycentricFormula());
+        const cg::NodeSet set(*nodeFamily, nNodes - (optimized ? 2 : 0), optimized);
+        const std::span<const double> nodes = set.nodes();
+        std::vector<double> values(nNodes), weights(nNodes), basis(nNodes);
+        for (GPCntType i = 0; i < nNodes; i++) values[i] = std::cos(3.0 * nodes[i]);
 
         run.setItems(static_cast<double>(nNodes));
-        run.measure([&]() { doNotOptimize(method->interpolate(0.3141, nodeValues, values)); });
+        run.measure([&]() {
+          method->genWeights(set, weights);
+          method->basisValues(0.3141, nodes, weights, basis);
+          double sum = 0.0;
+          for (GPCntType i = 0; i < nNodes; i++) sum += basis[i] * values[i];
+          doNotOptimize(sum);
+        });
       });
 }
 
@@ -1019,11 +1032,8 @@ void addSolInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, c
     const TensorGrid tg = sg.getUnitTensorGrid(largestTGIdx(sg)).tensorGrid.toTensorGrid();
     sol::NodesPerDim unit, mapped;
     sol::tgNodes(tg, domain, unit, mapped);
-    std::vector<std::shared_ptr<const cg::InterpolationMethod>> methods;
-    for (size_t k = 0; k < nDim; k++) {  // boundary level offset 0: all levels with boundary nodes
-      methods.push_back(sg.getCoreAttributes().getNodeFamilyForDim(k)->getInterpolationMethod(
-          static_cast<GPCntType>(unit[k].size()), true));
-    }
+    const sol::ProductionRule rule(sg.getCoreAttributes(), unit,
+                                   sg.getUnitTensorGrid(largestTGIdx(sg)).mi);
     sol::GlobalScratch scratch(nDim);
 
     run.setItems(static_cast<double>(tg.nGP()));
@@ -1035,8 +1045,8 @@ void addSolInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, c
       });
     } else {
       run.measure([&]() {
-        doNotOptimize(sol::globalKernelTG(sourceFunc, unit, mapped, sol::ProductionRule(methods),
-                                          tg.nGP(), normPoint, scratch));
+        doNotOptimize(
+            sol::globalKernelTG(sourceFunc, unit, mapped, rule, tg.nGP(), normPoint, scratch));
       });
     }
   });
@@ -1053,7 +1063,8 @@ void addSolBarycentricCached(Suite& suite, const GPCntType nNodes) {
                    cg::NodeFamily* const nodeFamily = perf::nodeFamilyByName("cheb1");
                    const DataVector nodesVec = nodeFamily->genNodes(nNodes, false);
                    const std::vector<double> x(nodesVec.begin(), nodesVec.end());
-                   const std::vector<double> w = cg::tools::barycentricFormulaWeights(x);
+                   std::vector<double> w(nNodes);
+                   cg::tools::genBarycentricWeights(x, w);
                    std::vector<double> values(nNodes);
                    for (GPCntType i = 0; i < nNodes; i++) values[i] = std::cos(3.0 * x[i]);
 
@@ -1228,7 +1239,7 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_scalar_x_m/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const std::vector<SourceFunc> funcs = cosProdScalarFuncs(m);
-    const cg::misc::InterpMethodTable methods(s.sg->getCoreAttributes(), s.sg->getSGNodeHandler());
+    const cg::misc::GlobalInterpContext methods(*s.sg);
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
@@ -1242,7 +1253,7 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
   suite.addMicro("micro/interp/global_tg_vec/" + name, [=](MicroRun& run) {
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const cg::VectorSourceFunc f = cosProdVectorFunc(m);
-    const cg::misc::InterpMethodTable methods(s.sg->getCoreAttributes(), s.sg->getSGNodeHandler());
+    const cg::misc::GlobalInterpContext methods(*s.sg);
     std::vector<double> result(m), scalars;
 
     cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, methods,
@@ -1653,7 +1664,8 @@ void addCrossCallQuadSG(Suite& suite, const std::string& nodes, const LvlType bo
   addCrossCall<SparseGrid>(
       suite, "quad_sg", nodes, boundary, nDim, maxLvl,
       [](const SparseGrid& sg) {
-        auto table = std::make_unique<cg::misc::QuadWeightTable>(sg);
+        auto table = std::make_unique<cg::misc::NodeWeightTable>(
+            sg, &cg::tools::quadrature::genWeightsOfFamily);
         cg::tools::parallel::ParallelExceptionCapture exceptions;
         table->computeAllRows(exceptions);
         exceptions.rethrowIfFailed();
@@ -1697,6 +1709,27 @@ void addCrossCallInterpDSG(Suite& suite, const std::string& nodes, const size_t 
             cg::GlobalInterpolationOptions{.useCrossCallOperatorDataCache = !flipped});
       },
       withCall);
+}
+
+/// The weights of the interpolation methods kept by interpolate on a SparseGrid (WP-139b1).
+void addCrossCallInterpSG(Suite& suite, const std::string& nodes, const size_t nDim,
+                          const LvlType maxLvl) {
+  addCrossCall<SparseGrid>(
+      suite, "interp_sg", nodes, 0, nDim, maxLvl,
+      [](const SparseGrid& sg) {
+        auto table = std::make_unique<cg::misc::NodeWeightTable>(
+            sg, &cg::tools::global_interpolation::genWeightsOfFamily);
+        cg::tools::parallel::ParallelExceptionCapture exceptions;
+        table->computeAllRows(exceptions);
+        exceptions.rethrowIfFailed();
+        return table;
+      },
+      [](const SparseGrid& sg, const DataVector& point, const bool flipped) {
+        return cg::interpolate(
+            SourceFunc(perf::cosProd), point, sg,
+            cg::GlobalInterpolationOptions{.useCrossCallOperatorDataCache = !flipped});
+      },
+      true);
 }
 
 void addCrossCallInterpLinDSG(Suite& suite, const size_t nDim, const LvlType maxLvl) {
@@ -2055,6 +2088,10 @@ int main(int argc, char** argv) {
   addCrossCallInterpDSG(suite, "cc", 2, 12, true);
   addCrossCallInterpDSG(suite, "equi", 3, 5, true);
   addCrossCallInterpDSG(suite, "cc", 10, 2, true);
+  addCrossCallInterpSG(suite, "cc", 7, 4);
+  addCrossCallInterpSG(suite, "cc", 2, 12);
+  addCrossCallInterpSG(suite, "equi", 3, 5);
+  addCrossCallInterpSG(suite, "cc", 10, 2);
   addCrossCallInterpLinDSG(suite, 2, 16);
   addCrossCallInterpLinDSG(suite, 10, 5);
   addCrossCallInterpLinDSG(suite, 5, 8);

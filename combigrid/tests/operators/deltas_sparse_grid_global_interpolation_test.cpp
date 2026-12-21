@@ -55,6 +55,8 @@
 #include <string>
 #include <vector>
 
+#include "weight_test_tools.hpp"
+
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
 
@@ -199,9 +201,8 @@ double roundOffScale(const SparseGrid& sg, const DataVector& point) {
       const bool includeBoundary = tgData.mi[j] >= coreAttributes.getBoundaryLevelOffset();
       const DataVector nodesVec = nodeFamily->genNodes(nNodes, includeBoundary);
       const std::vector<double> nodes(nodesVec.begin(), nodesVec.end());
-      std::vector<double> weights(nNodes);
-      nodeFamily->getInterpolationMethod(nNodes, includeBoundary)
-          ->basisValues(normPoint[j], nodes, weights);
+      const std::vector<double> weights =
+          weight_test_tools::basisValues(*nodeFamily, includeBoundary, normPoint[j], nodes);
       double lebesgue = 0.0;
       for (const double w : weights) lebesgue += std::abs(w);
       product *= lebesgue;
@@ -513,8 +514,9 @@ BOOST_AUTO_TEST_CASE(Kept_Index_Survives_Clearing_The_Node_Cache) {
 }
 
 BOOST_AUTO_TEST_CASE(Index_Memory_Holds_No_Node_Copies) {
-  // The rows view the node lines of the cache: per node, the index holds its delta-order entry
-  // and its slot of the weight layout, but no copy of the node (d = 1, deep levels: the nodes
+  // The rows view the node lines of the cache: per node, the index holds its delta-order entry,
+  // its slot of the weight layout and the weight of the interpolation method, but no copy of the
+  // node (d = 1, deep levels: the nodes
   // dominate the memory)
   for (const LvlType boundary : {0u, 1u}) {
     CompleteSGGenInstr genInstr(12, 1);
@@ -525,7 +527,7 @@ BOOST_AUTO_TEST_CASE(Index_Memory_Holds_No_Node_Copies) {
     const misc::DSGGlobalInterpIndex index(dsg);
     size_t nRowNodes = 0;
     for (size_t r = 0; r < index.nRows(); r++) nRowNodes += index.nodes(r).size();
-    const size_t perNode = sizeof(GPCntType) + sizeof(double);
+    const size_t perNode = sizeof(GPCntType) + 2 * sizeof(double);
     BOOST_TEST_CONTEXT("b" << boundary) {
       BOOST_CHECK_GE(index.memoryBytes(), perNode * nRowNodes);
       BOOST_CHECK_LT(index.memoryBytes(), (perNode + sizeof(double)) * nRowNodes);

@@ -19,6 +19,7 @@
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -41,11 +42,13 @@ std::vector<base::DataVector> quadratureWeights1D(const TensorGridView& tg,
   const LvlMIView levels = tg.getLevels();
 
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    const GPCntType nNodes = tg.nGPInDim(dim);
+    const NodeFamily& nodeFamily = *coreAttributes.getNodeFamilyForDim(dim);
     const bool includeBoundary = levels[dim] >= coreAttributes.getBoundaryLevelOffset();
-    const QuadRule* const rule =
-        coreAttributes.getNodeFamilyForDim(dim)->getQuadRule(nNodes, includeBoundary);
-    weights.push_back(rule->genWeights(nNodes));
+    const GPCntType nInnerNodes = tg.nGPInDim(dim) - (includeBoundary ? 2 : 0);
+    const NodeSet nodeSet(nodeFamily, nInnerNodes, includeBoundary);
+    base::DataVector weightsOfDim(nodeSet.size());
+    nodeFamily.getQuadRule()->genWeights(nodeSet, std::span<double>(weightsOfDim));
+    weights.push_back(weightsOfDim);
   }
 
   return weights;

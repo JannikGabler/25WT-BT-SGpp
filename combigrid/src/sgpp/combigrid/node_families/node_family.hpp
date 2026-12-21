@@ -11,7 +11,6 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
@@ -29,9 +28,9 @@ namespace combigrid {
  * (equidistant, Chebyshev, Clenshaw-Curtis, ...) and in their growth
  * behavior with respect to @f$n@f$ (nested vs. non-nested families).
  *
- * A node family also exposes the matching 1D quadrature rule
- * and 1D interpolation method, so that downstream operators can integrate
- * or interpolate consistently.
+ * A node family also names the 1D quadrature rule and the 1D interpolation method that fit its
+ * nodes (@ref getQuadRule, @ref getInterpolationMethod); the operators use them for every node set
+ * of the family.
  */
 class NodeFamily {
  public:
@@ -180,48 +179,29 @@ class NodeFamily {
   /// @name Getters
   /// @{
 
-  //   /**
-  //    * @brief Returns the matching 1D quadrature rule for this node family.
-  //    *
-  //    * The rule is the one for the @p nNodes nodes with the boundary nodes
-  //    * (@ref genNodesWithBoundary); see the overload with @c includeBoundary for
-  //    * node sets without them.
-  //    *
-  //    * @param nNodes Number of nodes for which the rule will be used (some
-  //    * subclasses dispatch on @p nNodes).
-  //    * @return Non-owning pointer to the quadrature rule.
-  //    */
-  //   virtual QuadRule* getQuadRule(GPCntType nNodes) const = 0;
+  /**
+   * @brief Returns the recommended quadrature rule for the family, valid for all its node sets
+   * (with and without the boundary nodes, every count).
+   *
+   * The built-in families return copies of one shared rule (no allocation). A custom family returns
+   * a rule that fits its nodes, e.g. one of its own (see @c QuadRuleBase).
+   *
+   * @return The rule.
+   */
+  virtual QuadRule getQuadRule() const = 0;
 
   /**
-   * @brief Returns the matching 1D quadrature rule for the @p nNodes nodes of
-   * this node family with or without the boundary nodes (@ref genNodes).
+   * @brief Returns the recommended interpolation method for the family, valid for all its node
+   * sets.
    *
-   * @param nNodes          Number of nodes for which the rule will be used.
-   * @param includeBoundary Whether the nodes include the boundary nodes 0 and 1.
-   * @return Non-owning pointer to the quadrature rule.
+   * The default is the barycentric formula with weights computed from the nodes
+   * (@c global_interpolation::BarycentricFormula, @f$O(n^2)@f$ once per node set and grid); the
+   * Chebyshev families return formulas with closed-form weights. All built-in methods are copies
+   * of shared objects (no allocation).
+   *
+   * @return The method.
    */
-  virtual QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const = 0;
-
-  /**
-   * @brief Returns the matching 1D interpolation method for the @p nNodes nodes of this node
-   * family with or without the boundary nodes (@ref genNodes).
-   *
-   * @warning The method may hold data of this node set: pass exactly these nodes (on the unit
-   * interval) to it. For other nodes, use a method that is not bound to a node set, e.g.
-   * @c getBarycentricFormula().
-   *
-   * A call may look up or compute data (the weights of the generic barycentric formula,
-   * @f$O(n^2)@f$ once per node set): obtain the method once and evaluate many points with it.
-   *
-   * @param nNodes          Number of nodes for which the method will be used.
-   * @param includeBoundary Whether the nodes include the boundary nodes 0 and 1.
-   * @return The interpolation method (never null). A family whose methods live as long as itself
-   * may return a pointer without ownership:
-   * <tt>std::shared_ptr<const InterpolationMethod>(std::shared_ptr<void>(), method)</tt>.
-   */
-  virtual std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
-      GPCntType nNodes, bool includeBoundary) const = 0;
+  virtual InterpolationMethod getInterpolationMethod() const;
 
   /**
    * TODO: Document

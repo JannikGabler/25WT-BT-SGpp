@@ -9,12 +9,8 @@
  */
 #pragma once
 
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/simpson_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/trapezoidal_quadrature_rule_getter.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -33,11 +29,11 @@ namespace node_families {
  * The @f$n@f$ inner nodes are placed at @f$x_i = (i+1)/(n+1)@f$. The
  * default 1D quadrature rule is composite Simpson when @c nNodes is odd
  * and composite trapezoidal otherwise, with and without the boundary nodes
- * (@c quadrature_rules::SimpsonQuadRule, @c quadrature_rules::TrapezoidalQuadRule:
+ * (@c quadrature_rules::EquidistantQuadRule:
  * the integral of the piecewise quadratic resp. linear interpolant; not of the
  * global polynomial interpolant, whose open / closed Newton-Cotes rules are
  * unstable for many nodes). The default 1D interpolation
- * method is the generic barycentric Lagrange formula.
+ * method is the barycentric formula for any nodes (the default of @c NodeFamily).
  */
 class EquidistantNodes : public NodeFamily {
  public:
@@ -63,12 +59,9 @@ class EquidistantNodes : public NodeFamily {
   /******
   Getters
   ******/
-  /// @copydoc NodeFamily::getQuadRule
-  QuadRule* getQuadRule(GPCntType nNodes, bool includeBoundary) const override;
-
-  /// @copydoc NodeFamily::getInterpolationMethod
-  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(
-      GPCntType nNodes, bool includeBoundary) const override;
+  /// @brief Returns the composite Simpson / trapezoidal rule
+  /// (@c quadrature_rules::EquidistantQuadRule).
+  QuadRule getQuadRule() const override;
 
   /// @copydoc NodeFamily::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;

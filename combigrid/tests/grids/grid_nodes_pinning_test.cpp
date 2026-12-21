@@ -12,7 +12,7 @@
  * - every tensor-grid view (domain and unit coordinates) has bitwise the nodes of its node family
  *   (regular nodes for a sparse grid, delta nodes for a deltas sparse grid), the domain nodes
  *   mapped with @c tools::mapToDomain;
- * - the weight rows of @c misc::QuadWeightTable are bitwise the weights of the quadrature rules;
+ * - the weight rows of @c misc::NodeWeightTable are bitwise the weights of the quadrature rules;
  * - the regular nodes of @c misc::DSGGlobalInterpIndex are bitwise those of the node families;
  * - grids constructed concurrently from several threads equal grids constructed serially.
  */
@@ -34,7 +34,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
@@ -43,10 +43,13 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "../operators/weight_test_tools.hpp"
 
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
@@ -174,16 +177,14 @@ BOOST_AUTO_TEST_CASE(Quad_Weight_Table_Rows_Are_The_Weights_Of_The_Rules) {
         const CompleteSGGenInstr genInstr =
             makeGenInstr(6, families, makeDomain(families.size(), false), boundary);
         const SparseGrid sg(genInstr);
-        const misc::QuadWeightTable table(sg);
+        const misc::NodeWeightTable table(sg, &tools::quadrature::genWeightsOfFamily);
         for (size_t dim = 0; dim < sg.nDim(); dim++) {
           for (LvlType lvl = 0; lvl <= maxLvlOfDim(sg, dim); lvl++) {
             const bool includeBoundary = lvl >= boundary;
             const GPCntType nNodes = doublingLvl2GPCntFunction(lvl) + (includeBoundary ? 2 : 0);
-            std::vector<double> expected(nNodes);
-            genInstr.getNodeFamilyForDim(dim)
-                ->getQuadRule(nNodes, includeBoundary)
-                ->genWeightsInplace(expected);
-            const double* const weights = table.weights(dim, lvl);
+            const DataVector expected = weight_test_tools::quadWeights(
+                *genInstr.getNodeFamilyForDim(dim), nNodes, includeBoundary);
+            const double* const weights = table.weights(dim, lvl).data();
             bool equal = true;
             for (GPCntType i = 0; i < nNodes; i++) {
               equal = equal && bitwiseEqual(weights[i], expected[i]);
@@ -221,10 +222,11 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
               const NodeLine line = dsg.getNodeCache().getLine(
                   tools::sparse_grid_node_generation::unitLineKey(genInstr, dim, lvl, false));
               BOOST_CHECK_EQUAL(index.nodes(row).data(), line.nodes(includeBoundary).data());
-              std::vector<double> basis(nNodes), expectedBasis(nNodes);
-              index.method(row).basisValues(0.3141, index.nodes(row), basis);
-              family->getInterpolationMethod(nNodes, includeBoundary)
-                  ->basisValues(0.3141, expected, expectedBasis);
+              std::vector<double> basis(nNodes);
+              index.method(row).basisValues(0.3141, index.nodes(row), index.methodWeights(row),
+                                            basis);
+              const std::vector<double> expectedBasis =
+                  weight_test_tools::basisValues(*family, includeBoundary, 0.3141, expected);
               BOOST_CHECK(std::ranges::equal(basis, expectedBasis, bitwiseEqual));
             }
           }

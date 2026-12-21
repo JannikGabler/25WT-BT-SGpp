@@ -10,16 +10,18 @@
  * calls left in the process-wide caches, on the node cache of the grid, on the caller's thread or
  * on whether the method can keep data between calls.
  *
- * Reference: node families with the same nodes whose method only forwards the calls with plain
- * nodes to the built-in formula (@c ForwardingMethod), i.e. computes everything in every call.
+ * Reference: node families with the same nodes whose method computes the weights of the built-in
+ * method in every call (@c RecomputingMethod).
  */
 
 #define BOOST_TEST_DYN_LINK
 
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
@@ -35,10 +37,10 @@
 #include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -52,35 +54,44 @@ using DataVector = sgpp::base::DataVector;
 
 namespace {
 
-/// Forwards the calls with plain nodes to the generic formula.
-class ForwardingMethod : public InterpolationMethod {
+/// Computes the weights of the method of @p family in every call of basisValues, from the nodes it
+/// is given (a method that keeps nothing between calls).
+class RecomputingMethod : public InterpolationMethodBase {
  public:
-  double interpolate(const double pos, const std::span<const double> nodes,
-                     const std::span<const double> values) const override {
-    return getBarycentricFormula()->interpolate(pos, nodes, values);
+  explicit RecomputingMethod(const NodeFamily& family) : family_(&family) {}
+
+  void genWeights(const NodeSet&, const std::span<double> out) const override {
+    std::ranges::fill(out, std::numeric_limits<double>::quiet_NaN());  // not used
   }
-  void interpolate(const double pos, const std::span<const double> nodes,
-                   const std::span<const double> values, const size_t nOutputs,
+
+  void basisValues(const double x, const std::span<const double> nodes, std::span<const double>,
                    const std::span<double> out) const override {
-    getBarycentricFormula()->interpolate(pos, nodes, values, nOutputs, out);
+    // The node set of the nodes: with boundary nodes iff the first one is 0
+    const bool includeBoundary = nodes.size() >= 2 && nodes.front() == 0.0;
+    const auto nInner = static_cast<GPCntType>(nodes.size() - (includeBoundary ? 2 : 0));
+    const NodeSet set(*family_, nInner, includeBoundary);
+    std::vector<double> weights(nodes.size());
+    family_->getInterpolationMethod()->genWeights(set, weights);
+    family_->getInterpolationMethod()->basisValues(x, nodes, weights, out);
   }
-  void basisValues(const double pos, const std::span<const double> nodes,
-                   const std::span<double> out) const override {
-    getBarycentricFormula()->basisValues(pos, nodes, out);
-  }
+
+ private:
+  const NodeFamily* family_;
 };
 
-/// The nodes of @p Base with a @c ForwardingMethod.
+/// The nodes of @p Base with a @c RecomputingMethod for the method of @p Base.
 template <typename Base>
-class ForwardingFamily : public Base {
+class RecomputingFamily : public Base {
  public:
-  std::shared_ptr<const InterpolationMethod> getInterpolationMethod(GPCntType,
-                                                                    bool) const override {
-    return std::make_shared<const ForwardingMethod>();
+  InterpolationMethod getInterpolationMethod() const override {
+    return RecomputingMethod(builtIn_);
   }
+
+ private:
+  Base builtIn_;
 };
 
-/// A built-in family and its forwarding counterpart (never destroyed: node lines are kept by the
+/// A built-in family and its recomputing counterpart (never destroyed: node lines are kept by the
 /// address of their family).
 struct FamilyPair {
   std::string name;
@@ -89,8 +100,8 @@ struct FamilyPair {
 };
 
 std::vector<FamilyPair> familyPairs() {
-  static ForwardingFamily<node_families::EquidistantNodes> equi;
-  static ForwardingFamily<node_families::FirstTypeChebyshevNodes> cheb1;
+  static RecomputingFamily<node_families::EquidistantNodes> equi;
+  static RecomputingFamily<node_families::FirstTypeChebyshevNodes> cheb1;
   return {{"equi", getEquidistantNodes(), &equi}, {"cheb1", getFirstTypeChebyshevNodes(), &cheb1}};
 }
 
@@ -172,6 +183,7 @@ BOOST_AUTO_TEST_CASE(Cold_And_Warm_Caches_Give_The_Uncached_Results) {
             clearGlobalCaches();
             checkBitwise(results(sg), expectedSG, "SG cold");
             checkBitwise(results(sg), expectedSG, "SG warm");
+            checkBitwise(results(sg, FRESH_INDEX), expectedSG, "SG without kept weights");
 
             if (family.name == "cheb1") continue;  // not nested
             const DeltasSparseGrid dsg(genInstr);

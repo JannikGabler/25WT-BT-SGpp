@@ -5,8 +5,8 @@
 
 /**
  * @file node_family_singletons_test.cpp
- * @brief Boost.Test cases for the node-family singletons and the interpolation methods they
- * return (one shared generic barycentric formula, the optimized one for Clenshaw-Curtis).
+ * @brief Boost.Test cases for the node-family singletons and the quadrature rules and
+ * interpolation methods they return (one shared object per family, for all node sets).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -20,10 +20,14 @@
 #include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/optimized_barycentric_formula_getter.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/first_type_chebyshev_barycentric_formula.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/second_type_chebyshev_barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/equidistant_quadrature_rule.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/first_type_chebyshev_quadrature_rule.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/second_type_chebyshev_quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <typeinfo>
 
 #include <vector>
 
@@ -43,49 +47,46 @@ BOOST_AUTO_TEST_CASE(getters_return_stable_singletons) {
   BOOST_CHECK(*getClenshawCurtisNodes() == *getSecondTypeChebyshevNodes());
 }
 
-BOOST_AUTO_TEST_CASE(interpolation_method_per_family_and_node_set) {
-  const InterpolationMethod* const generic = getBarycentricFormula();
-  BOOST_REQUIRE(generic != nullptr);
-  BOOST_CHECK_EQUAL(getBarycentricFormula(), generic);
-  BOOST_CHECK_NE(getOptBarycentricFormula(), generic);
+BOOST_AUTO_TEST_CASE(rule_and_method_per_family) {
+  using namespace global_interpolation;  // NOLINT(build/namespaces)
+  using namespace quadrature_rules;      // NOLINT(build/namespaces)
+  const NodeFamily* const equi = getEquidistantNodes();
+  const NodeFamily* const cheb1 = getFirstTypeChebyshevNodes();
+  const NodeFamily* const cc = getClenshawCurtisNodes();
 
-  for (const GPCntType nNodes : {1u, 2u, 3u, 7u, 65u}) {
-    for (const bool includeBoundary : {false, true}) {
-      BOOST_TEST_CONTEXT("n" << nNodes << " boundary " << includeBoundary) {
-        // Up to two nodes the generic formula needs no weights, i.e. no instance per node set
-        for (const NodeFamily* const family :
-             {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
-          const auto method = family->getInterpolationMethod(nNodes, includeBoundary);
-          BOOST_REQUIRE(method != nullptr);
-          if (family == getClenshawCurtisNodes() && includeBoundary) {
-            // The closed-form weights are those of the node sets with boundary nodes
-            BOOST_CHECK_EQUAL(method.get(), getOptBarycentricFormula());
-            continue;
-          }
-          BOOST_CHECK_EQUAL(method.get() == generic, nNodes <= 2);
-          BOOST_CHECK(dynamic_cast<const global_interpolation::BarycentricFormula*>(method.get()) !=
-                      nullptr);
-        }
-      }
-    }
+  // Copies of one shared object per family (no allocation per call)
+  for (const NodeFamily* family : {equi, cheb1, cc}) {
+    BOOST_CHECK(family->getQuadRule() == family->getQuadRule());
+    BOOST_CHECK(family->getInterpolationMethod() == family->getInterpolationMethod());
   }
+
+  // The rule of each family and the method of each Chebyshev family are their own classes; the
+  // equidistant nodes use the default method (the generic barycentric formula)
+  BOOST_CHECK(typeid(*equi->getQuadRule()) == typeid(EquidistantQuadRule));
+  BOOST_CHECK(typeid(*cheb1->getQuadRule()) == typeid(FirstTypeChebyshevQuadRule));
+  BOOST_CHECK(typeid(*cc->getQuadRule()) == typeid(SecondTypeChebyshevQuadRule));
+  BOOST_CHECK(typeid(*equi->getInterpolationMethod()) == typeid(BarycentricFormula));
+  BOOST_CHECK(typeid(*cheb1->getInterpolationMethod()) ==
+              typeid(FirstTypeChebyshevBarycentricFormula));
+  BOOST_CHECK(typeid(*cc->getInterpolationMethod()) ==
+              typeid(SecondTypeChebyshevBarycentricFormula));
 }
 
-BOOST_AUTO_TEST_CASE(concurrent_lookup_returns_equal_methods) {
+BOOST_AUTO_TEST_CASE(concurrent_getters_return_the_same_objects) {
   const int nThreads = 8;
-  std::vector<std::shared_ptr<const InterpolationMethod>> seen(nThreads);
+  std::vector<InterpolationMethod> methods(nThreads,
+                                           getEquidistantNodes()->getInterpolationMethod());
+  std::vector<QuadRule> rules(nThreads, getEquidistantNodes()->getQuadRule());
 
 #pragma omp parallel for num_threads(nThreads)
   for (int t = 0; t < nThreads; t++) {
-    seen[t] = getFirstTypeChebyshevNodes()->getInterpolationMethod(5, false);
+    methods[t] = getFirstTypeChebyshevNodes()->getInterpolationMethod();
+    rules[t] = getFirstTypeChebyshevNodes()->getQuadRule();
   }
 
-  const auto nodes = getFirstTypeChebyshevNodes()->genNodes(5, false);
-  const std::vector<double> values{1.0, -2.0, 0.5, 3.0, 0.25};
-  const double expected = getBarycentricFormula()->interpolate(0.3, nodes, values);
-  for (const auto& method : seen) {
-    BOOST_REQUIRE(method != nullptr);
-    BOOST_CHECK_EQUAL(method->interpolate(0.3, nodes, values), expected);
+  for (int t = 0; t < nThreads; t++) {
+    BOOST_CHECK(methods[t] == getFirstTypeChebyshevNodes()->getInterpolationMethod());
+    BOOST_CHECK(rules[t] == getFirstTypeChebyshevNodes()->getQuadRule());
   }
 }
 

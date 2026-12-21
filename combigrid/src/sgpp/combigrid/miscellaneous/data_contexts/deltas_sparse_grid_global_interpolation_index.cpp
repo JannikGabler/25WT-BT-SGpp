@@ -17,6 +17,7 @@
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
+#include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -30,7 +31,9 @@ namespace misc {
 
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid)
     : nodes_(deltasSparseGrid.getSGNodeHandler()),
-      methods_(deltasSparseGrid.getCoreAttributes(), nodes_),
+      methodOfDim_(
+          tools::global_interpolation::methodsOfDims(deltasSparseGrid.getCoreAttributes())),
+      methodWeights_(deltasSparseGrid, &tools::global_interpolation::genWeightsOfFamily),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                  deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {
   rowLines_ = getRegularLines(deltasSparseGrid);
@@ -49,8 +52,9 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
   return sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) + vectorBytes(rowsBySize_) +
-         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + methods_.heapBytes() +
-         vectorBytes(deltaOrder_) + vectorBytes(weightStart_) + weightLayout_.heapBytes();
+         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + vectorBytes(methodOfDim_) +
+         methodWeights_.memoryBytes() + vectorBytes(deltaOrder_) + vectorBytes(weightStart_) +
+         weightLayout_.heapBytes();
 }
 
 /**

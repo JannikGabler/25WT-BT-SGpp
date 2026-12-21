@@ -129,8 +129,7 @@ namespace constants = sgpp::combigrid::constants;
 %include "combigrid/src/sgpp/combigrid/node_cache/node_cache.hpp"
 %include "combigrid/src/sgpp/combigrid/node_cache/node_cache_getter.hpp"
 
-// clearGlobalCaches(): clears the process-wide data caches (the global node cache and the global
-// cache of barycentric weights, which is not bound itself)
+// clearGlobalCaches(): clears the process-wide data caches (the global node cache)
 %include "combigrid/src/sgpp/combigrid/global_caches/clear_global_caches.hpp"
 
 // ---------------------------------------------------------------------------
@@ -516,7 +515,8 @@ COMBIGRID_SPARSE_GRID_BASE_METHODS(DeltasSparseGrid)
 %ignore sgpp::combigrid::quadrature(const VectorSourceFunc&, const SparseGrid&, std::span<double>,
                                     const QuadratureOptions& options = QuadratureOptions());
 %ignore sgpp::combigrid::interpolate(const VectorSourceFunc&, const base::DataVector&,
-                                     const SparseGrid&, std::span<double>);
+                                     const SparseGrid&, std::span<double>,
+                                     const GlobalInterpolationOptions& options = GlobalInterpolationOptions());
 %ignore sgpp::combigrid::interpolateLinear(const VectorSourceFunc&, const base::DataVector&,
                                            const SparseGrid&, std::span<double>);
 %ignore sgpp::combigrid::quadrature(const VectorSourceFunc&, const DeltasSparseGrid&,

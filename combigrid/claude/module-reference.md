@@ -46,11 +46,9 @@ node_cache/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), 
                        lines from it since WP-92); internals in miscellaneous/node_cache/
                        (NodeLineData = the nodes, NodeLineCachePolicy = cost and retention), on top of
                        misc::SharedCache
-barycentric_weight_cache/  BarycentricWeightKey (+ Hash), BarycentricWeightCache (weights of the generic
-                       barycentric formula), getGlobalBarycentricWeightCache() (WP-07; public in C++, not
-                       bound in Python); policy in miscellaneous/barycentric_weight_cache/
 global_caches/         clearGlobalCaches(): clears the process-wide data caches (the global node
-                       cache, the global barycentric weight cache), not caches owned by objects
+                       cache; the barycentric weight cache of WP-07 was removed in WP-139b1), not
+                       caches owned by objects
 grids/
   tensor_grid            stand-alone anisotropic tensor grid (per-dim node lists)
   tensor_grid_view       TensorGridView: a tensor grid of a sparse grid (levels + the grid's node
@@ -104,16 +102,20 @@ miscellaneous/         (namespace misc)
   tries/                 trie_depth_grouping: misc::groupByDepth, the construction shared by both
                          tries (WP-121): depth by depth a stable counting sort of the MIs by the
                          level of the depth's dimension, a callback per node; O(n·d)
-  data_contexts/         read-only data of one operator call (QuadratureContext with the
-                         QuadWeightTable of the call: SG 1D quadrature weights per distinct (unit
-                         node line, boundary choice) of the grid's slots (WP-92), computed once (std::call_once) on first use or eagerly by all
-                         threads (computeAllRows, largest row first), shared by all threads;
+  data_contexts/         read-only data of one operator call: NodeWeightTable (WP-139b1, from WP-92's
+                         QuadWeightTable): weights per distinct regular NodeSet of a grid (either
+                         type), weight function passed in, computed once (per-row mutex; a failed
+                         row is recomputed) on first use or eagerly by all threads (computeAllRows,
+                         largest row first), shared by all threads; users: SG quadrature
+                         (QuadratureContext), SG interpolation (GlobalInterpContext: methods per
+                         dimension + table), DSG interpolation (in DSGGlobalInterpIndex), DSG
+                         quadrature (comp1DWeights);
                          GenericDSGOperatorContext; DSGLinInterpIndex (per grid) and
                          DSGLinInterpContext (per call) of the DSG linear interpolation;
                          DSGGlobalInterpIndex (per grid) of the DSG global interpolation)
   data_scratches/        per-thread scratch: WeightedSumScratch (SG weighted sum; points to the 1D
                          weights per dimension; wrapped by QuadratureScratch (weights in the
-                         QuadWeightTable) and GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
+                         NodeWeightTable) and GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
                          DeltaWeightedSumScratch (DSG weighted sum: quadrature and global
                          interpolation; its projected sub-trie of ProjectedTrieNode), linear
                          interpolation, DSG linear interpolation (per thread, and
@@ -205,8 +207,9 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
 operators/
   global_interpolation/  interpolate() for SparseGrid (global_interpolation.cpp) and
                          DeltasSparseGrid (deltas_sparse_grid_global_interpolation.cpp); methods/
-                         (InterpolationMethod incl. basisValues, barycentric formula, optimized
-                         barycentric formula for Chebyshev 2nd kind, getters)
+                         (InterpolationMethodBase / handle InterpolationMethod, BarycentricFormula
+                         (generic weights, the one basisValues kernel), closed-form subclasses
+                         First/SecondTypeChebyshevBarycentricFormula)
   linear_interpolation/  interpolateLinear() for SparseGrid (linear_interpolation.cpp) and
                          DeltasSparseGrid (deltas_sparse_grid_linear_interpolation.cpp)
   quadrature/            quadrature() for SparseGrid (quadrature.cpp) and DeltasSparseGrid
@@ -237,7 +240,7 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          (global_interpolation_tools, namespace tools::global_interpolation;
                          deltas_sparse_grid_global_interpolation_tools, namespace
                          tools::dsg_global_interpolation; interpolation_methods/: generic
-                         barycentric weights),
+                         barycentric weights tools::genBarycentricWeights),
                          linear_interpolation/ (linear_interpolation_tools, namespace
                          tools::lin_interpolation; dsg_linear_interpolation_tools, namespace
                          tools::dsg_lin_interpolation)
@@ -396,8 +399,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   evaluates every grid point once per call (WP-45): the CT interpolant regrouped by grid point,
   `Σ_p W_p(x) f(p)` with `W_p = Σ_{ℓ ≥ m(p)} c_ℓ Π_k L_{k,ℓ_k,p_k}(x_k)`, i.e. the DSG quadrature's
   global weights with the 1D quadrature weights replaced by the 1D basis values at x
-  (`InterpolationMethod::basisValues`: barycentric formulas O(n) per row, user methods O(n²) by
-  probing). Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, `misc::InterpMethodTable`, per (dim, level) the
+  (`InterpolationMethodBase::basisValues` from the method's weights, O(n) per row for the built-ins).
+  Per grid (`DSGGlobalInterpIndex`, kept by default): `CTCoeffTrie`, the methods per dimension and a
+  `misc::NodeWeightTable` of their weights (rows computed on first use, inside the call's region), per (dim, level) the
   regular nodes (spans into the regular unit lines of the grid's `NodeCache`, one batch, WP-92;
   the index holds the `NodeLine` handles, so they survive `NodeCache::clear()`; no copies since
   WP-94, `memoryBytes()` counts handles + spans, not the shared lines), method and
@@ -420,14 +424,17 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   data an operator builds for a grid and may keep for later calls. Operators use it only through
   their options (last, defaulted argument; field `useCrossCallOperatorDataCache`; on: reuse if
   present, else build and store; off: neither read nor written, data built per call and dropped):
-  `QuadratureOptions` (SG `quadrature`, `QuadWeightTable`; default **off**),
+  `QuadratureOptions` (SG `quadrature`, `NodeWeightTable` of quadrature weights, key `"quadrature
+  weights"`; default **off**),
   `DeltasSparseGridQuadratureOptions` (DSG `quadrature`, `DSGQuadIndex` = delta-order 1D weights +
   `CTCoeffTrie`; default **on** since WP-82, before WP-82 the DSG overloads took
-  `QuadratureOptions`), `GlobalInterpolationOptions` (DSG `interpolate`,
-  `DSGGlobalInterpIndex`; default **on**), `LinearInterpolationOptions` (DSG `interpolateLinear`,
-  `DSGLinInterpIndex`; default **on**). SG `interpolate` / `interpolateLinear` keep nothing and take
-  no options. All entries depend on the grid only (key ""), so scalar and vector overloads share
-  them. User side: `clearCrossCallOperatorDataCache()`, `getCrossCallOperatorDataCacheEntries()`
+  `QuadratureOptions`), `GlobalInterpolationOptions` (DSG `interpolate`, `DSGGlobalInterpIndex`;
+  SG `interpolate` since WP-139b1, `NodeWeightTable` of method weights, key `"interpolation
+  weights"`; default **on** for both), `LinearInterpolationOptions` (DSG `interpolateLinear`,
+  `DSGLinInterpIndex`; default **on**). SG `interpolateLinear` keeps nothing and takes no options.
+  All entries depend on the grid only, so scalar and vector overloads share them; the two SG
+  tables have the same type and differ by their key (else one operator would get the other's
+  weights). User side: `clearCrossCallOperatorDataCache()`, `getCrossCallOperatorDataCacheEntries()`
   (vector of `CrossCallOperatorDataInfo`), `getCrossCallOperatorDataCacheBytes()` (all `const`,
   thread-safe, also in Python). Results are bitwise independent of the option (same computations);
   `operator==` ignores the cache; grids are not copyable (no copy semantics to define); a throwing
@@ -573,44 +580,40 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `evaluateNormalizedInPlace(point, area, out)`. `out.size()` is only asserted (no per-evaluation
   check). All operators take it through separate overloads; their kernels are templates over
   `ScalarValues` / `VectorValues` (no runtime dispatch, scalar path unchanged). The global
-  interpolations of both grid types use the 1D weights `InterpolationMethod::basisValues(pos,
-  nodes, out)` (Lagrange basis values; SG: per TG and dimension, DSG: per row; default: n scalar
-  interpolations with unit vectors; both barycentric formulas override it with one pass; trivial
-  cases as `hasTrivialResult`) and sum the m outputs in the row loop. `interpolate(pos, nodes,
-  values)` and the multi-output `interpolate(pos, nodes, values /* n × m, node-major */, m, out)`
-  (default: the scalar formula per output after gathering its strided values; both barycentric
-  formulas override it: factors once per node) are no longer called by an operator (only by the
-  defaults, tests, benchmarks and user code). Since WP-94 every node / value / output parameter of
-  `InterpolationMethod` (and of the protected `hasTrivialResult` / `hasTrivialBasisValues`) is a
-  `std::span` (`const double` for inputs): the operators pass the `NodeCache` lines directly;
-  `std::vector`s convert implicitly, braced lists do not before C++26; views are valid only during
-  the call, and calls may run concurrently. Not bound in Python (`InterpolationMethod` is not
-  wrapped).
+  interpolations of both grid types use the 1D basis values `InterpolationMethodBase::basisValues(x,
+  nodes, weights, out)` (SG: per TG and dimension, DSG: per row) and sum the m outputs in the row
+  loop. Since WP-139b1 a method has no `interpolate` any more (WP-94 had made all its parameters
+  `std::span`s; the operators pass the `NodeCache` lines directly).
   Output k equals the scalar run of component k within round-off (not bitwise). For m = 1 use
   `SourceFunc` (the vector path is slower there). Python: `VectorSourceFunc(callable, nOutputs)`
   (callable returns a sequence of m numbers; [python-bindings.md](python-bindings.md)).
 - `NodeFamily`
   ([node_families/node_family.hpp](../src/sgpp/combigrid/node_families/node_family.hpp)):
-  abstract 1D node family; also returns the matching 1D `QuadRule*` and interpolation method.
-  The pure virtual `getInterpolationMethod(n, includeBoundary)` (WP-07; replaced the one-argument
-  raw-pointer version) returns a `std::shared_ptr<const InterpolationMethod>` **for exactly these n
-  nodes**: equi / cheb1 a `BarycentricFormula` with the weights of the node set from the global
-  `BarycentricWeightCache` (n ≤ 2: the shared instance, no weights needed), CC with boundary nodes the
-  shared `getOptBarycentricFormula()` without ownership, CC without boundary nodes the generic formula
-  like equi / cheb1 (the closed-form weights do not fit these nodes from four nodes on).
-  `InterpolationMethod` itself knows nothing about caching. A call may take a lock or compute O(n²) weights → fetch once, evaluate many points: SG
-  `interpolate` per call and the DSG index per grid build a `misc::InterpMethodTable` ((dim, level) →
-  method; a dimension equal to the previous one copies its methods) before their parallel loops.
-  The pure virtual `getQuadRule(n, includeBoundary)` (WP-83; the one-argument overload was removed
-  in WP-88) returns the rule of the n nodes with or without the boundary nodes; the operators call
-  it with `lvl >= boundaryLevelOffset`. All three families distinguish the two node sets (equi / CC
-  since WP-84; before, they applied their closed rules to inner-only nodes at levels below an
-  offset ≥ 2, e.g. Simpson on {¼, ½, ¾}: x² off by 0.0625), see "Quadrature rules".
-  Getters (raw pointers to process-lifetime singletons — never delete or wrap):
-  `getEquidistantNodes()` (Simpson / trapezoidal by parity),
-  `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same singleton; CC
-  quadrature; closed-form barycentric weights with boundary nodes, generic ones without),
-  `getFirstTypeChebyshevNodes()` (generic barycentric weights; quadrature since WP-83: `FejerFirstQuadRule`, see "Quadrature rules").
+  abstract 1D node family; names the rule and method that fit its nodes (WP-139b1):
+  `getQuadRule()` (pure virtual) and `getInterpolationMethod()` (default: the generic
+  `BarycentricFormula`) take no arguments, are valid for every node set of the family and return
+  handles (`QuadRule` / `InterpolationMethod` = `SharedObject<…Base>`, `miscellaneous/shared_object/`:
+  immutable object used as a value; implicit from any derived object; `==` = same object; built-ins
+  return copies of one function-local static handle, no allocation). Rules and methods are
+  stateless: `genWeights(const NodeSet&, out)` (+ `basisValues(x, nodes, weights, out)` for methods);
+  `NodeSet` ([node_families/node_set.hpp](../src/sgpp/combigrid/node_families/node_set.hpp)) =
+  family pointer, inner count, boundary choice, node cache; `nodes()` fetches the line on the first
+  call only (built-in rules use the counts only and never generate nodes; the CC method without
+  boundary uses the nodes); `==` = same family object, count, boundary. Built-ins: equi
+  `EquidistantQuadRule` (Simpson / trapezoidal by parity) + generic method; CC (= cheb2)
+  `SecondTypeChebyshevQuadRule` (CC / Fejér 2 by boundary) + `SecondTypeChebyshevBarycentricFormula`
+  (with boundary (−1)^i halved at the ends, without (−1)^i x_i(1−x_i) from the nodes); cheb1
+  `FirstTypeChebyshevQuadRule` (Fejér 1 / its boundary extension) +
+  `FirstTypeChebyshevBarycentricFormula` (without boundary (−1)^i sin θ_i, with (−1)^i/(m sin θ_i), ends
+  1/2; sines from the angles: from the nodes, 1/sin θ loses accuracy near the ends, 2e-11 at 1025
+  nodes, `combigrid/perf/results/WP-139b1/proto/closed_form_accuracy.txt`). The formulas are functions in
+  `tools/operators/quadrature/quadrature_rules/` (`genSimpsonWeights`, `genTrapezoidalWeights`,
+  `genClenshawCurtisWeights`, `genFejerSecondWeights`, `genFejerFirstWeights` + FFT / naive). The
+  rule/method getters `getXxxQuadRule()`, `getBarycentricFormula()`, `getOptBarycentricFormula()` and
+  the count-taking family getters (WP-07 / WP-83) are gone.
+  Getters of the families (raw pointers to process-lifetime singletons — never delete or wrap):
+  `getEquidistantNodes()`, `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same
+  singleton), `getFirstTypeChebyshevNodes()`.
   Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
   out-of-place `DataVector` overloads; the in-place `DataVector&` ones were removed in WP-92; the
   virtual one is `genNodesWithoutBoundary(n, std::span<double>)`, the families keep `using
@@ -623,11 +626,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   for the `NodeCache` retention rule.
   Identity is the singleton pointer (node-line keys compare `NodeFamily*`; `operator==`
   compares the dynamic type); node families, interpolation methods and quadrature rules carry no
-  ids (removed in WP-88 with their FNV-1a hashing). `getBarycentricFormula()` is one
-  stateless instance for any nodes (computes the weights in every call);
-  `getBarycentricFormula(family, n, includeBoundary)` is bound to a node set (cached weights, bitwise the
-  same results; custom families without an optimized formula should return it). The formula of the CC
-  nodes with boundary nodes is `getOptBarycentricFormula()` (not valid without them).
+  ids (removed in WP-88 with their FNV-1a hashing).
 - `NodeCache` ([node_cache/node_cache.hpp](../src/sgpp/combigrid/node_cache/node_cache.hpp),
   WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe cache of 1D node
   lines keyed by `NodeLineKey` (family pointer, nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
@@ -648,17 +647,6 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   destroyed families of live lines (built-in families are singletons: not affected).
   `getGlobalNodeCache()`: function-local `static NodeCache*`, never destroyed. Tests:
   `tests/node_cache/node_cache_test.cpp`; TSan: `combigrid/perf/results/WP-136/tsan.sh`.
-- `BarycentricWeightCache`
-  ([barycentric_weight_cache/](../src/sgpp/combigrid/barycentric_weight_cache/), WP-07): thin class around a
-  `misc::SharedCache` with key `BarycentricWeightKey` {family pointer, inner count, includeBoundary} and the
-  weights (`tools::barycentricFormulaWeights`) as value, computed from the family's own nodes (`genNodes`,
-  bitwise the nodes of the `NodeCache` lines, so it also serves grids on a custom `NodeCache`).
-  `getWeights(key)` → `shared_ptr<const vector<double>>` (≈ 0.08 µs per hit; computing 3 weights takes
-  0.16 µs, so every n ≥ 3 is cached). One keep threshold (default: retain all until `clear()`; 8 n bytes vs.
-  8.6 ns · n²). Sets of ≥ `constants::barycentric_weight_cache::MIN_NODES_FOR_CONCURRENCY` nodes are computed
-  in parallel (rows; thread-count independent). Same known defect as `NodeCache`: keyed by the family's
-  address, so a custom family must outlive every use of its data. Tests:
-  `tests/barycentric_weight_cache/`, `tests/operators/global_interpolation/generic_formula_operators_test.cpp`.
 - `misc::SharedCache<Key, Value, Hash, Policy>`
   ([miscellaneous/shared_cache/](../src/sgpp/combigrid/miscellaneous/shared_cache/), WP-136; internal):
   generic cache of shared, immutable, lazily generated objects; every cache is its own instance (typed,
@@ -688,9 +676,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `tools::lin_interpolation::processTensorGrid`; scalar and vector overloads around one template
   kernel each); generation and CT coefficients are parallel above the thresholds in
   `constants.hpp`. SG quadrature: each thread first takes weight-table rows
-  (`QuadWeightTable::computeAllRows`, largest first, `omp for schedule(dynamic, 1) nowait`), then
+  (`NodeWeightTable::computeAllRows`, largest first, `omp for schedule(dynamic, 1) nowait`), then
   tensor grids (`schedule(dynamic)` over the storage order, largest first; WP-77 / WP-117); a tensor
-  grid whose row is still being computed waits for it in `call_once`. The estimate of tensor grid i goes to slot i of a per-call buffer (nTG
+  grid whose row is still being computed waits for it (per-row mutex since WP-139b1, was
+  `call_once`). SG / DSG `interpolate` do the same with the rows of the method weights. The estimate of tensor grid i goes to slot i of a per-call buffer (nTG
   doubles, × m for vector-valued; `tools::quadrature::estimateTensorGrids`), summed serially in
   TG order with compensated summation (`tools::numerics::compensatedDotProduct(s)`,
   [tools/numerics/](../src/sgpp/combigrid/tools/numerics/), header-only: accumulator
@@ -730,7 +719,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `VectorSourceFunc` → `std::span` / `DataVector` overloads like the optimized operators, same
   names in Python. Purpose: teaching / reference / test oracle — `Σ_ℓ c_ℓ Op_ℓ(f)` with a plain
   serial loop over the TGs, each TG solved on its own: quadrature = tensor product of the node
-  family's 1D rule (`getQuadRule(n, lvl >= offset)->genWeights(n)`), global
+  family's 1D rule (`getQuadRule()->genWeights(NodeSet)`, boundary iff `lvl >= offset`), global
   interpolation = tensor-product Lagrange basis written out as the product formula
   `L_i(x) = Π_{k≠i} (x − x_k)/(x_i − x_k)` (O(n²) per dimension; owner 2026-11-19: the textbook
   operators explain the CT, stability / accuracy are secondary. Measured in 1D: CC / cheb1 agree
@@ -843,7 +832,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     walk over the backward box (2^nnz closure lookups with O(1) hash updates, like the incremental
     CT coefficients). Q per TG = the SG quadrature kernel (`weighted_sum::sumOverRows`) on the
     context's domain tensor grid with its own weights per (dim, level) (`QuadWeightsPerLevel`,
-    rules `getQuadRule(n, lvl >= offset)` serially before the region; vector f: the kernel of the
+    weights `tools::quadrature::genWeightsOfFamily(NodeSet)` serially before the region, lists shared
+    per `NodeSet` (linear search); vector f: the kernel of the
     vector `quadrature`, `misc::VectorValues`) → `getIntegral()` (`base::DataVector` of m values,
     owner D2: always a vector, also for scalar f; Σ c_ℓ Q_ℓ per output, compensated, in
     `endRefinement`, which also calls `finishOperatorCall`; NaN before the first call) equals
@@ -923,16 +913,18 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   other frameworks.
 - **Global interpolation**: barycentric formula of the 2nd kind per dimension. On a tensor grid
   (`SparseGrid`, WP-06) the interpolant is Σ_p Π_k L_{k,p_k}(x_k) f(p) with the 1D basis values
-  (`InterpolationMethod::basisValues`, once per tensor grid and dimension), summed by the quadrature
+  (`InterpolationMethodBase::basisValues`, once per tensor grid and dimension), summed by the quadrature
   row loop (`weighted_sum::sumOverRows`, shared with the quadrature; basis values in place of the
   quadrature weights). The DSG overload
-  combines the basis values across tensor grids (global weights, WP-45). Barycentric weights in log
-  space; O(n²), computed once per node set and kept in the global `BarycentricWeightCache` (equidistant,
-  Chebyshev 1st kind, Chebyshev 2nd kind without boundary nodes; WP-07); Chebyshev 2nd kind with boundary
-  nodes uses closed-form weights.
+  combines the basis values across tensor grids (global weights, WP-45). Barycentric weights: both
+  Chebyshev families in closed form (O(n), accurate to round-off for any n; WP-139b1), equidistant
+  nodes generic in log space (O(n²), round-off growing with n); computed once per node set and grid
+  (`NodeWeightTable`, kept in the grid's cross-call cache by default). The global
+  `BarycentricWeightCache` of WP-07 was removed. Kernel: w_i/(x − x_i) times the inverse of their
+  sum; a point on a node (`nearlyEqual`) gives the unit vector, n ≤ 2 the linear interpolant.
 - **Quadrature rules** per dimension by node type and parity, each for the node set with and
-  without the boundary nodes (`getXxxQuadRule(includeBoundary)`, two singletons per rule; cheb2:
-  two rule classes, `getClenshawCurtisQuadRule()` / `getFejerSecondQuadRule()`):
+  without the boundary nodes (one rule class per family since WP-139b1, distinction inside; the
+  formulas are functions `tools::quadrature::gen…Weights`):
   equidistant odd → composite Simpson, even → trapezoidal. Without boundary nodes (levels below an
   offset ≥ 2; WP-84, owner 2026-12-02: composite, i.e. ∫ of the piecewise interpolant like the
   closed rules, not open Newton–Cotes, whose Σ|w| is 1.1e3 at n = 15 and 3e7 at n = 31) Simpson
@@ -941,37 +933,39 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   the panel boundaries nest across levels and across the offset, so the CT stays exact on the
   rules' spaces. Trapezoidal without boundary: linear end extension, h·(2, ½, 1, …, 1, ½, 2).
   Neither equi rule is ∫ of `interpolate` (global polynomial) for n ≥ 5, with or without boundary.
-  Chebyshev 2nd kind → `quadrature_rules::ClenshawCurtisQuadRule` with boundary nodes,
-  `quadrature_rules::FejerSecondQuadRule` without (interpolatory, positive; = the CC weights of
-  n + 2 nodes minus a closed-form alternating correction, WP-84). Both get the CC weights from
+  Chebyshev 2nd kind → Clenshaw–Curtis with boundary nodes (`genClenshawCurtisWeights`),
+  Fejér 2 without (`genFejerSecondWeights`; (interpolatory, positive; = the CC weights of
+  n + 2 nodes minus a closed-form alternating correction, WP-84)). Both get the CC weights from
   `tools::quadrature::genClenshawCurtisWeights` (`tools/operators/quadrature/quadrature_rules/`;
   `…FFT` / `…Naive` for the tests). Clenshaw-Curtis: Waldvogel's method as one real FFT
   of length n − 1 with `USE_EIGEN` / `USE_ARMADILLO`, else O(n²) direct sums over a table of
   exactly reduced cosines, compensated, as accurate as the FFT (≤ 3 eps / m; the former Chebyshev
   cosine recurrence reached 1.4e4 eps / m at m = 2048); the tests check the weights against a
-  long double evaluation of the closed form, not bitwise); Chebyshev 1st kind → `quadrature_rules::FejerFirstQuadRule`
-  (WP-83; `getFejerFirstQuadRule(includeBoundary)`): without boundary nodes Fejér's first rule
+  long double evaluation of the closed form, not bitwise); Chebyshev 1st kind → `genFejerFirstWeights`
+  (WP-83; `includeBoundary`): without boundary nodes Fejér's first rule
   (positive, exact to degree n − 1), with them the interpolatory rule on {0, n − 2 cheb1 nodes, 1}
   = Fejér's weights of the inner nodes + a closed-form correction (owner 2026-11-22: interpolatory,
   i.e. ∫ of the interpolant; endpoint weights −O(1/m²), inner weights positive, Σ|w| = 1 + O(1/m²)).
   Fejér's sums are a length-n DFT, computed by Bluestein's algorithm (3 complex FFTs of the next
   power of two; n = 2^{ℓ+1} − 1 is often prime-heavy, e.g. 131071 prime), else O(n²) direct sums.
-  Result × |Ω|. The SG weight table obtains every row's rule serially in its constructor, so a
-  family without a rule throws a catchable exception before any parallel region (WP-83; before,
-  cheb1 called `std::terminate` from inside the OpenMP region).
+  Result × |Ω|. Since WP-139b1 the weight tables obtain a row's rule when they compute the row
+  (inside the region, through `ParallelExceptionCapture`): a family without a rule throws a
+  catchable exception (WP-83 had moved it before the region; before WP-83, cheb1 called
+  `std::terminate` from inside the OpenMP region); a kept table keeps the failed row uncomputed.
 - **Exceptions in parallel regions** (WP-85): an exception that leaves an OpenMP region calls
   `std::terminate`. Every operator region runs its work items through
   `tools::parallel::ParallelExceptionCapture` ([tools/parallel/](../src/sgpp/combigrid/tools/parallel/)):
   `run(body)` per tensor grid (SG / DSG quadrature, SG global and linear interpolation, DSG global
-  interpolation), per weight-table row (`QuadWeightTable::computeAllRows(exceptions)`), per basis
+  interpolation), per weight-table row (`NodeWeightTable::computeAllRows(exceptions)`), per basis
   row (DSG global interpolation) and per chunk (DSG linear interpolation; also on its serial path,
   which shares the loop); per-thread scratch via `construct<T>(…)` (`std::optional`, empty if it
   threw). The first exception (in time) is captured (`std::exception_ptr`), later work items skip
   (one relaxed atomic load each), every thread still reaches every worksharing construct, and the
   caller rethrows after the region (`rethrowIfFailed`), unchanged (type, message). Sources: user
   `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamily::getInterpolationMethod` (called
-  serially before the region, throws directly), user `InterpolationMethod::basisValues`, user
-  `QuadRule::genWeightsInplace` (SG weight table), `bad_alloc`. With one throwing work item, the
+  serially before the region, throws directly), user `InterpolationMethodBase::basisValues` /
+  `genWeights` and user `QuadRuleBase::genWeights` (weight tables; threads waiting for a failing row
+  get its exception, the row stays uncomputed), `bad_alloc`. With one throwing work item, the
   same exception arrives at every thread count; with several, which one arrives first may depend
   on the threads. No `try` inside hot loops (per work item; the non-throwing path costs nothing).
   Index builds of the DSG operators (`DSG*Index`, cross-call data) are serial and throw directly;

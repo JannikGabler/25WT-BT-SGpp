@@ -11,7 +11,9 @@
 #pragma once
 
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
 namespace sgpp {
@@ -34,6 +36,14 @@ NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, size_t dim, LvlT
  * level is at least the boundary level offset, for delta nodes iff it is the offset.
  */
 bool includesBoundary(const SGCoreAttributes& coreAttributes, LvlType lvl, bool deltaNodes);
+
+/**
+ * @brief Returns the regular nodes of (dimension @p dim, level @p lvl) as a node set: the inner
+ * nodes of the level's count of the dimension's family, with the boundary nodes iff the level is at
+ * least the boundary level offset (generates nothing).
+ */
+NodeSet regularNodeSet(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache, size_t dim,
+                       LvlType lvl);
 
 }  // namespace sparse_grid_node_generation
 }  // namespace tools

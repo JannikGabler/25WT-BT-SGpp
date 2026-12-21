@@ -57,16 +57,20 @@
 #include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 
+// Interfaces of custom quadrature rules and interpolation methods (C++ only, not bound in Python):
+// node sets, the rule / method base classes and their handles
+#include <sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
+
 // Node cache: lazy, shared 1D node lines (process-wide instance and custom caches)
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
 
-// Process-wide data caches (the cache of barycentric weights is not bound in Python)
-#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_cache.hpp>
-#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_cache_getter.hpp>
-#include <sgpp/combigrid/barycentric_weight_cache/barycentric_weight_key.hpp>
+// Process-wide data caches
 #include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
 
 // Sparse grid generation instructions

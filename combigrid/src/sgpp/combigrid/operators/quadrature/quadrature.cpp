@@ -7,8 +7,8 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
@@ -19,8 +19,8 @@
 #include <stdexcept>
 #include <vector>
 
+using sgpp::combigrid::misc::NodeWeightTable;
 using sgpp::combigrid::misc::QuadratureContext;
-using sgpp::combigrid::misc::QuadWeightTable;
 using sgpp::combigrid::tools::quadrature::estimateTensorGrids;
 using sgpp::combigrid::tools::quadrature::getWeightTable;
 
@@ -30,7 +30,7 @@ namespace combigrid {
 double quadrature(const SourceFunc& sourceFunc, const SparseGrid& sparseGrid,
                   const QuadratureOptions& options) {
   const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
-  const std::shared_ptr<const QuadWeightTable> weightTable =
+  const std::shared_ptr<const NodeWeightTable> weightTable =
       getWeightTable(sparseGrid, options.useCrossCallOperatorDataCache);
   const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 
@@ -48,10 +48,10 @@ double quadrature(const SourceFunc& sourceFunc, const SparseGrid& sparseGrid,
 void quadrature(const VectorSourceFunc& sourceFunc, const SparseGrid& sparseGrid,
                 const std::span<double> result, const QuadratureOptions& options) {
   if (result.size() != sourceFunc.nOutputs()) {
-    throw std::invalid_argument("quadrature: The size of the result is not the number of outputs");
+    throw std::invalid_argument("The size of the result is not the number of outputs");
   }
 
-  const std::shared_ptr<const QuadWeightTable> weightTable =
+  const std::shared_ptr<const NodeWeightTable> weightTable =
       getWeightTable(sparseGrid, options.useCrossCallOperatorDataCache);
   const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 

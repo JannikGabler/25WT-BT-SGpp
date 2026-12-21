@@ -52,11 +52,21 @@ reference.
   operators). `NodeCache` (default `getGlobalNodeCache()`, process-wide, never destroyed; grids
   take a `NodeCache&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
   (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
-  use valid. `clearGlobalCaches()` clears all process-wide data caches.
-  `getGlobalBarycentricWeightCache()` (C++ only) keeps the O(n²) weights of the generic barycentric
-  formula per (family, inner count, boundary choice). New global caches are
-  instances of the internal template `misc::SharedCache` (module reference). `NodeFamily` delta
-  generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place overloads only).
+  use valid. `clearGlobalCaches()` clears all process-wide data caches (today the node cache). New
+  global caches are instances of the internal template `misc::SharedCache` (module reference).
+  `NodeFamily` delta generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place
+  overloads only).
+- **Rules / methods** (C++ only for custom ones): `NodeFamily::getQuadRule()` / `getInterpolationMethod()`
+  (no arguments, valid for every node set of the family; built-ins return copies of one static handle)
+  return a `QuadRule` / `InterpolationMethod` = `SharedObject<QuadRuleBase / InterpolationMethodBase>`
+  (immutable object used as a value). Both compute `genWeights(const NodeSet&, out)` (a `NodeSet` =
+  family, inner count, boundary choice; `nodes()` fetches the line only on request); methods add
+  `basisValues(x, nodes, weights, out)`. Built-ins: one rule per family (`EquidistantQuadRule`,
+  `SecondTypeChebyshevQuadRule`, `FirstTypeChebyshevQuadRule`; formulas in
+  `tools/operators/quadrature/quadrature_rules/`), `global_interpolation::BarycentricFormula` (default,
+  generic O(n²) weights; equi) + closed-form subclasses for both Chebyshev families. Operators keep the
+  weights per distinct node set in a `misc::NodeWeightTable` (see cross-call cache); no global weight
+  cache.
 - **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
   (`SparseGrid` only, [operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)): naive
   serial reference versions and test oracles (same results within round-off, same evaluation
@@ -67,7 +77,8 @@ reference.
   (+ LMDB for storage), else the constructors throw `base::dependency_exception`.
 - **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls,
   switched by the options' `useCrossCallOperatorDataCache` (last, defaulted argument; on for the
-  three DSG operators, off for SG `quadrature`; SG interpolations keep nothing);
+  three DSG operators and SG `interpolate` (its `NodeWeightTable` of method weights), off for SG
+  `quadrature`; SG `interpolateLinear` keeps nothing);
   `clearCrossCallOperatorDataCache()`, `getCrossCallOperatorDataCacheEntries()` / `…Bytes()`.
 - **MI sets**: `MIDownwardsClosure` (closure, lookups, maxima, `sameSet`), `CTCoeffMIClosure` (+
   coefficients of a `CTCoeffStrategy`, default `RegularCTCoeffStrategy`); MI parameters are
@@ -106,7 +117,8 @@ const double val = interpolate(SourceFunc(myFunc), point, sg);
 
 Examples: [combigrid/examples/c++/](combigrid/examples/c++/). Umbrella header
 [combigrid/src/sgpp_combigrid.hpp](combigrid/src/sgpp_combigrid.hpp) = exactly the public API (Python-bound,
-except the barycentric weight cache); internal helpers are included directly. Parallelism thresholds:
+except the interfaces of custom rules / methods: `NodeSet`, `QuadRuleBase`, `InterpolationMethodBase`,
+`SharedObject`); internal helpers are included directly. Parallelism thresholds:
 [constants.hpp](combigrid/src/sgpp/combigrid/constants.hpp); integer types:
 [type_defs.hpp](combigrid/src/sgpp/combigrid/type_defs.hpp).
 
@@ -205,13 +217,12 @@ Grids, MI sets, nodes:
   neither afterwards.
 - Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
   `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same** singleton.
-- `NodeFamily::getInterpolationMethod(n, includeBoundary)` returns a `shared_ptr` to a method **for
-  exactly these n unit nodes** (equi / cheb1 / cc without boundary nodes: with cached weights; other
-  nodes give wrong results, only the count is asserted); any nodes: `getBarycentricFormula()`. It may
-  take a lock or compute O(n²) weights: fetch outside the hot loops (operators:
-  `misc::InterpMethodTable`).
-- Node lines and barycentric weights are kept by the family's address: a custom `NodeFamily` must
-  outlive every use of its cached data.
+- Rules and methods compute weights from a `NodeSet` and store nothing; a rule / method that derives
+  its weights from the counts (all built-ins except the generic barycentric formula) gives silently
+  wrong results for other nodes. Weights are computed only through `genWeights` (`NodeSet` can be a
+  cache key later). Fetch handles outside hot loops (operators: once per call, `methodsOfDims`).
+- Node lines are kept by the family's address (`NodeSet` and kept `NodeWeightTable`s hold a
+  `NodeFamily*` until WP-139b2): a custom `NodeFamily` must outlive every use of its cached data.
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
 - Both grid types store the whole closure (also c = 0 MIs); they differ in nodes (regular / delta)
   and default `TGSelection` (what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the
@@ -240,10 +251,15 @@ Grids, MI sets, nodes:
 - A custom `NodeCache` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
   `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
   (`toTensorGrid()`) holds line handles and outlives grid and cache.
-- Operators get 1D quadrature rules from `NodeFamily::getQuadRule(n, includeBoundary)`
-  (`includeBoundary` = `lvl >= offset`; pure virtual). Built-ins have rules with and without boundary
-  nodes: equi Simpson (odd n) / trapezoidal (even n), without boundary with extended end panels; CC (=
-  cheb2) Clenshaw–Curtis / Fejér 2; cheb1 interpolatory / Fejér 1.
+- Operators get 1D quadrature weights from `NodeFamily::getQuadRule()->genWeights(NodeSet)` (boundary
+  choice = `lvl >= offset`; pure virtual). Built-in rules distinguish inside: equi Simpson (odd n) /
+  trapezoidal (even n), without boundary with extended end panels; CC (= cheb2) Clenshaw–Curtis /
+  Fejér 2; cheb1 interpolatory / Fejér 1.
+- `misc::NodeWeightTable`: one row per distinct regular node set of a grid (both grid types), weight
+  function passed in, rows computed on first use or by `computeAllRows` (orphaned `omp for nowait`,
+  largest first; per-row mutex, a failed row is recomputed by the next request). Cross-call keys:
+  SG quadrature `"quadrature weights"`, SG interpolation `"interpolation weights"` (same type: the keys
+  must differ).
 
 OpenMP:
 - Orphaned worksharing (`#pragma omp for` outside the function's own `parallel`) must not run on a

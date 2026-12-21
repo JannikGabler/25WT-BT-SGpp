@@ -12,7 +12,7 @@
  * The combination technique interpolant is
  * @f$\sum_{\vec{\ell}} c_{\vec{\ell}} \sum_{p \in G_{\vec{\ell}}} \prod_k L_{k,\ell_k,p_k}(x_k)
  * f(p)@f$, where @f$L_{k,\ell,i}(x)@f$ is the weight of node i in the 1D interpolant of level
- * @f$\ell@f$ of dimension k at x (@c InterpolationMethod::basisValues; for a Lagrange rule the
+ * @f$\ell@f$ of dimension k at x (@c InterpolationMethodBase::basisValues; for a Lagrange rule the
  * Lagrange basis polynomial). Grouped by grid point, it is @f$\sum_p W_p(\vec{x}) f(p)@f$ with
  * @f$W_p(\vec{x}) = \sum_{\vec{\ell} \geq \vec{m}} c_{\vec{\ell}} \prod_k L_{k,\ell_k,p_k}(x_k)
  * @f$ (@f$\vec{m}@f$: the level of the delta tensor grid of p). These are the global weights of
@@ -50,7 +50,7 @@ std::shared_ptr<const misc::DSGGlobalInterpIndex> getIndex(const DeltasSparseGri
 
 /**
  * @brief Computes the basis values of the 1D interpolant of row @p row (dimension j, level l) at
- * @c normPoint[j] (@c InterpolationMethod::basisValues on the regular nodes) and writes them in
+ * @c normPoint[j] (@c InterpolationMethodBase::basisValues on the regular nodes) and writes them in
  * delta order to the row's entries of @p weights.
  *
  * @param index     Index of the deltas sparse grid.

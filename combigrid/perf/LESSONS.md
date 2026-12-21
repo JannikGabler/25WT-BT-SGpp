@@ -7,13 +7,17 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 ## Measurement notes
 
 - **`steady_clock` costs ≈ 1.9 µs per read on this machine (HPET)** (WP-138): ad-hoc timers around short calls must subtract it.
-- **Tiny cc grids at 16 t have two modes** (WP-07; open): stand-alone tiny calls take 4.4–5.3 or 6.2–6.4 µs depending on process and
-  allocator state (smaller gap without tcache); the library before WP-07 never showed the slow mode (cc d1 L0 4.3 → 7.2 µs in the
-  micro suite). The per-call method table explains only 0.1–0.3 µs (a driver copy keeping its table is slow too). Untried: `perf
-  c2c`-like tools, aligned per-thread scratch (cf. WP-32). Data: `results/WP-07/tiny-*.txt`.
+- **Tiny SG calls at ≥ 2 t: glibc tcache vs. base's aligned `operator new`** (WP-139b1; explains WP-07's "two modes"): calls of 3–8 µs
+  that make ≈ 20 small allocations overflow glibc's tcache (7 chunks per size class) for `posix_memalign(64)` sizes → slow `_int_memalign`
+  (callgrind 2.3x instructions, all in malloc); which binary is "slow" depends on allocation count and process state (without tcache the
+  roles swap; `GLIBC_TUNABLES=glibc.malloc.tcache_count=64` removes it). Judge tiny-call differences with allocation counts (`count.so`,
+  `results/WP-139b1/proto/count_aligned_allocations.c`) before blaming the code. Fix planned: WP-141. Data: `results/WP-139b1/proto/tiny_call_split.txt`,
+  `results/WP-07/tiny-*.txt`.
 - **16-t micro runs need `OPENBLAS_NUM_THREADS=1`** (WP-07): without it calls of a few µs measured ≈ 2 ms (cf. WP-123).
 - `micro/sol/interp_tg/cheb1` uses cached weights since WP-07: not comparable with older snapshots.
-- **Allocator state of `refine/sg` d100** (WP-136): `refine/sg/cc-gauss/*/d100/root/*` moved 0.960–0.982 with peak +5–21 %
+- **`micro/gen/mivec_dsg/cc/b1/d20/S10/n300` at 16 t** (WP-139b1): 1.03 → 1.63 ms reproducible in the micro process with generation code
+  untouched, e2e generation of the same set neutral (1.69 → 1.72 ms) → process mode of the micro binary; check e2e before acting on it.
+- **Allocator state of `refine/sg` d100** (WP-136; again WP-139b1: `…/s10/n2M` 0.94x, +5 MiB, heaptrack peak and allocation count identical): `refine/sg/cc-gauss/*/d100/root/*` moved 0.960–0.982 with peak +5–21 %
   without a cause in the code: one unchanged binary switches between 47 and 56 MiB when only the length of its command line
   changes. Judge d100 differences below ≈ 5 % also with `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. Generation
   outliers at 16 t (mivec d20 0.40 → 69 ms) = OpenBLAS window: gone with `OPENBLAS_NUM_THREADS=1` (cf. WP-123).
@@ -540,3 +544,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   better up to level 4, but the (already useless) results from level 5 on up to ≈ 370x worse → equi keeps the generic weights.
 - WP-139a compensated O(n²) log sums for the generic barycentric weights (prototype, cc without boundary nodes; `results/WP-139a/proto/`):
   error 2.0e-8 → 9.0e-11 at n = 32767, but still O(n²) and worse than the closed form (≤ 3.2e-14, ≈ 1 ms) → closed form in WP-139b1.
+- WP-139b1 weight-table rows allocated by the computing threads (as `QuadWeightTable`) and a per-call `std::vector` of methods (SG `interpolate`,
+  tiny grids): neither removed the tiny-grid slowdown at ≥ 2 t (cause: tcache overflow, WP-141) → one block by the constructing thread, methods
+  inside the cached object (simpler, kept for design reasons).
+- WP-139b1 barycentric weights of cheb1 with boundary nodes from the nodes (prototype, `results/WP-139b1/proto/closed_form_accuracy.txt`):
+  2.2e-11 at 1025, 1.5e-5 at 2^20 nodes vs. ≤ 7.9e-13 from the sines → sines; cc without boundary from the nodes is as accurate as sines (kept).

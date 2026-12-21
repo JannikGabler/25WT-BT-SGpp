@@ -25,8 +25,8 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
@@ -44,6 +44,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "../weight_test_tools.hpp"
 
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
@@ -952,9 +954,9 @@ NaiveTGQuadrature naiveTGQuadrature(const SourceFunc& sourceFunc, const TensorGr
   std::vector<DataVector> weights1D(nDim);
   for (size_t dim = 0; dim < nDim; dim++) {
     weights1D[dim].resize(nGPPerDim[dim]);
-    genInstr.getNodeFamilyForDim(dim)
-        ->getQuadRule(nGPPerDim[dim], tgView.mi[dim] >= genInstr.getBoundaryLevelOffset())
-        ->genWeightsInplace(weights1D[dim]);
+    weights1D[dim] =
+        weight_test_tools::quadWeights(*genInstr.getNodeFamilyForDim(dim), nGPPerDim[dim],
+                                       tgView.mi[dim] >= genInstr.getBoundaryLevelOffset());
   }
 
   NaiveTGQuadrature result{0.0, 0.0, {}};
@@ -1016,7 +1018,7 @@ void checkAgainstNaiveSum(const SGGenInstr& genInstr) {
   });
   const SourceFunc sourceFunc(gaussianFunc);
 
-  const misc::QuadWeightTable weightTable(sg);
+  const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
   const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
   misc::QuadratureScratch scratch(nDim);
 
@@ -1134,7 +1136,7 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
     nEvaluations++;
     return 1.0;
   });
-  const misc::QuadWeightTable weightTable(sg);
+  const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
   const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
   misc::QuadratureScratch scratch(3);
 

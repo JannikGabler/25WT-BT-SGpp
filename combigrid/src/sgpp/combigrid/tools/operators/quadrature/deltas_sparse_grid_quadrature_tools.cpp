@@ -13,11 +13,13 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
@@ -52,7 +54,8 @@ std::vector<double> estimateDeltaTensorGrids(const GenericDSGOperatorContext& co
     std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
         deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim());
 
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
+    // first
 #pragma omp for schedule(dynamic) nowait
     for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
@@ -80,7 +83,8 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
     std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
         deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
 
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest first
+    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
+    // first
 #pragma omp for schedule(dynamic) nowait
     for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
       exceptions.run([&]() {
@@ -104,21 +108,17 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
 
   FlatNestedVec<double, 3> weights;
   weights.reserveSubVecs(1, nDim);
-  base::DataVector sortedWeights;  // Weights of one level, sorted by node position
+  // The weights of the regular nodes, sorted by node position; levels with the same nodes, also of
+  // different dimensions, share them
+  const misc::NodeWeightTable sortedWeights(deltasSparseGrid, &quadrature::genWeightsOfFamily);
 
   for (size_t dim = 0; dim < nDim; dim++) {
-    const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
     const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
-
     weights.appendSubVec(1);  // weights[dim]
 
     for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
-      const bool includeBoundary = lvl >= boundaryLvlOffset;
-      const GPCntType nNodes = lvl2GPCntFunc(lvl) + (includeBoundary ? 2 : 0);
-
-      sortedWeights.resize(nNodes);
-      nodeFamily->getQuadRule(nNodes, includeBoundary)->genWeightsInplace(sortedWeights);
-
+      const std::span<const double> sortedWeightsOfLvl = sortedWeights.weights(dim, lvl);
+      const auto nNodes = static_cast<GPCntType>(sortedWeightsOfLvl.size());
       weights.appendSubVec(2, nNodes);  // weights[dim][lvl]
       // The sub-vector just appended consists of the last nNodes elements.
       const std::span<double> weightsOfLvl = weights.flat().last(nNodes);
@@ -134,7 +134,7 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
                                        nodeIdxLvlMapFuncs[dim], boundaryLvlOffset);
 
           assert(nodeIdx < nNodes);
-          weightsOfLvl[writeIdx++] = sortedWeights[nodeIdx];
+          weightsOfLvl[writeIdx++] = sortedWeightsOfLvl[nodeIdx];
         }
       }
 

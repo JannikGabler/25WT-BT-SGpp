@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-139a (2026-12-20; accepted, commit pending) · Next free WP number: 141 ·
+Last processed: WP-139b1 (2026-12-21; accepted, commit pending) · Next free WP number: 142 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -35,11 +35,11 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     reference point `WP-95-after`). Refinement cases: SG only (DSG variants with WP-109), metrics `refine` + `indicator` /
     `engine` / `update`, passive wait-policy cross-check for differences < ≈ 2 %.
   - **Small optimizations (12-01)**: WP-74, 21, 51, 57, 60, 32 (+ 33) only if they simplify code or achieve
-    significant gains → on hold (WP-44 was revived and accepted; WP-07 revived 12-18 for WP-110; WP-86 / 97 closed by WP-128).
+    significant gains → on hold (WP-44 was revived and accepted; WP-07 revived 12-18 for WP-110; WP-86 / 97 closed by WP-128; WP-60 dropped 12-21, absorbed by WP-139b1).
   - **Refinement design** (WP-102 … WP-128): engine + exchangeable `DimAdaptRefIndicator`, in-place `refine`; **simple
     code over exception guarantees** (after a failing call: destroy / reassign only); reproducibility nice-to-have
     only; reasonable generation time / memory increases accepted for centralized designs. Order: ~~R6 WP-109 (+ WP-115)~~ (accepted 12-18) →
-    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → 139b1 → WP-140 → 139b2 → 139c → 139d (owner 12-20; re-design) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
+    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → ~~139b1~~ (accepted 12-21) → WP-140 → 139b2 → WP-141 (owner 12-21) → 139c → 139d (owner 12-20; re-design) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
     Python-callable norms, public `grid.addTensorGrids(mis)`, adaptive merge / parallel radix of the TG sort.
   - **Documentation concept (12-05, during WP-104; PLAN.md header)**: wiki (overview + references) · external PDF
     manual (main, exhaustive source: levels new user → advanced → developer / AI) · header docs (compact intro →
@@ -67,13 +67,13 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-133 | Application example: practical feasibility test part 2 (S3 ignition delay / Cantera, L2-Sea d 16, S5 preCICE elastic tube) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; after WP-132 if still needed) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked); WP-128: second mechanism (team shrink, fixed), tiny DSG `interpolate` now exposed; RP-8: still visible (mivec d15 +70–80 ms every round), RP-8 recommends the exploration |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
-| next | WP-139b1 | Re-design part 1: `SharedObject` handle, `NodeSet`, stateless rules / methods with weights as argument, one kernel, closed-form Chebyshev weights, `NodeWeightTable`; removes `InterpMethodTable` + WP-07's weight cache (plan step 1–2) | **ready** (prompt waits for the owner's go) · **owner-placed** |
-| then | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes (from WP-139a; protected patch, owner applies) | planned · after 139b1 (values from the closed-form weights) · **owner-placed** (12-20) |
-| then | WP-139b2 | Re-design part 2: node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | planned · after 139b1 / WP-140 · **owner-placed** |
+| next | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes (from WP-139a; protected patch, owner applies) | **ready** (prompt waits for the owner's go; optional extra cases: open decision) · **owner-placed** (12-20) |
+| then | WP-139b2 | Re-design part 2: node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | planned · after WP-140 · **owner-placed** |
+| then | WP-141 | SG global interpolation: allocation-free per-thread scratch (tiny SG `interpolate` at ≥ 2 t +1.4–2.5 µs since WP-139b1: glibc tcache overflow of base's aligned `operator new`; compare WP-33 (c); re-measure refine d100 s10 0.94x) (from WP-139b1) | planned · after 139b2, before 139c · **owner-placed** (12-21) |
 | then | WP-139c | Nestedness by node positions (`positionsInFinerSet`, any nested growth) + `GrowthFunction` instead of `Lvl2GPCntFunc` (absorbs WP-63; protected patches) | planned · after 139b2 · **owner-placed** |
 | then | WP-139d | Simplification review of the complete module: list for the owner first, then the agreed changes | planned · after 139c · **owner-placed** |
 | then | WP-110, 129, 111 | R7 interpolation indicators (D9) → WP-129 (outputs of different magnitudes) → R8 tuning (256-core machine) | planned · **owner-placed** |
-| – | WP-137 | `SharedCache`: optimize lookup / concurrency (hit today 98–252 ns per key; only if WP-136 / WP-07 measurements justify it) (from WP-07) | planned · low priority (WP-07: two real users, hits 74–77 ns, still no contention in a library path) |
+| – | WP-137 | `SharedCache`: optimize lookup / concurrency (hit today 98–252 ns per key; only if WP-136 / WP-07 measurements justify it) (from WP-07) | planned · low priority (WP-139b1: one user left, node lines) |
 | – | WP-112 | FFT machinery: Bluestein for the closed CC rule (n − 1 with a large prime factor → O(p²) kissfft DFT; linear growth / custom counts) + review of all FFT / Chebyshev-weight code (`tools/fourier/`, CC / Fejér-1 / Fejér-2 weights) for simplifications (owner 12-04; from WP-84) | ready · **unranked** (owner places it) |
 | – | WP-98 | `NodeStorage`: one large line in parallel chunks (cold cc d2 L20 generation ≈ −35 … −40 ms; `NodeFamily` sub-range virtual vs. per-family OpenMP) | needs decision (interface) |
 | – | WP-80 | Grid-evaluation operator: `f` once per distinct grid point (cache warm-up, testing; name / result / dedup in-session; owner's request) | ready · **unranked** (owner places it) |
@@ -82,7 +82,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-21 | DSG b1: slack break in the projection DFS + sub-trie reuse (RP-8: ≈ 0.2 s b1 d15 / d20 + 55 % of the first quadrature on refined d100 DSGs) | **on hold** (owner 12-01, re-confirmed 12-18: revive when simpler code, enables simplifications or significant gain) |
 | – | WP-51 | DSG row loop at low d: split large delta TGs (≤ 0.04 s; order part done by WP-77 → re-measure first) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low; measure first)) |
 | – | WP-57 | Per-thread scratch without zero-filled max-TG buffers (dsg b0 d3 L16 ≈ −19 % RSS) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low; memory; session with WP-60)) |
-| – | WP-60 | DSG quadrature: share 1D weight rows, keyed by node line (≤ 0.02 s) | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (low)); WP-138: mostly absorbed by WP-139b1 → close after it |
+| – | WP-60 | DSG quadrature: share 1D weight rows, keyed by node line (≤ 0.02 s) | **dropped** (12-21: absorbed by WP-139b1; rest < 0.02 s) |
 | 1 | WP-09 | Multi-point interpolation API (proposal: gains vs. complexity) | ready |
 | – | WP-32 | Cache-line-align per-thread scratch / shared query data | **on hold** (owner 12-01: only if simpler code or significant gain; was: ready (≈ 0 judged)) |
 | – | WP-33 | Base's global `operator new` replacement | **on hold** (owner 12-01: depends on WP-32, which is on hold) |
@@ -103,11 +103,10 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-139b1** (re-design part 1) — **ready**; the prompt waits for the owner's go (commit WP-139a first). Then WP-140 (reference case) → 139b2 → 139c → 139d (agreed plan
-`results/WP-138/plan.md`; owner 12-20: 139b split into two WPs), then WP-110 (R7, feature; D9 in-session; prompt written against 139b / c).
-WP-137 only if justified. WPs 132 / 133 / 134 / 135 wait for the owner's placement.
-Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → ~~WP-128~~ (accepted 12-17) → ~~109~~ (R6 + WP-115, accepted 12-18) → ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → **WP-139b1** → WP-140 → 139b2 → 139c → 139d → 110 (R7) → WP-129 (owner 12-14) → 111 (R8). Small optimization
+**WP-140** (protected reference case; prompt waits for the owner's go: commit WP-139b1 first, decide the optional extra cases) →
+139b2 → WP-141 (allocation-free SG interpolation scratch; owner 12-21) → 139c → 139d (agreed plan `results/WP-138/plan.md`), then WP-110 (R7,
+feature; D9 in-session; prompt written against 139b / c) → WP-129 (owner 12-14) → 111 (R8). WP-137 only if justified. WPs 132 / 133 / 134 / 135
+wait for the owner's placement. Accepted order up to WP-139b1: HISTORY.md. Small optimization
 WPs on hold (owner 12-01; WP-44 revived 12-15) → the refinement sequence runs without interleaving otherwise. WPs 80, 81, 112, 132, 133, 134, 135 wait for the owner. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
@@ -142,8 +141,8 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 - Placement: WP-135 (`ClosureTrie` build like the new `CTCoeffTrie`; from WP-109), WP-134 (complete-SG generation at d50 / d100, 76–86 ms; from WP-128), WP-132 / WP-133 (application
   examples), WP-123 (OpenBLAS exploration; unranked, owner 12-11), WP-80 (grid evaluation), WP-81 (visualization), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up).
-  Optional: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
-  case has b ≥ 2, WP-84 was judged by micro cases only) → could be added in the same patch as WP-140 (owner).
+  **WP-140 (next) optional**: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
+  case has b ≥ 2, WP-84 was judged by micro cases only) in the same patch? Decide before its prompt (owner).
 - CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15). New evidence
   (WP-104, Numerics backlog B): unrelated code changes move the CC-FFT's LTO codegen → n ≥ 257 weights ≤ 1.9e-13 rel.,
   1 reference case 1 ulp; options `-ffp-contract=off` for `tools/fourier/` or FFT in its own TU. WP-125: again 9 CC
@@ -172,7 +171,7 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 ## Re-profiling
 
-Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **1** (WP-07; suite 0.998x, no group ≥ 1.3x; WP-139a is a bug fix, neutral). RP-7 → RP-8:
+Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **1** (WP-07; suite 0.998x, no group ≥ 1.3x; WP-139a bug fix, WP-139b1 refactoring 0.997x: neutral). RP-7 → RP-8:
 WP-44 + WP-128 counted (WP-109 feature, WP-94 refactoring did not). RP-6 → RP-7:
 WP-77 + WP-127 counted (refactoring / feature / test WPs WP-79 … WP-108, WP-95 ≈ 1.000x did not; their numbers in HISTORY.md).
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`,
@@ -180,14 +179,10 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-20 WP-139a **accepted** (owner; commit pending; bug fix): cc `interpolate` without boundary nodes correct (SG + DSG), judged cases
-  neutral, references bitwise; interim cost at high levels (first call O(n²), error 2.0e-8 at L14) until 139b1, owner's choice in the session.
-  New **WP-140** (protected reference case, owner: after 139b1). PLAN: "From WP-139a" in 139b1, Numerics C, Docs AG; LESSONS: 1 dropped
-  line. Rule-7 counter stays 1. Next: WP-139b1, prompt waits for the owner's go.
-- 2026-12-20 WP-138 committed ce44ad9d9 (hash recorded). **WP-139a** prompt issued, status in progress (note added: first-call cost of
-  generic O(n²) weights for cc without boundary at high levels until 139b1).
-- 2026-12-20 WP-138 **accepted** (owner; ce44ad9d9; exploration): agreed re-design plan (`results/WP-138/plan.md`). WP-139 split
-  into 139a (bug fix: cc `interpolate` without boundary nodes) → 139b1 → 139b2 (owner: 139b split) → 139c → 139d → WP-110; WP-07's
-  weight cache goes in 139b1 (owner). WP-63 dropped (absorbed by 139c), WP-60 mostly absorbed by 139b1. PLAN: five entries, "From WP-138"
-  in WP-09 / 60 / 98 / 110 / 112 / 137, hygiene N / R / AE, Docs AF; LESSONS: 3 dropped lines, 1 measurement note. Rule-7 counter stays 1
-  (exploration). WP-07 committed 43671da60 (hash recorded). Next: WP-139a, prompt waits for the owner's go.
+- 2026-12-21 WP-139b1 **accepted** (owner; commit pending; refactoring): shared handle, `NodeSet`, stateless rules / methods, one kernel,
+  closed-form Chebyshev weights, `NodeWeightTable`; src −856 / tests −417 lines; suite 0.997x, `refine/` 0.986x, memory 1.002 (3 `MEM+`, arena
+  layout); quadrature bitwise; cc bnone L14 1.0 ms / 1.6e-14 (was 1.35 s / 2.0e-8). Owner accepted the costs: tiny SG `interpolate` at ≥ 2 t
+  +1.4–2.5 µs (tcache overflow of base's aligned `operator new`) and O(n²) equi weights per call with the option off. New **WP-141**
+  (allocation-free SG interpolation scratch; owner: after 139b2, before 139c, master's recommendation). WP-60 dropped (absorbed). PLAN: "From
+  WP-139b1" in WP-140 / 139b2 / 33 / 137, Numerics A / C, Docs AH; LESSONS: 2 dropped lines + 3 measurement notes. Rule-7 counter stays 1.
+  STATUS log moved to HISTORY.md. Next: WP-140, prompt waits for the owner's go.

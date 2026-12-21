@@ -13,9 +13,8 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Clears all process-wide data caches of the module (the node cache
- * @c getGlobalNodeCache() and the cache of barycentric weights
- * @c getGlobalBarycentricWeightCache()), e.g. to release memory or to start a measurement cold.
+ * @brief Clears all process-wide data caches of the module (today the node cache
+ * @c getGlobalNodeCache()), e.g. to release memory or to start a measurement cold.
  *
  * Data in use stays valid: existing grids and handles are not affected; released data is generated
  * anew by the next query. May be called concurrently with any use of the caches.

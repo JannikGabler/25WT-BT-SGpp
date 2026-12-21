@@ -135,7 +135,7 @@ void checkExact(SGGenInstr& genInstr, const LvlMI& ell, const LvlType boundary,
 /// Equidistant nodes whose quadrature rule is missing (a user-defined family without a rule).
 class NoRuleNodeFamily : public sgpp::combigrid::node_families::EquidistantNodes {
  public:
-  QuadRule* getQuadRule(GPCntType /*nNodes*/, bool) const override {
+  QuadRule getQuadRule() const override {
     throw sgpp::base::not_implemented_exception("No quadrature rule");
   }
 };
@@ -206,10 +206,12 @@ BOOST_AUTO_TEST_CASE(missing_rule_throws_catchable_exception_at_any_thread_count
     withThreads(nThreads, [&]() {
       BOOST_CHECK_THROW(sgpp::combigrid::quadrature(f, sg), sgpp::base::not_implemented_exception);
       BOOST_CHECK_THROW(sgpp::combigrid::quadrature(vf, sg), sgpp::base::not_implemented_exception);
-      for (int repeat = 0; repeat < 2; repeat++) {  // A failed build is not cached
+      // The kept weight table computes its rows on first use: a failed row stays uncomputed, so
+      // every call fails again (and the table is kept once)
+      for (int repeat = 0; repeat < 2; repeat++) {
         BOOST_CHECK_THROW(sgpp::combigrid::quadrature(f, sg, cached),
                           sgpp::base::not_implemented_exception);
-        BOOST_CHECK(sg.getCrossCallOperatorDataCacheEntries().empty());
+        BOOST_CHECK_LE(sg.getCrossCallOperatorDataCacheEntries().size(), 1u);
       }
       BOOST_CHECK_THROW(sgpp::combigrid::textbookQuadrature(f, sg),
                         sgpp::base::not_implemented_exception);

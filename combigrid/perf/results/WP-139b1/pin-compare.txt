@@ -1,0 +1,55 @@
+operator grid nodes          boundary          values  bitwise  max rel diff  at
+interp   dsg  cc             offset 0/1           448      448       0.0e+00  
+interp   dsg  cc             offset 2/3/none      672      291       5.7e-12  dsg/cc/d1/L9/bnone/doubling/shifted/interpvec/p3
+interp   dsg  cc+cheb1+equi  offset 0/1           128      128       0.0e+00  
+interp   dsg  cc+cheb1+equi  offset 2/3/none      192      169       5.6e-15  dsg/cc+cheb1+equi/d1/L4/bnone/doubling/shifted/interp/p2
+interp   dsg  cc+equi        offset 0/1           384      300       8.7e-13  dsg/cc+equi/d2/L5/b1/doubling/unit/interpvec/p1
+interp   dsg  cc+equi        offset 2/3/none      576      248       1.9e-01  dsg/cc+equi/d2/L5/bnone/doubling/unit/interpvec/p2
+interp   dsg  equi           offset 0/1           384      305       7.0e-10  dsg/equi/d2/L5/b1/doubling/shifted/interp/p0
+interp   dsg  equi           offset 2/3/none      576      378       1.5e+00  dsg/equi/d2/L5/bnone/doubling/unit/interp/p2
+interp   sg   cc             offset 0/1           896      896       0.0e+00  
+interp   sg   cc             offset 2/3/none     1344      687       5.4e-12  sg/cc/d1/L9/bnone/doubling/shifted/interp/p3
+interp   sg   cc+cheb1+equi  offset 0/1           768      527       2.5e-14  sg/cc+cheb1+equi/d10/L2/b0/doubling/unit/interp/p1
+interp   sg   cc+cheb1+equi  offset 2/3/none     1152      497       1.2e-07  sg/cc+cheb1+equi/d3/L4/bnone/doubling/shifted/interp/p3
+interp   sg   cc+equi        offset 0/1           768      538       3.6e-13  sg/cc+equi/d2/L5/b0/doubling/shifted/interpvec/p1
+interp   sg   cc+equi        offset 2/3/none     1152      490       9.6e-02  sg/cc+equi/d2/L5/bnone/doubling/unit/interpvec/p2
+interp   sg   cheb1          offset 0/1           896      580       4.0e-13  sg/cheb1/d1/L9/b0/doubling/shifted/interpvec/p0
+interp   sg   cheb1          offset 2/3/none     1344      577       4.0e-13  sg/cheb1/d1/L9/b2/doubling/shifted/interpvec/p0
+interp   sg   equi           offset 0/1           768      502       2.5e-10  sg/equi/d2/L5/b0/doubling/shifted/interpvec/p0
+interp   sg   equi           offset 2/3/none     1152      617       2.2e-01  sg/equi/d2/L5/bnone/doubling/unit/interpvec/p2
+lin      dsg  cc             offset 0/1           112      112       0.0e+00  
+lin      dsg  cc             offset 2/3/none      168      168       0.0e+00  
+lin      dsg  cc+cheb1+equi  offset 0/1            32       32       0.0e+00  
+lin      dsg  cc+cheb1+equi  offset 2/3/none       48       48       0.0e+00  
+lin      dsg  cc+equi        offset 0/1            96       96       0.0e+00  
+lin      dsg  cc+equi        offset 2/3/none      144      144       0.0e+00  
+lin      dsg  equi           offset 0/1            96       96       0.0e+00  
+lin      dsg  equi           offset 2/3/none      144      144       0.0e+00  
+lin      sg   cc             offset 0/1           224      224       0.0e+00  
+lin      sg   cc             offset 2/3/none      336      336       0.0e+00  
+lin      sg   cc+cheb1+equi  offset 0/1           192      192       0.0e+00  
+lin      sg   cc+cheb1+equi  offset 2/3/none      288      288       0.0e+00  
+lin      sg   cc+equi        offset 0/1           192      192       0.0e+00  
+lin      sg   cc+equi        offset 2/3/none      288      288       0.0e+00  
+lin      sg   cheb1          offset 0/1           224      224       0.0e+00  
+lin      sg   cheb1          offset 2/3/none      336      336       0.0e+00  
+lin      sg   equi           offset 0/1           192      192       0.0e+00  
+lin      sg   equi           offset 2/3/none      288      288       0.0e+00  
+quad     dsg  cc             offset 0/1           112      112       0.0e+00  
+quad     dsg  cc             offset 2/3/none      168      168       0.0e+00  
+quad     dsg  cc+cheb1+equi  offset 0/1            32       32       0.0e+00  
+quad     dsg  cc+cheb1+equi  offset 2/3/none       48       48       0.0e+00  
+quad     dsg  cc+equi        offset 0/1            96       96       0.0e+00  
+quad     dsg  cc+equi        offset 2/3/none      144      144       0.0e+00  
+quad     dsg  equi           offset 0/1            96       96       0.0e+00  
+quad     dsg  equi           offset 2/3/none      144      144       0.0e+00  
+quad     sg   cc             offset 0/1           224      224       0.0e+00  
+quad     sg   cc             offset 2/3/none      336      336       0.0e+00  
+quad     sg   cc+cheb1+equi  offset 0/1           192      192       0.0e+00  
+quad     sg   cc+cheb1+equi  offset 2/3/none      288      288       0.0e+00  
+quad     sg   cc+equi        offset 0/1           192      192       0.0e+00  
+quad     sg   cc+equi        offset 2/3/none      288      288       0.0e+00  
+quad     sg   cheb1          offset 0/1           224      224       0.0e+00  
+quad     sg   cheb1          offset 2/3/none      336      336       0.0e+00  
+quad     sg   equi           offset 0/1           192      192       0.0e+00  
+quad     sg   equi           offset 2/3/none      288      288       0.0e+00  

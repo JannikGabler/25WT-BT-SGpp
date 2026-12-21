@@ -5,14 +5,15 @@
 
 #include <cassert>
 #include <cmath>
-#include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/operators/global_interpolation/methods/getters/barycentric_formula_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/fejer_first_quadrature_rule_getter.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/first_type_chebyshev_barycentric_formula.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/first_type_chebyshev_quadrature_rule.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -56,14 +57,15 @@ void FirstTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInne
 Getters
 ******/
 
-QuadRule* FirstTypeChebyshevNodes::getQuadRule(const GPCntType nNodes,
-                                               const bool includeBoundary) const {
-  return getFejerFirstQuadRule(includeBoundary);
+QuadRule FirstTypeChebyshevNodes::getQuadRule() const {
+  static const QuadRule rule = quadrature_rules::FirstTypeChebyshevQuadRule();
+  return rule;
 }
 
-std::shared_ptr<const InterpolationMethod> FirstTypeChebyshevNodes::getInterpolationMethod(
-    const GPCntType nNodes, const bool includeBoundary) const {
-  return getBarycentricFormula(*this, nNodes, includeBoundary);
+InterpolationMethod FirstTypeChebyshevNodes::getInterpolationMethod() const {
+  static const InterpolationMethod method =
+      global_interpolation::FirstTypeChebyshevBarycentricFormula();
+  return method;
 }
 
 bool FirstTypeChebyshevNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {

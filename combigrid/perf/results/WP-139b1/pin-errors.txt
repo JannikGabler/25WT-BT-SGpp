@@ -1,0 +1,19 @@
+grid nodes          boundary         values  max change/err  > 1 %  err before  err after  worst
+sg   cc             offset 0/1          896         0.0e+00      0     0.0e+00    0.0e+00  
+dsg  cc             offset 0/1          448         0.0e+00      0     0.0e+00    0.0e+00  
+sg   cc             offset 2/3/none    1344        8.9e+284     86     8.6e-12    6.0e-14  sg/cc/d2/L5/bnone/doubling/unit/interp/p0
+dsg  cc             offset 2/3/none     672        1.4e+286    104     7.9e-12    1.2e-12  dsg/cc/d1/L4/bnone/doubling/shifted/interp/p2
+sg   equi           offset 0/1          768         5.3e+00     52     1.1e-09    6.7e-10  sg/equi/d2/L5/b0/doubling/unit/interpvec/p0
+dsg  equi           offset 0/1          384         2.0e+01     34     6.9e-09    6.7e-09  dsg/equi/d2/L5/b1/doubling/shifted/interp/p0
+sg   equi           offset 2/3/none    1152         4.2e+00    116     1.2e+00    1.5e+00  sg/equi/d2/L5/b2/doubling/unit/interp/p0
+dsg  equi           offset 2/3/none     576         3.2e+01     74     1.9e+00    3.6e+00  dsg/equi/d2/L5/bnone/doubling/unit/interpvec/p2
+sg   cheb1          offset 0/1          896        8.9e+284     84     6.4e-13    1.8e-13  sg/cheb1/d1/L4/b0/doubling/shifted/interp/p0
+sg   cheb1          offset 2/3/none    1344        8.9e+284    146     6.4e-13    1.8e-13  sg/cheb1/d1/L4/b2/doubling/shifted/interp/p0
+sg   cc+equi        offset 0/1          768        6.7e+284     38     1.0e-12    1.2e-12  sg/cc+equi/d2/L5/b0/doubling/unit/interpvec/p0
+dsg  cc+equi        offset 0/1          384        1.8e+285     30     1.3e-12    1.8e-12  dsg/cc+equi/d2/L5/b1/doubling/shifted/interp/p0
+sg   cc+equi        offset 2/3/none    1152        6.7e+284     89     6.7e-01    8.0e-01  sg/cc+equi/d1/L4/bnone/doubling/unit/interpvec/p0
+dsg  cc+equi        offset 2/3/none     576        1.4e+286     87     5.6e-01    5.2e-01  dsg/cc+equi/d1/L4/bnone/doubling/shifted/interp/p2
+sg   cc+cheb1+equi  offset 0/1          768         7.0e+00     34     1.3e-13    1.4e-13  sg/cc+cheb1+equi/d2/L5/b1/doubling/unit/interp/p0
+dsg  cc+cheb1+equi  offset 0/1          128         0.0e+00      0     0.0e+00    0.0e+00  
+sg   cc+cheb1+equi  offset 2/3/none    1152        2.0e+285     86     6.7e-06    6.8e-06  sg/cc+cheb1+equi/d2/L5/b3/doubling/unit/interpvec/p0
+dsg  cc+cheb1+equi  offset 2/3/none     192        1.4e+286     23     5.6e-15    1.4e-14  dsg/cc+cheb1+equi/d1/L4/bnone/doubling/shifted/interp/p2

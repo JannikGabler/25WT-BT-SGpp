@@ -25,7 +25,7 @@ namespace misc {
  * On a tensor grid, the quadrature is the weighted sum @f$\sum_p \prod_k w_{k,p_k} f(p)@f$ with
  * the 1D quadrature weights @f$w_{k,i}@f$ (@c tools::weighted_sum::sumOverRows). @ref rows is its
  * scratch (pointing to the quadrature weights in the weight table of the quadrature call,
- * @c misc::QuadWeightTable); its size does not depend on the number of grid points.
+ * @c misc::NodeWeightTable); its size does not depend on the number of grid points.
  */
 struct QuadratureScratch {
   /**

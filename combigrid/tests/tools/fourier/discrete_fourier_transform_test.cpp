@@ -22,10 +22,10 @@
 #include <numbers>
 #include <random>
 #include <sgpp/base/exception/dependency_exception.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/fejer_first_quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
 #include <sgpp/combigrid/tools/fourier/discrete_fourier_transform.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_first_weights.hpp>
 #include <vector>
 
 namespace {
@@ -139,9 +139,8 @@ BOOST_AUTO_TEST_CASE(transforms_throw_without_fft_backend) {
     std::vector<double> weights(n, -1.0);
     BOOST_CHECK_THROW(sgpp::combigrid::tools::quadrature::genClenshawCurtisWeightsFFT(weights),
                       dependency_exception);
-    BOOST_CHECK_THROW(
-        sgpp::combigrid::quadrature_rules::FejerFirstQuadRule::genFejerWeightsFFTInplace(weights),
-        dependency_exception);
+    BOOST_CHECK_THROW(sgpp::combigrid::tools::quadrature::genFejerFirstWeightsFFT(weights),
+                      dependency_exception);
     for (const double w : weights) BOOST_CHECK_EQUAL(w, -1.0);
   }
 }

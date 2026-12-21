@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -121,6 +123,11 @@ base::DataVector NodeFamily::genDeltaNodesWithoutBoundary(
 /**************
 Getters
 **************/
+
+InterpolationMethod NodeFamily::getInterpolationMethod() const {
+  static const InterpolationMethod method = global_interpolation::BarycentricFormula();
+  return method;
+}
 
 size_t NodeFamily::getSuggestedNodeCacheKeepThreshold() const { return 0; }
 

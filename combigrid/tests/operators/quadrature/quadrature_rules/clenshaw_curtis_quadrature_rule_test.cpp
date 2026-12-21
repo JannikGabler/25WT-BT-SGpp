@@ -23,8 +23,6 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/getters/clenshaw_curtis_quadrature_rule_getter.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
@@ -36,8 +34,6 @@ using DataVector = sgpp::base::DataVector;
 
 static sgpp::base::RandomNumberGenerator& randGen =
     sgpp::base::RandomNumberGenerator::getInstance();
-
-static QuadRule* clenshawCurtisQuadRule = getClenshawCurtisQuadRule();
 
 namespace {
 
@@ -84,14 +80,14 @@ void checkWeightsExactForPolynomials(const DataVector& weights, const size_t nNo
 
 BOOST_AUTO_TEST_CASE(zero_nodes) {
   const size_t nNodes = 0;
-  const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+  const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
 
   BOOST_CHECK(weights.size() == 0);
 }
 
 BOOST_AUTO_TEST_CASE(one_node) {
   const size_t nNodes = 1;
-  const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+  const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
 
   BOOST_REQUIRE(weights.size() == 1);
   BOOST_CHECK_CLOSE(weights[0], static_cast<double>(1.0), 1e-12);
@@ -99,7 +95,7 @@ BOOST_AUTO_TEST_CASE(one_node) {
 
 BOOST_AUTO_TEST_CASE(two_nodes_trapezoid) {
   const size_t nNodes = 2;
-  const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+  const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
 
   BOOST_REQUIRE(weights.size() == 2);
   // trapezoidal rule on [0,1]
@@ -109,7 +105,7 @@ BOOST_AUTO_TEST_CASE(two_nodes_trapezoid) {
 
 BOOST_AUTO_TEST_CASE(three_nodes_simpson) {
   const size_t nNodes = 3;
-  const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+  const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
 
   BOOST_REQUIRE(weights.size() == 3);
   // 3 point Clenshaw-Surtis equals the Simpson rule
@@ -123,7 +119,7 @@ BOOST_AUTO_TEST_CASE(weights_sum_and_symmetry_various_n) {
   const std::vector<GPCntType> Ns = {2u, 3u, 5u, 10u, 50u};
 
   for (GPCntType nNodes : Ns) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
     BOOST_REQUIRE(weights.size() == nNodes);
 
     // Sum der Gewichte muss 1 ergeben (Integral von f(x)=1 über [0,1]).
@@ -144,7 +140,7 @@ BOOST_AUTO_TEST_CASE(weights_sum_and_symmetry_various_n) {
 BOOST_AUTO_TEST_CASE(positive_weights_up_to_large_n) {
   const GPCntType maxN = 200;  // prüfe größere N auf numerische Stabilität
   for (GPCntType nNodes = 1; nNodes <= maxN; ++nNodes) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
     BOOST_REQUIRE(weights.size() == nNodes);
 
     // numerische Rundungsfehler können sehr kleine negative Werte erzeugen;
@@ -162,7 +158,7 @@ BOOST_AUTO_TEST_CASE(integrates_linear_function) {
   const std::vector<GPCntType> Ns = {2u, 3u, 5u, 10u, 50u};
 
   for (GPCntType nNodes : Ns) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
     BOOST_REQUIRE(weights.size() == nNodes);
 
     double integralApprox = 0.0;
@@ -186,10 +182,12 @@ BOOST_AUTO_TEST_CASE(integrates_linear_function) {
 BOOST_AUTO_TEST_CASE(gen_weights_integrates_polynomials_exactly) {
   // Covers odd and even N - 1 (relevant for the FFT path) and the doubling growth sizes
   for (size_t nNodes = 2; nNodes <= 40; ++nNodes) {
-    checkWeightsExactForPolynomials(clenshawCurtisQuadRule->genWeights(nNodes), nNodes);
+    checkWeightsExactForPolynomials(weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes),
+                                    nNodes);
   }
   for (size_t nNodes : {63u, 64u, 65u, 129u}) {
-    checkWeightsExactForPolynomials(clenshawCurtisQuadRule->genWeights(nNodes), nNodes);
+    checkWeightsExactForPolynomials(weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes),
+                                    nNodes);
   }
 }
 
@@ -223,7 +221,7 @@ BOOST_AUTO_TEST_CASE(fft_weights_match_naive_weights) {
 
 BOOST_AUTO_TEST_CASE(gen_weights_uses_fft) {
   for (size_t nNodes : {2u, 3u, 16u, 17u}) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
     const DataVector fft = weightsBy(tools::quadrature::genClenshawCurtisWeightsFFT, nNodes);
     BOOST_REQUIRE_EQUAL(weights.size(), fft.size());
     for (size_t i = 0; i < nNodes; ++i) {
@@ -232,17 +230,6 @@ BOOST_AUTO_TEST_CASE(gen_weights_uses_fft) {
   }
 }
 #endif
-
-BOOST_AUTO_TEST_CASE(gen_weights_inplace_matches_gen_weights) {
-  for (size_t nNodes = 0; nNodes <= 33; ++nNodes) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
-    std::vector<double> out(nNodes, -1.0);
-    clenshawCurtisQuadRule->genWeightsInplace(out);
-    for (size_t i = 0; i < nNodes; ++i) {
-      BOOST_CHECK_EQUAL(out[i], weights[i]);
-    }
-  }
-}
 
 namespace {
 
@@ -317,7 +304,7 @@ BOOST_AUTO_TEST_CASE(weights_match_long_double_closed_form) {
   for (const GPCntType nNodes :
        {2u,  3u,  4u,  5u,   6u,   7u,   8u,   9u,   10u,  16u,   17u,   18u,   32u,  33u,
         34u, 64u, 65u, 100u, 127u, 128u, 129u, 257u, 513u, 1023u, 1024u, 1025u, 2049u}) {
-    const DataVector weights = clenshawCurtisQuadRule->genWeights(nNodes);
+    const DataVector weights = weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes);
     const std::vector<long double> reference = ccWeightsLongDouble(nNodes);
     const double scale = 1.0 / static_cast<double>(nNodes - 1);
     double maxErr = 0.0;
@@ -339,7 +326,7 @@ BOOST_AUTO_TEST_CASE(large_rules_are_symmetric_and_exact_on_chebyshev_polynomial
     const size_t m = nNodes - 1;
     std::vector<size_t> degrees = {0, 1, 2, 3, 4, 5, 10, 11, 100, 101, m / 2, m - 2, m - 1, m};
     BOOST_TEST_CONTEXT("nNodes = " << nNodes) {
-      checkLargeRule(clenshawCurtisQuadRule->genWeights(nNodes), degrees);
+      checkLargeRule(weightsBy(tools::quadrature::genClenshawCurtisWeights, nNodes), degrees);
     }
   }
 }

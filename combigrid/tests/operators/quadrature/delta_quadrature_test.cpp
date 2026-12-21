@@ -66,6 +66,8 @@
 #include <utility>
 #include <vector>
 
+#include "../weight_test_tools.hpp"
+
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
 
@@ -490,9 +492,8 @@ std::pair<std::vector<size_t>, std::vector<MIWithCoeff>> expectedProjectedSubTri
     const std::optional<GPCntType> idx =
         findNode(nodes, expectedDeltaNodes(coreAttributes, dim, m[dim])[0]);
     BOOST_REQUIRE(idx.has_value());
-    return coreAttributes.getNodeFamilyForDim(dim)
-        ->getQuadRule(nNodes, lvl >= coreAttributes.getBoundaryLevelOffset())
-        ->genWeights(nNodes)[*idx];
+    return weight_test_tools::quadWeights(*coreAttributes.getNodeFamilyForDim(dim), nNodes,
+                                          lvl >= coreAttributes.getBoundaryLevelOffset())[*idx];
   };
 
   std::map<std::vector<LvlType>, double> leaves;
@@ -623,10 +624,9 @@ class BruteForceGlobalWeights {
         const auto nodesBegin = nodesPerDim.begin() + static_cast<std::ptrdiff_t>(offset);
 
         entry.nodes.emplace_back(std::vector<double>(nodesBegin, nodesBegin + nNodes));
-        entry.weights.push_back(
-            nodeFamilies[dim]
-                ->getQuadRule(nNodes, tg.mi[dim] >= sg.getCoreAttributes().getBoundaryLevelOffset())
-                ->genWeights(nNodes));
+        entry.weights.push_back(weight_test_tools::quadWeights(
+            *nodeFamilies[dim], nNodes,
+            tg.mi[dim] >= sg.getCoreAttributes().getBoundaryLevelOffset()));
         offset += nNodes;
       }
     }
@@ -1205,9 +1205,8 @@ BOOST_AUTO_TEST_CASE(One_Dimensional_Weights) {
         for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
           const DataVector nodes = regularNodes(genInstr, dim, lvl);
           const GPCntType nNodes = static_cast<GPCntType>(nodes.size());
-          const DataVector expected = genInstr.getNodeFamilyForDim(dim)
-                                          ->getQuadRule(nNodes, lvl >= boundaryLvlOffset)
-                                          ->genWeights(nNodes);
+          const DataVector expected = weight_test_tools::quadWeights(
+              *genInstr.getNodeFamilyForDim(dim), nNodes, lvl >= boundaryLvlOffset);
           const std::span<const double> weightsOfLvl = weights[dim][lvl];
 
           BOOST_TEST_CONTEXT("Dimension " << dim << ", level " << lvl) {

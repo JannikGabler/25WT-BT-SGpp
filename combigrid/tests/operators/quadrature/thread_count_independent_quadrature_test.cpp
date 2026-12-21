@@ -25,8 +25,8 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
@@ -68,7 +68,8 @@ std::vector<double> quadratures(const SparseGrid& grid, const QuadratureOptions&
 /// per-tensor-grid kernel on the unit hypercube (without coefficient).
 std::vector<std::vector<double>> tensorGridEstimates(const SparseGrid& grid) {
   namespace quad_tools = sgpp::combigrid::tools::quadrature;
-  const sgpp::combigrid::misc::QuadWeightTable table(grid);
+  const sgpp::combigrid::misc::NodeWeightTable table(
+      grid, &sgpp::combigrid::tools::quadrature::genWeightsOfFamily);
   sgpp::combigrid::tools::parallel::ParallelExceptionCapture exceptions;
   table.computeAllRows(exceptions);
   exceptions.rethrowIfFailed();

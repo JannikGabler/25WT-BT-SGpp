@@ -34,7 +34,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/interpolation_method_table.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
@@ -160,7 +160,7 @@ std::vector<double> sgInterpolationsInOrder(const SparseGrid& grid) {
   namespace global = sgpp::combigrid::tools::global_interpolation;
   namespace linear = sgpp::combigrid::tools::lin_interpolation;
   const SGCoreAttributes& coreAttributes = grid.getCoreAttributes();
-  const sgpp::combigrid::misc::InterpMethodTable methods(coreAttributes, grid.getSGNodeHandler());
+  const sgpp::combigrid::misc::GlobalInterpContext methods(grid);
   const SourceFunc f(testFunc);
   const VectorSourceFunc fVec(testFuncVec, N_OUTPUTS);
   sgpp::combigrid::misc::LinInterpScratch linScratch(grid.nDim());

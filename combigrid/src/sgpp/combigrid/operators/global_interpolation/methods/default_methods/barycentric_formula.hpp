@@ -5,106 +5,51 @@
 
 /**
  * @file barycentric_formula.hpp
- * @brief Generic barycentric Lagrange interpolation method.
+ * @brief Barycentric Lagrange interpolation for any nodes.
  */
 #pragma once
 
-#include <cstddef>
-#include <memory>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
+/**
+ * @brief Concrete @c InterpolationMethodBase implementations.
+ */
 namespace global_interpolation {
 
 /**
- * @brief Barycentric Lagrange interpolation (second form) for arbitrary
- * node families.
+ * @brief Polynomial interpolation by the barycentric formula (second form), for any node set; the
+ * default method of a node family.
  *
- * Use @c NodeFamily::getInterpolationMethod for the nodes of a family and
- * @c getBarycentricFormula() for any other nodes; whether the weights are precomputed changes the
- * run time only, not the results.
- *
- * With the barycentric weights @f$w_i@f$ of the nodes, the interpolant at a query @f$x@f$ is
+ * With the barycentric weights @f$w_i = 1 / \prod_{j \ne i} (x_i - x_j)@f$ (up to a common
+ * factor), the basis values are
  * @f[
- *   p(x) = \frac{\sum_i \tfrac{w_i}{x - x_i}\, f_i}
- *               {\sum_i \tfrac{w_i}{x - x_i}}.
+ *   L_i(x) = \frac{w_i}{x - x_i} \Big/ \sum_j \frac{w_j}{x - x_j}.
  * @f]
- * The weights cost @f$O(n^2)@f$, the formula @f$O(n)@f$. An instance constructed with the weights
- * of a node set is valid for exactly these nodes; a default-constructed one computes them in every
- * call from the given nodes.
+ *
+ * The weights are computed from the nodes in @f$O(n^2)@f$ per node set, which takes about 0.1 ms
+ * for 100 and 0.15 s for 4000 nodes, and their round-off grows with the number of nodes (relative
+ * errors of about 1e-11 for 2000 nodes). For nodes with closed-form weights, derive from this class
+ * and override @ref genWeights only, as the formulas of the Chebyshev nodes do.
  */
-class BarycentricFormula : public InterpolationMethod {
+class BarycentricFormula : public InterpolationMethodBase {
  public:
-  /// @brief Formula for any nodes: computes the weights in every call.
-  BarycentricFormula() = default;
+  /// @brief Writes the barycentric weights of @p set, scaled to a maximum absolute value of 1.
+  void genWeights(const NodeSet& set, std::span<double> out) const override;
 
   /**
-   * @brief Formula for one node set with its precomputed weights.
-   * @param weights Weights of the nodes (@c tools::barycentricFormulaWeights); not null.
-   */
-  explicit BarycentricFormula(std::shared_ptr<const std::vector<double>> weights);
-
-  /**
-   * @brief Evaluates the 1D interpolant at @p pos (scalar formula).
-   * @param pos    Evaluation position.
-   * @param nodes  1D node positions (size @c n).
-   * @param values Values at the corresponding nodes (size @c n).
-   * @return Interpolated value at @p pos.
-   */
-  double interpolate(const double pos, std::span<const double> nodes,
-                     std::span<const double> values) const override;
-
-  /**
-   * @brief Evaluates the 1D interpolants of m outputs at @p pos: the factors of the nodes are
-   * computed once, then the outputs one after the other with the operations of the scalar
-   * formula.
+   * @brief Writes the basis values at @p x in one pass over the nodes.
    *
-   * @param pos      Evaluation position.
-   * @param nodes    1D node positions (size @c n).
-   * @param values   m values per node, node-major (@c values[i * m + k]; size @c n * m).
-   * @param nOutputs Number of outputs m.
-   * @param out      Output: the m interpolated values.
+   * If @p x is a node (up to round-off), the result is the unit vector of that node. One and two
+   * nodes (the constant and the linear interpolant) need no weights.
+   *
+   * @copydetails InterpolationMethodBase::basisValues
    */
-  void interpolate(const double pos, std::span<const double> nodes, std::span<const double> values,
-                   size_t nOutputs, std::span<double> out) const override;
-
-  /**
-   * @brief Computes the weights of the values at @p pos (the Lagrange basis polynomials) in one
-   * pass: the factors @f$w_i / (pos - x_i)@f$ of the formula, each divided by their sum.
-   * @param pos   Evaluation position.
-   * @param nodes 1D node positions (size @c n).
-   * @param out   Output: the n weights.
-   */
-  void basisValues(const double pos, std::span<const double> nodes,
+  void basisValues(double x, std::span<const double> nodes, std::span<const double> weights,
                    std::span<double> out) const override;
-
- private:
-  /**
-   * @brief Returns the weights of @p nodes: the precomputed ones, else computes them into
-   * @p computed.
-   * @param nodes    1D node positions.
-   * @param computed Storage of computed weights (must outlive the use of the result).
-   * @return View of the n weights.
-   */
-  std::span<const double> weightsOf(std::span<const double> nodes,
-                                    std::vector<double>& computed) const;
-
-  /**
-   * @brief Evaluates the barycentric formula (no trivial case).
-   * @param pos    Evaluation position.
-   * @param nodes  1D node positions.
-   * @param values Values at the nodes.
-   * @return Interpolated value.
-   */
-  double evaluateFormula(const double pos, std::span<const double> nodes,
-                         std::span<const double> values) const;
-
-  /// Weights of the node set of this instance; null: computed in every call.
-  std::shared_ptr<const std::vector<double>> weights_;
 };
 
 }  // namespace global_interpolation

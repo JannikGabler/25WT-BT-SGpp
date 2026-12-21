@@ -13,10 +13,10 @@
 #include <cstddef>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
+#include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <unordered_map>
 #include <vector>
 
 namespace sgpp {
@@ -32,9 +32,9 @@ namespace dim_adapt_ref {
  * the core attributes change).
  *
  * The weights of (k, l) are those of the quadrature operator on a @c SparseGrid
- * (@c misc::QuadWeightTable): @c getQuadRule(n, l >= boundaryLevelOffset)->genWeightsInplace for
- * the n nodes of the level, on the unit interval. Pairs with the same rule and node count share
- * one list (e.g. every dimension of a grid with one node family).
+ * (@c tools::quadrature::genWeightsOfFamily for the regular node set of the level, on the unit
+ * interval). Pairs with the same node set share one list (e.g. every dimension of a grid with one
+ * node family).
  *
  * @ref extend obtains rules and weights and may throw: call it serially, before a parallel region
  * that reads the weights (@ref weights may be called concurrently).
@@ -45,10 +45,11 @@ class QuadWeightsPerLevel {
    * @brief Adds the weights of the levels up to @p maxLvls[k] that are missing (no-op if all are
    * there).
    * @param coreAttributes Core attributes of the grid (node families, boundary level offset).
-   * @param nodes          Regular nodes of the grid; covers the levels up to @p maxLvls.
+   * @param nodeHandler    Handler for managing the grid nodes; covers the levels up to @p maxLvls
+   *                       (and provides the node cache).
    * @param maxLvls        Per dimension: the largest level needed.
    */
-  void extend(const SGCoreAttributes& coreAttributes, const SGNodeHandler& nodes,
+  void extend(const SGCoreAttributes& coreAttributes, const SGNodeHandler& nodeHandler,
               std::span<const LvlType> maxLvls);
 
   /// @brief Returns the first of the weights of (dimension @p dim, level @p lvl) (one per node).
@@ -63,15 +64,15 @@ class QuadWeightsPerLevel {
   size_t memoryBytes() const noexcept;
 
  private:
-  /// @brief Returns the weight list of @p nNodes nodes of @p rule (computes it on first use).
-  const double* listOf(const QuadRule* rule, GPCntType nNodes);
+  /// @brief Returns the weight list of @p set (computes it on first use).
+  const double* listOf(const NodeSet& set);
 
   /// Per dimension, per level: the start of its weights (in @ref lists_).
   std::vector<std::vector<const double*>> weightsOfDim_;
   /// The distinct weight lists (their buffers do not move when the outer vector grows).
   std::vector<std::vector<double>> lists_;
-  /// Per (rule, node count): the index of its list in @ref lists_.
-  std::unordered_map<const QuadRule*, std::unordered_map<GPCntType, size_t>> listOfRule_;
+  /// Per list in @ref lists_: its node set (few: searched linearly).
+  std::vector<NodeSet> setOfList_;
 };
 
 }  // namespace dim_adapt_ref

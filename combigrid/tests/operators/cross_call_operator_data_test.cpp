@@ -23,6 +23,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <sgpp/base/datatypes/DataVector.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_tg_point_count_indicator.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -88,7 +90,7 @@ DataVector queryPoint(const size_t nDim) {
 
 uint64_t bits(const double value) { return std::bit_cast<uint64_t>(value); }
 
-/// The four operators with cached data, scalar and vector-valued, with one option value: bit
+/// The five operators with cached data, scalar and vector-valued, with one option value: bit
 /// patterns of all results.
 std::vector<uint64_t> cachedOperatorResults(const SparseGrid& sg, const DeltasSparseGrid& dsg,
                                             const bool useCache) {
@@ -108,6 +110,8 @@ std::vector<uint64_t> cachedOperatorResults(const SparseGrid& sg, const DeltasSp
   addAll(sgpp::combigrid::quadrature(vecFunc, sg, quad));
   results.push_back(bits(sgpp::combigrid::quadrature(func, dsg, dsgQuad)));
   addAll(sgpp::combigrid::quadrature(vecFunc, dsg, dsgQuad));
+  results.push_back(bits(sgpp::combigrid::interpolate(func, point, sg, interp)));
+  addAll(sgpp::combigrid::interpolate(vecFunc, point, sg, interp));
   results.push_back(bits(sgpp::combigrid::interpolate(func, point, dsg, interp)));
   addAll(sgpp::combigrid::interpolate(vecFunc, point, dsg, interp));
   results.push_back(bits(sgpp::combigrid::interpolateLinear(func, point, dsg, lin)));
@@ -139,8 +143,9 @@ class OneThread {
 
 BOOST_AUTO_TEST_SUITE(cross_call_operator_data)
 
-BOOST_AUTO_TEST_CASE(Defaults_Keep_Only_The_DSG_Operator_Data) {
-  // The option types carry the defaults: SparseGrid quadrature off, DSG operators on
+BOOST_AUTO_TEST_CASE(Defaults_Keep_The_Interpolation_And_DSG_Operator_Data) {
+  // The option types carry the defaults: SparseGrid quadrature off, the global interpolations and
+  // the DSG operators on
   BOOST_CHECK(!QuadratureOptions().useCrossCallOperatorDataCache);
   BOOST_CHECK(DeltasSparseGridQuadratureOptions().useCrossCallOperatorDataCache);
   BOOST_CHECK(GlobalInterpolationOptions().useCrossCallOperatorDataCache);
@@ -157,8 +162,10 @@ BOOST_AUTO_TEST_CASE(Defaults_Keep_Only_The_DSG_Operator_Data) {
   sgpp::combigrid::quadrature(vecFunc, sg);
   sgpp::combigrid::interpolate(func, point, sg);
   sgpp::combigrid::interpolateLinear(func, point, sg);
-  BOOST_CHECK(sg.getCrossCallOperatorDataCacheEntries().empty());
-  BOOST_CHECK_EQUAL(sg.getCrossCallOperatorDataCacheBytes(), 0u);
+  const std::vector<std::string> sgNames = operatorNames(sg);
+  BOOST_REQUIRE_EQUAL(sgNames.size(), 1u);
+  BOOST_CHECK_EQUAL(sgNames[0], "interpolate (SparseGrid)");
+  BOOST_CHECK_GT(sg.getCrossCallOperatorDataCacheBytes(), 0u);
 
   // DSG quadrature: one build shared by repeated scalar and vector-valued calls
   const size_t before = nOperatorDataBuilds();
@@ -189,13 +196,19 @@ BOOST_AUTO_TEST_CASE(Option_On_Builds_Once_Shared_By_Scalar_And_Vector_Calls) {
 
   const size_t before = nOperatorDataBuilds();
   cachedOperatorResults(sg, dsg, true);
-  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 4u);  // One per operator and grid
+  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 5u);  // One per operator and grid
   cachedOperatorResults(sg, dsg, true);
-  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 4u);
+  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 5u);
 
-  const std::vector<std::string> sgNames = operatorNames(sg);
-  BOOST_REQUIRE_EQUAL(sgNames.size(), 1u);
-  BOOST_CHECK_EQUAL(sgNames[0], "quadrature (SparseGrid)");
+  // Both SparseGrid operators keep a table of the same type: different keys
+  const std::vector<CrossCallOperatorDataInfo> sgEntries =
+      sg.getCrossCallOperatorDataCacheEntries();
+  BOOST_REQUIRE_EQUAL(sgEntries.size(), 2u);
+  BOOST_CHECK_EQUAL(sgEntries[0].operatorName, "quadrature (SparseGrid)");
+  BOOST_CHECK_EQUAL(sgEntries[1].operatorName, "interpolate (SparseGrid)");
+  BOOST_CHECK(sgEntries[0].key != sgEntries[1].key);
+  BOOST_CHECK_EQUAL(sg.getCrossCallOperatorDataCacheBytes(),
+                    sgEntries[0].bytes + sgEntries[1].bytes);
   const std::vector<std::string> dsgNames = operatorNames(dsg);
   const std::vector<std::string> expected{"quadrature (DeltasSparseGrid)",
                                           "interpolate (DeltasSparseGrid)",
@@ -220,7 +233,7 @@ BOOST_AUTO_TEST_CASE(Option_Off_Neither_Stores_Nor_Reads) {
   // Nothing stored
   size_t before = nOperatorDataBuilds();
   cachedOperatorResults(sg, dsg, false);
-  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 8u);  // Every scalar and vector call
+  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 10u);  // Every scalar and vector call
   BOOST_CHECK(sg.getCrossCallOperatorDataCacheEntries().empty());
   BOOST_CHECK(dsg.getCrossCallOperatorDataCacheEntries().empty());
 
@@ -228,7 +241,7 @@ BOOST_AUTO_TEST_CASE(Option_Off_Neither_Stores_Nor_Reads) {
   cachedOperatorResults(sg, dsg, true);
   before = nOperatorDataBuilds();
   cachedOperatorResults(sg, dsg, false);
-  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 8u);
+  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 10u);
   BOOST_CHECK_EQUAL(operatorNames(dsg).size(), 3u);
 }
 
@@ -294,9 +307,50 @@ BOOST_AUTO_TEST_CASE(Clear_Frees_And_Next_Call_Rebuilds) {
 
   const size_t before = nOperatorDataBuilds();
   const std::vector<uint64_t> again = cachedOperatorResults(sg, dsg, true);
-  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 4u);
+  BOOST_CHECK_EQUAL(nOperatorDataBuilds() - before, 5u);
   BOOST_CHECK_EQUAL_COLLECTIONS(again.begin(), again.end(), first.begin(), first.end());
   BOOST_CHECK_EQUAL(operatorNames(dsg).size(), 3u);
+}
+
+BOOST_AUTO_TEST_CASE(SparseGrid_Quadrature_And_Interpolation_Keep_Their_Own_Tables) {
+  // Both orders on one grid, also after a refinement (which clears the kept tables): every result
+  // equals the one without kept data, so neither operator gets the other's weights
+  const SourceFunc func(scalarFunc);
+  const QuadratureOptions keepQuad{.useCrossCallOperatorDataCache = true};
+  const GlobalInterpolationOptions keepInterp{.useCrossCallOperatorDataCache = true};
+  const QuadratureOptions freshQuad{.useCrossCallOperatorDataCache = false};
+  const GlobalInterpolationOptions freshInterp{.useCrossCallOperatorDataCache = false};
+  for (const bool clenshawCurtis : {false, true}) {
+    for (const bool quadratureFirst : {false, true}) {
+      SparseGrid sg(makeGenInstr(clenshawCurtis, 2, 3));
+      for (const bool refined : {false, true}) {
+        BOOST_TEST_CONTEXT("cc " << clenshawCurtis << " quadrature first " << quadratureFirst
+                                 << " refined " << refined) {
+          if (refined) {
+            sgpp::combigrid::DimAdaptRefTGPointCountIndicator indicator;
+            sgpp::combigrid::DimAdaptRefCriteria criteria;
+            criteria.maxTensorGrids = 3;
+            sg.refine(indicator, criteria);
+            BOOST_CHECK(sg.getCrossCallOperatorDataCacheEntries().empty());
+          }
+          const DataVector point = queryPoint(2);
+          const uint64_t quad = bits(sgpp::combigrid::quadrature(func, sg, freshQuad));
+          const uint64_t interp = bits(sgpp::combigrid::interpolate(func, point, sg, freshInterp));
+          for (int call = 0; call < 2; call++) {
+            if (quadratureFirst) {
+              BOOST_CHECK_EQUAL(bits(sgpp::combigrid::quadrature(func, sg, keepQuad)), quad);
+            }
+            BOOST_CHECK_EQUAL(bits(sgpp::combigrid::interpolate(func, point, sg, keepInterp)),
+                              interp);
+            if (!quadratureFirst) {
+              BOOST_CHECK_EQUAL(bits(sgpp::combigrid::quadrature(func, sg, keepQuad)), quad);
+            }
+          }
+          BOOST_CHECK_EQUAL(sg.getCrossCallOperatorDataCacheEntries().size(), 2u);
+        }
+      }
+    }
+  }
 }
 
 BOOST_AUTO_TEST_CASE(Equality_Ignores_The_Cache) {

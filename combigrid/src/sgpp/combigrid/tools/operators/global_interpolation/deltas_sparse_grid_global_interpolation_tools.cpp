@@ -40,7 +40,8 @@ namespace dsg_global_interpolation {
 namespace {
 
 /**
- * The passes of a call in one parallel region: fills the basis values of the query point into
+ * The passes of a call in one parallel region: starts the weights of the interpolation methods
+ * missing in the index (largest first, no barrier), fills the basis values of the query point into
  * @p weights (all rows, largest first), then, after the barrier of the first loop, calls
  * process(tgIdx, scratch) for every delta tensor grid of
  * @p deltasSparseGrid in the grid's order (largest first; dynamic scheduling as in the deltas
@@ -58,11 +59,15 @@ void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltas
   const std::span<const size_t> rowsBySize = index.rowsBySize();
   const size_t nTG = deltasSparseGrid.nTG();
   tools::parallel::ParallelExceptionCapture exceptions;
+  const bool computeRows =
+      !index.methodWeightTable().allRowsComputed();  // The same choice in all threads
 
 #pragma omp parallel
   {
     std::optional<std::vector<double>> regular =
         exceptions.construct<std::vector<double>>(index.maxRowSize());
+
+    if (computeRows) index.methodWeightTable().computeAllRows(exceptions);  // Nowait
 
 #pragma omp for schedule(dynamic)
     for (size_t k = 0; k < rowsBySize.size(); k++) {
@@ -88,7 +93,7 @@ std::shared_ptr<const DSGGlobalInterpIndex> getIndex(const DeltasSparseGrid& del
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "interpolate (DeltasSparseGrid)",
       .description =
-          "index: trie of the combination coefficients, regular 1D nodes, "
+          "index: trie of the combination coefficients, regular 1D nodes, weights of the "
           "interpolation methods and delta orders per (dimension, level)",
       .key = ""};
   return cross_operator_call::getOperatorData<DSGGlobalInterpIndex>(
@@ -101,7 +106,8 @@ void fillBasisValuesOfRow(const DSGGlobalInterpIndex& index, const base::DataVec
                           FlatNestedVec<double, 3>& weights) {
   const std::span<const double> nodes = index.nodes(row);
   const std::span<double> rowValues = regular.first(nodes.size());
-  index.method(row).basisValues(normPoint[index.rowDim(row)], nodes, rowValues);
+  index.method(row).basisValues(normPoint[index.rowDim(row)], nodes, index.methodWeights(row),
+                                rowValues);
 
   const std::span<const GPCntType> deltaOrder = index.deltaOrder(row);
   double* const dst = weights.data() + index.weightStart(row);

@@ -16,10 +16,11 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/node_families/node_set.hpp>
 #include <span>
 #include <vector>
 
@@ -117,10 +118,19 @@ void getWeights(const misc::QuadratureContext& context, TensorGridView tg,
                 misc::QuadratureScratch& scratch);
 
 /**
- * @brief Returns the 1D quadrature weight table of @p sparseGrid: from the grid's cross-call
- * operator data cache if @p useCache (stored there on the first call), else a new table.
+ * @brief Writes the quadrature weights of @p set by the rule of its node family
+ * (@c NodeFamily::getQuadRule) to @p out.
+ * @param set Node set.
+ * @param out Output, @c out.size() == @c set.size().
  */
-std::shared_ptr<const misc::QuadWeightTable> getWeightTable(const SparseGrid& sparseGrid,
+void genWeightsOfFamily(const NodeSet& set, std::span<double> out);
+
+/**
+ * @brief Returns the table of the 1D quadrature weights of @p sparseGrid (@ref genWeightsOfFamily):
+ * from the grid's cross-call operator data cache if @p useCache (stored there on the first call),
+ * else a new table.
+ */
+std::shared_ptr<const misc::NodeWeightTable> getWeightTable(const SparseGrid& sparseGrid,
                                                             bool useCache);
 
 }  // namespace quadrature
