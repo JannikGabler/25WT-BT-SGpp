@@ -25,6 +25,11 @@
  * sparse grid (the same set as the SparseGrid case of the same configuration), plus the value of
  * the quadrature of Genz osc on the refined grid.
  *
+ * Boundary offsets b2 / b3 and bnone (no boundary nodes on any level): the coarse levels (bnone:
+ * all levels) have several inner nodes and no boundary nodes, which selects other quadrature rules
+ * and interpolation weights than b0 / b1. The sizes are small on purpose: at high levels the
+ * combination hides an error of a coarse level.
+ *
  * Usage: perf_reference [--list] [--filter REGEX] [--threads N]
  * The check is performed by combigrid/perf/scripts/perf.py refcheck.
  */
@@ -207,9 +212,16 @@ struct CountingFunc {
 
 using CaseFunc = std::function<Record()>;
 
+constexpr LvlType NO_BOUNDARY = std::numeric_limits<LvlType>::max();
+
+/// Boundary offset in a case name: "b<offset>" or "bnone" (no boundary nodes).
+std::string boundaryName(const LvlType boundary) {
+  return boundary == NO_BOUNDARY ? "bnone" : "b" + std::to_string(boundary);
+}
+
 std::string cfg(const std::string& nodes, const LvlType boundary, const size_t nDim,
                 const LvlType maxLvl) {
-  return nodes + "/b" + std::to_string(boundary) + "/d" + std::to_string(nDim) + "/L" +
+  return nodes + "/" + boundaryName(boundary) + "/d" + std::to_string(nDim) + "/L" +
          std::to_string(maxLvl);
 }
 
@@ -454,8 +466,6 @@ uint64_t closureCoeffHash(const sgpp::combigrid::CTCoeffMIClosure& closure) {
   return hash;
 }
 
-constexpr LvlType NO_BOUNDARY = std::numeric_limits<LvlType>::max();
-
 /// A refinement of the group refine/ (configuration as in perf_e2e, smaller budgets).
 struct RefineRef {
   std::string genz;  // "gauss", "osc" or "cont"
@@ -585,12 +595,11 @@ CaseFunc refineCase(const std::string& name, const RefineRef& r) {
 }
 
 std::string refineRefName(const RefineRef& r) {
-  const std::string boundary = r.boundary == NO_BOUNDARY ? "none" : std::to_string(r.boundary);
   const std::string start = r.startLvl > 0 ? "L" + std::to_string(r.startLvl) : "root";
-  return std::string("refine/") + (r.dsg ? "dsg" : "sg") + "/cc/b" + boundary + "/d" + std::to_string(r.nDim) + "/" + start + "/" +
-         r.indicator + "/s" + std::to_string(r.calls) + "/n" + std::to_string(r.budget) + "/" +
-         r.genz + (r.nOutputs > 1 ? "-m" + std::to_string(r.nOutputs) : "") +
-         (r.cached ? "-cached" : "");
+  return std::string("refine/") + (r.dsg ? "dsg" : "sg") + "/cc/" + boundaryName(r.boundary) +
+         "/d" + std::to_string(r.nDim) + "/" + start + "/" + r.indicator + "/s" +
+         std::to_string(r.calls) + "/n" + std::to_string(r.budget) + "/" + r.genz +
+         (r.nOutputs > 1 ? "-m" + std::to_string(r.nOutputs) : "") + (r.cached ? "-cached" : "");
 }
 
 /// Group refine/: the e2e configurations at budgets of 50 000 requested points (low d: 200 000).
@@ -613,6 +622,46 @@ void addRefineCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
   for (const RefineRef& r : refs) {
     cases.emplace_back(refineRefName(r), r.dsg ? refineCase<DeltasSparseGrid>(refineRefName(r), r)
                                                : refineCase<SparseGrid>(refineRefName(r), r));
+  }
+}
+
+template <typename Grid>
+void addQuadCase(std::vector<std::pair<std::string, CaseFunc>>& cases, const std::string& grid,
+                 const std::string& nodes, const LvlType boundary, const size_t nDim,
+                 const LvlType maxLvl) {
+  const std::string name =
+      "quad/" + grid + "/" + cfg(nodes, boundary, nDim, maxLvl) + "/" + EXP_SHIFTED.name;
+  cases.emplace_back(name, quadCase<Grid>(name, nodes, boundary, nDim, maxLvl, EXP_SHIFTED));
+}
+
+template <typename Grid>
+void addInterpCase(std::vector<std::pair<std::string, CaseFunc>>& cases, const std::string& grid,
+                   const std::string& nodes, const LvlType boundary, const size_t nDim,
+                   const LvlType maxLvl) {
+  const std::string name =
+      "interp/" + grid + "/" + cfg(nodes, boundary, nDim, maxLvl) + "/cos-shifted";
+  cases.emplace_back(name, interpCase<Grid>(name, false, nodes, boundary, nDim, maxLvl));
+}
+
+/// Node sets with several inner nodes and no boundary nodes: boundary offsets 2 and 3 (quadrature
+/// and global interpolation x nested family x grid type), global interpolation without boundary
+/// nodes on any level, and quadrature with first-type Chebyshev nodes (b0: all sets with boundary
+/// nodes; b3: levels 0 to 2 without, 3 and 4 with them).
+/// Interpolation stops at level 3: from level 4 on (31 inner nodes) equidistant nodes amplify the
+/// round-off visibly.
+void addBoundaryOffsetCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
+  for (const std::string nodes : {"equi", "cc"}) {
+    for (const LvlType boundary : {2u, 3u}) {
+      addQuadCase<SparseGrid>(cases, "sg", nodes, boundary, 3, 4);
+      addQuadCase<DeltasSparseGrid>(cases, "dsg", nodes, boundary, 3, 4);
+      addInterpCase<SparseGrid>(cases, "sg", nodes, boundary, 3, 3);
+      addInterpCase<DeltasSparseGrid>(cases, "dsg", nodes, boundary, 3, 3);
+    }
+  }
+  addInterpCase<SparseGrid>(cases, "sg", "cc", NO_BOUNDARY, 2, 5);
+  addInterpCase<DeltasSparseGrid>(cases, "dsg", "cc", NO_BOUNDARY, 2, 5);
+  for (const LvlType boundary : {0u, 3u}) {  // first-type nodes are not nested: no DSG
+    addQuadCase<SparseGrid>(cases, "sg", "cheb1", boundary, 3, 4);
   }
 }
 
@@ -682,6 +731,7 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
   addExpensiveQuadCases(cases);
   addExpensiveInterpCases(cases);
   addRefineCases(cases);
+  addBoundaryOffsetCases(cases);
   return cases;
 }
 

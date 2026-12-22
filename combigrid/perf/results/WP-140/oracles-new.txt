@@ -1,0 +1,21 @@
+case                                       CT error     unit | |v - CT_60|  units | |v - textb.|  units | |exact - exact_60|
+quad/sg/equi/b2/d3/L4/exp-shifted           9.6e-08  1.3e-13 |     8.0e-15   0.06 |      1.8e-14   0.13 |            2.6e-16
+quad/dsg/equi/b2/d3/L4/exp-shifted          9.6e-08  1.1e-13 |     4.4e-15   0.04 |      1.4e-14   0.13 |            2.6e-16
+interp/sg/equi/b2/d3/L3/cos-shifted         4.5e-02  9.4e-15 |     3.5e-14   3.67 |      2.8e-14   2.93 |            1.1e-16
+interp/dsg/equi/b2/d3/L3/cos-shifted        4.5e-02  8.2e-15 |     4.0e-14   4.88 |      3.3e-14   4.03 |            1.1e-16
+quad/sg/equi/b3/d3/L4/exp-shifted           3.5e-07  1.3e-13 |     1.2e-15   0.01 |      0.0e+00   0.00 |            2.6e-16
+quad/dsg/equi/b3/d3/L4/exp-shifted          3.5e-07  1.1e-13 |     1.2e-14   0.11 |      1.1e-14   0.10 |            2.6e-16
+interp/sg/equi/b3/d3/L3/cos-shifted         4.5e-02  9.1e-15 |     3.3e-14   3.56 |      2.1e-14   2.25 |            1.1e-16
+interp/dsg/equi/b3/d3/L3/cos-shifted        4.5e-02  8.0e-15 |     1.8e-14   2.31 |      6.3e-15   0.80 |            1.1e-16
+quad/sg/cc/b2/d3/L4/exp-shifted             7.7e-10  1.3e-13 |     3.1e-15   0.02 |      2.0e-14   0.14 |            2.6e-16
+quad/dsg/cc/b2/d3/L4/exp-shifted            7.7e-10  1.1e-13 |     6.7e-15   0.06 |      1.6e-14   0.14 |            2.6e-16
+interp/sg/cc/b2/d3/L3/cos-shifted           1.7e-02  9.4e-15 |     4.4e-16   0.05 |      8.9e-16   0.09 |            1.1e-16
+interp/dsg/cc/b2/d3/L3/cos-shifted          1.7e-02  8.2e-15 |     5.7e-16   0.07 |      7.8e-16   0.09 |            1.1e-16
+quad/sg/cc/b3/d3/L4/exp-shifted             7.7e-10  1.3e-13 |     3.3e-15   0.03 |      2.8e-14   0.22 |            2.6e-16
+quad/dsg/cc/b3/d3/L4/exp-shifted            7.7e-10  1.1e-13 |     3.8e-15   0.04 |      2.1e-14   0.20 |            2.6e-16
+interp/sg/cc/b3/d3/L3/cos-shifted           1.7e-02  9.1e-15 |     6.8e-16   0.07 |      1.7e-15   0.18 |            1.1e-16
+interp/dsg/cc/b3/d3/L3/cos-shifted          1.7e-02  8.0e-15 |     4.6e-16   0.06 |      1.4e-15   0.18 |            1.1e-16
+interp/sg/cc/bnone/d2/L5/cos-shifted        6.4e-11  8.4e-15 |     1.5e-15   0.18 |      1.5e-15   0.18 |            1.2e-16
+interp/dsg/cc/bnone/d2/L5/cos-shifted       6.4e-11  6.4e-15 |     6.0e-16   0.09 |      8.9e-16   0.14 |            1.2e-16
+quad/sg/cheb1/b0/d3/L4/exp-shifted          1.9e-16  2.1e-13 |     1.9e-15   0.01 |      3.6e-14   0.17 |            2.6e-16
+quad/sg/cheb1/b3/d3/L4/exp-shifted          1.7e-09  1.3e-13 |     1.2e-15   0.01 |      7.1e-15   0.05 |            2.6e-16

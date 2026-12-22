@@ -297,8 +297,8 @@ waited-for grandchildren).
 
 ## Reference check
 
-`perf_reference` computes 155 cases with exact solutions:
-- coverage: all operators; node families equi / cc / cheb1; boundary offsets 0 / 1; unit and shifted domains;
+`perf_reference` computes 178 cases with exact solutions:
+- coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
   d = 1–20; complete, deltas and MIVec grids;
 - 104 since the setup;
 - 28 DSG interpolation cases (WP-45 / WP-47);
@@ -308,7 +308,16 @@ waited-for grandchildren).
   - values = the gain's integrals;
   - `ints` also hold the refined closure with its coefficients and the requested points: a different refined set
     is a FAIL (functional change);
-  - bitwise equal at 1 and 16 threads. `perf.py refcheck` compares a build against `reference/reference.jsonl` (recorded on
+  - bitwise equal at 1 and 16 threads;
+- 3 `refine/dsg/` cases (WP-109);
+- 20 cases for node sets with several inner nodes and no boundary nodes (WP-140):
+  - offsets b2 / b3, equi / cc, SG / DSG: quadrature (d3 L4) and global interpolation (d3 L3);
+  - `interp/{sg,dsg}/cc/bnone/d2/L5`: fails on the cc bug fixed by WP-139a;
+  - `quad/sg/cheb1/{b0,b3}/d3/L4`;
+  - small sizes on purpose: the check compares errors, and at high levels the combination hides the error of a coarse
+    level (sensitivity table and 60-digit oracle: `results/WP-140/`).
+
+`perf.py refcheck` compares a build against `reference/reference.jsonl` (recorded on
 the unoptimized code) at 1 and 16 threads, using `reference/tolerances.json`:
 
 - the **error against the exact solution** may not grow: `|new − exact| ≤ 1.1·|ref − exact| + noise`

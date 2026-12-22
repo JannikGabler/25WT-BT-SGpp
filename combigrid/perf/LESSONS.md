@@ -6,6 +6,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **`LD_LIBRARY_PATH=<repo>/lib` from the shell profile overrides a binary's run path** (WP-140): a snapshot binary run by hand silently tests the
+  in-tree libraries → set it to the snapshot's `lib/` (`perf.py` does).
+- **Snapshots older than WP-140 lack its 20 reference cases**: `refcheck --snapshot` reports them as FAIL "case missing" → use `--filter`. The same
+  will hold for the cases changed by WP-139b2's reference patch.
+- **Reference cases for 1D rules / methods need small levels** (WP-140): refcheck compares errors, and at high levels the CT hides a wrong coarse-level
+  rule (cc b2 quadrature: 3-node rule undetected at d2 L4, FAIL from 1e-4 relative at d3 L4). The textbook operators share the library's 1D
+  weights and cannot see a wrong rule → independent 60-digit oracle `results/WP-140/ct_oracle.py` (any product integrand).
 - **`steady_clock` costs ≈ 1.9 µs per read on this machine (HPET)** (WP-138): ad-hoc timers around short calls must subtract it.
 - **Tiny SG calls at ≥ 2 t: glibc tcache vs. base's aligned `operator new`** (WP-139b1; explains WP-07's "two modes"): calls of 3–8 µs
   that make ≈ 20 small allocations overflow glibc's tcache (7 chunks per size class) for `posix_memalign(64)` sizes → slow `_int_memalign`
@@ -549,3 +556,6 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   inside the cached object (simpler, kept for design reasons).
 - WP-139b1 barycentric weights of cheb1 with boundary nodes from the nodes (prototype, `results/WP-139b1/proto/closed_form_accuracy.txt`):
   2.2e-11 at 1025, 1.5e-5 at 2^20 nodes vs. ≤ 7.9e-13 from the sines → sines; cc without boundary from the nodes is as accurate as sines (kept).
+- WP-140 offset interpolation reference cases at d3 L4: the 31 / 33-node equi sets amplify round-off to 2.7e-9 (1.6e5 units) and errors of the 1D
+  method are detected later than at d3 L3 → d3 L3.
+- WP-140 offset quadrature reference cases at d2 L4: blind to an error of the 3-node set for cc b2 → d3 L4.

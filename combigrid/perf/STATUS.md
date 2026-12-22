@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-139b1 (2026-12-21; accepted, commit pending) · Next free WP number: 142 ·
+Last processed: WP-140 (2026-12-22; accepted, commit pending) · Next free WP number: 142 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -39,7 +39,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
   - **Refinement design** (WP-102 … WP-128): engine + exchangeable `DimAdaptRefIndicator`, in-place `refine`; **simple
     code over exception guarantees** (after a failing call: destroy / reassign only); reproducibility nice-to-have
     only; reasonable generation time / memory increases accepted for centralized designs. Order: ~~R6 WP-109 (+ WP-115)~~ (accepted 12-18) →
-    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → ~~139b1~~ (accepted 12-21) → WP-140 → 139b2 → WP-141 (owner 12-21) → 139c → 139d (owner 12-20; re-design) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
+    ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → ~~139b1~~ (accepted 12-21) → ~~WP-140~~ (accepted 12-22) → 139b2 → WP-141 (owner 12-21) → 139c → 139d (owner 12-20; re-design) → R7 WP-110 → WP-129 → R8 WP-111. Not planned: hard / soft criteria split + pluggable termination checker,
     Python-callable norms, public `grid.addTensorGrids(mis)`, adaptive merge / parallel radix of the TG sort.
   - **Documentation concept (12-05, during WP-104; PLAN.md header)**: wiki (overview + references) · external PDF
     manual (main, exhaustive source: levels new user → advanced → developer / AI) · header docs (compact intro →
@@ -54,8 +54,9 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     RP-7 placements; ranking + feedback rules (now in the skill `perf-master` and the prompt template).
 - **Tests** (WP-35, owner 11-25): no known flaky test (any failure is real); tests pin golden values
   with tolerances, no bit patterns → "bitwise unchanged" is shown by a `perf_reference` snapshot diff.
-- **Refcheck WARN case** (owner 10-25: tolerance stays): `interp/sg/equi/b0/d2/L5/cos-shifted`
-  (Lebesgue ~1e16) WARNs on any FMA-placement change in `BarycentricFormula::evaluateFormula`.
+- **Refcheck WARN cases** (owner 10-25: tolerance stays): `interp/{sg,dsg}/equi/b0/d2/L5` + `interp/dsg/equi/b0/d1/L6` (`cos-shifted`;
+  amplified round-off, Lebesgue ~1e16) WARN on FMA-placement changes. **Owner 12-22**: replaced by L3 versions with WP-139b2's first
+  patch; from then on the expected result is 0 WARN.
 - **Commits**: the owner commits after every session ("Accept/Reject WP-NN: …": code, summary,
   `results/WP-NN/`, STATUS/PLAN); the tree is clean before the next work session.
 
@@ -67,8 +68,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-133 | Application example: practical feasibility test part 2 (S3 ignition delay / Cantera, L2-Sea d 16, S5 preCICE elastic tube) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; after WP-132 if still needed) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked); WP-128: second mechanism (team shrink, fixed), tiny DSG `interpolate` now exposed; RP-8: still visible (mivec d15 +70–80 ms every round), RP-8 recommends the exploration |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
-| next | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes (from WP-139a; protected patch, owner applies) | **ready** (prompt waits for the owner's go; optional extra cases: open decision) · **owner-placed** (12-20) |
-| then | WP-139b2 | Re-design part 2: node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | planned · after WP-140 · **owner-placed** |
+| next | WP-139b2 | Re-design part 2: **first** a protected reference-case patch (owner 12-22: equi L5 / L6 → L3, new multilinear b ≥ 2 + cheb1 b ≥ 1 cases); then node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | **ready** (prompt waits for the owner's go) · **owner-placed** |
 | then | WP-141 | SG global interpolation: allocation-free per-thread scratch (tiny SG `interpolate` at ≥ 2 t +1.4–2.5 µs since WP-139b1: glibc tcache overflow of base's aligned `operator new`; compare WP-33 (c); re-measure refine d100 s10 0.94x) (from WP-139b1) | planned · after 139b2, before 139c · **owner-placed** (12-21) |
 | then | WP-139c | Nestedness by node positions (`positionsInFinerSet`, any nested growth) + `GrowthFunction` instead of `Lvl2GPCntFunc` (absorbs WP-63; protected patches) | planned · after 139b2 · **owner-placed** |
 | then | WP-139d | Simplification review of the complete module: list for the owner first, then the agreed changes | planned · after 139c · **owner-placed** |
@@ -103,18 +103,18 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-140** (protected reference case; prompt waits for the owner's go: commit WP-139b1 first, decide the optional extra cases) →
-139b2 → WP-141 (allocation-free SG interpolation scratch; owner 12-21) → 139c → 139d (agreed plan `results/WP-138/plan.md`), then WP-110 (R7,
+**WP-139b2** (starts with the agreed reference-case patch) — **ready**, prompt waits for the owner's go (commit WP-140 first) →
+WP-141 (allocation-free SG interpolation scratch; owner 12-21) → 139c → 139d (agreed plan `results/WP-138/plan.md`), then WP-110 (R7,
 feature; D9 in-session; prompt written against 139b / c) → WP-129 (owner 12-14) → 111 (R8). WP-137 only if justified. WPs 132 / 133 / 134 / 135
-wait for the owner's placement. Accepted order up to WP-139b1: HISTORY.md. Small optimization
+wait for the owner's placement. Accepted order up to WP-140: HISTORY.md. Small optimization
 WPs on hold (owner 12-01; WP-44 revived 12-15) → the refinement sequence runs without interleaving otherwise. WPs 80, 81, 112, 132, 133, 134, 135 wait for the owner. Hygiene →
 **Code-hygiene backlog** → WP-54 → WP-55; numerics → **Numerics backlog**; documentation findings → **Documentation
 backlog** (owner 12-05; all at the end of PLAN.md).
 
 ## Open decisions for the owner
 
-- **Protected patches of the re-design** (agreed in the plan; the owner applies and rehashes): WP-140 — reference case (owner 12-20); 139b2 — `perf_problems.hpp` + 5 one-line
-  patches in other benchmarks; 139c — `perf_problems.hpp`, `multiindex_vector_benchmark.cpp` again. Prepared by the sessions.
+- **Protected patches of the re-design** (agreed in the plan; the owner applies and rehashes): 139b2 — first the reference cases (owner 12-22), later `perf_problems.hpp` + 5
+  one-line patches in other benchmarks; 139c — `perf_problems.hpp`, `multiindex_vector_benchmark.cpp` again. Prepared by the sessions.
 - RP-7 / RP-8 follow-ups to place (owner): WP-78 + WP-130 as one caching session (RP-8: ≈ −0.06 s each + teardown ≈ −0.09 s
   on `refine/ expensive` + ≈ 160 MiB at d50)? WP-123 still present after WP-128 (RP-8: mivec d15 +70–80 ms in every round;
   RP-8 recommends the exploration) — stays unranked? WP-134 re-scoped (≈ −40…−50 ms per high-d generation, not judged).
@@ -134,15 +134,13 @@ backlog** (owner 12-05; all at the end of PLAN.md).
   code (hygiene A3 / WP-55 → clean-up WP, or new docs only)? Manual / wiki: no WP yet (owner places them).
 - WP-107 follow-ups (owner): (1) map `std::invalid_argument` → `ValueError` module-wide in Python (today every
   `std::exception` → `RuntimeError`)? (2) a maintained Python test suite run by SCons (hygiene AB; 12 of 23 per-WP scripts
-  stale)? (3) refresh the recurring refcheck WARN `interp/dsg/equi/b0/d2/L5/cos-shifted` (4.90e-06 → 7.17e-06 since
-  WP-120; protected tolerance / reference)? (4) convenience `DimAdaptRefCriteria(**kwargs)` in Python? (5) docs hint
+  stale)? (3) ~~refresh the recurring refcheck WARN~~ (settled 12-22: L3 replacement in WP-139b2);
+  (4) convenience `DimAdaptRefCriteria(**kwargs)` in Python? (5) docs hint
   `OMP_NUM_THREADS=1` for cheap Python callables (= WP-34 option c'; refine d8 16 t ≈ 10x slower).
 - WP-09 (after its summary): adopt the proposed interface or not.
 - Placement: WP-135 (`ClosureTrie` build like the new `CTCoeffTrie`; from WP-109), WP-134 (complete-SG generation at d50 / d100, 76–86 ms; from WP-128), WP-132 / WP-133 (application
   examples), WP-123 (OpenBLAS exploration; unranked, owner 12-11), WP-80 (grid evaluation), WP-81 (visualization), WP-112 (FFT:
   CC Bluestein + simplification review; no judged case), WP-54 / WP-55 (hygiene; may move up).
-  **WP-140 (next) optional**: protected reference cases `quad/sg/cheb1-*` and (WP-84) offset b2 / b3 (equi + CC, SG + DSG; no reference / e2e
-  case has b ≥ 2, WP-84 was judged by micro cases only) in the same patch? Decide before its prompt (owner).
 - CC weights with `-ffp-contract=off` (bitwise build-independent weights; ≤ 6.7e-16/m): **not now** (11-15). New evidence
   (WP-104, Numerics backlog B): unrelated code changes move the CC-FFT's LTO codegen → n ≥ 257 weights ≤ 1.9e-13 rel.,
   1 reference case 1 ulp; options `-ffp-contract=off` for `tools/fourier/` or FFT in its own TU. WP-125: again 9 CC
@@ -171,7 +169,7 @@ backlog** (owner 12-05; all at the end of PLAN.md).
 
 ## Re-profiling
 
-Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **1** (WP-07; suite 0.998x, no group ≥ 1.3x; WP-139a bug fix, WP-139b1 refactoring 0.997x: neutral). RP-7 → RP-8:
+Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **1** (WP-07; suite 0.998x, no group ≥ 1.3x; WP-139a bug fix, WP-139b1 refactoring 0.997x: neutral; WP-140 no library change). RP-7 → RP-8:
 WP-44 + WP-128 counted (WP-109 feature, WP-94 refactoring did not). RP-6 → RP-7:
 WP-77 + WP-127 counted (refactoring / feature / test WPs WP-79 … WP-108, WP-95 ≈ 1.000x did not; their numbers in HISTORY.md).
 Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`,
@@ -179,10 +177,8 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-21 WP-139b1 **accepted** (owner; commit pending; refactoring): shared handle, `NodeSet`, stateless rules / methods, one kernel,
-  closed-form Chebyshev weights, `NodeWeightTable`; src −856 / tests −417 lines; suite 0.997x, `refine/` 0.986x, memory 1.002 (3 `MEM+`, arena
-  layout); quadrature bitwise; cc bnone L14 1.0 ms / 1.6e-14 (was 1.35 s / 2.0e-8). Owner accepted the costs: tiny SG `interpolate` at ≥ 2 t
-  +1.4–2.5 µs (tcache overflow of base's aligned `operator new`) and O(n²) equi weights per call with the option off. New **WP-141**
-  (allocation-free SG interpolation scratch; owner: after 139b2, before 139c, master's recommendation). WP-60 dropped (absorbed). PLAN: "From
-  WP-139b1" in WP-140 / 139b2 / 33 / 137, Numerics A / C, Docs AH; LESSONS: 2 dropped lines + 3 measurement notes. Rule-7 counter stays 1.
-  STATUS log moved to HISTORY.md. Next: WP-140, prompt waits for the owner's go.
+- 2026-12-22 WP-140 **accepted** (owner; commit pending; test coverage): 20 new reference cases (158 → 178; patches applied + rehashed by the owner),
+  4 of them FAIL before WP-139a's fix; refcheck 175 OK / 3 known WARN / 0 FAIL; no library change. Owner: (1) replace the equi L5 / L6
+  interpolation cases by L3 versions, (2) add multilinear b ≥ 2 and cheb1 interpolation b ≥ 1 cases → one patch at the start of WP-139b2, before any
+  library change. PLAN: 139b2 → ready, "From WP-140" in 139b2 / c, Numerics D, Docs AI; LESSONS: 2 dropped lines + 3 notes. Rule-7
+  counter stays 1. Next: WP-139b2, prompt waits for the owner's go.

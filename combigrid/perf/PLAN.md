@@ -309,9 +309,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-136 | `SharedCache`: general once-per-key cache template extracted from `NodeStorage` + `clearGlobalCaches()` + rename `NodeStorage` → `NodeCache` (from WP-07) | **accepted** (owner 2026-12-19; refactoring) | result: bitwise, suite 35.320 → 35.318 s, memory 1.006, `lookup_hit` 3.1–3.7x |
 | – | WP-138 | Node families, interpolation methods, quadrature rules + related caches: re-design exploration | **accepted** (owner 2026-12-20; exploration) | result: agreed plan `results/WP-138/plan.md` → WP-139a–d; cc interpolation bug found |
 | next | WP-139a | Bug fix: cc `interpolate` without boundary nodes (from WP-138) | **accepted** (owner 2026-12-20; bug fix) | result: correct (d1 L4 2.2e-6 → 3e-15), judged cases neutral; interim O(n²) first call + accuracy loss at high levels until 139b1 |
-| – | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | **accepted** (owner 2026-12-21; refactoring; incl. the tiny-grid and option-off costs) | result: src −856 / tests −417 lines, suite 0.997x, cc bnone L14 1.35 s / 2.0e-8 → 1.0 ms / 1.6e-14, quadrature bitwise |
-| next | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes (from WP-139a) | **ready** · **owner-placed** (2026-12-20) | refcheck covers inner-only node sets before 139b2 / c; no library change |
-| then | WP-139b2 | Re-design part 2: families as values, per-call rule / method, indicator, Python, docs | planned · after WP-140 · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
+| – | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | **accepted** (owner 2026-12-21; f5bde0f8b; refactoring; incl. the tiny-grid and option-off costs) | result: src −856 / tests −417 lines, suite 0.997x, cc bnone L14 1.35 s / 2.0e-8 → 1.0 ms / 1.6e-14, quadrature bitwise |
+| – | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes + cheb1 quadrature + offsets b2 / b3 (from WP-139a) | **accepted** (owner 2026-12-22; test coverage) | result: 158 → 178 cases, 4 FAIL before the WP-139a fix, refcheck 175 OK / 3 known WARN; no library change |
+| next | WP-139b2 | Re-design part 2: reference-case patch first (owner 2026-12-22), then families as values, per-call rule / method, indicator, Python, docs | **ready** · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
 | then | WP-141 | SG global interpolation: allocation-free per-thread scratch (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | planned · after 139b2, before 139c · **owner-placed** (2026-12-21) | tiny SG `interpolate` calls at ≥ 2 t back to (or below) WP-139b1-before (−1.4…−2.5 µs per 3–8 µs call); judged ≈ 0 |
 | then | WP-139c | Nestedness by node positions + `GrowthFunction` | planned · after 139b2 · **owner-placed** | DSG for any nested growth; neutral |
 | then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
@@ -690,6 +690,8 @@ After WP-139b1 (accepted 2026-12-21; refactoring, suite 0.997x; owner accepted t
 **WP-141** (allocation-free SG interpolation scratch, regression fix; owner: after 139b2, before 139c); WP-60 dropped (absorbed); "From WP-139b1"
 in WP-140, 139b2, 33, 137; Numerics A / C, Documentation backlog AH; LESSONS: 2 dropped lines + measurement notes. Rule-7 counter stays 1. Numbered
 ranks unchanged.
+After WP-140 (accepted 2026-12-22; test coverage, no library change): WP-139b2 → ready, next, with a reference-case patch as its first step (owner);
+"From WP-140" in 139b2 / 139c; Numerics D, Documentation backlog AI. Rule-7 counter stays 1. Numbered ranks unchanged.
 
 ---
 
@@ -6630,7 +6632,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Tests**: pin before: all operators, offsets 0–3 and none, mixed families, 1 / 16 t. New: custom rule, custom method, family with nodes +
   rule only, exceptions from `genWeights` in the parallel region, `NodeSet` generates no nodes for built-in rules.
 - **Judge**: full e2e; micro `quad/`, `interp/`, `quadrule/`, `node_storage/`, `gen/` at 1 / 16 t (`OPENBLAS_NUM_THREADS=1`). Watch: tiny
-  grids, `quad/sg/cc*/b0/d2/L20` (no barrier before the TG loop), first-type cases. **Status**: **accepted** (owner 2026-12-21; commit pending;
+  grids, `quad/sg/cc*/b0/d2/L20` (no barrier before the TG loop), first-type cases. **Status**: **accepted** (owner 2026-12-21; f5bde0f8b;
   `summaries/WP-139b1-shared-rules-methods-weight-table.md`). **Result**: src −856 / tests −417 lines (15 fewer files); quadrature, multilinear and cc
   with boundary bitwise; cc bnone L14 first call 1.35 s → 1.0 ms, error 2.0e-8 → 1.6e-14 (L16 21.6 s → 5.4 ms); cheb1 with boundary L13 1.2e-10 →
   8.4e-15; equi / cheb1 interpolation last bits (refcheck = the 3 known WARNs); suite 0.997x, `expensive/` 1.000x, `refine/` 0.986x, memory 1.002
@@ -6654,8 +6656,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Change**: at least one `interp/…/bnone` case in `perf_reference` (cc, SG; DSG if cheap), recorded values checked against the textbook
   operator. Benchmark and reference results are protected: the session prepares the patch, the owner applies and rehashes. Existing
   reference values stay untouched.
-- **Optional** (owner decides when the prompt is written): offset b2 / b3 cases and `quad/sg/cheb1-*` in the same patch (STATUS open decision).
-- **Judge**: existing reference cases bitwise; the new case fails on ce44ad9d9 (bug) and passes on HEAD. **Status**: **ready** (139b1 accepted 2026-12-21).
+- **Extra cases** (owner 2026-12-21: yes): offset b2 / b3 cases (equi + CC, SG + DSG; no reference / e2e case has b ≥ 2, WP-84 was judged by micro
+  cases only) and `quad/sg/cheb1-*` in the same patch.
+- **Judge**: existing reference cases bitwise; the new case fails on ce44ad9d9 (bug) and passes on HEAD. **Status**: **accepted** (owner 2026-12-22; commit
+  pending; `summaries/WP-140-reference-cases-offsets.md`). **Result**: 20 cases (offsets b2 / b3 quadrature d3 L4 + interpolation d3 L3, cc bnone d2 L5, cheb1
+  quadrature b0 / b3), 4 of them FAIL on ce44ad9d9; the 158 old records bitwise; tolerances unchanged; +≈ 60 ms per `perf_reference` run.
 - **From WP-139b1** (accepted 2026-12-21): cc without boundary now uses the closed form (−1)^i x_i (1 − x_i): SG error ≤ 1e-12 up to L14 incl. x = 0 / 1;
   the DSG stays at 1.6e-11 (L12) / 1.4e-10 (L14) at the domain ends (plain sum in delta order, Numerics A) → a DSG case needs a tolerance for that or
   a level where both agree. `tests/operators/global_interpolation/high_level_interpolation_accuracy_test.cpp` covers L12–14 already (test, not refcheck).
@@ -6667,13 +6672,21 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   if complicated keep `QuadWeightsPerLevel` and report); Python, examples, docs.
 - **Protected patches** (owner): `perf_problems.hpp` + one line each in the 5 files of plan §3.
 - **Covers the custom-family cache bug** (WP-138 entry above): both reproducers `results/WP-136/proto/` as regression tests (second under ASan).
-- **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: planned (after WP-140).
+- **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: **ready** (WP-140 accepted 2026-12-22; prompt waits for the owner).
 - **From WP-139b1** (accepted 2026-12-21): `NodeSet` and kept `NodeWeightTable`s hold `NodeFamily*` (interim) → handles here; `SharedObject::operator==`
   (today: same object) gets `Base::equals` for families; `QuadWeightsPerLevel` (keyed by `NodeSet`, linear search) → table rows (the indicator item);
   `NodeSet::nodes()` first call not thread-safe (copies are) → keep or fix with the handle. Option off / cleared caches on equi grids recompute O(n²)
   weights per call (d2 L7 0.27 → 1.04 ms, 16 t 45 µs → 0.94 ms); a wrapper rule / method with a cache (plan "weight caches later") would restore
   sharing across grids — not in scope unless the owner asks. The owner left a `TODO` question in `global_interpolation_tools.hpp` (answer it in-session).
   WP-141 (allocation-free SG interpolation scratch) follows this WP: keep the per-thread scratch simple to change.
+- **From WP-140 — first step, before any library change** (owner 2026-12-22: yes to both; protected patch, the owner applies, rehashes and best
+  commits it on its own, so that rejecting 139b2 would not undo it; `WP-139b2-before` is taken afterwards):
+  1. **Replace** the four equi interpolation cases `interp/{sg,dsg}/equi/b0/d1/L6/cos-shifted` and `interp/{sg,dsg}/equi/b0/d2/L5/cos-shifted` by L3
+     versions. Reason: amplified round-off, up to 0.6 / 1.0 away from the true CT value (`results/WP-140/oracles-existing.txt`); three of them are
+     the known WARNs. Expected refcheck afterwards: 0 WARN. The d3 L4 (≈ 2e-9) and d5 L3 equi cases stay.
+  2. **Add** multilinear interpolation with b ≥ 2 (SG + DSG, equi + cc) and cheb1 global interpolation with b ≥ 1 (SG only). Choose small sizes by
+     sensitivity as WP-140 did; check with the 60-digit oracle (`results/WP-140/ct_oracle.py`, extend it for multilinear) and the textbook operators.
+  All other reference values stay bitwise; tolerances unchanged. The API patches of plan §3 are a second, later patch.
 
 ### WP-139c — Nestedness by node positions + growth functions (absorbs WP-63)
 - **Type**: feature + clean-up. **Dependencies**: 139b2. **Effort**: 1–2 sessions.
@@ -6682,6 +6695,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   instead of `Lvl2GPCntFunc` (≈ 400 mechanical places), Python, examples, docs. Protected patches: `perf_problems.hpp`, `multiindex_vector_benchmark.cpp`.
 - **Tests**: the 43 combinations of `results/WP-138/proto/unusual_growths.cpp`; non-nested growths throw; DSG `refine` with a custom growth.
 - **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: planned.
+- **From WP-140** (accepted 2026-12-22): the equidistant trapezoidal rule (even counts) is never reached by refcheck, as the doubling growth gives odd
+  counts → with free growths add a reference case with even counts (protected patch; `results/WP-140/ct_oracle.py` as the oracle).
 
 ### WP-139d — Simplification review of the complete module (owner)
 - **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
@@ -6983,6 +6998,8 @@ remarks; the numerics phase verifies, measures and plans them. Source in bracket
   n = 2047, 2.0e-8 at 32767, at the domain ends only; inside ≤ 4.2e-12). Both Chebyshev families get closed forms in WP-139b1; custom
   families (and equi, useless there anyway) keep the sums. Compensated sums: 9.0e-11 at 32767, still O(n²). Done in WP-139b1 for both
   Chebyshev families (cheb1 from the angles: from the nodes it lost 2.2e-11 at 1025 / 1.5e-5 at 2^20 nodes); remaining: custom families.
+- **D. Equidistant global interpolation at high levels** [WP-140]: deviation from the 60-digit CT 4e-13 (d5 L3), 2e-9 (d3 L4), up to 1.0 (d2 L5) and
+  0.6 (d1 L6): conditioning of the nodes, not a bug (the textbook operator is as far off) → at most a documented limit or a warning.
 - Related, recorded elsewhere: CC weights with `-ffp-contract=off` (STATUS open decisions, "not now"
   11-15); the refcheck WARN case `interp/sg/equi/b0/d2/L5/cos-shifted` (Lebesgue ≈ 1e16; FMA placement
   in `BarycentricFormula::evaluateFormula`); textbook Lagrange product range (LESSONS.md, WP-79).
@@ -7231,3 +7248,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   Numerics A); glibc tcache vs. base's aligned `operator new` makes many small allocations per call slow at ≥ 2 t (WP-141; `GLIBC_TUNABLES=
   glibc.malloc.tcache_count=…`). AC, AE, AG are outdated now (no global weight cache, methods not bound to n, closed forms for both Chebyshev
   families). (manual: advanced user (custom rules / methods), developer (weight tables, allocation); header docs.)
+- **AI. Accuracy of 1D rules inside the CT; limits of equidistant nodes** [WP-140]: at high levels the combination hides errors of coarse 1D rules → test
+  custom rules / methods in 1D or at low levels. Global interpolation on equidistant nodes loses all digits from about level 5 (65 nodes per
+  dimension; Numerics D) → Chebyshev / Clenshaw–Curtis nodes or `interpolateLinear`. (manual: new user (choice of nodes), advanced user (custom
+  rules / methods).)

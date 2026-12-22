@@ -1,0 +1,21 @@
+case; per inner-only node set (n nodes): smallest relative 1D error -> WARN/FAIL
+quad/sg/equi/b2/d3/L4/exp-shifted          3n 1e-03/1e-03  closed weights: FAIL
+quad/dsg/equi/b2/d3/L4/exp-shifted         3n 1e-03/1e-03  closed weights: FAIL
+interp/sg/equi/b2/d3/L3/cos-shifted        3n 6e-06/1e-04  
+interp/dsg/equi/b2/d3/L3/cos-shifted       3n 6e-06/1e-04  
+quad/sg/equi/b3/d3/L4/exp-shifted          3n 2e-03/3e-03  7n 6e-05/1e-04  closed weights: FAIL
+quad/dsg/equi/b3/d3/L4/exp-shifted         3n 2e-03/3e-03  7n 6e-05/1e-04  closed weights: FAIL
+interp/sg/equi/b3/d3/L3/cos-shifted        3n 6e-06/1e-04  7n 2e-06/3e-05  
+interp/dsg/equi/b3/d3/L3/cos-shifted       3n 6e-06/1e-04  7n 2e-06/3e-05  
+quad/sg/cc/b2/d3/L4/exp-shifted            3n 1e-04/1e-04  closed weights: FAIL
+quad/dsg/cc/b2/d3/L4/exp-shifted           3n 1e-04/1e-04  closed weights: FAIL
+interp/sg/cc/b2/d3/L3/cos-shifted          3n 2e-04/3e-03  
+interp/dsg/cc/b2/d3/L3/cos-shifted         3n 2e-04/3e-03  
+quad/sg/cc/b3/d3/L4/exp-shifted            3n 1e-04/1e-04  7n 1e-07/2e-07  closed weights: FAIL
+quad/dsg/cc/b3/d3/L4/exp-shifted           3n 1e-04/1e-04  7n 1e-07/2e-07  closed weights: FAIL
+interp/sg/cc/b3/d3/L3/cos-shifted          3n 2e-04/3e-03  7n 6e-06/2e-04  
+interp/dsg/cc/b3/d3/L3/cos-shifted         3n 2e-04/3e-03  7n 6e-06/2e-04  
+interp/sg/cc/bnone/d2/L5/cos-shifted       3n -/-  7n 1e-07/3e-06  15n 2e-11/3e-10  31n 3e-13/6e-12  63n 3e-13/6e-12  
+interp/dsg/cc/bnone/d2/L5/cos-shifted      3n -/-  7n 1e-07/3e-06  15n 2e-11/3e-10  31n 3e-13/6e-12  63n 3e-13/6e-12  
+quad/sg/cheb1/b0/d3/L4/exp-shifted           
+quad/sg/cheb1/b3/d3/L4/exp-shifted         3n 3e-06/6e-05  7n 3e-07/6e-07  closed weights: FAIL

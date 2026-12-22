@@ -1,0 +1,25 @@
+Libraries: -O3 -msse3 -ffp-contract=off, no LTO, no FMA / AVX2, no Eigen / Armadillo; compared with the reference by perf.py's compare_reference
+all 178 cases: {'OK': 176, 'INFO': 0, 'WARN': 2, 'FAIL': 0}
+  WARN interp/sg/equi/b0/d2/L5/cos-shifted error grew at value 3: |ref-exact|=1.625e-06 |new-exact|=2.241e-06 (x1.38, noise allowance 4.4e-14)
+  WARN interp/dsg/equi/b0/d2/L5/cos-shifted error grew at value 1: |ref-exact|=3.967e-02 |new-exact|=6.946e-02 (x1.75, noise allowance 3.1e-14)
+new cases (status, largest |v_variant - v_reference|, in round-off units):
+  OK   quad/sg/equi/b2/d3/L4/exp-shifted          0.0e+00   0.00
+  OK   quad/dsg/equi/b2/d3/L4/exp-shifted         5.3e-15   0.05
+  OK   interp/sg/equi/b2/d3/L3/cos-shifted        1.1e-15   0.12
+  OK   interp/dsg/equi/b2/d3/L3/cos-shifted       7.1e-15   0.87
+  OK   quad/sg/equi/b3/d3/L4/exp-shifted          1.8e-15   0.01
+  OK   quad/dsg/equi/b3/d3/L4/exp-shifted         1.1e-14   0.10
+  OK   interp/sg/equi/b3/d3/L3/cos-shifted        4.9e-15   0.54
+  OK   interp/dsg/equi/b3/d3/L3/cos-shifted       7.1e-15   0.89
+  OK   quad/sg/cc/b2/d3/L4/exp-shifted            3.6e-15   0.03
+  OK   quad/dsg/cc/b2/d3/L4/exp-shifted           0.0e+00   0.00
+  OK   interp/sg/cc/b2/d3/L3/cos-shifted          6.7e-16   0.07
+  OK   interp/dsg/cc/b2/d3/L3/cos-shifted         2.2e-16   0.03
+  OK   quad/sg/cc/b3/d3/L4/exp-shifted            3.6e-15   0.03
+  OK   quad/dsg/cc/b3/d3/L4/exp-shifted           1.8e-15   0.02
+  OK   interp/sg/cc/b3/d3/L3/cos-shifted          3.3e-16   0.04
+  OK   interp/dsg/cc/b3/d3/L3/cos-shifted         4.4e-16   0.06
+  OK   interp/sg/cc/bnone/d2/L5/cos-shifted       1.0e-15   0.12
+  OK   interp/dsg/cc/bnone/d2/L5/cos-shifted      2.1e-15   0.33
+  OK   quad/sg/cheb1/b0/d3/L4/exp-shifted         1.8e-15   0.01
+  OK   quad/sg/cheb1/b3/d3/L4/exp-shifted         5.3e-15   0.04
