@@ -12,6 +12,7 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
+using sgpp::combigrid::misc::IteratedDim;
 using sgpp::combigrid::misc::WeightedSumScratch;
 
 namespace sgpp {
@@ -48,17 +49,13 @@ void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
     }
 
     const size_t j = (dim == rowDim) ? 0 : nIterDims++;
-    scratch.iterDims[j] = dim;
-    scratch.nGPOfIterDim[j] = nNodes;
-    scratch.nodesOfIterDim[j] = nodes.data();
-    scratch.weightsOfIterDim[j] = weights;
-    scratch.gpMI[j] = 0;
+    scratch.iterDims[j] = {
+        .dim = dim, .nodes = nodes.data(), .weights = weights, .nNodes = nNodes, .nodeIdx = 0};
   }
 
   scratch.nIterDims = nIterDims;
   scratch.weightProducts[nIterDims] = constWeight;
-  updateWeightProducts(scratch.weightsOfIterDim.data(), scratch.gpMI.data(),
-                       scratch.weightProducts.data(), nIterDims - 1);
+  updateWeightProducts(scratch.iterDims.data(), scratch.weightProducts.data(), nIterDims - 1);
 }
 
 /**
@@ -79,10 +76,10 @@ size_t findRowDim(const TensorGridView tg) {
  * Recomputes the weight products of the iterated dimensions @p j, ..., 1 (see WeightedSumScratch)
  * after their node indices changed (@c weightProducts[j + 1] must be up to date).
  */
-void updateWeightProducts(const double* const* const weightsOfIterDim, const GPCntType* const gpMI,
-                          double* const weightProducts, size_t j) {
+void updateWeightProducts(const IteratedDim* const iterDims, double* const weightProducts,
+                          size_t j) {
   for (; j >= 1; j--) {
-    weightProducts[j] = weightsOfIterDim[j][gpMI[j]] * weightProducts[j + 1];
+    weightProducts[j] = iterDims[j].weights[iterDims[j].nodeIdx] * weightProducts[j + 1];
   }
 }
 
@@ -99,19 +96,12 @@ void updateWeightProducts(const double* const* const weightsOfIterDim, const GPC
 template <typename ValueType>
 typename ValueType::Acc sumOverRows(const ValueType values, WeightedSumScratch& scratch) {
   const size_t nIterDims = scratch.nIterDims;
-  const size_t* const iterDims = scratch.iterDims.data();
-  const GPCntType* const nGPOfIterDim = scratch.nGPOfIterDim.data();
-  const double* const* const nodesOfIterDim = scratch.nodesOfIterDim.data();
-  const double* const* const weightsOfIterDim = scratch.weightsOfIterDim.data();
+  IteratedDim* const iterDims = scratch.iterDims.data();
   double* const weightProducts = scratch.weightProducts.data();
-  GPCntType* const gpMI = scratch.gpMI.data();
   double* const gp = scratch.gp.data();
   const base::DataVector& gpVec = scratch.gp;
 
-  const size_t rowDim = iterDims[0];
-  const GPCntType nGPOfRow = nGPOfIterDim[0];
-  const double* const rowNodes = nodesOfIterDim[0];
-  const double* const rowWeights = weightsOfIterDim[0];
+  const IteratedDim row = iterDims[0];
 
   typename ValueType::Acc result = values.zeroAcc(WeightedSumScratch::TG_SUM_ACC);
 
@@ -120,9 +110,9 @@ typename ValueType::Acc sumOverRows(const ValueType values, WeightedSumScratch& 
     // weights of the other dimensions are the same for the whole row and multiplied in once.
     typename ValueType::Acc rowSum = values.zeroAcc(WeightedSumScratch::ROW_SUM_ACC);
 
-    for (GPCntType rowIdx = 0; rowIdx < nGPOfRow; rowIdx++) {
-      gp[rowDim] = rowNodes[rowIdx];
-      values.addScaled(rowSum, rowWeights[rowIdx], values.evaluate(gpVec));
+    for (GPCntType rowIdx = 0; rowIdx < row.nNodes; rowIdx++) {
+      gp[row.dim] = row.nodes[rowIdx];
+      values.addScaled(rowSum, row.weights[rowIdx], values.evaluate(gpVec));
     }
 
     values.addScaled(result, weightProducts[1], rowSum);
@@ -132,22 +122,22 @@ typename ValueType::Acc sumOverRows(const ValueType values, WeightedSumScratch& 
     size_t j = 1;
 
     for (; j < nIterDims; j++) {
-      const size_t dim = iterDims[j];
+      IteratedDim& iterDim = iterDims[j];
 
-      if (++gpMI[j] < nGPOfIterDim[j]) {
-        gp[dim] = nodesOfIterDim[j][gpMI[j]];
+      if (++iterDim.nodeIdx < iterDim.nNodes) {
+        gp[iterDim.dim] = iterDim.nodes[iterDim.nodeIdx];
         break;
       }
 
-      gpMI[j] = 0;
-      gp[dim] = nodesOfIterDim[j][0];
+      iterDim.nodeIdx = 0;
+      gp[iterDim.dim] = iterDim.nodes[0];
     }
 
     if (j == nIterDims) {  // Wrapped around in every iterated dimension: all rows are done
       return result;
     }
 
-    updateWeightProducts(weightsOfIterDim, gpMI, weightProducts, j);
+    updateWeightProducts(iterDims, weightProducts, j);
   }
 }
 

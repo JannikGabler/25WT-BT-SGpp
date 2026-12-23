@@ -1,0 +1,17 @@
+WP-141: 2 threads; median us per call; voluntary context switches (= futex sleeps) per call (22000 calls per process, 3 processes)
+quad_sg/cc/d2/L2           before   10.95 us 0.015 sw |  10.96 us 0.013 sw |  11.09 us 0.025 sw |
+quad_sg/cc/d2/L2           v1       10.97 us 0.104 sw |  10.76 us 0.089 sw |  10.43 us 0.070 sw |
+quad_sg/cc/d2/L2           v2        8.99 us 0.002 sw |   8.90 us 0.002 sw |   9.12 us 0.003 sw |
+quad_sg/cc/d2/L2           v3        9.71 us 0.038 sw |   9.65 us 0.037 sw |   9.74 us 0.046 sw |
+quad_sg/cc/d3/L1           before    8.14 us 0.000 sw |   8.08 us 0.000 sw |   8.13 us 0.000 sw |
+quad_sg/cc/d3/L1           v1       11.39 us 0.140 sw |   9.95 us 0.047 sw |   9.59 us 0.031 sw |
+quad_sg/cc/d3/L1           v2       16.02 us 0.482 sw |  17.10 us 0.602 sw |  13.87 us 0.344 sw |
+quad_sg/cc/d3/L1           v3       10.87 us 0.128 sw |  11.29 us 0.141 sw |  12.12 us 0.190 sw |
+interp_sg_off/equi/d2/L1   before    8.25 us 0.001 sw |   8.27 us 0.000 sw |   8.28 us 0.000 sw |
+interp_sg_off/equi/d2/L1   v1        9.57 us 0.016 sw |   9.18 us 0.007 sw |   9.57 us 0.010 sw |
+interp_sg_off/equi/d2/L1   v2       10.75 us 0.077 sw |  10.95 us 0.088 sw |  10.64 us 0.079 sw |
+interp_sg_off/equi/d2/L1   v3        9.32 us 0.006 sw |   9.38 us 0.011 sw |   9.77 us 0.019 sw |
+interp_sg/cc/d2/L1         before    4.75 us 0.000 sw |   4.79 us 0.000 sw |   4.78 us 0.000 sw |
+interp_sg/cc/d2/L1         v1        3.93 us 0.000 sw |   3.94 us 0.000 sw |   3.94 us 0.000 sw |
+interp_sg/cc/d2/L1         v2        3.79 us 0.000 sw |   3.80 us 0.000 sw |   3.74 us 0.000 sw |
+interp_sg/cc/d2/L1         v3        3.92 us 0.000 sw |   3.91 us 0.000 sw |   3.94 us 0.000 sw |

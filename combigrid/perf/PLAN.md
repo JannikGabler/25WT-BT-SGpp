@@ -200,7 +200,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-57 | ≈ 0 | – | meas. | < 1 | S | same session as WP-60 possible | dsg b0 d3 −19 % RSS | – | **on hold** (owner 12-01: small optimizations only if they simplify code or gain significantly) |
 | 11 | WP-78 | – | RP-7: cached c1us interplin d8 efficiency 0.43 (was 0.20); `find` 18.2 % ≈ integrand 18.5 %; table work ≈ 0.12 s over the judged cached cases → ≈ −0.06 s; RP-8 unchanged (+ WP-130's teardown ≈ 30 ms per cached d50-class case) | meas. (RP-7 / RP-8 profiles) | 1 | M | RP-7: one session with WP-130 (same insert path), after WP-128 | ↓ with WP-130 | **owner places it** | master's view: WP-78 + WP-130 as one caching session after WP-128 |
 | 1 | WP-09 | judged 0; new-API callers 6–10x | – | meas. | 1–2 | L (API) | – | – | proposal; owner decides | realistic many-point use is not tracked by the suite (case realism) |
-| next | WP-141 | judged ≈ 0 (tiny SG `interpolate` calls are not in the suite); `refine/sg/…/d100/…/s10` 0.94x of WP-139b1 possibly back (≈ 9 ms) | – | meas. (cause: tcache overflow of base's aligned `operator new`, callgrind) | < 1 | must be ≤ 0 (owner 2026-12-23) | WP-139b2 accepted (same operator code); compare with WP-33 (c) | ≈ 0 | owner 2026-12-21: before 139c; 2026-12-23: only without added complexity, else accept the cost | removes a regression of WP-139b1 (+1.4–2.5 µs on 3–8 µs calls at ≥ 2 t) if that is simple |
+| – | WP-142 | judged 0 (tiny SG `quadrature` / option-off calls are not in the suite) | – | meas. (futex sleeps, WP-141) | < 1 | S or less required (owner's bar of 12-01) | same table as WP-139c / 139d touch → after 139d | ≈ 0 | – | low: µs per call on tiny grids only |
 
 | Rank | ID | Title | Status | Expected saving (e2e) |
 |---|---|---|---|---|
@@ -312,8 +312,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | **accepted** (owner 2026-12-21; f5bde0f8b; refactoring; incl. the tiny-grid and option-off costs) | result: src −856 / tests −417 lines, suite 0.997x, cc bnone L14 1.35 s / 2.0e-8 → 1.0 ms / 1.6e-14, quadrature bitwise |
 | – | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes + cheb1 quadrature + offsets b2 / b3 (from WP-139a) | **accepted** (owner 2026-12-22; test coverage) | result: 158 → 178 cases, 4 FAIL before the WP-139a fix, refcheck 175 OK / 3 known WARN; no library change |
 | – | WP-139b2 | Re-design part 2: reference-case patch, families as values, per-call rule / method, indicator on the weight table, Python, docs | **accepted** (owner 2026-12-23; refactoring; incl. the micro costs) | result: custom-family cache bugs gone, suite 1.000x, 188 reference cases bitwise, 0 WARN |
-| next | WP-141 | SG global interpolation: fewer / no allocations per call (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | **ready** · before 139c · **owner-placed** (2026-12-21) | tiny SG `interpolate` calls at ≥ 2 t back to (or below) WP-139b1-before (−1.4…−2.5 µs per 3–8 µs call) if possible without added complexity, else close; judged ≈ 0 |
-| then | WP-139c | Nestedness by node positions + `GrowthFunction` | planned · after WP-141 · **owner-placed** | DSG for any nested growth; neutral |
+| – | WP-141 | SG global interpolation: fewer allocations per call (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | **accepted** (owner 2026-12-23; optimization; incl. `misc::IteratedDim` and slower tiny `quadrature` calls at 2–4 t) | result: 4 allocations fewer per thread and call, tiny default calls 1.05–1.22x at 2 / 16 t (−0.2…−1.1 µs), suite 1.002x, bitwise, existing files −23 lines |
+| – | WP-142 | `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141) | planned · low priority | unsized; µs per tiny SG `quadrature` call at ≥ 2 t; judged 0 |
+| next | WP-139c | Nestedness by node positions + `GrowthFunction` | **ready** (prompt waits for the owner's go) · **owner-placed** | DSG for any nested growth; neutral |
 | then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
@@ -695,6 +696,10 @@ After WP-140 (accepted 2026-12-22; test coverage, no library change): WP-139b2 �
 After WP-139b2 (accepted 2026-12-23; refactoring, suite 1.000x): WP-141 → ready, next, bounded by the owner (no added complexity, no Boost; else
 accept the cost); the optional `hash()` of families → analysis item of 139d; "From WP-139b2" in WP-98, 110, 137, 139c, 139d, 141; Documentation
 backlog AJ; LESSONS: 3 dropped lines + 3 measurement notes. Rule-7 counter stays 1. Numbered ranks unchanged.
+After WP-141 (accepted 2026-12-23; optimization, suite 1.002x, tiny calls 1.05–1.22x): rule-7 counter → 2 → **RP-9** before the next optimization WP
+(master: after WP-129, before WP-111; the WPs before it are features / clean-ups). WP-139c → ready, next. New **WP-142** (row-mutex sleeps of
+`NodeWeightTable` on tiny grids, low). "From WP-141" in WP-33 (stays on hold) and WP-139d; Documentation backlog AK, AH corrected; LESSONS: 2 dropped
+lines, tcache note corrected. Numbered ranks unchanged.
 
 ---
 
@@ -2805,6 +2810,10 @@ backlog AJ; LESSONS: 3 dropped lines + 3 measurement notes. Rule-7 counter stays
 - **Status** (2026-12-01): **on hold** (owner: depends on WP-32, which is on hold with the small optimizations).
 - **From WP-139b1** (2026-12-21): new evidence for (c): `posix_memalign` sizes overflow glibc's tcache on tiny SG `interpolate` calls (slow
   `_int_memalign`, +1.4–2.5 µs per 3–8 µs call at ≥ 2 t) → WP-141 measures (c) next to its library-side fix.
+- **From WP-141** (accepted 2026-12-23): (c) measured with a shim (aligned from 1 KiB on, else `malloc`; `results/WP-141/proto/{aligned_new_shim.c,
+  upper_bounds.txt,other-operators.txt}`), tiny grids at 2 t: SG `interpolate` 1.02–1.74x, DSG `interpolate` 1.08–1.61x, SG `interpolateLinear`
+  0.99–1.39x; 1 t ≈ 1.0–1.1x. After WP-141 it would still save ≈ 0.8–1.1 µs per d1 / d2 L1 call, ≈ 0 at d3 / d10. **Not measured**: e2e, memory,
+  false sharing (→ WP-32). Judged suite does not track tiny calls → stays on hold.
 
 ## WP-34 — Python source functions: GIL contention under the operators' OpenMP loops (from WP-25)
 - **Source**: WP-25 summary (follow-up; `results/WP-25/python-callable.md`, `python_callable.py`).
@@ -6681,7 +6690,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Protected patches** (owner): `perf_problems.hpp` + one line each in the 5 files of plan §3.
 - **Covers the custom-family cache bug** (WP-138 entry above): both reproducers `results/WP-136/proto/` as regression tests (second under ASan).
 - **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: **accepted** (owner 2026-12-23; part A 65490c4ab, rest:
-  commit pending; `summaries/WP-139b2-families-as-values.md`). **Result**: as planned, except that the per-family keep suggestion
+  6843b55a4; `summaries/WP-139b2-families-as-values.md`). **Result**: as planned, except that the per-family keep suggestion
   `getSuggestedNodeCacheKeepThreshold` stays (owner 2026-12-23; safe with owning keys); suite 1.000x, memory 1.003, 188 reference cases bitwise, 0 WARN.
   Costs (micro): per-call weight table +2 allocations (+0.3–0.5 µs at 1 t, tiny grids), d100 L0 generation 12.9 → 14.4 µs, 16 t building d100 L1 grids
   from one shared instruction 0.72x (≈ +37 µs thread time per grid).
@@ -6721,6 +6730,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: planned.
 - **From WP-139b2** (accepted 2026-12-23), candidates: merge `tools::dim_adapt_ref::tensorGridQuadrature` and `tools::quadrature::processTensorGrid`
   (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes) → remove (= hygiene O).
+- **From WP-141** (accepted 2026-12-23), candidate: drop `weightsOfDim` in favour of `iterDims[dim].weights` (`results/WP-141/proto/variant-v2.patch`; fewer
+  members and allocations, but the input is compacted in place = a rule for three callers).
 - **Analysis: optional `virtual size_t hash() const` of `NodeFamilyBase`** (owner 2026-12-23: worth analyzing incl. other use cases, but most likely
   not significant enough to justify the code; no implementation without the owner's decision). Today the cache hash ignores the family → lookups are
   linear in the number of cached custom families with equal counts: d5 L4 grid 29 → 147 µs → 1.7 ms after 1 / 1,000 / 10,000 families; bare hash map
@@ -6745,13 +6756,38 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   tcache overflow is the new evidence). Tiny SG grids are not in the suite (WP-48 case-realism note).
 - **Tests**: thread-count-independent / exception tests of `interpolate` (scratch reuse after a throwing call), vector overloads.
 - **Judge**: micro `interp/sg/*` d1 / d2 small levels at 1 / 2 / 16 t (`OPENBLAS_NUM_THREADS=1`; allocation count per call), `ab e2e '^interp/sg/|^refine/'`;
-  bitwise. **Dependencies**: WP-139b2 (accepted). **Status**: ready.
+  bitwise. **Dependencies**: WP-139b2 (accepted). **Status**: **accepted** (owner 2026-12-23; commit pending;
+  `summaries/WP-141-interpolation-allocations.md`).
 - **Owner's bound** (2026-12-23): only a fix that does **not increase code complexity** (ideally reduces it). Otherwise, if performance is not badly
   impacted, accept today's cost and close the WP (`NO-GAIN` with the numbers). **No `boost::container::small_vector`** (WP-139b2's idea): Boost stays
   an optional dependency.
 - **From WP-139b2** (accepted 2026-12-23): per-thread scratch unchanged. Weight tables built per call (option off, first call; SG `quadrature` by
   default) make 2 more allocations (slot offsets, list of blocks): micro `interp/sg_fresh_table/equi/b0/d2/L1` 5.12 → 5.60 µs at 1 t → in scope under
   the same bound. With kept weights (default) 11 allocations per call (`results/WP-139b2/proto/count_allocations.{cpp,txt}`).
+- **Result**: five lists per iterated dimension in `misc::WeightedSumScratch` → one list of `misc::IteratedDim`: 9 → 5 allocations per thread and call
+  (call at 2 t 20 → 12, 1 t 11 → 7); no reuse across calls. Micro 2 / 16 t 1.05–1.22x on d1–d3 L0 / L1, cc d2 L1 16 t 6.39 → 5.33 µs (before WP-139b1:
+  4.75, measured then); suite 1.002x, `refine/` 1.017x (allocator state), memory 0.998, 188 cases bitwise. **Accepted costs**: tiny SG `quadrature` and
+  option-off calls at 2–4 t partly slower (`quad cc d3 L1` 2 t 8.1 → 9.6–11.4 µs; mutex sleeps, → WP-142). The d100 refinement case
+  `…/s10/n2M/cheap` is neutral (1.002x; fixed mmap threshold 1.015x).
+- **Not kept, available**: v2 (no `weightsOfDim`, input compacted in place; another 0.1–0.35 µs mostly; `results/WP-141/proto/variant-v2.patch`).
+- **Cause corrected**: glibc 2.43 keeps 16 chunks per size, not 7; aligned allocation gets slow from the 9th (≤ 24 B) / 5th (40–128 B) held chunk on;
+  a larger `tcache_count` no longer helps. DSG `interpolate` has the same pattern (d2 L1 32, d10 L1 113 allocations at 2 t), SG `interpolateLinear` not (6).
+
+## WP-142 — `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141)
+- **Type**: optimization. **Source**: WP-141 summary. **Effort**: < 1 session.
+- **Problem**: on tiny grids two threads want the same weight-table row at the same moment and one sleeps on its mutex (futex; up to 0.14 sleeps per call,
+  before WP-141 0.03; any timing shift moves it). Affects calls that build a table: SG `quadrature` by default, `interpolate` with the option off or on its first call.
+  Default `interpolate` (kept weights) never sleeps. Evidence: `results/WP-141/proto/{context-switches,quad-threads}.txt`; `interpolate` equi d2 L1 with
+  a new table 33 µs at 16 t vs. 5.5 µs at 1 t.
+- **Options**: rows of tables with few nodes computed before the parallel region; or a short spin before sleeping.
+- **Expected gain**: a few µs per tiny call at ≥ 2 t; judged suite ≈ 0 (not tracked). Bar: only with no or minimal added complexity (owner 12-01).
+- **Dependencies**: after WP-139d (may restructure the table's users); RP-9 first (rule 7). **Status**: planned · low priority, unranked.
+
+## RP-9 — Re-profiling after WP-07 / WP-141 (+ the node-family re-design WP-139a … d)
+- **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
+- **Source**: rule 7: two accepted optimizations since RP-8 (WP-07 0.998x, WP-141 1.002x; both neutral on the suite). Due before the next optimization
+  WP; master: after WP-129, before WP-111, so that the re-design and the refinement features are covered. Content as RP-8 (details with the prompt).
+- **Dependencies**: none hard. **Status**: planned.
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -7277,8 +7313,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   methods are C++ only (`QuadRuleBase` / `InterpolationMethodBase`, `genWeights(const NodeSet&, out)`); `NodeSet::nodes()` fetches the line on the
   first call and that call is not thread-safe (copies are); SG `interpolate` keeps its weights per grid by default (option, cross-call cache) — off or
   after clearing, equi weights cost O(n²) per call; DSG interpolation is less accurate than SG at the domain ends without boundary nodes (plain sum,
-  Numerics A); glibc tcache vs. base's aligned `operator new` makes many small allocations per call slow at ≥ 2 t (WP-141; `GLIBC_TUNABLES=
-  glibc.malloc.tcache_count=…`). AC, AE, AG are outdated now (no global weight cache, methods not bound to n, closed forms for both Chebyshev
+  Numerics A); base's aligned `operator new` makes many small allocations held at once slow (→ AK). AC, AE, AG are outdated now (no global weight cache, methods not bound to n, closed forms for both Chebyshev
   families). (manual: advanced user (custom rules / methods), developer (weight tables, allocation); header docs.)
 - **AI. Accuracy of 1D rules inside the CT; limits of equidistant nodes** [WP-140]: at high levels the combination hides errors of coarse 1D rules → test
   custom rules / methods in 1D or at low levels. Global interpolation on equidistant nodes loses all digits from about level 5 (65 nodes per
@@ -7292,3 +7327,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   until `clearGlobalCaches()` (parameter sweeps). A per-call `rule` / `method` pays for its weights in every call; one rule for all dimensions is
   silently wrong on grids with mixed families → list per dimension. Many threads building grids from one shared instruction contend on its reference
   counts (d100: 0.72x) → one instruction per thread. (manual: advanced user (custom families, rules), developer; header docs mostly done.)
+- **AK. Many calls on tiny grids; many small allocations** [WP-141]: keep the grid and the default options (weights stay with the grid) and use one
+  thread: `OMP_NUM_THREADS=1` is the fastest setting there (cc d2 L1 `interpolate` 2.0 µs vs. 5.6 µs at 16 t). Developers: base's 64-byte aligned
+  `operator new` gets slow from the 9th (≤ 24 B) / 5th (40–128 B) chunk of a size class held at once (glibc 2.43) → few lists of structs instead of
+  many parallel lists in per-call scratch. (manual: advanced user (performance), developer (allocation).)

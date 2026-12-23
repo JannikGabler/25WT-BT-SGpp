@@ -19,12 +19,14 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
   rule (cc b2 quadrature: 3-node rule undetected at d2 L4, FAIL from 1e-4 relative at d3 L4). The textbook operators share the library's 1D
   weights and cannot see a wrong rule → independent 60-digit oracle `results/WP-140/ct_oracle.py` (any product integrand).
 - **`steady_clock` costs ≈ 1.9 µs per read on this machine (HPET)** (WP-138): ad-hoc timers around short calls must subtract it.
-- **Tiny SG calls at ≥ 2 t: glibc tcache vs. base's aligned `operator new`** (WP-139b1; explains WP-07's "two modes"): calls of 3–8 µs
-  that make ≈ 20 small allocations overflow glibc's tcache (7 chunks per size class) for `posix_memalign(64)` sizes → slow `_int_memalign`
-  (callgrind 2.3x instructions, all in malloc); which binary is "slow" depends on allocation count and process state (without tcache the
-  roles swap; `GLIBC_TUNABLES=glibc.malloc.tcache_count=64` removes it). Judge tiny-call differences with allocation counts (`count.so`,
-  `results/WP-139b1/proto/count_aligned_allocations.c`) before blaming the code. Fix planned: WP-141. Data: `results/WP-139b1/proto/tiny_call_split.txt`,
-  `results/WP-07/tiny-*.txt`.
+- **Tiny SG calls at ≥ 2 t: many small allocations vs. base's aligned `operator new`** (WP-139b1, cause corrected by WP-141; explains WP-07's "two
+  modes"): `posix_memalign(64)` gets slow (`_int_memalign`) from the 9th held chunk of a size class (≤ 24 B) / 5th (40–128 B) on, presumably because
+  the remainders of the aligned carving fill glibc's lists (2.43 keeps 16 chunks per size, not 7; `tcache_count=64` no longer helps, 0.85–1.14x).
+  Which binary is "slow" depends on allocation count and process state → judge tiny-call differences with allocation counts (`count.so`,
+  `results/WP-139b1/proto/count_aligned_allocations.c`) before blaming the code. Data: `results/WP-141/proto/tcache_knee.txt`,
+  `results/WP-139b1/proto/tiny_call_split.txt`, `results/WP-07/tiny-*.txt`.
+- **Tiny SG `quadrature` / fresh-table calls at 2–4 t are bimodal** (WP-141): two threads meet at a weight-table row's mutex and sleep; the time follows
+  the futex sleeps, not the code (`quad cc d2 L2` 0.71x in one series, 1.02x in another) → count context switches (`results/WP-141/proto/context-switches.txt`).
 - **16-t micro runs need `OPENBLAS_NUM_THREADS=1`** (WP-07): without it calls of a few µs measured ≈ 2 ms (cf. WP-123).
 - `micro/sol/interp_tg/cheb1` uses cached weights since WP-07: not comparable with older snapshots.
 - **`micro/gen/mivec_dsg/cc/b1/d20/S10/n300` at 16 t** (WP-139b1): 1.03 → 1.63 ms reproducible in the micro process with generation code
@@ -570,3 +572,8 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   (reference counts) → one key reused (0.72x). Copy-on-write attributes would remove the rest; not worth the complexity (not tried).
 - WP-139b2 `boost::container::small_vector` for the function list of `NodeWeightFuncs` (bare construct + destroy, under load: 20 vs. 43 ns `std::vector`): Boost
   is only an optional dependency (owner 12-23: stays so), ≈ 11 ns per call do not matter → plain `std::vector`.
+- WP-141 v2: `weightsOfDim` dropped, callers write `iterDims[dim].weights`, compacted in place (SG `interpolate`, tiny grids;
+  `results/WP-141/proto/variant-v2.patch`): mostly another 0.1–0.35 µs (16 t d2 L1 5.64 → 5.32; 2 t d3 L1 not), but an input overwritten in place is a new
+  rule for three callers and `quad cc d3 L1` hit 16 µs (mutex) → not kept, candidate of WP-139d.
+- WP-141 v3: no temporary buffer in the weight table's sort (`results/WP-141/proto/variant-v3.patch`): ≤ 0.3 µs on calls with a new table, default calls
+  unchanged → not worth a longer sort key.

@@ -83,7 +83,8 @@ master's log. Maintained by the master session; current state: [STATUS.md](STATU
 | – | WP-139b1 | Re-design part 1: `SharedObject` handle, `NodeSet`, stateless rules / methods with `genWeights(NodeSet, out)`, one `basisValues` kernel, closed-form weights for both Chebyshev families, `misc::NodeWeightTable` (SG / DSG quadrature + interpolation; new SG `interpolate` option, on); removed `InterpMethodTable`, `BarycentricWeightCache`, `InterpolationMethod::interpolate`, 7 getters | accepted (12-21, f5bde0f8b; refactoring) | src −856 / tests −417 lines; suite 35.247 → 35.340 s (0.997x), `expensive/` 1.000x, `refine/` 0.986x, `refine/ expensive` 0.993x; quadrature / multilinear / cc with boundary bitwise, equi / cheb1 interpolation last bits; cc bnone L14 first call 1.35 s → 1.0 ms, error 2.0e-8 → 1.6e-14; memory 1.002 (3 `MEM+`: refine d100 ×2 arena layout, dsg equi d3 L16 +1.4 MiB); accepted costs: tiny SG `interpolate` ≥ 2 t +1.4–2.5 µs (→ WP-141), option off on equi O(n²) per call | [WP-139b1](summaries/WP-139b1-shared-rules-methods-weight-table.md) |
 | – | WP-60 | DSG quadrature: share 1D weight rows | dropped (12-21; absorbed by WP-139b1, rest < 0.02 s) | – |
 | – | WP-140 | Protected reference cases: cc `interpolate` without boundary nodes, cheb1 quadrature, offsets b2 / b3 (equi + cc, SG + DSG) | accepted (12-22, 54811e015; refactoring / test coverage) | no library change; 158 → 178 cases, old records bitwise, tolerances unchanged; 4 new cases FAIL on ce44ad9d9 (bug of WP-139a), none of the old ones; checked against the textbook operators and an independent 60-digit CT (≤ 0.22 round-off units, equi interpolation ≤ 4.9); refcheck 175 OK / 3 known WARN | [WP-140](summaries/WP-140-reference-cases-offsets.md) |
-| – | WP-139b2 | Re-design part 2: reference-case patch (part A), node families as owning values (`NodeFamily` = `SharedObject<NodeFamilyBase>`, pure virtual `operator==`), `rule` / `method` per call (`DimOverrides`, C++ only), refinement indicator on `misc::NodeWeightTable` (`extend`; `QuadWeightsPerLevel` removed), Python / examples / docs; incl. three owner review rounds | accepted (12-23, part A 65490c4ab, rest: commit pending; refactoring, agreed breaking API) | both custom-family cache bugs gone by construction; suite 35.264 → 35.276 s (1.000x), all groups 0.998–1.002x, memory 1.003 (0 `MEM+`; first round 1 `MEM-`: `refine/…/d100/…/s1/n1M/c1us` 31.3 → 29.7 MiB); reference 178 → 188 cases, all bitwise, 0 WARN; costs (micro): per-call weight table +2 allocations (+0.3–0.5 µs), d100 L0 generation 12.9 → 14.4 µs, 16 t on one shared d100 instruction 0.72x | [WP-139b2](summaries/WP-139b2-families-as-values.md) |
+| – | WP-139b2 | Re-design part 2: reference-case patch (part A), node families as owning values (`NodeFamily` = `SharedObject<NodeFamilyBase>`, pure virtual `operator==`), `rule` / `method` per call (`DimOverrides`, C++ only), refinement indicator on `misc::NodeWeightTable` (`extend`; `QuadWeightsPerLevel` removed), Python / examples / docs; incl. three owner review rounds | accepted (12-23, part A 65490c4ab, rest 6843b55a4; refactoring, agreed breaking API) | both custom-family cache bugs gone by construction; suite 35.264 → 35.276 s (1.000x), all groups 0.998–1.002x, memory 1.003 (0 `MEM+`; first round 1 `MEM-`: `refine/…/d100/…/s1/n1M/c1us` 31.3 → 29.7 MiB); reference 178 → 188 cases, all bitwise, 0 WARN; costs (micro): per-call weight table +2 allocations (+0.3–0.5 µs), d100 L0 generation 12.9 → 14.4 µs, 16 t on one shared d100 instruction 0.72x | [WP-139b2](summaries/WP-139b2-families-as-values.md) |
+| – | WP-141 | SG `interpolate`: fewer allocations per call on tiny grids: `misc::WeightedSumScratch` keeps one list of `misc::IteratedDim` instead of five parallel lists | accepted (12-23, commit pending; optimization) | 4 allocations fewer per thread and call (2 t: 20 → 12); tiny default calls 1.05–1.22x at 2 / 16 t (cc d2 L1 16 t 6.39 → 5.33 µs), 1 t 1.02–1.07x; suite 13.226 → 13.196 s (1.002x; affected cases only), memory 0.998, 188 reference cases bitwise; accepted cost: tiny SG `quadrature` / option-off calls at 2–4 t partly slower (mutex sleeps → WP-142) | [WP-141](summaries/WP-141-interpolation-allocations.md) |
 
 Re-profiling snapshots: `rp-1` f48d2bbc1, `rp-2` 5215417ea (1.604x), `rp-3` 0c6ecfc4b (1.818x),
 `rp-4` 6ac45a05d (1.933x), `rp-5` 3261399ec (1.973x; 38 cases 69.93 → 35.45 s; memory geomean 0.724;
@@ -99,7 +100,7 @@ RP-3 10-30, RP-4 11-13, RP-5 11-15, RP-6 11-18, RP-7 12-15, RP-8 12-18.
 Dated owner decisions whose designs are implemented or whose placements are done, verbatim as they stood in STATUS.md.
 
 - **Accepted order** (moved from STATUS.md "Next action" 2026-12-21): Owner order (WP-102, + 12-09): ~~WP-100~~ (rejected 12-02) → ~~WP-84~~ → ~~WP-85~~ → ~~WP-113~~ → ~~WP-103~~ → ~~WP-104~~ → ~~WP-116~~ → ~~WP-117~~ → ~~105 (R2)~~ → ~~WP-118~~ → ~~WP-119~~ → ~~WP-120~~ → ~~WP-124~~ → ~~WP-125~~ → ~~WP-121~~ → ~~WP-126~~ → ~~WP-122~~ (accepted 12-13) → ~~106 (R3)~~ (accepted 12-13) →
-~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → ~~WP-128~~ (accepted 12-17) → ~~109~~ (R6 + WP-115, accepted 12-18) → ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → ~~WP-139b1~~ (accepted 12-21) → ~~WP-140~~ (accepted 12-22) → ~~WP-139b2~~ (accepted 12-23) → WP-141 → 139c → 139d → 110 (R7) → WP-129 (owner 12-14) → 111 (R8).
+~~107 (R4)~~ (accepted 12-13) → ~~108 (R5)~~ (accepted 12-14) → ~~WP-95~~ (accepted 12-14) → ~~WP-127~~ (accepted 12-15) → ~~RP-7~~ (accepted 12-15) → ~~WP-44~~ (accepted 12-16) → ~~WP-128~~ (accepted 12-17) → ~~109~~ (R6 + WP-115, accepted 12-18) → ~~WP-94~~ (accepted 12-18) → ~~RP-8~~ (accepted 12-18) → ~~WP-136~~ (accepted 12-19) → ~~WP-07~~ (accepted 12-20) → ~~WP-138~~ (accepted 12-20) → ~~WP-139a~~ (accepted 12-20) → ~~WP-139b1~~ (accepted 12-21) → ~~WP-140~~ (accepted 12-22) → ~~WP-139b2~~ (accepted 12-23) → ~~WP-141~~ (accepted 12-23) → 139c → 139d → 110 (R7) → WP-129 (owner 12-14) → 111 (R8).
 Still-binding constraints are summarized in STATUS.md ("Owner's rules") and in the affected PLAN.md entries.
 
 - Vector-valued (10-30): design T; component k == scalar k within round-off. Doc updates by the sessions.
@@ -178,7 +179,31 @@ Still-binding constraints are summarized in STATUS.md ("Owner's rules") and in t
   the limit; API / disk / adaptive details decided in-session; default `storageSpaceLimit` 32 GiB;
   public headers free of Boost / xxHash / LMDB; `USE_LMDB` as `USE_GSL` / `USE_ZLIB`.
 
+Moved from STATUS.md 2026-12-23 (settled parts, verbatim; the complete former STATUS.md: `git show 6843b55a4:combigrid/perf/STATUS.md`):
+
+- Refinement open points (decided in their WPs, plan §7; R0 settled in WP-103, R2 in WP-105): R7 / WP-110 D9; R8 / WP-111
+  needs a 256-core machine (owner). WP-121's API items decided in-session (`results/WP-121/decisions.md`); MI-vector
+  pipeline cost (+0.1–2.2 ms setup + generation): owner 12-12 **(c) accept for now**; owner 12-15 (WP-127): (b) taken in
+  as one index order incl. the partition, (a) skipped (≤ 0.8 ms per grid at d10; pays only when one instruction builds
+  several grids). **Opticom** (WP-118 §5): lazy strategy + `double`
+  coefficients in grids (operators multiply by `int`; WP-124: `SGCoreAttributes::operator==` compares strategies by type
+  → a parameterised strategy needs a virtual equality) → own design WP; placement?
+- Owner files outdated (backlog E): CLAUDE.md fixed (§6 `getQuadRule` in WP-85; §6 `tools::cross_operator_call`, §6
+  TG-order gotcha replacing the O(nTG²) `operator==` line, §2 order remark: owner request 12-08, edited by the master;
+  §5 no longer has the banner-build claim). WP-105's CLAUDE.md §6 items
+  ("not implemented: refinement", `refine` gotcha): done by WP-107 (owner D5). Still open: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional
+  Boost / xxHash, LMDB, CI `liblmdb-dev`).
+- Re-profiling counter history: RP-7 → RP-8:
+WP-44 + WP-128 counted (WP-109 feature, WP-94 refactoring did not). RP-6 → RP-7:
+WP-77 + WP-127 counted (refactoring / feature / test WPs WP-79 … WP-108, WP-95 ≈ 1.000x did not; their numbers in HISTORY.md).
+
 ## Log (older entries, newest first)
+- 2026-12-23 WP-139b2 **accepted** (owner; 6843b55a4; refactoring): node families are owning values (both custom-family cache bugs gone by
+  construction), per-call `rule` / `method` (`DimOverrides`), refinement indicator on `NodeWeightTable`, Python / examples / docs; suite 1.000x, memory 1.003,
+  188 reference cases bitwise, 0 WARN. Costs accepted: per-call weight tables +2 allocations (+0.3–0.5 µs, tiny grids), d100 L0 generation 12.9 →
+  14.4 µs, one shared instruction at 16 t 0.72x. Owner: no `small_vector` (Boost stays optional); WP-141 only if not more complex, else accept the
+  cost; optional `hash()` for families: analyze, probably not worth the code → WP-139d. PLAN: 141 → ready, "From WP-139b2" in 98, 110, 137, 139c, 139d,
+  141; Docs AJ; LESSONS: 3 dropped lines + 3 notes. Rule-7 counter stays 1. Next: WP-141, prompt waits for the owner's go.
 - 2026-12-22 WP-140 committed 54811e015 (hash recorded). **WP-139b2** prompt issued, status in progress.
 - 2026-12-22 WP-140 **accepted** (owner; 54811e015; test coverage): 20 new reference cases (158 → 178; patches applied + rehashed by the owner),
   4 of them FAIL before WP-139a's fix; refcheck 175 OK / 3 known WARN / 0 FAIL; no library change. Owner: (1) replace the equi L5 / L6

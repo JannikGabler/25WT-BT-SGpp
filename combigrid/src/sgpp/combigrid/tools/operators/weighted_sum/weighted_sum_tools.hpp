@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_scratches/iterated_dimension.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 
@@ -53,13 +54,12 @@ size_t findRowDim(TensorGridView tg);
  * @c misc::WeightedSumScratch::weightProducts) after their node indices changed
  * (@c weightProducts[j + 1] must be up to date).
  *
- * @param weightsOfIterDim Start of the 1D weights of every iterated dimension.
- * @param gpMI             Node indices of the current grid point in the iterated dimensions.
- * @param weightProducts   Weight products; the entries @p j, ..., 1 are overwritten.
- * @param j                Highest iterated dimension to update.
+ * @param iterDims       The iterated dimensions with the node indices of the current grid point.
+ * @param weightProducts Weight products; the entries @p j, ..., 1 are overwritten.
+ * @param j              Highest iterated dimension to update.
  */
-void updateWeightProducts(const double* const* const weightsOfIterDim, const GPCntType* const gpMI,
-                          double* const weightProducts, size_t j);
+void updateWeightProducts(const misc::IteratedDim* const iterDims, double* const weightProducts,
+                          size_t j);
 
 /**
  * @brief Sums the weight times the source function over all grid points of a tensor grid

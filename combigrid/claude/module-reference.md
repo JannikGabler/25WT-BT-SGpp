@@ -112,7 +112,9 @@ miscellaneous/         (namespace misc)
                          DSGLinInterpContext (per call) of the DSG linear interpolation;
                          DSGGlobalInterpIndex (per grid) of the DSG global interpolation)
   data_scratches/        per-thread scratch: WeightedSumScratch (SG weighted sum; points to the 1D
-                         weights per dimension; wrapped by QuadratureScratch (weights in the
+                         weights per dimension, IteratedDim = one iterated dimension of its row loop;
+                         few lists on purpose: base's aligned operator new gets slow from the 9th
+                         (<= 24 bytes) / 5th (larger) held chunk of a size class on; wrapped by QuadratureScratch (weights in the
                          NodeWeightTable) and GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
                          DeltaWeightedSumScratch (DSG weighted sum: quadrature and global
                          interpolation; its projected sub-trie of ProjectedTrieNode), linear
@@ -618,10 +620,18 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   every custom family define it); built-ins: both objects exactly of the built-in class (an object of a class derived from one, e.g.
   with a parameter, equals only itself unless the class overrides the operator, else its objects would share lines). Unequal families
   share no lines, have unequal core attributes (→ an indicator drops its data); grids compare nodes, so theirs may still be equal.
-  A defaulted `operator==` in a family would call the virtual one for the base part (endless recursion).
+  A defaulted `operator==` in a family would call the virtual one for the base part (endless recursion). Compare handles or
+  base references (two objects of one derived class: C++20 ambiguity warning). A class derived from a built-in family inherits its
+  delta nodes, rule and method; without an own operator the lines of every object stay cached until `clear()`. `cond ?
+  ClenshawCurtisNodes() : EquidistantNodes()` needs an explicit `NodeFamily(…)` on one side. Copying a handle counts references
+  on a counter shared by all grids with the family: no copies per (dim, level) pair or in parallel loops (pass `const NodeFamily&`;
+  `setUnitLineKey` reuses a key). Fetch rule / method handles outside hot loops (operators: once per call, `methodsOfFamilies`).
+  Weights are computed only through `genWeights`, so a `NodeSet` can become a cache key later. A rule / method that derives its
+  weights from the counts (all built-ins except the generic barycentric formula) is silently wrong for other nodes.
   Per call: `QuadratureOptions` / `DeltasSparseGridQuadratureOptions::rule`, `GlobalInterpolationOptions::method` =
   `DimOverrides<QuadRule / InterpolationMethod>` (`miscellaneous/dimension_overrides/`): none, one for all dimensions, or a list
-  with one `std::optional` per dimension (a list of another length: `std::invalid_argument`, checked by the `getIndex` / `getContext`
+  with one `std::optional` per dimension (`{MyRule(), std::nullopt}`; `nullopt` = the family's; the weights are built for the call
+  and never kept, nor is the kept data of the families used; a list of another length: `std::invalid_argument`, checked by the `getIndex` / `getContext`
   / `getWeightTable` tools). `misc::NodeWeightFuncs` turns them into numbered weight functions (equal handles share one); a
   `NodeWeightTable` row belongs to (node set, function number).
   Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
@@ -756,7 +766,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   DSG WP-109): public **pure virtual** `SparseGridBase::refine(DimAdaptRefIndicator&, const
   DimAdaptRefCriteria& = {})` (owner WP-109 D1: each grid type decides whether and how it refines —
   a future type may use another refinement system or throw; no base implementation, no promise
-  that every type is refinable; `results/WP-109/decisions.md`), overridden by `SparseGrid::refine`
+  that every type is refinable; an override keeps the interface, the default argument and the invalidation and exception
+  rules, or throws before any change; `results/WP-109/decisions.md`), overridden by `SparseGrid::refine`
   and `DeltasSparseGrid::refine` (the same few lines each, deliberately not shared) →
   `DimAdaptRefStatistics` = `DimAdaptRefEngine(getCoreAttributes(), getClosure(), handler,
   indicator, criteria).run()` on the grid's own closure in place, then, if MIs were added, the
@@ -824,6 +835,15 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   tensor grids; WP-108: `vector_refinement_test.cpp`; the norms: `tests/functions/norms/`),
   `tests/miscellaneous/dimension_adaptive_refinement/` (record map),
   `tests/multiindices/` (closure, coefficient strategies, order).
+- **`DimAdaptRefCriteria`**: tolerances (relative, absolute; norm `outputNorm`), per-call budgets (`maxTensorGrids`,
+  `maxEvaluations` = requested points, `maxSeconds`), `maxLevel`, bulk marking (`bulkThreshold` = θ, `maxBulk`; 0 = 4 × threads,
+  set it for thread-count-independent results); at least one bounding criterion is required. Repeated calls (also with another
+  indicator) give the same grid as one built from the same MI set.
+- **Rules for indicators**: values ≥ 0, not NaN, depending only on the MI and its backward box (the engine re-asks: cache by
+  content, `MIRecordMap`); one virtual call per batch, never per point; batches run through `forEachInBatch`. The built-ins hold f,
+  composites their parts **by reference** (they must outlive the indicator; no slicing of a `CachedSourceFunc`). Output norms run
+  serially (ranking: after the batch's parallel loop; tolerance: engine), are checked like indicator values and must not depend on
+  the call history; every built-in norm returns a single non-negative value bitwise unchanged (scalar results stay bitwise).
 - **Built-in refinement indicators** (WP-106; names and semantics owner 12-13,
   `results/WP-106/decisions.md`; names may change in the hygiene backlog). Convention: every
   indicator ranks the better MI higher (larger = refine first), so each is usable alone; cost

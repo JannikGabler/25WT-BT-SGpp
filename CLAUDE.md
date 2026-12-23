@@ -31,84 +31,40 @@ is a dependency (`DataVector`, `DataMatrix`, exceptions).
 
 ## 2. Module essentials
 
+Only the overview; read the entry in the [module reference](combigrid/claude/module-reference.md) before changing or relying on
+the details of a class.
+
 Pipeline: generation instruction (`CompleteSGGenInstr(maxLvl, nDim)`, or `MIVecSGGenInstr(miVec)` for
 custom / adaptive MI sets; always closed) → grid → operators `interpolate`, `interpolateLinear`,
-`quadrature`. Everything public is also in Python (§7). Details of everything below: module
-reference.
+`quadrature`. Everything public is also in Python (§7).
 
-- **Grids** (`SparseGridBase`, struct of arrays): the whole downwards closure with coefficients as a
-  `CTCoeffMIClosure` (`getCTCoeffMIClosure()`), a `misc::SGNodeHandler` (per (dim, level) a span into
-  a shared 1D node line) and a copy of the instruction's `SGCoreAttributes` (domain, node families,
-  count functions, boundary offset, coefficient strategy (C++ only); `getCoreAttributes()`).
-  `SparseGrid` = standard CT; `DeltasSparseGrid` (nested nodes only) has own operator overloads that
-  evaluate every grid point / distinct corner once per call (thread-count independent). Accessors (`nTG()`, `getTensorGridMIs()`
-  → `LvlMIVecView`, `getCoefficients()`, ranges) take an optional `TGSelection {NonZeroCoeff, All}`
-  (default SG `NonZeroCoeff`, DSG `All`). Tensor grid i = view `TensorGridCTDataView {mi,
-  coefficient, tensorGrid}`: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges
-  `domainTensorGrids()` / `unitTensorGrids()` (no default iteration); `toTensorGridCTData()` copies
-  (sharing the node lines).
-- **Nodes**: weights, basis values and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`);
-  f is evaluated at `getDomainNodes(dim, lvl)` (via `tools::mapToDomain`, bitwise the points of all
-  operators). `NodeCache` (default `getGlobalNodeCache()`, process-wide, never destroyed; grids
-  take a `NodeCache&`) hands out shared, lazily generated `NodeLine`s keyed by `NodeLineKey`
-  (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
-  use valid. `clearGlobalCaches()` clears all process-wide data caches (today the node cache). New
-  global caches are instances of the internal template `misc::SharedCache` (module reference).
-- **Node families** are values: `NodeFamily` = `SharedObject<NodeFamilyBase>` (handle owning an immutable object; implicit
-  from any derived object: `setNodeFamily(ClenshawCurtisNodes())`). Built-ins: `EquidistantNodes`,
-  `FirstTypeChebyshevNodes`, `SecondTypeChebyshevNodes` (alias `ClenshawCurtisNodes`). `==` uses
-  `NodeFamilyBase::operator==` (pure virtual: every custom family defines it); built-ins by exact class. Lines, node sets,
-  tables and grids own their family. Delta generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place overloads only).
-- **Rules / methods** (C++ only for custom ones): `NodeFamilyBase::getQuadRule()` / `getInterpolationMethod()`
-  (no arguments, valid for every node set of the family; built-ins return copies of one static handle)
-  return a `QuadRule` / `InterpolationMethod` = `SharedObject<QuadRuleBase / InterpolationMethodBase>`
-  (immutable object used as a value). Both compute `genWeights(const NodeSet&, out)` (a `NodeSet` =
-  family, inner count, boundary choice; `nodes()` fetches the line only on request); methods add
-  `basisValues(x, nodes, weights, out)`. Built-ins: one rule per family (`EquidistantQuadRule`,
-  `SecondTypeChebyshevQuadRule`, `FirstTypeChebyshevQuadRule`; formulas in
-  `tools/operators/quadrature/quadrature_rules/`), `global_interpolation::BarycentricFormula` (default,
-  generic O(n²) weights; equi) + closed-form subclasses for both Chebyshev families. Operators keep the
-  weights per distinct node set in a `misc::NodeWeightTable` (see cross-call cache); no global weight
-  cache. Per call: options' `rule` (quadrature) / `method` (`interpolate`), C++ only: a `DimOverrides<QuadRule / InterpolationMethod>`
-  = one for all dimensions (`options.rule = MyRule()`) or a list per dimension (`{MyRule(), std::nullopt}`; `nullopt` = the
-  family's; wrong length throws); the weights are built for the call and never kept (nor is the kept data of the families used).
-- **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
-  (`SparseGrid` only, [operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)): naive
-  serial reference versions and test oracles (same results within round-off, same evaluation
-  points); not for production.
-- **Source functions**: `SourceFunc`, `VectorSourceFunc` (f: Ω → ℝ^m). Caching: `CachedSourceFunc` /
-  `CachedVectorSourceFunc` on a shared `SourceFuncCache` (policies `MemoryOnly` (default),
-  `TemporaryStorage` / `PersistentStorage` (LMDB), `Adaptive`); needs Boost ≥ 1.81 + xxHash ≥ 0.8
-  (+ LMDB for storage), else the constructors throw `base::dependency_exception`.
-- **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls,
-  switched by the options' `useCrossCallOperatorDataCache` (last, defaulted argument; on for the
-  three DSG operators and SG `interpolate` (its `NodeWeightTable` of method weights), off for SG
-  `quadrature`; SG `interpolateLinear` keeps nothing);
-  `clearCrossCallOperatorDataCache()`, `getCrossCallOperatorDataCacheEntries()` / `…Bytes()`.
-- **MI sets**: `MIDownwardsClosure` (closure, lookups, maxima, `sameSet`), `CTCoeffMIClosure` (+
-  coefficients of a `CTCoeffStrategy`, default `RegularCTCoeffStrategy`); MI parameters are
+- **Grids** (`SparseGridBase`): `SparseGrid` = standard CT; `DeltasSparseGrid` (nested nodes only) has own operator overloads that
+  evaluate every grid point / distinct corner once per call. Both store the whole downwards closure with coefficients
+  (`getCTCoeffMIClosure()`) and a copy of the instruction's `SGCoreAttributes` (domain, node families, count functions, boundary
+  offset, coefficient strategy). Accessors and ranges take an optional `TGSelection {NonZeroCoeff, All}` (default SG `NonZeroCoeff`,
+  DSG `All`). Tensor grids are views, always with named coordinates: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges
+  `domainTensorGrids()` / `unitTensorGrids()`.
+- **Nodes**: weights, basis values and interpolation cells live on [0,1]^d (`getUnitNodes(dim, lvl)`); f is evaluated at
+  `getDomainNodes(dim, lvl)`. The 1D `NodeLine`s come from a shared, lazy `NodeCache` (default `getGlobalNodeCache()`; grids take a
+  `NodeCache&`); `clearGlobalCaches()` clears all process-wide data caches.
+- **Node families, rules, methods**: `NodeFamily`, `QuadRule`, `InterpolationMethod` = `SharedObject<…Base>`, an immutable object used
+  as a value, implicit from any derived object (`setNodeFamily(ClenshawCurtisNodes())`). Built-in families: `EquidistantNodes`,
+  `FirstTypeChebyshevNodes`, `SecondTypeChebyshevNodes` (alias `ClenshawCurtisNodes`). A family names its rule and method; both compute
+  `genWeights(const NodeSet&, out)` and store nothing. Per call the options' `rule` / `method` override them (`DimOverrides`: one for
+  all dimensions or a list per dimension). Custom rules / methods and overrides: C++ only.
+- **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear` (`SparseGrid` only): naive serial
+  reference versions and test oracles; not for production.
+- **Source functions**: `SourceFunc`, `VectorSourceFunc` (f: Ω → ℝ^m); caching: `CachedSourceFunc` / `CachedVectorSourceFunc` on a shared
+  `SourceFuncCache` (in memory by default, optionally LMDB storage or adaptive; optional libraries, see §6).
+- **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls, switched by the options'
+  `useCrossCallOperatorDataCache` (on by default for the DSG operators and SG `interpolate`, off for SG `quadrature`).
+- **MI sets**: `MIDownwardsClosure`, `CTCoeffMIClosure` (+ coefficients of a `CTCoeffStrategy`); MI parameters are
   `std::span<const LvlType>`, returned views `LvlMIView`.
-- **Dimension-adaptive refinement**: `refine(indicator, criteria)` (pure virtual in
-  `SparseGridBase`, overridden by both grid types) grows the grid in place (Gerstner–Griebel, bulk
-  marking) → `DimAdaptRefStatistics`. Indicators see regular tensor grids on both types (a DSG hands
-  the engine call-local regular nodes), so SG and DSG grow the same set with the same statistics;
-  budgets count regular points. Built-in indicators (larger = refine
-  first): `DimAdaptRefQuadGainIndicator(f)` (f scalar or `VectorSourceFunc` (m outputs): error
-  contributions |Δ_ℓ Q_k| per output, ranking = their norm (`setOutputNorm`, default max),
-  `getIntegral()` → `DataVector` of m values, also m = 1), `DimAdaptRefNewPointsIndicator`
-  (1 / new points = cache misses), `DimAdaptRefTGPointCountIndicator` (1 / points),
-  `DimAdaptRefCompositeProductIndicator(first, second)`; recommended: gain(cached f) × new points.
-  Norms: `VectorNorm` (`type_defs.hpp`, `std::function` over a vector of values; built-ins
-  `maxNorm` / `sumNorm` / `euclideanNorm` / `weightedMaxNorm` (of absolute values) in
-  `functions/norms/default_norms.hpp`; a single non-negative value is returned bitwise unchanged).
-  `DimAdaptRefCriteria`: tolerances (‖η‖ ≤ max(rel · ‖root's contributions‖, abs), ‖·‖ =
-  `outputNorm`, default max), per-call budgets (`maxTensorGrids`, `maxEvaluations` = requested
-  points, `maxSeconds`;
-  never exceeded), `maxLevel`, bulk (`bulkThreshold`, `maxBulk`; 0 = 4 × threads, set it for
-  thread-count-independent results); at least one bounding criterion. Repeated calls (also with
-  another indicator) equal a grid built from the same MI set. Custom indicators: C++ only (subclass
-  `DimAdaptRefIndicator`; context / batch via `dim_adapt_ref_indicator.hpp`, not in the umbrella
-  header). The engine (`tools::dim_adapt_ref::DimAdaptRefEngine`) is grid-type independent.
+- **Dimension-adaptive refinement**: `refine(indicator, criteria)` grows the grid in place (Gerstner–Griebel, bulk marking; SG and DSG
+  grow the same set) → `DimAdaptRefStatistics`. Built-in indicators (larger = refine first): `DimAdaptRefQuadGainIndicator(f)`,
+  `DimAdaptRefNewPointsIndicator`, `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefCompositeProductIndicator(first, second)`;
+  recommended: gain(cached f) × new points. `DimAdaptRefCriteria`: tolerances, per-call budgets (never exceeded), `maxLevel`, bulk; at
+  least one bounding criterion. Output norms: `VectorNorm`. Custom indicators: C++ only (`dim_adapt_ref_indicator.hpp`).
 
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
@@ -216,62 +172,39 @@ every branch of the case distinction (e.g. with / without the library) is tested
 
 ## 6. Gotchas
 
-Grids, MI sets, nodes:
-- `MIVecSGGenInstr` owns the closure of its input (`explicit` ctors from a `LvlMIVec`, closed once,
-  or an `MIDownwardsClosure`). Grids copy only the instruction's `SGCoreAttributes` and depend on
-  neither afterwards.
+Mistakes that stay unnoticed or crash; the mechanisms behind them are in the module reference.
+
+Grids, MI sets:
+- `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always). Ask the core attributes
+  (`includesBoundary(dim, lvl)`, `nNodes(dim, lvl)`), do not compare with the offset yourself.
+- Both grid types also store c = 0 MIs: what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the operators cover depends
+  on the default `TGSelection`. `closure.getMI(i)` never computes (lazy) coefficients, `closure[i]` may.
+- **Tensor-grid order**: every TG change sorts into one canonical order (largest first, c ≠ 0 before c = 0) = the operators'
+  processing order. Index i = position in that order (same TG in both selections), not the caller's order, not stable across
+  refinement. Same MI set → same sequence.
+- **`refine` that adds MIs** invalidates views, ranges, iterators and TG indices (node spans of kept (dim, level) pairs stay valid) and
+  clears the cross-call cache; a call that adds nothing changes nothing (`stats.addedTensorGrids`). Invalid criteria throw before any
+  change; after any other exception the grid may only be destroyed or assigned again (the indicator stays usable).
+- **New grid types** (recipe: module reference, "Grid-type structure"): every closure change ends with the protected virtual
+  `updateClosureDependentData()` (constructors: qualified call of their own). **Pitfall**: pass
+  `static_cast<const SGCoreAttributes&>(genInstr)` to the parent — the instruction itself selects the parent's public constructor
+  and builds the grid twice (no warning).
+
+Lifetimes:
+- A custom `NodeCache` must outlive its grids. Views (`TensorGridView`, `getUnitNodes` / `getDomainNodes` spans) are valid while the grid
+  lives; a `TensorGrid` copy (`toTensorGrid()`) outlives grid and cache.
+- Built-in indicators hold f, composites their parts **by reference**: they must outlive the indicator.
+
+Node families, rules, methods:
 - `NodeFamilyBase::operator==` of a custom family must compare its class and every parameter: equal families share lines and
-  weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). Compare handles or base references
-  (two objects of one derived class: C++20 ambiguity warning). A class derived from a built-in family equals only itself unless
-  it overrides the operator (then: no shared lines, unequal core attributes, lines of every object kept until `clear()`), and
-  inherits delta nodes, rule and method. The cache's hash ignores the family: lookups are linear in the number of cached
-  families with the same counts (sweeps over hundreds of parameters: `clearGlobalCaches()` now and then). `cond ?
-  ClenshawCurtisNodes() : EquidistantNodes()` needs an explicit `NodeFamily(…)` on one side.
+  weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). A class derived from a built-in family equals
+  only itself unless it overrides the operator, and inherits delta nodes, rule and method.
+- A rule / method that derives its weights from the counts (all built-ins except the generic barycentric formula) gives silently
+  wrong results for other nodes; one override for all dimensions likewise on grids with mixed families.
 - Copying a handle counts references on a counter shared by all grids with the family: no copies per (dim, level) pair or in
-  parallel loops (pass `const NodeFamily&`; `setUnitLineKey` reuses a key).
-- Ask the core attributes (`includesBoundary(dim, lvl)`, `nNodes(dim, lvl)`), do not compare with the offset yourself.
-- Rules and methods compute weights from a `NodeSet` and store nothing; a rule / method that derives
-  its weights from the counts (all built-ins except the generic barycentric formula) gives silently
-  wrong results for other nodes. Weights are computed only through `genWeights` (`NodeSet` can be a
-  cache key later). Fetch handles outside hot loops (operators: once per call, `methodsOfFamilies`).
-- `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
-- Both grid types store the whole closure (also c = 0 MIs); they differ in nodes (regular / delta)
-  and default `TGSelection` (what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the
-  operators cover). The closure owns the coefficients (strategies only compute them; lazy ones at the
-  next read, thread-safe) and builds its hash index lazily (thread-safe) at the first lookup /
-  refinement. `closure[i]` = (MI, coefficient); `closure.getMI(i)` never computes coefficients.
-- **Tensor-grid order**: every TG change sorts into one canonical order
-  (`CTCoeffMIClosure::sortLargestFirst`) = the operators' processing order: c ≠ 0 first, then c = 0;
-  each part: TGs with ≥ part total/4096 points by decreasing point count, the rest by |ℓ|₁, then
-  lexicographically (dim 0 most significant). Index i = position in that order (same TG in both
-  selections), not the caller's order, not stable across refinement. Same MI set → same sequence;
-  `operator==` compares closures as sequences. Results do not depend on the input order (DSG
-  `interpolate`: round-off differences until it gets the compensated combination).
-- **New grid types**: a protected `(const SGCoreAttributes&, NodeCache&)` constructor passes a
-  `misc::SGNodeHandler(nodeCache, deltaNodes)` and its default `TGSelection` to the base; public
-  constructors = that one + `getClosure() = genInstr.genCTCoeffMIClosure();` + a qualified call of its
-  own `updateClosureDependentData()`. Every closure change goes through the protected `getClosure()`
-  and ends with the protected virtual `updateClosureDependentData()` (cache cleared, node update,
-  sort, meta values; overrides call the parent's first; after an exception the grid may only be
-  destroyed or updated again). **Pitfall**: pass `static_cast<const SGCoreAttributes&>(genInstr)` to
-  the parent — the instruction itself selects the parent's public constructor and builds the grid
-  twice (no warning). `SparseGridBase::refine` is pure virtual: a type refines in its own way (keep
-  the interface, default argument, invalidation and exception rules) or throws before any change;
-  SG and DSG run the engine (SG on its own handler, DSG on call-local regular nodes), then the
-  virtual update.
-- A custom `NodeCache` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
-  `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
-  (`toTensorGrid()`) holds line handles and outlives grid and cache.
-- Operators get 1D quadrature weights from `NodeFamilyBase::getQuadRule()->genWeights(NodeSet)` (pure
-  virtual). Built-in rules distinguish inside: equi Simpson (odd n) /
-  trapezoidal (even n), without boundary with extended end panels; CC (= cheb2) Clenshaw–Curtis /
-  Fejér 2; cheb1 interpolatory / Fejér 1.
-- `misc::NodeWeightTable`: one row per distinct regular node set of a grid (both grid types) and weight function; functions
-  passed in (`misc::NodeWeightFuncs`: one for all dimensions or, with a per-call list, others for some), rows computed on first use or by `computeAllRows` (orphaned `omp for nowait`,
-  largest first; per-row mutex, a failed row is recomputed by the next request). The refinement's gain indicator keeps one
-  across calls and grows it (`extend`: computed rows are taken over, not moved; then `computeAllRowsSerially`). Cross-call keys:
-  SG quadrature `"quadrature weights"`, SG interpolation `"interpolation weights"` (same type: the keys
-  must differ).
+  parallel loops (pass `const NodeFamily&`). Fetch rule / method handles once per call.
+- Cache lookups are linear in the number of cached custom families with the same counts (sweeps over hundreds of parameters:
+  `clearGlobalCaches()` now and then).
 
 OpenMP:
 - Orphaned worksharing (`#pragma omp for` outside the function's own `parallel`) must not run on a
@@ -295,44 +228,33 @@ OpenMP:
   the region where possible.
 
 Caches, dependencies:
-- Cross-call operator data cache: an operator touches it only with its option on (off = no read, no
-  write, no lock); new per-grid data goes through `tools::cross_operator_call::getOperatorData` and
-  reports `memoryBytes()`; results must not depend on the option; hold the returned `shared_ptr` for
+- Cross-call operator data cache: an operator touches it only with its option on (off = no read, no write, no lock); new per-grid
+  data goes through `tools::cross_operator_call::getOperatorData` and reports `memoryBytes()`; two entries of one type need
+  different keys (else one operator gets the other's data); results must not depend on the option; hold the returned `shared_ptr` for
   the whole call.
-- Source-function cache: keys are user-domain bit patterns → every unit → domain mapping uses
-  `tools::mapToDomain`; every operator calls its source function's virtual `finishOperatorCall()` once
-  at its end; cached functions are passed by reference (slicing does not compile). Pays only for
-  functions ≳ 0.3 µs.
-- Optional libraries (Boost.Unordered, xxHash, LMDB) are detected only in
-  [tools/defines/dependencies_defines.hpp](combigrid/src/sgpp/combigrid/tools/defines/dependencies_defines.hpp);
-  public classes stay unconditional and throw without them; public headers include no library header
-  (build-and-ci.md).
+- Source-function cache: keys are user-domain bit patterns → every unit → domain mapping uses `tools::mapToDomain`; every operator
+  calls its source function's virtual `finishOperatorCall()` once at its end; cached functions are passed by reference (slicing does
+  not compile). Pays only for functions ≳ 0.3 µs.
+- Optional libraries (Boost.Unordered ≥ 1.81, xxHash ≥ 0.8, LMDB) are detected only in
+  [tools/defines/dependencies_defines.hpp](combigrid/src/sgpp/combigrid/tools/defines/dependencies_defines.hpp); public classes stay
+  unconditional and throw `base::dependency_exception` without them; public headers include no library header (build-and-ci.md).
+- New global caches are instances of the internal template `misc::SharedCache`; a generator never queries its own cache (deadlock).
 
-Refinement:
-- `refine` that adds MIs re-sorts the grid: views, ranges, iterators and TG indices become invalid
-  (node spans of kept (dim, level) pairs stay valid), the cross-call cache is cleared. A call that adds
-  nothing leaves the grid unchanged (`stats.addedTensorGrids`; e.g. `maxEvaluations` below the best
-  MI's candidates). Context indices are per call. DSG: the cleared cache includes the quadrature index
-  (rebuilt by the next call; `CTCoeffTrie` built from the lexicographic order + common prefixes).
-- `refine` works in place: invalid criteria throw before any change; an exception of the indicator,
-  its source function, node generation or `bad_alloc` leaves a grid that may only be destroyed or
-  assigned again (the indicator stays usable).
-- Indicators: values ≥ 0, not NaN (else `runtime_error`), depending only on the MI and its backward
-  box (the engine re-asks: cache by content, `misc::dim_adapt_ref::MIRecordMap`); one virtual call per
-  batch, never per point; run batches through `tools::dim_adapt_ref::forEachInBatch` (parallel region,
-  exception capture). Built-ins hold f and composites their parts **by reference** (must outlive the
-  indicator; no slicing of a `CachedSourceFunc`); a composite forwards every hook and calls its parts'
-  `adoptCoreAttributes` in `beginRefinement`. Output norms run serially (ranking: after the batch's
-  parallel loop; tolerance: engine), are checked like indicator values and must not depend on the
-  call history; scalar results must stay bitwise (every built-in returns a single non-negative value
+Refinement indicators:
+- Values ≥ 0, not NaN (else `runtime_error`), depending only on the MI and its backward box (the engine re-asks: cache by content,
+  `misc::dim_adapt_ref::MIRecordMap`), never keyed by context indices (per call). One virtual call per batch, never per point; run
+  batches through `tools::dim_adapt_ref::forEachInBatch`. A composite forwards every hook and calls its parts' `adoptCoreAttributes` in
+  `beginRefinement`.
+- `maxBulk` = 0 means 4 × threads: set it for thread-count-independent results. `maxEvaluations` counts requested points; below the best
+  MI's candidates nothing is added.
+- Output norms must not depend on the call history; scalar results must stay bitwise (a single non-negative value is returned
   unchanged).
 
 Misc:
 - `.lint` / `.os` / `.gcda` files without a matching source are stale — do not resurrect sources.
 - Combigrid is only built in CI's **linux-full** job.
 - The thesis predates refactors: never copy its code without checking the API (code wins).
-- Not implemented: interpolation indicators (WP-110), vector
-  norms from Python callables, dimension-wise boundary offsets, Leja nodes.
+- Not implemented: interpolation indicators, vector norms from Python callables, dimension-wise boundary offsets, Leja nodes.
 
 ## 7. Python bindings (pysgpp)
 
@@ -352,13 +274,9 @@ bindings or a bound C++ API. Essentials:
   `Unknown SWIG preprocessor directive`.
 - Node families (`Functions.i`): `pysgpp.ClenshawCurtisNodes()`; converted implicitly as a single argument, but lists need
   `NodeFamily(…)` elements (`setNodeFamilies([NodeFamily(EquidistantNodes()), …])`).
-- Refinement / closures (`DimensionAdaptiveRefinement.i`, `MIClosure.i`): `refine` on both grids
-  (`%extend` forwarder + `%exception` in `COMBIGRID_SPARSE_GRID_BASE_METHODS`) with the four built-ins (proxies keep f / parts alive; no Python subclasses; the gain's constructor is
-  overloaded for `SourceFunc` / `VectorSourceFunc`: `%pythonappend` reads `args[0]`), the built-in
-  vector norms (`Norms.i`: opaque `VectorNorm` proxy, no Python callables); closure types and
-  `RegularCTCoeffStrategy` with copies instead of views and checked indices. A function evaluating a
-  source function held by another object (`refine` via the indicator) needs a handler that finds it
-  (indicator registry).
+- Refinement: `refine` on both grids with the four built-in indicators and built-in norms (no Python subclasses, no norms from
+  Python callables); closure types return copies instead of views. A function evaluating a source function held by another object
+  (`refine` via the indicator) needs a handler that finds it (indicator registry).
 - A raising Python callable: the binding records the exception and throws
   `python::PythonCallableError`; operators / `refine` pass it out of their parallel regions, the
   handlers re-raise it. Forwarders that build Python objects must take the GIL (`swig -threads`) —
