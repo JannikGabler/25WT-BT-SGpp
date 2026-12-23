@@ -21,7 +21,7 @@ namespace tools {
 /**
  * @brief Returns the number of delta nodes of level @p lvl: the nodes of level @p lvl that are not
  * nodes of level @p lvl - 1 (nested nodes), plus the two boundary nodes if
- * @p includeNodesOnBoundary (the level is the boundary level offset).
+ * @p includeNodesOnBoundary (the level is the first one with them).
  *
  * @param lvl                    Level.
  * @param lvl2GPCntFunc          Level-to-grid-point-count function (number of inner nodes).
@@ -58,13 +58,14 @@ std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& de
  * @param targetTGLvl       Level of the regular tensor grid, at least @p deltaTGLvl.
  * @param gpIdxInDeltaTG    Index of the delta node.
  * @param nodeIdxLvlMapFunc Index map of the inner nodes (see @ref compNodeIdxLvlMapFuncs).
- * @param boundaryLvlOffset Boundary level offset of the sparse grid.
+ * @param boundaryInDeltaTG  Whether the delta nodes include the boundary nodes.
+ * @param boundaryInTargetTG Whether the regular nodes include the boundary nodes.
  * @return Index of the node in the regular nodes of @p targetTGLvl.
  */
 GPCntType mapDeltaNodeIdxToRegular(GPCntType nNodesInDeltaTG, GPCntType nNodesInTargetTG,
                                    LvlType deltaTGLvl, LvlType targetTGLvl,
                                    GPCntType gpIdxInDeltaTG, NodeIdxLvlMapFunc nodeIdxLvlMapFunc,
-                                   LvlType boundaryLvlOffset);
+                                   bool boundaryInDeltaTG, bool boundaryInTargetTG);
 
 }  // namespace deltas_sparse_grid_generation
 

@@ -11,9 +11,9 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_gain_scratch.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_weights_per_level.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/scalar_values.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
@@ -33,7 +33,7 @@ namespace tools {
 namespace dim_adapt_ref {
 
 double tensorGridQuadrature(const SourceFunc& sourceFunc, const TensorGridView tg,
-                            const misc::dim_adapt_ref::QuadWeightsPerLevel& weights,
+                            const misc::NodeWeightTable& weights,
                             misc::WeightedSumScratch& scratch) {
   assert(tg.nGP() > 0);
 
@@ -41,7 +41,7 @@ double tensorGridQuadrature(const SourceFunc& sourceFunc, const TensorGridView t
   const double** const weightsOfDim = scratch.weightsOfDim.data();
 
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    weightsOfDim[dim] = weights.weights(dim, lvls[dim]);
+    weightsOfDim[dim] = weights.weights(dim, lvls[dim]).data();
   }
 
   weighted_sum::setUpIterDims(tg, scratch);
@@ -49,15 +49,15 @@ double tensorGridQuadrature(const SourceFunc& sourceFunc, const TensorGridView t
 }
 
 void tensorGridQuadrature(const VectorSourceFunc& sourceFunc, const TensorGridView tg,
-                          const misc::dim_adapt_ref::QuadWeightsPerLevel& weights,
-                          misc::WeightedSumScratch& scratch, const std::span<double> out) {
+                          const misc::NodeWeightTable& weights, misc::WeightedSumScratch& scratch,
+                          const std::span<double> out) {
   assert(tg.nGP() > 0 && out.size() == sourceFunc.nOutputs());
 
   const LvlMIView lvls = tg.getLevels();
   const double** const weightsOfDim = scratch.weightsOfDim.data();
 
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    weightsOfDim[dim] = weights.weights(dim, lvls[dim]);
+    weightsOfDim[dim] = weights.weights(dim, lvls[dim]).data();
   }
 
   weighted_sum::setUpIterDims(tg, scratch);

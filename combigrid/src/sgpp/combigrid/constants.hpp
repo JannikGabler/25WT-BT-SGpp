@@ -167,7 +167,7 @@ constexpr size_t RADIX_MAX_BUCKETS = 4096;
  * @brief Constants of the node cache (@c NodeCache): parallel generation and the default
  * thresholds of the retention rule (a unit line with n stored nodes, incl. the two boundary nodes,
  * is retained iff n <= min{max{K, S_f}, R},
- * S_f = @c NodeFamily::getSuggestedNodeCacheKeepThreshold()).
+ * S_f = @c NodeFamilyBase::getSuggestedNodeCacheKeepThreshold()).
  */
 namespace node_cache {
 

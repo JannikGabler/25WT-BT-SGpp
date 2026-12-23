@@ -38,8 +38,8 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -118,7 +118,8 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config, LvlMIVec& miVec) 
   } else {
     genInstr = std::make_unique<CompleteSGGenInstr>(config.maxLvl, config.nDim);
   }
-  genInstr->setNodeFamily(config.nodes == "cc" ? getClenshawCurtisNodes() : getEquidistantNodes());
+  genInstr->setNodeFamily(config.nodes == "cc" ? NodeFamily(ClenshawCurtisNodes())
+                                               : EquidistantNodes());
   genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr->setBoundaryLevelOffset(config.boundary);
   genInstr->setDomain(config.unitDomain ? HyperCubeArea(config.nDim, {0.0, 1.0})
@@ -352,7 +353,7 @@ BOOST_AUTO_TEST_CASE(Results_Independent_Of_Thread_Count) {
 
 BOOST_AUTO_TEST_CASE(Wrong_Result_Size_Is_Rejected) {
   CompleteSGGenInstr genInstr(2, 2);
-  genInstr.setNodeFamily(getEquidistantNodes());
+  genInstr.setNodeFamily(EquidistantNodes());
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   const DeltasSparseGrid dsg(genInstr);
   const VectorSourceFunc vecFunc(testFuncVec, 3);
@@ -422,7 +423,7 @@ BOOST_AUTO_TEST_CASE(Index_Slots_Of_Doubling_Growth) {
   // block of a multi-index has 2^(number of zero levels) slots
   for (const LvlType boundary : {0u, 1u, 2u}) {
     CompleteSGGenInstr genInstr(4, 3);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);
@@ -452,8 +453,8 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
   const LvlMIVec mis{{3, 0, 1}, {0, 5, 0}, {1, 1, 2}};
   for (const LvlType boundary : {0u, 1u, 2u}) {
     MIVecSGGenInstr genInstr(mis);
-    genInstr.setNodeFamily(getEquidistantNodes());
-    genInstr.setNodeFamilyForDim(getClenshawCurtisNodes(), 1);
+    genInstr.setNodeFamily(EquidistantNodes());
+    genInstr.setNodeFamilyForDim(ClenshawCurtisNodes(), 1);
     genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     genInstr.setDomain({{-1.0, 2.0}, {0.0, 1.0}, {0.25, 0.5}});
     genInstr.setBoundaryLevelOffset(boundary);

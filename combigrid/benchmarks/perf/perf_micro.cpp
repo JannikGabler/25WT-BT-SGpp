@@ -52,8 +52,8 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
@@ -459,7 +459,7 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
       }
       const bool includeBoundary = tgData.mi[k] >= boundary;
       cg::tools::quadrature::genWeightsOfFamily(
-          cg::NodeSet(*sg.getCoreAttributes().getNodeFamilyForDim(k), n - (includeBoundary ? 2 : 0),
+          cg::NodeSet(sg.getCoreAttributes().getNodeFamilyForDim(k), n - (includeBoundary ? 2 : 0),
                       includeBoundary),
           w[k]);
     }
@@ -570,10 +570,10 @@ void addCheb1Weights(Suite& suite, const GPCntType nNodes, const bool includeBou
 void addInnerWeights(Suite& suite, const std::string& nodes, const GPCntType nNodes) {
   suite.addMicro("micro/quadrule/inner_weights/" + nodes + "/n" + std::to_string(nNodes),
                  [=](MicroRun& run) {
-                   const cg::NodeFamily* const family =
-                       (nodes == "cc") ? cg::getClenshawCurtisNodes() : cg::getEquidistantNodes();
+                   const cg::NodeFamily family =
+                       (nodes == "cc") ? cg::NodeFamily(cg::ClenshawCurtisNodes()) : cg::EquidistantNodes();
                    const cg::QuadRule rule = family->getQuadRule();
-                   const cg::NodeSet set(*family, nNodes, false);
+                   const cg::NodeSet set(family, nNodes, false);
                    std::vector<double> weights(nNodes);
 
                    run.setItems(static_cast<double>(nNodes));
@@ -951,11 +951,11 @@ void addBarycentric1D(Suite& suite, const bool optimized, const GPCntType nNodes
       std::string("micro/interp/barycentric_1d/") + (optimized ? "opt_cc" : "generic") + "/n" +
           std::to_string(nNodes),
       [=](MicroRun& run) {
-        cg::NodeFamily* const nodeFamily = perf::nodeFamilyByName(optimized ? "cc" : "cheb1");
+        const cg::NodeFamily nodeFamily = perf::nodeFamilyByName(optimized ? "cc" : "cheb1");
         const cg::InterpolationMethod method =
             optimized ? nodeFamily->getInterpolationMethod()
                       : cg::InterpolationMethod(cg::global_interpolation::BarycentricFormula());
-        const cg::NodeSet set(*nodeFamily, nNodes - (optimized ? 2 : 0), optimized);
+        const cg::NodeSet set(nodeFamily, nNodes - (optimized ? 2 : 0), optimized);
         const std::span<const double> nodes = set.nodes();
         std::vector<double> values(nNodes), weights(nNodes), basis(nNodes);
         for (GPCntType i = 0; i < nNodes; i++) values[i] = std::cos(3.0 * nodes[i]);
@@ -1060,7 +1060,7 @@ void addSolInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, c
 void addSolBarycentricCached(Suite& suite, const GPCntType nNodes) {
   suite.addMicro("micro/sol/barycentric_1d/generic_cached_weights/n" + std::to_string(nNodes),
                  [=](MicroRun& run) {
-                   cg::NodeFamily* const nodeFamily = perf::nodeFamilyByName("cheb1");
+                   const cg::NodeFamily nodeFamily = perf::nodeFamilyByName("cheb1");
                    const DataVector nodesVec = nodeFamily->genNodes(nNodes, false);
                    const std::vector<double> x(nodesVec.begin(), nodesVec.end());
                    std::vector<double> w(nNodes);
@@ -1391,6 +1391,29 @@ void addGridConstruction(Suite& suite, const std::string& gridName, const std::s
                  });
 }
 
+/// Construction of small sparse grids by all threads of a team at once, from one shared generation
+/// instruction and on one shared node cache (its lines are held): the contention on the data the
+/// grids share (reference counts of the node families and lines, lock of the cache). To be run with
+/// 16 threads. Items: grids.
+void addConcurrentGridConstruction(Suite& suite, const std::string& nodes, const LvlType boundary,
+                                   const size_t nDim, const LvlType maxLvl) {
+  suite.addMicro("micro/gen/sg_concurrent/" + cfg(nodes, boundary, nDim, maxLvl),
+                 [=](MicroRun& run) {
+                   constexpr size_t GRIDS_PER_THREAD = 32;
+                   CompleteSGGenInstr genInstr(maxLvl, nDim);
+                   perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
+                   const SparseGrid holder(genInstr);  // Keeps the node lines alive
+                   run.setItems(static_cast<double>(GRIDS_PER_THREAD) * omp_get_max_threads());
+                   run.measure([&]() {
+#pragma omp parallel
+                     for (size_t i = 0; i < GRIDS_PER_THREAD; i++) {
+                       const SparseGrid grid(genInstr);
+                       doNotOptimize(grid.nTG());
+                     }
+                   });
+                 });
+}
+
 /// Construction of a grid of type Grid from an MIVecSGGenInstr (closure, coefficients, tensor
 /// grids) of the anisotropic set of the mivec e2e cases.
 template <typename Grid>
@@ -1462,7 +1485,7 @@ Node cache
 
 /// Keys of the regular unit lines of levels 0 ... maxLvl of one node family (doubling growth),
 /// optionally followed by the same lines on a shifted interval.
-std::vector<NodeLineKey> regularLineKeys(const NodeFamily* nodeFamily, const LvlType maxLvl,
+std::vector<NodeLineKey> regularLineKeys(const NodeFamily& nodeFamily, const LvlType maxLvl,
                                          const bool alsoShifted) {
   std::vector<NodeLineKey> keys;
   for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
@@ -1484,7 +1507,7 @@ void addNodeCacheLookupHit(Suite& suite, const std::string& name, const LvlType 
   suite.addMicro("micro/node_storage/lookup_hit/" + name, [=](MicroRun& run) {
     NodeCache cache;
     const std::vector<NodeLineKey> keys =
-        regularLineKeys(cg::getClenshawCurtisNodes(), maxLvl, alsoShifted);
+        regularLineKeys(cg::ClenshawCurtisNodes(), maxLvl, alsoShifted);
     const std::vector<NodeLine> held = cache.getLines(keys);
     run.setItems(static_cast<double>(keys.size()));
     run.measure([&]() {
@@ -1996,6 +2019,14 @@ int main(int argc, char** argv) {
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 1, 20, 6);
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 1, 15, 7);
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "equi", 0, 3, 16);
+  // Many dimensions, few levels: per-dimension data dominates
+  addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 0);
+  addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 1);
+  addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 2);
+  addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 2, true);
+  addGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 100, 2);
+  addConcurrentGridConstruction(suite, "cc", 1, 100, 1);
+  addConcurrentGridConstruction(suite, "cc", 1, 5, 1);
   // WP-77: the grid also computes the largest-first tensor-grid order (19448 tensor grids)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 1, 10, 7);
   // WP-92: grids on the node cache ([0, 1]: the domain nodes are the unit lines; shifted: domain
@@ -2016,9 +2047,9 @@ int main(int argc, char** argv) {
   addNodeCacheLookupHit(suite, "d20L6", 6, true);
   addNodeCacheLookupHit(suite, "d2L20", 20, false);
   addNodeCacheLookupHitConcurrent(suite, "d20L6",
-                                  regularLineKeys(cg::getClenshawCurtisNodes(), 6, true));
+                                  regularLineKeys(cg::ClenshawCurtisNodes(), 6, true));
   addNodeCacheLookupHitConcurrent(suite, "n1",
-                                  regularLineKeys(cg::getClenshawCurtisNodes(), 0, false));
+                                  regularLineKeys(cg::ClenshawCurtisNodes(), 0, false));
   addNodeCacheCold(suite, "cc");
   addNodeCacheCold(suite, "equi");
   // The closing constructor of MIDownwardsClosure (WP-126; replaces the retired cases

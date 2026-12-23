@@ -1,0 +1,12 @@
+WP-139b2-before / -after
+lib misc::VectorValues::Acc tools::weighted_sum::sumOverRows<misc::VectorV instructions 769 / 769 identical; address mod 64: 16 / 16, mod 4096: 3344 / 2128
+lib misc::ScalarValues::Acc tools::weighted_sum::sumOverRows<misc::ScalarV instructions 403 / 403 identical; address mod 64: 48 / 48, mod 4096: 1520 / 304
+e2e perf::genzOsc(sgpp::base::DataVector const&)                           instructions 124 / 124 identical; address mod 64: 16 / 16, mod 4096: 2064 / 80
+e2e perf::sinProd(sgpp::base::DataVector const&)                           instructions 137 / 137 identical; address mod 64: 0 / 0, mod 4096: 256 / 2368
+e2e perf::expSum(sgpp::base::DataVector const&)                            instructions 129 / 129 identical; address mod 64: 32 / 32, mod 4096: 864 / 2976
+e2e perf::genzGauss(sgpp::base::DataVector const&)                         instructions 152 / 152 identical; address mod 64: 32 / 32, mod 4096: 2336 / 352
+e2e perf::genzCont(sgpp::base::DataVector const&)                          instructions 154 / 154 identical; address mod 64: 0 / 0, mod 4096: 3072 / 1088
+e2e perf::uqIntegrand(sgpp::base::DataVector const&)                       instructions 170 / 170 identical; address mod 64: 16 / 16, mod 4096: 1552 / 3664
+e2e perf::cosProd(sgpp::base::DataVector const&)                           instructions 200 / 200 identical; address mod 64: 32 / 32, mod 4096: 1056 / 3168
+micro perf::expSum(sgpp::base::DataVector const&)                            instructions 129 / 129 identical; address mod 64: 16 / 16, mod 4096: 3088 / 3792
+micro perf::cosProd(sgpp::base::DataVector const&)                           instructions 200 / 200 identical; address mod 64: 16 / 16, mod 4096: 464 / 1168

@@ -68,7 +68,7 @@ using dim_adapt_ref_test::ThreadCount;
 
 namespace {
 
-const Settings CC_B1{sgpp::combigrid::getClenshawCurtisNodes(), 1, true};
+const Settings CC_B1{sgpp::combigrid::ClenshawCurtisNodes(), 1, true};
 
 /// Output k: a smooth product whose anisotropy is rotated by k dimensions, scaled by @p scale^k
 /// (outputs of different importance per dimension and magnitude).

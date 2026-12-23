@@ -11,7 +11,7 @@
  * Each contained tensor grid contributes a tensor-product quadrature
  * (Clenshaw-Curtis, Simpson, trapezoidal, Fejér's first rule, etc.) whose
  * 1D rule is selected per dimension and level by the node family
- * (@c NodeFamily::getQuadRule with the level's boundary nodes). The combination
+ * (@c NodeFamilyBase::getQuadRule with the level's boundary nodes). The combination
  * coefficients yield the final sparse-grid integral approximation.
  */
 #pragma once

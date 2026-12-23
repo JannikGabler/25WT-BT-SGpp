@@ -32,9 +32,9 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -58,8 +58,8 @@ sgpp::base::RandomNumberGenerator& randGen = sgpp::base::RandomNumberGenerator::
  * allows it) all its nodes including the boundary.
  */
 TensorGrid randomTensorGrid(const GPMI& nGPPerDim) {
-  const std::vector<const NodeFamily*> families = {getEquidistantNodes(), getClenshawCurtisNodes(),
-                                                   getFirstTypeChebyshevNodes()};
+  const std::vector<NodeFamily> families = {EquidistantNodes(), ClenshawCurtisNodes(),
+                                            FirstTypeChebyshevNodes()};
   std::vector<NodeLineKey> keys;
   std::vector<bool> includeBoundary;
   for (const GPCntType nGP : nGPPerDim) {
@@ -188,7 +188,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D_Grid) {
   // (one equidistant inner node with the boundary of [0, 2])
   const TensorGrid tg(
       getGlobalNodeCache().getLines(std::vector<NodeLineKey>{
-          {getEquidistantNodes(), 0, 0, {0.25, 0.75}}, {getEquidistantNodes(), 1, 0, {0.0, 2.0}}}),
+          {EquidistantNodes(), 0, 0, {0.25, 0.75}}, {EquidistantNodes(), 1, 0, {0.0, 2.0}}}),
       {true, true});
   const std::vector<std::vector<GPCntType>> expectedMI = {{0, 0}, {1, 0}, {0, 1},
                                                           {1, 1}, {0, 2}, {1, 2}};
@@ -236,7 +236,7 @@ BOOST_AUTO_TEST_CASE(Empty_Grids) {
 
 BOOST_AUTO_TEST_CASE(Tensor_Grids_Of_A_Sparse_Grid) {
   CompleteSGGenInstr genInstr(4, 3);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
+  genInstr.setNodeFamily(ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);

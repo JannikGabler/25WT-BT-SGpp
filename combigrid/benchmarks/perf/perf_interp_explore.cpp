@@ -262,8 +262,8 @@ double runGlobalKernel(const Problem& pr, const bool cachedWeights, std::vector<
 void nodesOf(const Problem& pr, const TensorGridCTData& tgData, sol::NodesPerDim& nodes) {
   for (size_t k = 0; k < pr.cfg.nDim; k++) {
     const GPCntType n = tgData.tensorGrid.getGPCntPerDim()[k];
-    const cg::NodeFamily* ngf = pr.genInstr.getNodeFamilyForDim(k);
-    const bool includeBoundary = tgData.mi[k] >= pr.genInstr.getBoundaryLevelOffset();
+    const cg::NodeFamily& ngf = pr.genInstr.getNodeFamilyForDim(k);
+    const bool includeBoundary = pr.genInstr.includesBoundary(k, tgData.mi[k]);
     const DataVector gen = ngf->genNodes(n, includeBoundary);
     nodes[k].assign(gen.begin(), gen.end());
   }

@@ -1,0 +1,32 @@
+[1;36;49m42035 lines acquired by 16 threads[0;39;49m
+Test module "SharedCacheTSan" has passed with:
+  26 test cases out of 41 passed
+  15 test cases out of 41 skipped
+  188 assertions out of 188 passed
+== run 2 / 2
+Running 26 test cases...
+[1;36;49m42035 lines acquired by 16 threads[0;39;49m
+Test module "SharedCacheTSan" has passed with:
+  26 test cases out of 41 passed
+  15 test cases out of 41 skipped
+  188 assertions out of 188 passed
+
+after the owner's review round (tsan.sh <out> 2):
+== run 1 / 2
+Running 26 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "SharedCacheTSan" has passed with:
+  26 test cases out of 41 passed
+  15 test cases out of 41 skipped
+  188 assertions out of 188 passed
+
+== run 2 / 2
+Running 26 test cases...
+[1;36;49m168436 lines acquired by 16 threads[0;39;49m
+
+Test module "SharedCacheTSan" has passed with:
+  26 test cases out of 41 passed
+  15 test cases out of 41 skipped
+  188 assertions out of 188 passed
+

@@ -38,18 +38,24 @@ uint32_t keyIdx(const NodeLineKey& key, std::vector<NodeLineKey>& keys, KeyIndex
 /**
  * Collects the distinct keys of all (dimension, level) pairs (dimension-major, as the slots) and
  * returns them; @p unitKeyOfSlot / @p domainKeyOfSlot receive per slot the index of its key.
+ *
+ * One key is reused for all pairs and gets a new family only where it changes: copying a family
+ * counts references, which all grids with this family share. With a copy per pair, 16 threads
+ * constructing grids of 100 dimensions from one instruction took 4 times as long.
  */
 std::vector<NodeLineKey> collectKeys(const SGCoreAttributes& coreAttributes,
                                      const std::span<const LvlType> maxLvls, const bool deltaNodes,
                                      std::vector<uint32_t>& unitKeyOfSlot,
                                      std::vector<uint32_t>& domainKeyOfSlot) {
   std::vector<NodeLineKey> keys;
+  if (maxLvls.empty()) return keys;
+
   KeyIndex index;
+  NodeLineKey key{coreAttributes.getNodeFamilyForDim(0)};
 
   for (size_t dim = 0; dim < maxLvls.size(); dim++) {
     for (LvlType lvl = 0; lvl <= maxLvls[dim]; lvl++) {
-      NodeLineKey key =
-          tools::sparse_grid_node_generation::unitLineKey(coreAttributes, dim, lvl, deltaNodes);
+      tools::sparse_grid_node_generation::setUnitLineKey(coreAttributes, dim, lvl, deltaNodes, key);
       unitKeyOfSlot.push_back(keyIdx(key, keys, index));
       key.interval = coreAttributes.getDomainForDim(dim);  // [0, 1]: the unit key again
       domainKeyOfSlot.push_back(keyIdx(key, keys, index));
@@ -65,8 +71,8 @@ std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
   std::vector<bool> includeBoundary;
   for (size_t dim = 0; dim < maxLvls.size(); dim++) {
     for (LvlType lvl = 0; lvl <= maxLvls[dim]; lvl++) {
-      includeBoundary.push_back(
-          tools::sparse_grid_node_generation::includesBoundary(coreAttributes, lvl, deltaNodes));
+      includeBoundary.push_back(tools::sparse_grid_node_generation::includesBoundary(
+          coreAttributes, dim, lvl, deltaNodes));
     }
   }
   return includeBoundary;
@@ -116,7 +122,7 @@ void SGNodeHandler::setSlots(const std::vector<bool>& includeBoundaryOfSlot) {
     domainSlots_.push_back(lines_[domainLineOfSlot_[slot]].nodes(includeBoundaryOfSlot[slot]));
 
     assert(unitSlots_[slot].size() == domainSlots_[slot].size());
-    // The operators rely on ascending nodes (documented by NodeFamily and NodeLine)
+    // The operators rely on ascending nodes (documented by NodeFamilyBase and NodeLine)
     assert(std::ranges::is_sorted(unitSlots_[slot]) && std::ranges::is_sorted(domainSlots_[slot]));
   }
 }

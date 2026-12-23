@@ -26,9 +26,9 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
@@ -76,7 +76,7 @@ inline void testFuncVec(const DataVector& x, const std::span<double> out) {
 /// A grid configuration.
 struct Config {
   std::string name;
-  NodeFamily* nodes;
+  NodeFamily nodes;
   bool nested;
   LvlType boundary;
   bool mivec;
@@ -134,10 +134,10 @@ inline std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config) {
  */
 inline std::vector<Config> configs() {
   std::vector<Config> result;
-  const std::vector<std::pair<std::string, NodeFamily*>> families{
-      {"cc", sgpp::combigrid::getClenshawCurtisNodes()},
-      {"equi", sgpp::combigrid::getEquidistantNodes()},
-      {"cheb1", sgpp::combigrid::getFirstTypeChebyshevNodes()}};
+  const std::vector<std::pair<std::string, NodeFamily>> families{
+      {"cc", sgpp::combigrid::ClenshawCurtisNodes()},
+      {"equi", sgpp::combigrid::EquidistantNodes()},
+      {"cheb1", sgpp::combigrid::FirstTypeChebyshevNodes()}};
   for (const auto& [family, nodes] : families) {
     const bool nested = family != "cheb1";
     for (const LvlType boundary : {LvlType{0}, LvlType{1}}) {

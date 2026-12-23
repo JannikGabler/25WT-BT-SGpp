@@ -8,13 +8,14 @@
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/equidistant_quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
+#include <typeinfo>
 
 using sgpp::combigrid::tools::equidistant_nodes::mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
 using sgpp::combigrid::tools::equidistant_nodes::
@@ -22,8 +23,6 @@ using sgpp::combigrid::tools::equidistant_nodes::
 
 namespace sgpp {
 namespace combigrid {
-
-namespace node_families {
 
 /**************
 Node generation
@@ -129,11 +128,11 @@ NodeIdxLvlMapFunc EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl(
 Operators
 ********/
 
-bool EquidistantNodes::operator==(const NodeFamily& other) const {
-  return typeid(*this) == typeid(other);
+/// An object of a class derived from this one may have other nodes: it equals only itself.
+bool EquidistantNodes::operator==(const NodeFamilyBase& other) const {
+  if (typeid(*this) != typeid(EquidistantNodes)) return this == &other;
+  return typeid(other) == typeid(EquidistantNodes);
 }
-
-}  // namespace node_families
 
 }  // namespace combigrid
 }  // namespace sgpp

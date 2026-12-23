@@ -79,7 +79,7 @@ class ThreadCount {
 
 /// Grid settings of one test configuration.
 struct Settings {
-  NodeFamily* nodeFamily;
+  NodeFamily nodeFamily;
   LvlType boundaryLvlOffset;
   bool unitDomain;
 };

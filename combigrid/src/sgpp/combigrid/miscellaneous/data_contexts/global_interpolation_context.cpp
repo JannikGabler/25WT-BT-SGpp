@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 
@@ -13,9 +14,13 @@ namespace combigrid {
 
 namespace misc {
 
-GlobalInterpContext::GlobalInterpContext(const SparseGrid& sparseGrid)
-    : methodOfDim(tools::global_interpolation::methodsOfDims(sparseGrid.getCoreAttributes())),
-      weightTable(sparseGrid, &tools::global_interpolation::genWeightsOfFamily) {}
+GlobalInterpContext::GlobalInterpContext(const SparseGrid& grid,
+                                         const DimOverrides<InterpolationMethod>& method)
+    : sparseGrid(grid),
+      methodOfDim(method.valuesOr(
+          tools::global_interpolation::methodsOfFamilies(grid.getCoreAttributes()))),
+      weightTable(grid, NodeWeightFuncs(&tools::global_interpolation::genWeightsOfFamily, method,
+                                        grid.nDim())) {}
 
 size_t GlobalInterpContext::memoryBytes() const noexcept {
   return sizeof(*this) - sizeof(weightTable) + tools::vectorBytes(methodOfDim) +

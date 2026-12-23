@@ -65,7 +65,7 @@ def exact_integral():
 def gen_instr(max_lvl):
   instr = pysgpp.CompleteSGGenInstr(max_lvl, N_DIM)
   instr.setDomain((0.0, 1.0))
-  instr.setNodeFamily(pysgpp.getClenshawCurtisNodes())
+  instr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
   instr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
   instr.setBoundaryLevelOffset(1)
   return instr

@@ -18,25 +18,33 @@ namespace sparse_grid_node_generation {
 
 NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
                         const bool deltaNodes) {
-  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
-  const GPCntType nInnerNodesOfCoarserSet = (deltaNodes && lvl > 0) ? lvl2GPCntFunc(lvl - 1) : 0;
-  return {coreAttributes.getNodeFamilyForDim(dim),
-          lvl2GPCntFunc(lvl),
-          nInnerNodesOfCoarserSet,
-          {0.0, 1.0}};
+  NodeLineKey key{coreAttributes.getNodeFamilyForDim(dim)};
+  setUnitLineKey(coreAttributes, dim, lvl, deltaNodes, key);
+  return key;
 }
 
-bool includesBoundary(const SGCoreAttributes& coreAttributes, const LvlType lvl,
+void setUnitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
+                    const bool deltaNodes, NodeLineKey& key) {
+  const NodeFamily& nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+
+  if (!(key.nodeFamily == nodeFamily)) key.nodeFamily = nodeFamily;
+  key.nInnerNodes = lvl2GPCntFunc(lvl);
+  key.nInnerNodesOfCoarserSet = (deltaNodes && lvl > 0) ? lvl2GPCntFunc(lvl - 1) : 0;
+  key.interval = {0.0, 1.0};
+}
+
+bool includesBoundary(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
                       const bool deltaNodes) {
-  const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
-  return deltaNodes ? (lvl == boundaryLvlOffset) : (lvl >= boundaryLvlOffset);
+  return coreAttributes.includesBoundary(dim, lvl) &&
+         !(deltaNodes && lvl > 0 && coreAttributes.includesBoundary(dim, lvl - 1));
 }
 
 NodeSet regularNodeSet(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache,
                        const size_t dim, const LvlType lvl) {
-  return NodeSet(*coreAttributes.getNodeFamilyForDim(dim),
+  return NodeSet(coreAttributes.getNodeFamilyForDim(dim),
                  coreAttributes.getLvl2GPCntFuncForDim(dim)(lvl),
-                 includesBoundary(coreAttributes, lvl, /*deltaNodes=*/false), nodeCache);
+                 coreAttributes.includesBoundary(dim, lvl), nodeCache);
 }
 
 }  // namespace sparse_grid_node_generation

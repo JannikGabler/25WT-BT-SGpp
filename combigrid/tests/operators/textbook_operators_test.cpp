@@ -32,9 +32,9 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
@@ -99,10 +99,10 @@ HyperCubeArea shiftedDomain(const size_t nDim) {
   return domain;
 }
 
-NodeFamily* nodeFamilyByName(const std::string& nodes) {
-  if (nodes == "equi") return getEquidistantNodes();
-  if (nodes == "cc") return getClenshawCurtisNodes();
-  return getFirstTypeChebyshevNodes();
+NodeFamily nodeFamilyByName(const std::string& nodes) {
+  if (nodes == "equi") return EquidistantNodes();
+  if (nodes == "cc") return ClenshawCurtisNodes();
+  return FirstTypeChebyshevNodes();
 }
 
 /// One test configuration: grid generation parameters (complete grid of @c level, or the

@@ -1,0 +1,1 @@
+perf_reference WP-139b2-before vs. -after: all 188 records bitwise equal at 1 and 16 threads

@@ -32,8 +32,8 @@ inline sgpp::base::DataVector quadWeights(const sgpp::combigrid::NodeFamily& fam
                                           const sgpp::combigrid::GPCntType nNodes,
                                           const bool includeBoundary) {
   sgpp::base::DataVector weights(nNodes);
-  family.getQuadRule()->genWeights(nodeSetOf(family, nNodes, includeBoundary),
-                                   std::span<double>(weights));
+  family->getQuadRule()->genWeights(nodeSetOf(family, nNodes, includeBoundary),
+                                    std::span<double>(weights));
   return weights;
 }
 
@@ -42,7 +42,7 @@ inline std::vector<double> interpWeights(const sgpp::combigrid::NodeFamily& fami
                                          const sgpp::combigrid::GPCntType nNodes,
                                          const bool includeBoundary) {
   std::vector<double> weights(nNodes);
-  family.getInterpolationMethod()->genWeights(nodeSetOf(family, nNodes, includeBoundary), weights);
+  family->getInterpolationMethod()->genWeights(nodeSetOf(family, nNodes, includeBoundary), weights);
   return weights;
 }
 
@@ -54,7 +54,7 @@ inline std::vector<double> basisValues(const sgpp::combigrid::NodeFamily& family
   const auto nNodes = static_cast<sgpp::combigrid::GPCntType>(nodes.size());
   const std::vector<double> weights = interpWeights(family, nNodes, includeBoundary);
   std::vector<double> out(nNodes);
-  family.getInterpolationMethod()->basisValues(x, nodes, weights, out);
+  family->getInterpolationMethod()->basisValues(x, nodes, weights, out);
   return out;
 }
 

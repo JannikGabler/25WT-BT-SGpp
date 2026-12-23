@@ -13,16 +13,21 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature_options.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
+#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -99,10 +104,10 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
 }
 
 // TODO: Functionaly decompose this function if feasible regarding runtime (?)
-FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid) {
+FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid,
+                                       const DimOverrides<QuadRule>& rule) {
   const size_t nDim = deltasSparseGrid.nDim();
   const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
-  const LvlType boundaryLvlOffset = coreAttributes.getBoundaryLevelOffset();
   const std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs =
       compNodeIdxLvlMapFuncs(deltasSparseGrid);
 
@@ -110,13 +115,15 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
   weights.reserveSubVecs(1, nDim);
   // The weights of the regular nodes, sorted by node position; levels with the same nodes, also of
   // different dimensions, share them
-  const misc::NodeWeightTable sortedWeights(deltasSparseGrid, &quadrature::genWeightsOfFamily);
+  const misc::NodeWeightTable sortedWeights(
+      deltasSparseGrid, misc::NodeWeightFuncs(&quadrature::genWeightsOfFamily, rule, nDim));
 
   for (size_t dim = 0; dim < nDim; dim++) {
     const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
     weights.appendSubVec(1);  // weights[dim]
 
     for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
+      const bool withBoundary = coreAttributes.includesBoundary(dim, lvl);
       const std::span<const double> sortedWeightsOfLvl = sortedWeights.weights(dim, lvl);
       const auto nNodes = static_cast<GPCntType>(sortedWeightsOfLvl.size());
       weights.appendSubVec(2, nNodes);  // weights[dim][lvl]
@@ -125,13 +132,15 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
       size_t writeIdx = 0;
 
       for (LvlType deltaLvl = 0; deltaLvl <= lvl; deltaLvl++) {
+        const bool deltaWithBoundary = sparse_grid_node_generation::includesBoundary(
+            coreAttributes, dim, deltaLvl, /*deltaNodes=*/true);
         const GPCntType nDeltaNodes =
-            tools::getDeltaNodeCnt(deltaLvl, lvl2GPCntFunc, deltaLvl == boundaryLvlOffset);
+            tools::getDeltaNodeCnt(deltaLvl, lvl2GPCntFunc, deltaWithBoundary);
 
         for (GPCntType deltaNodeIdx = 0; deltaNodeIdx < nDeltaNodes; deltaNodeIdx++) {
           const GPCntType nodeIdx =
               mapDeltaNodeIdxToRegular(nDeltaNodes, nNodes, deltaLvl, lvl, deltaNodeIdx,
-                                       nodeIdxLvlMapFuncs[dim], boundaryLvlOffset);
+                                       nodeIdxLvlMapFuncs[dim], deltaWithBoundary, withBoundary);
 
           assert(nodeIdx < nNodes);
           weightsOfLvl[writeIdx++] = sortedWeightsOfLvl[nodeIdx];
@@ -145,17 +154,19 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid)
   return weights;
 }
 
-std::shared_ptr<const misc::DSGQuadIndex> getIndex(const DeltasSparseGrid& deltasSparseGrid,
-                                                   const bool useCache) {
+// The index with the weights of given rules belongs to the call, not to the grid: never kept.
+std::shared_ptr<const misc::DSGQuadIndex> getIndex(
+    const DeltasSparseGrid& deltasSparseGrid, const DeltasSparseGridQuadratureOptions& options) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "quadrature (DeltasSparseGrid)",
       .description =
           "1D quadrature weights per (dimension, level) in delta order and the trie of "
           "the combination coefficients",
       .key = ""};
+  options.rule.checkNDim(deltasSparseGrid.nDim());
   return cross_operator_call::getOperatorData<misc::DSGQuadIndex>(
-      deltasSparseGrid, useCache, DESCRIPTOR,
-      [&]() { return std::make_unique<misc::DSGQuadIndex>(deltasSparseGrid); });
+      deltasSparseGrid, options.useCrossCallOperatorDataCache && options.rule.isEmpty(), DESCRIPTOR,
+      [&]() { return std::make_unique<misc::DSGQuadIndex>(deltasSparseGrid, options.rule); });
 }
 
 }  // namespace dsg_quadrature

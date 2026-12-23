@@ -1,0 +1,11 @@
+perf.py build asan (base, combigrid and tests instrumented), all 176 suites / cases, 4 threads per process:
+176 suites x 1, 176 runs ok, 0 failed, 118 s; slowest: thread_count_independent_operators/DeltasSparseGrid_Operators_Are_Bitwise_Equal_At_All_Thread_Counts=40s quadratureDelta_internals=39s mi_closure_order=32s dsg_linear_interpolation=31s 
+files with sanitizer reports: 0
+
+after the owner's review round:
+176 suites x 1, 176 runs ok, 0 failed, 176 s; slowest: quadratureDelta_internals=32s mi_closure_order=31s thread_count_independent_operators/DeltasSparseGrid_Operators_Are_Bitwise_Equal_At_All_Thread_Counts=28s dsg_linear_interpolation=27s 
+files with sanitizer reports: 0
+
+final code (third round):
+177 suites x 1, 177 runs ok, 0 failed, 175 s; slowest: quadratureDelta_internals=35s mi_closure_order=31s thread_count_independent_operators/DeltasSparseGrid_Operators_Are_Bitwise_Equal_At_All_Thread_Counts=29s dsg_linear_interpolation=27s
+sanitizer reports: 0

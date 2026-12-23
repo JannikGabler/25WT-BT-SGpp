@@ -30,7 +30,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
@@ -96,7 +96,7 @@ LvlMIVec anisotropic(const size_t nDim) {
 }
 
 void configure(SGGenInstr& genInstr, const LvlType offset) {
-  genInstr.setNodeFamily(sgpp::combigrid::getClenshawCurtisNodes());
+  genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(offset);
 }

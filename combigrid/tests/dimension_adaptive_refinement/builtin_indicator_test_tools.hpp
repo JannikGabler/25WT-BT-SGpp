@@ -31,9 +31,9 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
@@ -64,9 +64,10 @@ using sgpp::combigrid::SparseGrid;
 /// Every node family, boundary offsets 0 / 1 / 2, unit and shifted domains.
 inline std::vector<Settings> allSettings() {
   std::vector<Settings> settings;
-  for (sgpp::combigrid::NodeFamily* family :
-       {sgpp::combigrid::getEquidistantNodes(), sgpp::combigrid::getClenshawCurtisNodes(),
-        sgpp::combigrid::getFirstTypeChebyshevNodes()}) {
+  for (const sgpp::combigrid::NodeFamily& family :
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes())}) {
     for (const LvlType offset : {0U, 1U, 2U}) {
       for (const bool unit : {true, false}) settings.push_back({family, offset, unit});
     }
@@ -75,8 +76,8 @@ inline std::vector<Settings> allSettings() {
 }
 
 inline std::string describe(const Settings& settings, const size_t nDim) {
-  const std::string family = settings.nodeFamily == sgpp::combigrid::getEquidistantNodes() ? "equi"
-                             : settings.nodeFamily == sgpp::combigrid::getClenshawCurtisNodes()
+  const std::string family = settings.nodeFamily == sgpp::combigrid::EquidistantNodes() ? "equi"
+                             : settings.nodeFamily == sgpp::combigrid::ClenshawCurtisNodes()
                                  ? "cc"
                                  : "cheb1";
   return family + " b" + std::to_string(settings.boundaryLvlOffset) +
@@ -84,7 +85,7 @@ inline std::string describe(const Settings& settings, const size_t nDim) {
 }
 
 inline bool isNested(const Settings& settings) {
-  return settings.nodeFamily != sgpp::combigrid::getFirstTypeChebyshevNodes();
+  return settings.nodeFamily != sgpp::combigrid::FirstTypeChebyshevNodes();
 }
 
 /// The complete grid of level @p maxLvl (0: only the root).

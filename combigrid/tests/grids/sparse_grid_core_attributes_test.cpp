@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -27,11 +28,11 @@
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -91,9 +92,9 @@ void checkAllOnes(const CTCoeffMIClosure& closure) {
 
 namespace {
 
-NodeFamily* const equidistantNodes = getEquidistantNodes();
-NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
-NodeFamily* const firstTypeChebyshevNodes = getFirstTypeChebyshevNodes();
+const NodeFamily equidistantNodes = EquidistantNodes();
+const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
+const NodeFamily firstTypeChebyshevNodes = FirstTypeChebyshevNodes();
 
 void checkEqual(const SGCoreAttributes& result, const SGCoreAttributes& expected) {
   BOOST_CHECK_EQUAL(result.nDim(), expected.nDim());
@@ -130,7 +131,7 @@ BOOST_AUTO_TEST_CASE(Default_State) {
       BOOST_CHECK_EQUAL(attributes.nDim(), nDim);
       BOOST_CHECK_EQUAL(attributes.getBoundaryLevelOffset(), 0u);
       BOOST_CHECK(attributes.getDomain() == HyperCubeArea(nDim, {0.0, 1.0}));
-      BOOST_CHECK(attributes.getNodeFamilies() == std::vector<NodeFamily*>(nDim, equidistantNodes));
+      BOOST_CHECK(attributes.getNodeFamilies() == std::vector<NodeFamily>(nDim, equidistantNodes));
       BOOST_CHECK(attributes.getLvl2GPCntFuncs() ==
                   std::vector<Lvl2GPCntFunc>(nDim, doublingLvl2GPCntFunction));
     }
@@ -168,7 +169,7 @@ BOOST_AUTO_TEST_CASE(Vector_Setters_Copy_Leading_Entries) {
   BOOST_CHECK(attributes.getDomain() == HyperCubeArea({{1.0, 2.0}, {0.0, 1.0}, {0.0, 1.0}}));
   BOOST_CHECK(
       attributes.getNodeFamilies() ==
-      std::vector<NodeFamily*>({clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes}));
+      std::vector<NodeFamily>({clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes}));
   BOOST_CHECK(attributes.getLvl2GPCntFuncs() ==
               std::vector<Lvl2GPCntFunc>(
                   {linearLvl2GPCntFunction, doublingLvl2GPCntFunction, doublingLvl2GPCntFunction}));
@@ -178,11 +179,11 @@ BOOST_AUTO_TEST_CASE(Helper_Operations) {
   BOOST_CHECK_EQUAL(SGCoreAttributes(0).getVolumeOfDomain(), 0.0);
 
   SGCoreAttributes attributes(4);
-  // Clenshaw-Curtis and second-type Chebyshev nodes are the same singleton
+  // Clenshaw-Curtis and second-type Chebyshev nodes are the same class
   attributes.setNodeFamilies(
-      {clenshawCurtisNodes, equidistantNodes, getSecondTypeChebyshevNodes(), equidistantNodes});
+      {clenshawCurtisNodes, equidistantNodes, SecondTypeChebyshevNodes(), equidistantNodes});
   BOOST_CHECK(attributes.getUniqueNodeFamilies() ==
-              std::vector<NodeFamily*>({clenshawCurtisNodes, equidistantNodes}));
+              std::vector<NodeFamily>({clenshawCurtisNodes, equidistantNodes}));
   BOOST_CHECK(attributes.areNodesOfAllDimsNested());
 
   attributes.setNodeFamilyForDim(firstTypeChebyshevNodes, 3);
@@ -191,11 +192,31 @@ BOOST_AUTO_TEST_CASE(Helper_Operations) {
   attributes.resize(2);
   BOOST_CHECK_EQUAL(attributes.nDim(), 2u);
   BOOST_CHECK(attributes.getNodeFamilies() ==
-              std::vector<NodeFamily*>({clenshawCurtisNodes, equidistantNodes}));
+              std::vector<NodeFamily>({clenshawCurtisNodes, equidistantNodes}));
   attributes.resize(3);
   BOOST_CHECK(attributes.getDomainForDim(2) == std::make_pair(0.0, 0.0));
-  BOOST_CHECK(attributes.getNodeFamilyForDim(2) == nullptr);
+  BOOST_CHECK(attributes.getNodeFamilyForDim(2) == equidistantNodes);
   BOOST_CHECK(attributes.getLvl2GPCntFuncForDim(2) == nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(Boundary_And_Node_Counts_Per_Level) {
+  SGCoreAttributes attributes(2);
+  attributes.setLvl2GPCntFuncForDim(linearLvl2GPCntFunction, 1);
+  for (const LvlType offset : {LvlType{0}, LvlType{2}, std::numeric_limits<LvlType>::max()}) {
+    attributes.setBoundaryLevelOffset(offset);
+    for (size_t dim = 0; dim < 2; dim++) {
+      for (LvlType lvl = 0; lvl <= 4; lvl++) {
+        BOOST_CHECK_EQUAL(attributes.includesBoundary(dim, lvl), lvl >= offset);
+        BOOST_CHECK_EQUAL(attributes.nNodes(dim, lvl),
+                          attributes.getLvl2GPCntFuncForDim(dim)(lvl) + (lvl >= offset ? 2U : 0U));
+      }
+    }
+  }
+  // No overflow of GPCntType by the boundary nodes
+  attributes.setBoundaryLevelOffset(0);
+  attributes.setLvl2GPCntFunc([](LvlType) { return std::numeric_limits<GPCntType>::max(); });
+  BOOST_CHECK_EQUAL(attributes.nNodes(0, 0),
+                    size_t{std::numeric_limits<GPCntType>::max()} + size_t{2});
 }
 
 BOOST_AUTO_TEST_CASE(Generation_Instructions_Are_Core_Attributes) {
@@ -242,7 +263,7 @@ BOOST_AUTO_TEST_CASE(Grids_Expose_Core_Attributes_Of_Instruction) {
   }
 }
 
-// Equality: every attribute matters; node families compare by identity of their singletons.
+// Equality: every attribute matters; built-in node families compare by class.
 BOOST_AUTO_TEST_CASE(Equality) {
   const SGCoreAttributes reference = customAttributes();
   BOOST_CHECK(reference == customAttributes());
@@ -264,9 +285,9 @@ BOOST_AUTO_TEST_CASE(Equality) {
     }
   }
 
-  // Clenshaw-Curtis and second-type Chebyshev nodes are the same singleton
+  // Clenshaw-Curtis and second-type Chebyshev nodes are the same class
   SGCoreAttributes cheb2 = customAttributes();
-  cheb2.setNodeFamily(getSecondTypeChebyshevNodes());
+  cheb2.setNodeFamily(SecondTypeChebyshevNodes());
   cheb2.setNodeFamilyForDim(equidistantNodes, 1);
   BOOST_CHECK(cheb2 == reference);
 

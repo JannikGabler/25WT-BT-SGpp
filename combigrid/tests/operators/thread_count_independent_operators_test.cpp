@@ -198,7 +198,7 @@ std::vector<double> sgInterpolationsInOrder(const SparseGrid& grid) {
 std::vector<double> dsgQuadratureInOrder(const DeltasSparseGrid& grid) {
   namespace dsg_quad = sgpp::combigrid::tools::dsg_quadrature;
   namespace dsg_sum = sgpp::combigrid::tools::dsg_weighted_sum;
-  const auto index = dsg_quad::getIndex(grid, false);
+  const auto index = dsg_quad::getIndex(grid, {.useCrossCallOperatorDataCache = false});
   const sgpp::combigrid::misc::GenericDSGOperatorContext context{
       .deltasSparseGrid = grid, .weights1D = index->weights1D(), .coeffTrie = index->coeffTrie()};
   sgpp::combigrid::misc::DeltaWeightedSumScratch scratch(grid.nDim(),

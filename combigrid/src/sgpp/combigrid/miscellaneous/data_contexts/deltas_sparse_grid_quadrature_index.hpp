@@ -12,7 +12,9 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 
 namespace sgpp {
 namespace combigrid {
@@ -31,8 +33,11 @@ class DSGQuadIndex {
   /**
    * @brief Builds the data of @p deltasSparseGrid.
    * @param deltasSparseGrid Deltas sparse grid.
+   * @param rule             1D rules given for the dimensions (else: the rules of the node
+   * families).
    */
-  explicit DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid);
+  explicit DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid,
+                        const DimOverrides<QuadRule>& rule = {});
 
   /// @brief Returns @c weights1D[dim][lvl]: the 1D quadrature weights of level @c lvl in delta
   /// order.

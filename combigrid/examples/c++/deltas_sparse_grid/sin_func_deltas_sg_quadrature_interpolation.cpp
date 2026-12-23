@@ -24,8 +24,8 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -76,7 +76,7 @@ int main() {
 
   CompleteSGGenInstr genInstr(6, 3);
   genInstr.setDomain({0, 1});
-  genInstr.setNodeFamily(sgpp::combigrid::getClenshawCurtisNodes());
+  genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(0);
 
@@ -111,7 +111,7 @@ int main() {
             << " (exact 0, 0.125)\n";
 
   // Non-nested nodes cannot form a deltas sparse grid.
-  genInstr.setNodeFamily(sgpp::combigrid::getFirstTypeChebyshevNodes());
+  genInstr.setNodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes());
   try {
     const DeltasSparseGrid invalid(genInstr);
     return EXIT_FAILURE;

@@ -10,6 +10,9 @@
  */
 #pragma once
 
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
+
 namespace sgpp {
 namespace combigrid {
 
@@ -34,6 +37,23 @@ struct QuadratureOptions {
    * at one thread and 32 MiB).
    */
   bool useCrossCallOperatorDataCache = false;
+
+  /**
+   * @brief The 1D quadrature rules for this call, for every level, instead of the rules of the
+   * grid's node families (default: none, i.e. the families' rules): one for all dimensions
+   * (@c options.rule @c = @c MyRule()) or a list with one entry per dimension
+   * (@c options.rule @c = @c {MyRule(), @c std::nullopt}; @c std::nullopt: the family's rule).
+   *
+   * C++ only. The weights belong to the call: they are computed for it and never kept, whatever
+   * @ref useCrossCallOperatorDataCache says, and the kept data of the families' rules is neither
+   * used nor changed.
+   *
+   * A list whose length is not the number of dimensions of the grid: the call throws
+   * @c std::invalid_argument.
+   *
+   * @warning Nothing checks whether a rule fits the nodes of its dimensions (see @c QuadRuleBase).
+   */
+  DimOverrides<QuadRule> rule = {};
 };
 
 }  // namespace combigrid

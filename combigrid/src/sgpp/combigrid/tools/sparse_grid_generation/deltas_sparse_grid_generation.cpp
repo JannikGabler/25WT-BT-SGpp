@@ -26,7 +26,7 @@ namespace deltas_sparse_grid_generation {
 std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& deltasSparseGrid) {
   const size_t nDim = deltasSparseGrid.nDim();
   const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
-  const std::vector<NodeFamily*>& nodeFamilies = coreAttributes.getNodeFamilies();
+  const std::vector<NodeFamily>& nodeFamilies = coreAttributes.getNodeFamilies();
   const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs = coreAttributes.getLvl2GPCntFuncs();
 
   std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs(nDim);
@@ -43,22 +43,15 @@ GPCntType mapDeltaNodeIdxToRegular(const GPCntType nNodesInDeltaTG,
                                    const GPCntType nNodesInTargetTG, const LvlType deltaTGLvl,
                                    const LvlType targetTGLvl, const GPCntType gpIdxInDeltaTG,
                                    const NodeIdxLvlMapFunc nodeIdxLvlMapFunc,
-                                   const LvlType boundaryLvlOffset) {
-  if (deltaTGLvl == boundaryLvlOffset) {  // Has the delta tensor grid boundary nodes?
-    if (gpIdxInDeltaTG == 0) {            // left boundary node
-      return 0;
-    } else if (gpIdxInDeltaTG == nNodesInDeltaTG - 1) {  // right boundary node
-      return nNodesInTargetTG - 1;
-    } else {
-      // Has the target tensor grid boundary nodes?
-      return nodeIdxLvlMapFunc(gpIdxInDeltaTG - 1, deltaTGLvl, targetTGLvl) +
-             (targetTGLvl >= boundaryLvlOffset ? 1 : 0);
-    }
-  } else {
-    // Has the target tensor grid boundary nodes?
-    return nodeIdxLvlMapFunc(gpIdxInDeltaTG, deltaTGLvl, targetTGLvl) +
-           (targetTGLvl >= boundaryLvlOffset ? 1 : 0);
+                                   const bool boundaryInDeltaTG, const bool boundaryInTargetTG) {
+  if (boundaryInDeltaTG && gpIdxInDeltaTG == 0) {  // Left boundary node
+    return 0;
+  } else if (boundaryInDeltaTG && gpIdxInDeltaTG == nNodesInDeltaTG - 1) {  // Right boundary node
+    return nNodesInTargetTG - 1;
   }
+
+  const GPCntType innerIdx = gpIdxInDeltaTG - (boundaryInDeltaTG ? 1 : 0);
+  return nodeIdxLvlMapFunc(innerIdx, deltaTGLvl, targetTGLvl) + (boundaryInTargetTG ? 1 : 0);
 }
 
 }  // namespace deltas_sparse_grid_generation

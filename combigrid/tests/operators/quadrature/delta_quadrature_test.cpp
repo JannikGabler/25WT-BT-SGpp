@@ -15,7 +15,7 @@
  * one of @c quadrature up to round-off, for every source function.
  *
  * The internal helpers are tested in isolation, with delta tensor grids assembled by hand from
- * @c NodeFamily::genNodesWithoutBoundary (independently of the deltas sparse grid generation).
+ * @c NodeFamilyBase::genNodesWithoutBoundary (independently of the deltas sparse grid generation).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -47,8 +47,8 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
@@ -73,8 +73,8 @@ using DataVector = sgpp::base::DataVector;
 
 static sgpp::base::RandomNumberGenerator& randGen =
     sgpp::base::RandomNumberGenerator::getInstance();
-static NodeFamily* const equidistantNodes = getEquidistantNodes();
-static NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
+static const NodeFamily equidistantNodes = EquidistantNodes();
+static const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
 
 namespace {
 
@@ -117,7 +117,7 @@ double combinationTol(const SGGenInstr& genInstr) {
   return std::max(TOL, 64.0 * 0x1p-52 * sumOfAbsCoeffs);
 }
 
-std::string nameOf(const NodeFamily* nodeFamily) {
+std::string nameOf(const NodeFamily& nodeFamily) {
   if (nodeFamily == equidistantNodes) return "equidistant";
   if (nodeFamily == clenshawCurtisNodes) return "Clenshaw-Curtis";
   return "unknown";
@@ -492,7 +492,7 @@ std::pair<std::vector<size_t>, std::vector<MIWithCoeff>> expectedProjectedSubTri
     const std::optional<GPCntType> idx =
         findNode(nodes, expectedDeltaNodes(coreAttributes, dim, m[dim])[0]);
     BOOST_REQUIRE(idx.has_value());
-    return weight_test_tools::quadWeights(*coreAttributes.getNodeFamilyForDim(dim), nNodes,
+    return weight_test_tools::quadWeights(coreAttributes.getNodeFamilyForDim(dim), nNodes,
                                           lvl >= coreAttributes.getBoundaryLevelOffset())[*idx];
   };
 
@@ -611,7 +611,7 @@ void checkSubTries(const DeltasSparseGrid& deltasSG) {
 class BruteForceGlobalWeights {
  public:
   explicit BruteForceGlobalWeights(const SparseGrid& sg) {
-    const std::vector<NodeFamily*>& nodeFamilies = sg.getCoreAttributes().getNodeFamilies();
+    const std::vector<NodeFamily>& nodeFamilies = sg.getCoreAttributes().getNodeFamilies();
 
     for (const auto& tg : sg.domainTensorGrids()) {
       const GPMI& gpCntPerDim = tg.tensorGrid.getGPCntPerDim();
@@ -625,8 +625,7 @@ class BruteForceGlobalWeights {
 
         entry.nodes.emplace_back(std::vector<double>(nodesBegin, nodesBegin + nNodes));
         entry.weights.push_back(weight_test_tools::quadWeights(
-            *nodeFamilies[dim], nNodes,
-            tg.mi[dim] >= sg.getCoreAttributes().getBoundaryLevelOffset()));
+            nodeFamilies[dim], nNodes, sg.getCoreAttributes().includesBoundary(dim, tg.mi[dim])));
         offset += nNodes;
       }
     }
@@ -733,7 +732,7 @@ BOOST_AUTO_TEST_SUITE(quadratureDelta_operator)
 
 BOOST_AUTO_TEST_CASE(Single_Tensor_Grid) {
   // Level 0: the sparse grid is the single tensor grid (0, ..., 0) with coefficient 1
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u}) {
       for (size_t nDim = 1; nDim <= 4; nDim++) {
         BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, boundary level offset "
@@ -753,7 +752,7 @@ BOOST_AUTO_TEST_CASE(Single_Tensor_Grid) {
 BOOST_AUTO_TEST_CASE(Constant_Function_Is_Exact) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {0u, 1u, 1000u}) {
         for (size_t nDim = 1; nDim <= 4; nDim++) {
           for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {
@@ -780,7 +779,7 @@ BOOST_AUTO_TEST_CASE(Constant_Function_Is_Exact) {
 BOOST_AUTO_TEST_CASE(Multilinear_Function_Is_Exact) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {0u, 1u, 1000u}) {
         for (size_t nDim = 1; nDim <= 4; nDim++) {
           for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {
@@ -810,7 +809,7 @@ BOOST_AUTO_TEST_CASE(Multilinear_Function_Is_Exact) {
 }
 
 BOOST_AUTO_TEST_CASE(Matches_Quadrature_Complete) {
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
       for (size_t nDim = 1; nDim <= 4; nDim++) {
         for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {
@@ -834,7 +833,7 @@ BOOST_AUTO_TEST_CASE(Matches_Quadrature_Complete) {
 
 BOOST_AUTO_TEST_CASE(Matches_Quadrature_Higher_Dimensions) {
   // Deeper tries: most partial sums of the global weights are factored over several dimensions
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 1000u}) {
       for (size_t nDim = 5; nDim <= 7; nDim++) {
         for (LvlType maxLvl = 0; maxLvl <= 3; maxLvl++) {
@@ -860,7 +859,7 @@ BOOST_AUTO_TEST_CASE(Matches_Quadrature_High_Dimensions_Boundary_Offsets) {
   // tensor grid has at least 3^nDim grid points.)
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {1u, 2u}) {
         for (const size_t nDim : {8, 10, 12}) {
           for (LvlType maxLvl = 2; maxLvl <= 4; maxLvl++) {
@@ -907,7 +906,7 @@ BOOST_AUTO_TEST_CASE(Matches_Quadrature_Full_Grid) {
   // A single input multi-index: the sparse grid is one full tensor grid of a non-zero level
   const LvlMIVec mis{{3, 2}};
 
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 1000u}) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily)
                          << " nodes, boundary level offset " << boundaryLvlOffset) {
@@ -961,7 +960,7 @@ BOOST_AUTO_TEST_CASE(Matches_Quadrature_Random_Settings) {
 
 BOOST_AUTO_TEST_CASE(Evaluates_Every_Grid_Point_Once) {
   // The purpose of the delta quadrature: no grid point is evaluated twice
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 1000u}) {
       for (size_t nDim = 2; nDim <= 3; nDim++) {
         for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {
@@ -1009,7 +1008,7 @@ BOOST_AUTO_TEST_CASE(Evaluates_Every_Grid_Point_Once) {
 
 BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
   // quadratureDelta requires nested nodes
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       CompleteSGGenInstr genInstr(2, 2);
       genInstr.setNodeFamily(nodeFamily);
@@ -1206,7 +1205,7 @@ BOOST_AUTO_TEST_CASE(One_Dimensional_Weights) {
           const DataVector nodes = regularNodes(genInstr, dim, lvl);
           const GPCntType nNodes = static_cast<GPCntType>(nodes.size());
           const DataVector expected = weight_test_tools::quadWeights(
-              *genInstr.getNodeFamilyForDim(dim), nNodes, lvl >= boundaryLvlOffset);
+              genInstr.getNodeFamilyForDim(dim), nNodes, lvl >= boundaryLvlOffset);
           const std::span<const double> weightsOfLvl = weights[dim][lvl];
 
           BOOST_TEST_CONTEXT("Dimension " << dim << ", level " << lvl) {
@@ -1325,7 +1324,7 @@ BOOST_AUTO_TEST_CASE(Node_Index_Map_Functions) {
 
   BOOST_REQUIRE_EQUAL(maps.size(), size_t{3});
   for (size_t dim = 0; dim < 3; dim++) {
-    const NodeFamily* const nodeFamily = genInstr.getNodeFamilyForDim(dim);
+    const NodeFamily nodeFamily = genInstr.getNodeFamilyForDim(dim);
 
     BOOST_CHECK(maps[dim] ==
                 nodeFamily->getNodeIdxMapFromDeltaTGLvlToRegularLvl(doublingLvl2GPCntFunction));
@@ -1335,7 +1334,7 @@ BOOST_AUTO_TEST_CASE(Node_Index_Map_Functions) {
 BOOST_AUTO_TEST_CASE(Map_Node_Idx_Preserves_The_Node) {
   // Maps the index of a delta node (with the boundary nodes on the boundary level offset) to the
   // index of the same node in a regular tensor grid of a higher or equal level
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 5u, 1000u}) {
       CompleteSGGenInstr genInstr(0, 1);
       genInstr.setNodeFamily(nodeFamily);
@@ -1358,7 +1357,7 @@ BOOST_AUTO_TEST_CASE(Map_Node_Idx_Preserves_The_Node) {
                   tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular(
                       static_cast<GPCntType>(deltaNodes.size()),
                       static_cast<GPCntType>(targetNodes.size()), deltaLvl, targetLvl, i, map,
-                      boundaryLvlOffset);
+                      deltaLvl == boundaryLvlOffset, targetLvl >= boundaryLvlOffset);
 
               BOOST_TEST_CONTEXT("Delta node index " << i << " -> " << mappedIdx) {
                 BOOST_REQUIRE_LT(mappedIdx, targetNodes.size());
@@ -1377,7 +1376,7 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points) {
   // onto the domain, with their global weights
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
         for (size_t nDim = 1; nDim <= 3; nDim++) {
           for (LvlType maxLvl = 0; maxLvl <= 3; maxLvl++) {
@@ -1450,7 +1449,7 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points_High_Dimensions) {
     constexpr size_t nDim = 8;
     const LvlMIVec anisotropic = anisotropicLevels(nDim, 6, true);
 
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {1u, 2u}) {
         CompleteSGGenInstr complete2(2, nDim);
         CompleteSGGenInstr complete3(3, nDim);
@@ -1487,7 +1486,7 @@ BOOST_AUTO_TEST_CASE(Global_Weights_Of_Delta_Grid_Points_Boundary_Offset_0) {
     for (const size_t nDim : {5}) {
       const LvlMIVec anisotropic = anisotropicLevels(nDim, 4, false);
 
-      for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+      for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
         CompleteSGGenInstr complete2(2, nDim);
         CompleteSGGenInstr complete3(3, nDim);
         MIVecSGGenInstr miVec(anisotropic);
@@ -1574,7 +1573,7 @@ BOOST_AUTO_TEST_CASE(Delta_Tensor_Grids_Reproduce_Quadrature) {
   // closed set gives the quadrature (on the unit domain, i.e. before scaling with the volume)
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+    for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
       for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
         for (size_t nDim = 2; nDim <= 3; nDim++) {
           for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {

@@ -12,11 +12,11 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * FNV-style mixing of the five fields with an extra shift per step (the keys of one cache
- * differ mostly in the counts, which are small integers).
+ * FNV-style mixing of the counts and the interval with an extra shift per step (the keys of one
+ * cache differ mostly in the counts, which are small integers).
  */
 size_t NodeLineKeyHash::operator()(const NodeLineKey& key) const noexcept {
-  uint64_t hash = std::bit_cast<uint64_t>(key.nodeFamily) * 0x9E3779B97F4A7C15ULL;
+  uint64_t hash = 0x9E3779B97F4A7C15ULL;
 
   for (const uint64_t value : {uint64_t{key.nInnerNodes}, uint64_t{key.nInnerNodesOfCoarserSet},
                                std::bit_cast<uint64_t>(key.interval.first),

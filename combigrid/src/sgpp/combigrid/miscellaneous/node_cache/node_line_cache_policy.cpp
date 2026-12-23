@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/node_cache/node_line_cache_policy.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
 
 namespace sgpp {
 namespace combigrid {
@@ -21,7 +20,7 @@ size_t NodeLineCachePolicy::cost(const NodeLineKey& key) noexcept {
 }
 
 bool NodeLineCachePolicy::isRetained(const NodeLineKey& key) const {
-  if (!key.isUnitLine() || key.nodeFamily == nullptr) return false;
+  if (!key.isUnitLine()) return false;
 
   const size_t nNodes = cost(key);
   const size_t threshold =

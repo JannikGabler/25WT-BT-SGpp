@@ -8,20 +8,20 @@
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <utility>
 
 namespace sgpp {
 namespace combigrid {
 
-NodeSet::NodeSet(const NodeFamily& nodeFamily, const GPCntType nInnerNodes,
-                 const bool includesBoundary, NodeCache& nodeCache) noexcept
-    : nodeFamily_(&nodeFamily),
+NodeSet::NodeSet(NodeFamily nodeFamily, const GPCntType nInnerNodes, const bool includesBoundary,
+                 NodeCache& nodeCache) noexcept
+    : nodeFamily_(std::move(nodeFamily)),
       nInnerNodes_(nInnerNodes),
       includesBoundary_(includesBoundary),
       nodeCache_(&nodeCache) {}
 
-NodeSet::NodeSet(const NodeFamily& nodeFamily, const GPCntType nInnerNodes,
-                 const bool includesBoundary)
-    : NodeSet(nodeFamily, nInnerNodes, includesBoundary, getGlobalNodeCache()) {}
+NodeSet::NodeSet(NodeFamily nodeFamily, const GPCntType nInnerNodes, const bool includesBoundary)
+    : NodeSet(std::move(nodeFamily), nInnerNodes, includesBoundary, getGlobalNodeCache()) {}
 
 std::span<const double> NodeSet::nodes() const {
   if (!line_) {
@@ -30,9 +30,9 @@ std::span<const double> NodeSet::nodes() const {
   return line_.nodes(includesBoundary_);
 }
 
-bool NodeSet::operator==(const NodeSet& other) const noexcept {
-  return nodeFamily_ == other.nodeFamily_ && nInnerNodes_ == other.nInnerNodes_ &&
-         includesBoundary_ == other.includesBoundary_;
+bool NodeSet::operator==(const NodeSet& other) const {
+  return nInnerNodes_ == other.nInnerNodes_ && includesBoundary_ == other.includesBoundary_ &&
+         nodeFamily_ == other.nodeFamily_;
 }
 
 }  // namespace combigrid

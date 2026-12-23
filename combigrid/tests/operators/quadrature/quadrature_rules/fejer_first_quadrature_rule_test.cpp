@@ -17,11 +17,11 @@
 #include <cmath>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_first_weights.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -60,8 +60,8 @@ std::vector<double> weightsOf(const bool includeBoundary, const size_t nNodes) {
 
 /// The nodes of the first-kind Chebyshev family on [0, 1] (increasing), without / with boundary.
 DataVector nodesOf(const size_t nNodes, const bool includeBoundary) {
-  return sgpp::combigrid::getFirstTypeChebyshevNodes()->genNodes(static_cast<GPCntType>(nNodes),
-                                                                 includeBoundary);
+  return sgpp::combigrid::FirstTypeChebyshevNodes().genNodes(static_cast<GPCntType>(nNodes),
+                                                             includeBoundary);
 }
 
 /// The integral of T_k(2x - 1) over [0, 1].
@@ -183,11 +183,11 @@ BOOST_AUTO_TEST_CASE(fft_weights_match_naive_weights) {
 
 BOOST_AUTO_TEST_CASE(node_family_rule_gives_these_weights) {
   // One shared rule for all node sets of the family: the weights of these functions, bitwise
-  const NodeFamily* const cheb1 = sgpp::combigrid::getFirstTypeChebyshevNodes();
+  const NodeFamily cheb1 = sgpp::combigrid::FirstTypeChebyshevNodes();
   BOOST_CHECK(cheb1->getQuadRule() == cheb1->getQuadRule());
   for (const GPCntType nInner : {0u, 1u, 2u, 3u, 7u, 15u, 100u, 511u}) {
     for (const bool boundary : {WITHOUT_BOUNDARY, WITH_BOUNDARY}) {
-      const sgpp::combigrid::NodeSet set(*cheb1, nInner, boundary);
+      const sgpp::combigrid::NodeSet set(cheb1, nInner, boundary);
       std::vector<double> weights(set.size());
       cheb1->getQuadRule()->genWeights(set, weights);
       BOOST_CHECK_MESSAGE(weights == weightsOf(boundary, set.size()),

@@ -21,11 +21,11 @@
 #include <functional>
 #include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/tools/defines/dependencies_defines.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/fejer_second_weights.hpp>
@@ -204,7 +204,7 @@ BOOST_AUTO_TEST_CASE(weights_match_high_precision_reference) {
 }
 
 BOOST_AUTO_TEST_CASE(fejer_second_exact_up_to_degree_n_minus_1) {
-  const NodeFamily* const cc = sgpp::combigrid::getClenshawCurtisNodes();
+  const NodeFamily cc = sgpp::combigrid::ClenshawCurtisNodes();
   for (size_t n = 1; n <= 80; n++) {
     const std::vector<double> w = weightsOf(FEJER2, n);
     const double error = maxMomentError(w, cc->genNodes(static_cast<GPCntType>(n), false), n - 1);
@@ -285,7 +285,7 @@ BOOST_AUTO_TEST_CASE(rules_with_boundary_unchanged) {
   const std::vector<double> trapezoid =
       weightsOf([](const std::span<double> out) { quad::genTrapezoidalWeights(out, true); }, 4);
   checkClose(trapezoid, {1.0 / 6, 1.0 / 3, 1.0 / 3, 1.0 / 6}, 1e-16, "trapezoidal n4");
-  const NodeFamily* const cc = sgpp::combigrid::getClenshawCurtisNodes();
+  const NodeFamily cc = sgpp::combigrid::ClenshawCurtisNodes();
   for (size_t n = 2; n <= 40; n++) {
     const std::vector<double> w = weightsOf(quad::genClenshawCurtisWeights, n);
     BOOST_CHECK_SMALL(maxMomentError(w, cc->genNodes(static_cast<GPCntType>(n), true), n - 1),
@@ -297,14 +297,14 @@ BOOST_AUTO_TEST_CASE(node_families_return_their_rules) {
   // One shared rule per family for all its node sets; its weights are those of the formulas,
   // bitwise: equidistant nodes Simpson (odd counts) / trapezoidal (even counts), second-type
   // Chebyshev nodes Clenshaw-Curtis (with boundary) / Fejér 2 (without)
-  const NodeFamily* const equi = sgpp::combigrid::getEquidistantNodes();
-  const NodeFamily* const cc = sgpp::combigrid::getClenshawCurtisNodes();
+  const NodeFamily equi = sgpp::combigrid::EquidistantNodes();
+  const NodeFamily cc = sgpp::combigrid::ClenshawCurtisNodes();
   BOOST_CHECK(equi->getQuadRule() == equi->getQuadRule());
-  BOOST_CHECK(cc->getQuadRule() == sgpp::combigrid::getSecondTypeChebyshevNodes()->getQuadRule());
+  BOOST_CHECK(cc->getQuadRule() == sgpp::combigrid::SecondTypeChebyshevNodes().getQuadRule());
   for (const bool boundary : {false, true}) {
     for (const GPCntType nInner : {0u, 1u, 2u, 3u, 4u, 15u, 16u}) {
-      const sgpp::combigrid::NodeSet equiSet(*equi, nInner, boundary);
-      const sgpp::combigrid::NodeSet ccSet(*cc, nInner, boundary);
+      const sgpp::combigrid::NodeSet equiSet(equi, nInner, boundary);
+      const sgpp::combigrid::NodeSet ccSet(cc, nInner, boundary);
       if (equiSet.size() == 0) continue;
       std::vector<double> equiWeights(equiSet.size()), ccWeights(ccSet.size());
       equi->getQuadRule()->genWeights(equiSet, equiWeights);

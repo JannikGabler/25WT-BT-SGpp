@@ -64,7 +64,7 @@ double exactIntegral() {
 CompleteSGGenInstr genInstr(const LvlType maxLvl) {
   CompleteSGGenInstr instr(maxLvl, N_DIM);
   instr.setDomain({0.0, 1.0});
-  instr.setNodeFamily(getClenshawCurtisNodes());
+  instr.setNodeFamily(ClenshawCurtisNodes());
   instr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   instr.setBoundaryLevelOffset(1);
   return instr;

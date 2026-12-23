@@ -18,8 +18,8 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_weights_per_level.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -55,9 +55,9 @@ struct QuadGainScratch;
  * (also the multi-indices with coefficient 0). The data is dropped when the indicator is used with
  *   other core attributes (domain, nodes, growth, boundary offset).
  * - @f$Q_{\vec{\ell}}@f$ is computed as by @c quadrature on a @c SparseGrid (same 1D rules
- *   @c NodeFamily::getQuadRule, same kernel): @ref getIntegral equals @c quadrature of the refined
- *   grid within round-off. For equidistant nodes this is the integral of the piecewise polynomial
- *   interpolant of the quadrature rule, not of @c interpolate's global polynomial.
+ *   @c NodeFamilyBase::getQuadRule, same kernel): @ref getIntegral equals @c quadrature of the
+ *   refined grid within round-off. For equidistant nodes this is the integral of the piecewise
+ *   polynomial interpolant of the quadrature rule, not of @c interpolate's global polynomial.
  *
  * @code
  * CachedSourceFunc f(myFunc);              // every point evaluated once, across calls
@@ -189,8 +189,8 @@ class DimAdaptRefQuadGainIndicator : public DimAdaptRefIndicator {
   /// Per multi-index (by content): the m values @f$Q_{\vec{\ell}}@f$ on the unit hypercube, across
   /// calls.
   misc::dim_adapt_ref::MIRecordMap<double> values_;
-  /// 1D quadrature weights per (dimension, level), across calls.
-  misc::dim_adapt_ref::QuadWeightsPerLevel weights_;
+  /// 1D quadrature weights per (dimension, level) by the rules of the node families, across calls.
+  misc::NodeWeightTable weights_;
   /// Per multi-index of the current call: its m values @f$Q_{\vec{\ell}}@f$, multi-index after
   /// multi-index (NaN in the first: not known yet).
   std::vector<double> qOfIdx_;

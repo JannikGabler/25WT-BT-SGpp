@@ -30,8 +30,7 @@ namespace combigrid {
 double quadrature(const SourceFunc& sourceFunc, const SparseGrid& sparseGrid,
                   const QuadratureOptions& options) {
   const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
-  const std::shared_ptr<const NodeWeightTable> weightTable =
-      getWeightTable(sparseGrid, options.useCrossCallOperatorDataCache);
+  const std::shared_ptr<const NodeWeightTable> weightTable = getWeightTable(sparseGrid, options);
   const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 
   // One estimate per tensor grid, stored at its index
@@ -51,8 +50,7 @@ void quadrature(const VectorSourceFunc& sourceFunc, const SparseGrid& sparseGrid
     throw std::invalid_argument("The size of the result is not the number of outputs");
   }
 
-  const std::shared_ptr<const NodeWeightTable> weightTable =
-      getWeightTable(sparseGrid, options.useCrossCallOperatorDataCache);
+  const std::shared_ptr<const NodeWeightTable> weightTable = getWeightTable(sparseGrid, options);
   const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 
   // One estimate per tensor grid, stored at its index

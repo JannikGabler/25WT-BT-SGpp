@@ -7,7 +7,7 @@
 #include <cmath>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/second_type_chebyshev_barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
@@ -17,6 +17,7 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
+#include <typeinfo>
 
 using sgpp::combigrid::tools::equidistant_nodes::mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
 using sgpp::combigrid::tools::equidistant_nodes::
@@ -24,8 +25,6 @@ using sgpp::combigrid::tools::equidistant_nodes::
 
 namespace sgpp {
 namespace combigrid {
-
-namespace node_families {
 
 /**************
 Node generation
@@ -146,11 +145,11 @@ NodeIdxLvlMapFunc SecondTypeChebyshevNodes::getNodeIdxMapFromDeltaTGLvlToRegular
 Operators
 ********/
 
-bool SecondTypeChebyshevNodes::operator==(const NodeFamily& other) const {
-  return typeid(*this) == typeid(other);
+/// An object of a class derived from this one may have other nodes: it equals only itself.
+bool SecondTypeChebyshevNodes::operator==(const NodeFamilyBase& other) const {
+  if (typeid(*this) != typeid(SecondTypeChebyshevNodes)) return this == &other;
+  return typeid(other) == typeid(SecondTypeChebyshevNodes);
 }
-
-}  // namespace node_families
 
 }  // namespace combigrid
 }  // namespace sgpp

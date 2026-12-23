@@ -9,7 +9,7 @@
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/first_type_chebyshev_barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/first_type_chebyshev_quadrature_rule.hpp>
@@ -17,11 +17,10 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
+#include <typeinfo>
 
 namespace sgpp {
 namespace combigrid {
-
-namespace node_families {
 
 /**************
 Node generation
@@ -109,11 +108,11 @@ NodeIdxLvlMapFunc FirstTypeChebyshevNodes::getNodeIdxMapFromDeltaTGLvlToRegularL
 Operators
 ********/
 
-bool FirstTypeChebyshevNodes::operator==(const NodeFamily& other) const {
-  return typeid(*this) == typeid(other);
+/// An object of a class derived from this one may have other nodes: it equals only itself.
+bool FirstTypeChebyshevNodes::operator==(const NodeFamilyBase& other) const {
+  if (typeid(*this) != typeid(FirstTypeChebyshevNodes)) return this == &other;
+  return typeid(other) == typeid(FirstTypeChebyshevNodes);
 }
-
-}  // namespace node_families
 
 }  // namespace combigrid
 }  // namespace sgpp

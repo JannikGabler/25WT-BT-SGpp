@@ -1,6 +1,6 @@
 #include <cmath>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
@@ -50,7 +50,7 @@ double perform(tools::Benchmarker<double>::BenchmarkerContext& ctx) {
 
   // SG gen instr
   CompleteSGGenInstr genInstr(maxLvl, nDim);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
+  genInstr.setNodeFamily(ClenshawCurtisNodes());
 
   ctx.markCheckpoint("SG Gen. Instruction");
 

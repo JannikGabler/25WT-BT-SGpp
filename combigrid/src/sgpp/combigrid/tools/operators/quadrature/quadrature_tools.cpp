@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
@@ -16,6 +17,8 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
@@ -151,19 +154,25 @@ void getWeights(const QuadratureContext& context, const TensorGridView tg,
 }
 
 void genWeightsOfFamily(const NodeSet& set, const std::span<double> out) {
-  set.nodeFamily().getQuadRule()->genWeights(set, out);
+  set.nodeFamily()->getQuadRule()->genWeights(set, out);
 }
 
-/// The interpolation keeps a table of the same type: the keys tell them apart.
+// The interpolation keeps a table of the same type: the keys tell them apart. The weights of
+// given rules belong to the call, not to the grid: never kept.
 std::shared_ptr<const misc::NodeWeightTable> getWeightTable(const SparseGrid& sparseGrid,
-                                                            const bool useCache) {
+                                                            const QuadratureOptions& options) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "quadrature (SparseGrid)",
       .description = "1D quadrature weights per distinct node set of the grid",
       .key = "quadrature weights"};
+  options.rule.checkNDim(sparseGrid.nDim());
   return cross_operator_call::getOperatorData<misc::NodeWeightTable>(
-      sparseGrid, useCache, DESCRIPTOR,
-      [&]() { return std::make_unique<misc::NodeWeightTable>(sparseGrid, &genWeightsOfFamily); });
+      sparseGrid, options.useCrossCallOperatorDataCache && options.rule.isEmpty(), DESCRIPTOR,
+      [&]() {
+        return std::make_unique<misc::NodeWeightTable>(
+            sparseGrid,
+            misc::NodeWeightFuncs(&genWeightsOfFamily, options.rule, sparseGrid.nDim()));
+      });
 }
 
 }  // namespace quadrature

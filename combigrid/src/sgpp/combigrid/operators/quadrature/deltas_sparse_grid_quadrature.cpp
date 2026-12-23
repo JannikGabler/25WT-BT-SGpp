@@ -37,8 +37,7 @@ namespace combigrid {
 
 double quadrature(const SourceFunc& sourceFunc, const DeltasSparseGrid& deltasSparseGrid,
                   const DeltasSparseGridQuadratureOptions& options) {
-  const std::shared_ptr<const DSGQuadIndex> index =
-      getIndex(deltasSparseGrid, options.useCrossCallOperatorDataCache);
+  const std::shared_ptr<const DSGQuadIndex> index = getIndex(deltasSparseGrid, options);
   const GenericDSGOperatorContext context{.deltasSparseGrid = deltasSparseGrid,
                                           .weights1D = index->weights1D(),
                                           .coeffTrie = index->coeffTrie()};
@@ -58,8 +57,7 @@ void quadrature(const VectorSourceFunc& sourceFunc, const DeltasSparseGrid& delt
     throw std::invalid_argument("The size of the result is not the number of outputs");
   }
 
-  const std::shared_ptr<const DSGQuadIndex> index =
-      getIndex(deltasSparseGrid, options.useCrossCallOperatorDataCache);
+  const std::shared_ptr<const DSGQuadIndex> index = getIndex(deltasSparseGrid, options);
   const GenericDSGOperatorContext context{.deltasSparseGrid = deltasSparseGrid,
                                           .weights1D = index->weights1D(),
                                           .coeffTrie = index->coeffTrie()};

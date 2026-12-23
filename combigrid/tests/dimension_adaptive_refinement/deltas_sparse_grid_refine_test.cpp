@@ -45,8 +45,8 @@
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -74,7 +74,7 @@ using namespace dim_adapt_ref_test;  // NOLINT(build/namespaces)
 
 namespace {
 
-const Settings EQUI_B0{sgpp::combigrid::getEquidistantNodes(), 0, true};
+const Settings EQUI_B0{sgpp::combigrid::EquidistantNodes(), 0, true};
 
 /// A smooth anisotropic test function (the built-in indicators rank by its increments).
 double smooth(const DataVector& x) {
@@ -166,8 +166,9 @@ BOOST_AUTO_TEST_CASE(higher_dimensions) {
 }
 
 BOOST_AUTO_TEST_CASE(nested_node_families_offsets_and_domains) {
-  for (NodeFamily* family :
-       {sgpp::combigrid::getEquidistantNodes(), sgpp::combigrid::getClenshawCurtisNodes()}) {
+  for (const NodeFamily& family :
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())}) {
     for (const LvlType offset : {0U, 1U, 2U}) {
       for (const bool unit : {true, false}) {
         const Settings settings{family, offset, unit};
@@ -363,7 +364,7 @@ BOOST_AUTO_TEST_CASE(indicator_exception_propagates) {
 // Node lines never move: the delta node spans of the (dimension, level) pairs the grid keeps stay
 // valid through a refinement.
 BOOST_AUTO_TEST_CASE(node_spans_of_kept_levels_stay_valid) {
-  const Settings nonUnit{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings nonUnit{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   CompleteSGGenInstr genInstr(2, 3);
   configure(genInstr, nonUnit);
   DeltasSparseGrid grid(genInstr);

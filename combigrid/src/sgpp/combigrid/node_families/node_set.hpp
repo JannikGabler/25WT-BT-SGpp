@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
+#include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
@@ -30,7 +31,7 @@ class NodeCache;
  * never causes the nodes to be generated: @ref nodes obtains them on its first call.
  *
  * @warning The first call of @ref nodes modifies the object: do not share one object between
- * threads before (copies are independent). The node family and the node cache must outlive it.
+ * threads before (copies are independent). The node cache must outlive it.
  *
  * Sets are compared by family, count and boundary choice; so a set can be a key for data that
  * depends on the nodes only.
@@ -44,14 +45,14 @@ class NodeSet {
    * @param includesBoundary Whether 0 and 1 belong to the set, in addition to the inner nodes.
    * @param nodeCache        Cache that provides the nodes.
    */
-  NodeSet(const NodeFamily& nodeFamily, GPCntType nInnerNodes, bool includesBoundary,
+  NodeSet(NodeFamily nodeFamily, GPCntType nInnerNodes, bool includesBoundary,
           NodeCache& nodeCache) noexcept;
 
   /// @brief As the other constructor, with the nodes from the global node cache.
-  NodeSet(const NodeFamily& nodeFamily, GPCntType nInnerNodes, bool includesBoundary);
+  NodeSet(NodeFamily nodeFamily, GPCntType nInnerNodes, bool includesBoundary);
 
   /// @brief Returns the node family.
-  const NodeFamily& nodeFamily() const noexcept { return *nodeFamily_; }
+  const NodeFamily& nodeFamily() const noexcept { return nodeFamily_; }
 
   /// @brief Returns the number of inner nodes (without 0 and 1).
   GPCntType nInnerNodes() const noexcept { return nInnerNodes_; }
@@ -73,12 +74,12 @@ class NodeSet {
    */
   std::span<const double> nodes() const;
 
-  /// @brief Whether both are the same set: the same family (the same object), count and boundary
-  /// choice.
-  bool operator==(const NodeSet& other) const noexcept;
+  /// @brief Whether both are the same set: equal families (@c NodeFamilyBase::operator==), the same
+  /// count and boundary choice.
+  bool operator==(const NodeSet& other) const;
 
  private:
-  const NodeFamily* nodeFamily_;
+  NodeFamily nodeFamily_;
   GPCntType nInnerNodes_;
   bool includesBoundary_;
   NodeCache* nodeCache_;

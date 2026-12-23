@@ -33,7 +33,7 @@ sourceFunc = pysgpp.SourceFunc(func)
 
 genInstr = pysgpp.CompleteSGGenInstr(10, 3)
 genInstr.setDomain((0, 1))
-genInstr.setNodeFamily(pysgpp.getClenshawCurtisNodes())
+genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
 genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
 genInstr.setBoundaryLevelOffset(0)
 

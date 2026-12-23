@@ -16,9 +16,9 @@
 
 #include <cmath>
 #include <cstddef>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
@@ -56,12 +56,13 @@ BOOST_AUTO_TEST_SUITE(basis_values)
 
 BOOST_AUTO_TEST_CASE(Built_In_Methods_Give_The_Lagrange_Basis) {
   const global_interpolation::BarycentricFormula generic;
-  for (const NodeFamily* family :
-       {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
+  for (const NodeFamily& family :
+       {NodeFamily(EquidistantNodes()), NodeFamily(FirstTypeChebyshevNodes()),
+        NodeFamily(ClenshawCurtisNodes())}) {
     const InterpolationMethod own = family->getInterpolationMethod();
     for (const bool boundary : {false, true}) {
       for (const GPCntType nInner : {0u, 1u, 3u, 7u, 15u, 31u}) {
-        const NodeSet set(*family, nInner, boundary);
+        const NodeSet set(family, nInner, boundary);
         if (set.size() == 0) continue;
         for (const double x : {0.0, 0.137, 0.5, 0.7071, 1.0, -0.2, 1.3}) {
           // Outside of the nodes (extrapolation) the second barycentric form loses accuracy with
@@ -100,19 +101,20 @@ BOOST_AUTO_TEST_CASE(Trivial_Cases) {
   BOOST_CHECK_EQUAL(two[1], 0.25);
 
   // On a node (within the tolerance of the node search): the unit vector of that node
-  const NodeSet set(*getClenshawCurtisNodes(), 3, true);
+  const NodeSet set(ClenshawCurtisNodes(), 3, true);
   const std::vector<double> basis = basisValues(formula, set, set.nodes()[3] + 1e-15);
   for (size_t i = 0; i < 5; i++) BOOST_CHECK_EQUAL(basis[i], (i == 3) ? 1.0 : 0.0);
 }
 
 BOOST_AUTO_TEST_CASE(Families_Return_Shared_Methods) {
-  for (const NodeFamily* family :
-       {getEquidistantNodes(), getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
+  for (const NodeFamily& family :
+       {NodeFamily(EquidistantNodes()), NodeFamily(FirstTypeChebyshevNodes()),
+        NodeFamily(ClenshawCurtisNodes())}) {
     BOOST_CHECK(family->getInterpolationMethod() == family->getInterpolationMethod());
   }
-  // Equidistant nodes: the default of NodeFamily
+  // Equidistant nodes: the default of NodeFamilyBase
   BOOST_CHECK(dynamic_cast<const global_interpolation::BarycentricFormula*>(
-                  &*getEquidistantNodes()->getInterpolationMethod()) != nullptr);
+                  &*EquidistantNodes().getInterpolationMethod()) != nullptr);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

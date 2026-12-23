@@ -64,7 +64,7 @@ def exact_integral(j):
 def root_instr():
     instr = pysgpp.CompleteSGGenInstr(0, N_DIM)
     instr.setDomain((0.0, 1.0))
-    instr.setNodeFamily(pysgpp.getClenshawCurtisNodes())
+    instr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
     instr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
     instr.setBoundaryLevelOffset(1)
     return instr

@@ -38,9 +38,9 @@ functions/
                                         SourceFuncCache, SourceFuncCacheConfig, CachePolicy,
                                         AdaptiveCacheMode, CacheStatistics, CachedSourceFunc,
                                         CachedVectorSourceFunc
-node_families/         NodeFamily (abstract 1D node family), EquidistantNodes,
-                       FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (= Clenshaw-Curtis;
-                       namespace node_families), getter/ (static singletons, get*Nodes())
+node_families/         NodeFamilyBase (abstract 1D node family) / handle NodeFamily, EquidistantNodes,
+                       FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (alias ClenshawCurtisNodes,
+                       own header), NodeSet
 node_cache/          NodeLineKey (+ NodeLineKeyHash), NodeLine (shared handle), NodeCache (lazy
                        shared 1D node lines), getGlobalNodeCache() (WP-91; grids take their
                        lines from it since WP-92); internals in miscellaneous/node_cache/
@@ -70,9 +70,7 @@ miscellaneous/         (namespace misc)
   dimension_adaptive_refinement/  (misc::dim_adapt_ref) MIRecordMap<T> (per-MI records by content
                          for indicators: dense keys on MIHashIndex, lookups by (context, index) /
                          dense MI; a record = recordWidth values of T, WP-108); data of the
-                         built-in indicators (WP-106): QuadWeightsPerLevel (1D quadrature
-                         weights per (dim, level), one list per (rule, count)),
-                         NewNodeCounts (per (dim, level) the nodes no lower level has, bitwise),
+                         built-in indicators (WP-106): NewNodeCounts (per (dim, level) the nodes no lower level has, bitwise),
                          QuadGainScratch (per-thread row loop + backward-box walk; m compensated
                          sums, value buffer for m outputs)
   sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
@@ -454,7 +452,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   inner part) + cached node pointer / count (`nGPPerDim_`, `nodesOfDim_`); constructors
   `TensorGrid()` and `TensorGrid(std::vector<NodeLine>, std::vector<bool> includeBoundary)` (throws
   `std::invalid_argument` on a size mismatch / empty handle; no raw-node constructors: custom
-  nodes = a user `NodeFamily`). Node API as the view's: `nGPInDim`, `nodesInDim` (span),
+  nodes = a user `NodeFamilyBase` class). Node API as the view's: `nGPInDim`, `nodesInDim` (span),
   `getGPCntPerDim` (`const&`), `getNodesPerDim()` (by value: concatenated copy), `getGridPoint*`,
   plus `getLines()` / `includesBoundaryInDim(dim)`. First-dimension-fastest linear indexing; the
   grid-point iterators (`misc::TensorGrid{Const,Mutable}Iterator`, ranges `gridPointsImmutable()` /
@@ -470,9 +468,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `{LvlMI mi, CTCoeffType coefficient, TensorGrid tensorGrid}`.
 - `SGCoreAttributes`
   ([grids/sparse_grid_core_attributes.hpp](../src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp),
-  WP-89): domain, per-dim `NodeFamily*`, per-dim `Lvl2GPCntFunc`, boundary level offset with their
-  getters / setters, `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
-  `areNodesOfAllDimsNested`, `operator==` (node families by singleton identity, domains with `==`,
+  WP-89): domain, per-dim `NodeFamily`, per-dim `Lvl2GPCntFunc`, boundary level offset with their
+  getters / setters, `includesBoundary(dim, lvl)` / `nNodes(dim, lvl)` (regular nodes incl. boundary, `size_t`;
+  the one place that knows the offset, WP-139b2), `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
+  `areNodesOfAllDimsNested`, `operator==` (node families by `NodeFamilyBase::operator==`, domains with `==`,
   strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
   `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
   `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `clone()`
@@ -587,19 +586,21 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Output k equals the scalar run of component k within round-off (not bitwise). For m = 1 use
   `SourceFunc` (the vector path is slower there). Python: `VectorSourceFunc(callable, nOutputs)`
   (callable returns a sequence of m numbers; [python-bindings.md](python-bindings.md)).
-- `NodeFamily`
-  ([node_families/node_family.hpp](../src/sgpp/combigrid/node_families/node_family.hpp)):
+- `NodeFamilyBase` / `NodeFamily`
+  ([node_families/node_family_base.hpp](../src/sgpp/combigrid/node_families/node_family_base.hpp); the handle in
+  `node_family.hpp`; likewise `quadrature_rule{_base,}.hpp`, `interpolation_method{_base,}.hpp`):
   abstract 1D node family; names the rule and method that fit its nodes (WP-139b1):
   `getQuadRule()` (pure virtual) and `getInterpolationMethod()` (default: the generic
   `BarycentricFormula`) take no arguments, are valid for every node set of the family and return
   handles (`QuadRule` / `InterpolationMethod` = `SharedObject<…Base>`, `miscellaneous/shared_object/`:
-  immutable object used as a value; implicit from any derived object; `==` = same object; built-ins
-  return copies of one function-local static handle, no allocation). Rules and methods are
+  immutable object used as a value; implicit from any derived object; `==` = same object, or `==` of the objects if the
+  base class has one (families only); built-ins return copies of one function-local static handle, no allocation). Rules and methods are
   stateless: `genWeights(const NodeSet&, out)` (+ `basisValues(x, nodes, weights, out)` for methods);
   `NodeSet` ([node_families/node_set.hpp](../src/sgpp/combigrid/node_families/node_set.hpp)) =
-  family pointer, inner count, boundary choice, node cache; `nodes()` fetches the line on the first
+  family (handle), inner count, boundary choice, node cache; `nodes()` fetches the line on the first
   call only (built-in rules use the counts only and never generate nodes; the CC method without
-  boundary uses the nodes); `==` = same family object, count, boundary. Built-ins: equi
+  boundary uses the nodes; the first `nodes()` call of an object is not thread-safe, copies are independent); `==` = equal
+  family, count, boundary. Built-ins: equi
   `EquidistantQuadRule` (Simpson / trapezoidal by parity) + generic method; CC (= cheb2)
   `SecondTypeChebyshevQuadRule` (CC / Fejér 2 by boundary) + `SecondTypeChebyshevBarycentricFormula`
   (with boundary (−1)^i halved at the ends, without (−1)^i x_i(1−x_i) from the nodes); cheb1
@@ -611,25 +612,33 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `genClenshawCurtisWeights`, `genFejerSecondWeights`, `genFejerFirstWeights` + FFT / naive). The
   rule/method getters `getXxxQuadRule()`, `getBarycentricFormula()`, `getOptBarycentricFormula()` and
   the count-taking family getters (WP-07 / WP-83) are gone.
-  Getters of the families (raw pointers to process-lifetime singletons — never delete or wrap):
-  `getEquidistantNodes()`, `getClenshawCurtisNodes()` = `getSecondTypeChebyshevNodes()` (same
-  singleton), `getFirstTypeChebyshevNodes()`.
+  Families as values (WP-139b2; before: `NodeFamily*` to singletons from `get*Nodes()`): `NodeFamily` =
+  `SharedObject<NodeFamilyBase>`, one allocation per wrapped object, none per dimension (the setters and `SGCoreAttributes(nDim)`
+  copy one handle). `NodeFamilyBase::operator==(const NodeFamilyBase&)` is pure virtual (owner 2026-12-23; simplest way to make
+  every custom family define it); built-ins: both objects exactly of the built-in class (an object of a class derived from one, e.g.
+  with a parameter, equals only itself unless the class overrides the operator, else its objects would share lines). Unequal families
+  share no lines, have unequal core attributes (→ an indicator drops its data); grids compare nodes, so theirs may still be equal.
+  A defaulted `operator==` in a family would call the virtual one for the base part (endless recursion).
+  Per call: `QuadratureOptions` / `DeltasSparseGridQuadratureOptions::rule`, `GlobalInterpolationOptions::method` =
+  `DimOverrides<QuadRule / InterpolationMethod>` (`miscellaneous/dimension_overrides/`): none, one for all dimensions, or a list
+  with one `std::optional` per dimension (a list of another length: `std::invalid_argument`, checked by the `getIndex` / `getContext`
+  / `getWeightTable` tools). `misc::NodeWeightFuncs` turns them into numbered weight functions (equal handles share one); a
+  `NodeWeightTable` row belongs to (node set, function number).
   Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
   out-of-place `DataVector` overloads; the in-place `DataVector&` ones were removed in WP-92; the
   virtual one is `genNodesWithoutBoundary(n, std::span<double>)`, the families keep `using
-  NodeFamily::gen…` lines so the base overloads stay visible through the concrete type) and the delta generators
+  NodeFamilyBase::gen…` lines so the base overloads stay visible through the concrete type) and the delta generators
   `genDeltaNodes*(nInnerNodes, nInnerNodesOfCoarserSet, …)` = the inner nodes of the set of n not
   in the set of m, bitwise the regular nodes of n at their positions; level ℓ of a growth f is the
   pair (f(ℓ), f(ℓ−1)), level 0 (f(0), 0) = the regular nodes. Equi / CC: nested iff (m+1) | (n+1)
   (any ratio, not only doubling); cheb1: only (n, 0) and (n, n); a non-nested pair throws
   `std::invalid_argument`. `getSuggestedNodeCacheKeepThreshold()` (virtual, default 0) is the family's S_f
-  for the `NodeCache` retention rule.
-  Identity is the singleton pointer (node-line keys compare `NodeFamily*`; `operator==`
-  compares the dynamic type); node families, interpolation methods and quadrature rules carry no
+  for the `NodeCache` retention rule (kept by the owner 2026-12-23 against the WP-138 plan: safe with owning keys; for
+  expensive custom families, e.g. Leja; called under the cache's lock). Node families, interpolation methods and quadrature rules carry no
   ids (removed in WP-88 with their FNV-1a hashing).
 - `NodeCache` ([node_cache/node_cache.hpp](../src/sgpp/combigrid/node_cache/node_cache.hpp),
   WP-91; design: `combigrid/perf/results/WP-90/design.md`): lazy, thread-safe cache of 1D node
-  lines keyed by `NodeLineKey` (family pointer, nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
+  lines keyed by `NodeLineKey` (family (handle: the line keeps it alive), nInnerNodes, nInnerNodesOfCoarserSet (> 0: delta
   line), interval (bitwise; [0, 1] = unit line)); no levels or dimensions. Every line stores
   `[0, inner…, 1]` in one allocation that never moves; `NodeLine::nodes(includeBoundary)` is the
   whole line or its inner sub-span. Domain lines are `tools::mapToDomain` copies of the unit line;
@@ -642,11 +651,14 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   first queries the unit lines of all keys, then the keys) and the policy `misc::NodeLineCachePolicy`
   (cost = stored nodes, parallel from `constants::node_cache::MIN_NODES_FOR_CONCURRENCY` (4096
   since WP-128, was 16384; gate 0 measured worse: worker-arena line placement), retention rule).
-  Known defect: lines are keyed by the family's address, so a custom family created at the address
-  of a destroyed one gets the retained lines of the old one, and the threshold setters call
-  destroyed families of live lines (built-in families are singletons: not affected).
+  The hash covers counts and interval only (equal families may be different objects), so a lookup is linear in the number of
+  cached families with the same counts: irrelevant for the three built-ins (d5 L4 construction 17.8 vs. 18.0 µs with one / all
+  three cached), 29 → 147 µs → 1.7 ms after 1 / 1,000 / 10,000 custom families (`clearGlobalCaches()` helps; an optional virtual
+  `hash()` could be added). A custom family lives until the cache
+  drops its last line (at the latest the next `clear()`); keyed by address before WP-139b2, a family at the address of a
+  destroyed one got the old nodes and the threshold setters called destroyed families.
   `getGlobalNodeCache()`: function-local `static NodeCache*`, never destroyed. Tests:
-  `tests/node_cache/node_cache_test.cpp`; TSan: `combigrid/perf/results/WP-136/tsan.sh`.
+  `tests/node_cache/{node_cache,custom_family_lifetime}_test.cpp`; TSan: `combigrid/perf/results/WP-136/tsan.sh`.
 - `misc::SharedCache<Key, Value, Hash, Policy>`
   ([miscellaneous/shared_cache/](../src/sgpp/combigrid/miscellaneous/shared_cache/), WP-136; internal):
   generic cache of shared, immutable, lazily generated objects; every cache is its own instance (typed,
@@ -831,9 +843,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     thread-safe) and the record inserts. Δ by a compensated Gray-code
     walk over the backward box (2^nnz closure lookups with O(1) hash updates, like the incremental
     CT coefficients). Q per TG = the SG quadrature kernel (`weighted_sum::sumOverRows`) on the
-    context's domain tensor grid with its own weights per (dim, level) (`QuadWeightsPerLevel`,
-    weights `tools::quadrature::genWeightsOfFamily(NodeSet)` serially before the region, lists shared
-    per `NodeSet` (linear search); vector f: the kernel of the
+    context's domain tensor grid with its own weights per (dim, level) (a `misc::NodeWeightTable` that
+    grows with the levels: `extend` takes over the computed rows, `computeAllRowsSerially` before the region
+    (computed lazily by the threads, long rules left their FFT buffers in the thread arenas: +30 % memory); vector f: the kernel of the
     vector `quadrature`, `misc::VectorValues`) → `getIntegral()` (`base::DataVector` of m values,
     owner D2: always a vector, also for scalar f; Σ c_ℓ Q_ℓ per output, compensated, in
     `endRefinement`, which also calls `finishOperatorCall`; NaN before the first call) equals
@@ -902,7 +914,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `std::fma` of the unit nodes of `getUnitNodes()`, bitwise the evaluated points; on [0, 1] the
   same line; weights, basis values and interpolation cells are computed from the unit nodes) and (2) as the
   factor |Ω| of quadrature results. `SourceFunc` + `SGCoreAttributes::setDomain()` handle it.
-- **Node generation**: `NodeFamily` receives the number of *inner* nodes (delta nodes: the counts
+- **Node generation**: a node family receives the number of *inner* nodes (delta nodes: the counts
   of the pair of node sets, WP-91); the node-table generation
   (from the `SGCoreAttributes`) appends
   boundary nodes per `boundaryLevelOffset`. Level → count (`Lvl2GPCntFunc`) and node positions are
@@ -962,7 +974,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   threw). The first exception (in time) is captured (`std::exception_ptr`), later work items skip
   (one relaxed atomic load each), every thread still reaches every worksharing construct, and the
   caller rethrows after the region (`rethrowIfFailed`), unchanged (type, message). Sources: user
-  `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamily::getInterpolationMethod` (called
+  `SourceFunc::evaluate` / vector `evaluate`, user `NodeFamilyBase::getInterpolationMethod` (called
   serially before the region, throws directly), user `InterpolationMethodBase::basisValues` /
   `genWeights` and user `QuadRuleBase::genWeights` (weight tables; threads waiting for a failing row
   get its exception, the row stays uncomputed), `bad_alloc`. With one throwing work item, the
@@ -1032,6 +1044,5 @@ operation machinery.
 Markdown conversion in [bachelor-thesis/](bachelor-thesis/) (read-only; its
 [README.md](bachelor-thesis/README.md) has a "what to read for which task" table). It predates
 refactors; known discrepancies (code is truth): `setBoundaryUsage()` → `setBoundaryLevelOffset(LvlType)`;
-`MIVecSGGenInstr` takes `const LvlMIVec&` (not `shared_ptr`); node getters return `NodeFamily*`
-(not `shared_ptr`); `NodeGenFunc` / `get*NodeGenFunc()` / `setNodeGenFunc` / `sg_gen_instruction.hpp` are
-`NodeFamily` / `get*Nodes()` / `setNodeFamily` / `sparse_grid_generation_instruction.hpp` (WP-88).
+`MIVecSGGenInstr` takes `const LvlMIVec&` (not `shared_ptr`); `NodeGenFunc` / `get*NodeGenFunc()` / `setNodeGenFunc` / `sg_gen_instruction.hpp` are
+`NodeFamily` (a value) / `XNodes()` / `setNodeFamily` / `sparse_grid_generation_instruction.hpp` (WP-88).

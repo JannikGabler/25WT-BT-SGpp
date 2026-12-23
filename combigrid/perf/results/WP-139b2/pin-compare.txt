@@ -1,0 +1,84 @@
+t1 bitwise equal (12860 lines)
+t16 bitwise equal (12860 lines)
+operator grid nodes          boundary          values  bitwise  max rel diff  at
+interp   dsg  cc             offset 0/1           448      448       0.0e+00  
+interp   dsg  cc             offset 2/3/none      672      672       0.0e+00  
+interp   dsg  cc+cheb1+equi  offset 0/1           128      128       0.0e+00  
+interp   dsg  cc+cheb1+equi  offset 2/3/none      192      192       0.0e+00  
+interp   dsg  cc+equi        offset 0/1           384      384       0.0e+00  
+interp   dsg  cc+equi        offset 2/3/none      576      576       0.0e+00  
+interp   dsg  equi           offset 0/1           384      384       0.0e+00  
+interp   dsg  equi           offset 2/3/none      576      576       0.0e+00  
+interp   sg   cc             offset 0/1           896      896       0.0e+00  
+interp   sg   cc             offset 2/3/none     1344     1344       0.0e+00  
+interp   sg   cc+cheb1+equi  offset 0/1           768      768       0.0e+00  
+interp   sg   cc+cheb1+equi  offset 2/3/none     1152     1152       0.0e+00  
+interp   sg   cc+equi        offset 0/1           768      768       0.0e+00  
+interp   sg   cc+equi        offset 2/3/none     1152     1152       0.0e+00  
+interp   sg   cheb1          offset 0/1           896      896       0.0e+00  
+interp   sg   cheb1          offset 2/3/none     1344     1344       0.0e+00  
+interp   sg   equi           offset 0/1           768      768       0.0e+00  
+interp   sg   equi           offset 2/3/none     1152     1152       0.0e+00  
+lin      dsg  cc             offset 0/1           112      112       0.0e+00  
+lin      dsg  cc             offset 2/3/none      168      168       0.0e+00  
+lin      dsg  cc+cheb1+equi  offset 0/1            32       32       0.0e+00  
+lin      dsg  cc+cheb1+equi  offset 2/3/none       48       48       0.0e+00  
+lin      dsg  cc+equi        offset 0/1            96       96       0.0e+00  
+lin      dsg  cc+equi        offset 2/3/none      144      144       0.0e+00  
+lin      dsg  equi           offset 0/1            96       96       0.0e+00  
+lin      dsg  equi           offset 2/3/none      144      144       0.0e+00  
+lin      sg   cc             offset 0/1           224      224       0.0e+00  
+lin      sg   cc             offset 2/3/none      336      336       0.0e+00  
+lin      sg   cc+cheb1+equi  offset 0/1           192      192       0.0e+00  
+lin      sg   cc+cheb1+equi  offset 2/3/none      288      288       0.0e+00  
+lin      sg   cc+equi        offset 0/1           192      192       0.0e+00  
+lin      sg   cc+equi        offset 2/3/none      288      288       0.0e+00  
+lin      sg   cheb1          offset 0/1           224      224       0.0e+00  
+lin      sg   cheb1          offset 2/3/none      336      336       0.0e+00  
+lin      sg   equi           offset 0/1           192      192       0.0e+00  
+lin      sg   equi           offset 2/3/none      288      288       0.0e+00  
+quad     dsg  cc             offset 0/1           112      112       0.0e+00  
+quad     dsg  cc             offset 2/3/none      168      168       0.0e+00  
+quad     dsg  cc+cheb1+equi  offset 0/1            32       32       0.0e+00  
+quad     dsg  cc+cheb1+equi  offset 2/3/none       48       48       0.0e+00  
+quad     dsg  cc+equi        offset 0/1            96       96       0.0e+00  
+quad     dsg  cc+equi        offset 2/3/none      144      144       0.0e+00  
+quad     dsg  equi           offset 0/1            96       96       0.0e+00  
+quad     dsg  equi           offset 2/3/none      144      144       0.0e+00  
+quad     sg   cc             offset 0/1           224      224       0.0e+00  
+quad     sg   cc             offset 2/3/none      336      336       0.0e+00  
+quad     sg   cc+cheb1+equi  offset 0/1           192      192       0.0e+00  
+quad     sg   cc+cheb1+equi  offset 2/3/none      288      288       0.0e+00  
+quad     sg   cc+equi        offset 0/1           192      192       0.0e+00  
+quad     sg   cc+equi        offset 2/3/none      288      288       0.0e+00  
+quad     sg   cheb1          offset 0/1           224      224       0.0e+00  
+quad     sg   cheb1          offset 2/3/none      336      336       0.0e+00  
+quad     sg   equi           offset 0/1           192      192       0.0e+00  
+quad     sg   equi           offset 2/3/none      288      288       0.0e+00  
+refine   dsg  cc             offset 0/1           240      240       0.0e+00  
+refine   dsg  cc             offset 2/3/none      360      360       0.0e+00  
+refine   dsg  cc+equi        offset 0/1           240      240       0.0e+00  
+refine   dsg  cc+equi        offset 2/3/none      360      360       0.0e+00  
+refine   dsg  equi           offset 0/1           240      240       0.0e+00  
+refine   dsg  equi           offset 2/3/none      360      360       0.0e+00  
+refine   sg   cc             offset 0/1           240      240       0.0e+00  
+refine   sg   cc             offset 2/3/none      360      360       0.0e+00  
+refine   sg   cc+cheb1+equi  offset 0/1           240      240       0.0e+00  
+refine   sg   cc+cheb1+equi  offset 2/3/none      360      360       0.0e+00  
+refine   sg   cc+equi        offset 0/1           240      240       0.0e+00  
+refine   sg   cc+equi        offset 2/3/none      360      360       0.0e+00  
+refine   sg   cheb1          offset 0/1           240      240       0.0e+00  
+refine   sg   cheb1          offset 2/3/none      360      360       0.0e+00  
+refine   sg   equi           offset 0/1           240      240       0.0e+00  
+refine   sg   equi           offset 2/3/none      360      360       0.0e+00  
+
+after the owner's review round (WP-139b2-after2 against -before and -after):
+t1 bitwise equal (12860 lines)
+t16 bitwise equal (12860 lines)
+perf_reference: 188 of 188 records identical at 1 and 16 threads
+
+final code (third round, WP-139b2-after3 against -before):
+perf_reference t1 bitwise equal (188)
+perf_reference t16 bitwise equal (188)
+pin t1 bitwise equal
+pin t16 bitwise equal

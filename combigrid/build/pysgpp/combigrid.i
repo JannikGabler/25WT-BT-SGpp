@@ -62,15 +62,16 @@ namespace std {
 // Node cache
 // ---------------------------------------------------------------------------
 
-// NodeLineKey: the C++ aggregate with its four fields (nodeFamily is a non-owning pointer to a
-// node-family singleton; interval is read and written as a tuple copy, %naturalvar). Python gets
-// a constructor NodeLineKey(nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet=0,
+// NodeLineKey: the C++ aggregate with its four fields (nodeFamily is read as a copy of the
+// NodeFamily value and set by the constructor only; interval is read and written as a tuple copy,
+// %naturalvar). Python gets a constructor NodeLineKey(nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet=0,
 // interval=(0.0, 1.0)) with keywords, == and a hash consistent with it (NodeLineKeyHash, which is
 // not wrapped itself).
 %naturalvar sgpp::combigrid::NodeLineKey::interval;
 %feature("kwargs") sgpp::combigrid::NodeLineKey::NodeLineKey;
+%ignore sgpp::combigrid::NodeLineKey::nodeFamily;
 %extend sgpp::combigrid::NodeLineKey {
-  NodeLineKey(const sgpp::combigrid::NodeFamily* nodeFamily, sgpp::combigrid::GPCntType nInnerNodes,
+  NodeLineKey(const sgpp::combigrid::NodeFamily& nodeFamily, sgpp::combigrid::GPCntType nInnerNodes,
               sgpp::combigrid::GPCntType nInnerNodesOfCoarserSet = 0,
               std::pair<double, double> interval = std::pair<double, double>(0.0, 1.0)) {
     return new sgpp::combigrid::NodeLineKey{nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet,
@@ -78,6 +79,13 @@ namespace std {
   }
 
   size_t __hash__() const { return sgpp::combigrid::NodeLineKeyHash()(*$self); }
+
+  sgpp::combigrid::NodeFamily __getNodeFamily() const { return $self->nodeFamily; }
+  %pythoncode %{
+    @property
+    def nodeFamily(self):
+        return self.__getNodeFamily()
+  %}
 }
 %include "combigrid/src/sgpp/combigrid/node_cache/node_line_key.hpp"
 
@@ -102,6 +110,7 @@ namespace std {
 }
 %include "combigrid/src/sgpp/combigrid/node_cache/node_line.hpp"
 
+%std_nodefconst_type(sgpp::combigrid::NodeLineKey);  // no default constructor (its family)
 namespace std {
   // NodeCache.getLines (keys as a list / tuple of NodeLineKey, result as a tuple of NodeLine)
   %template(NodeLineKeyVector) vector<sgpp::combigrid::NodeLineKey>;
@@ -156,6 +165,15 @@ namespace constants = sgpp::combigrid::constants;
   std::shared_ptr<sgpp::combigrid::CTCoeffStrategy> getCTCoeffStrategyCopy() const {
     return std::shared_ptr<sgpp::combigrid::CTCoeffStrategy>(
         $self->getNewCTCoeffStrategyInstance());
+  }
+}
+// getNodeFamilyForDim returns a copy (C++: a reference into the attributes).
+%ignore sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDim;
+%rename(getNodeFamilyForDim) sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDimCopy;
+%extend sgpp::combigrid::SGCoreAttributes {
+  sgpp::combigrid::NodeFamily getNodeFamilyForDimCopy(size_t dim) const {
+    if (dim >= $self->nDim()) throw std::out_of_range("getNodeFamilyForDim: dim out of range");
+    return $self->getNodeFamilyForDim(dim);
   }
 }
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp"
@@ -530,7 +548,11 @@ COMBIGRID_SPARSE_GRID_BASE_METHODS(DeltasSparseGrid)
                                            const LinearInterpolationOptions& options = LinearInterpolationOptions());
 
 // Options of the operators (whether they keep data in the grid's cross-call operator data cache;
-// the last, defaulted argument, as in C++)
+// the last, defaulted argument, as in C++). A quadrature rule / interpolation method per call is C++
+// only (their classes are not wrapped).
+%ignore sgpp::combigrid::QuadratureOptions::rule;
+%ignore sgpp::combigrid::DeltasSparseGridQuadratureOptions::rule;
+%ignore sgpp::combigrid::GlobalInterpolationOptions::method;
 %include "combigrid/src/sgpp/combigrid/operators/quadrature/quadrature_options.hpp"
 %include "combigrid/src/sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature_options.hpp"
 %include "combigrid/src/sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp"

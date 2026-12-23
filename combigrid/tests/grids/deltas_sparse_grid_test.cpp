@@ -46,9 +46,9 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -68,9 +68,9 @@ using DataVector = sgpp::base::DataVector;
 
 static sgpp::base::RandomNumberGenerator& randGen =
     sgpp::base::RandomNumberGenerator::getInstance();
-static NodeFamily* const equidistantNodes = getEquidistantNodes();
-static NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
-static NodeFamily* const firstTypeChebyshevNodes = getFirstTypeChebyshevNodes();
+static const NodeFamily equidistantNodes = EquidistantNodes();
+static const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
+static const NodeFamily firstTypeChebyshevNodes = FirstTypeChebyshevNodes();
 
 namespace {
 
@@ -147,7 +147,7 @@ std::string toString(const DataVector& point) {
   return result.str();
 }
 
-std::string nameOf(const NodeFamily* nodeFamily) {
+std::string nameOf(const NodeFamily& nodeFamily) {
   if (nodeFamily == equidistantNodes) return "equidistant";
   if (nodeFamily == clenshawCurtisNodes) return "Clenshaw-Curtis";
   if (nodeFamily == firstTypeChebyshevNodes) return "first type Chebyshev";
@@ -385,7 +385,7 @@ CTCoeffType sumOfCoeffs(const SparseGridBase& sg) {
  * grids require nested nodes.
  */
 void setRandomNestedSettings(SGGenInstr& genInstr) {
-  NodeFamily* const nodeFamilies[] = {equidistantNodes, clenshawCurtisNodes};
+  const NodeFamily nodeFamilies[] = {equidistantNodes, clenshawCurtisNodes};
 
   for (size_t dim = 0; dim < genInstr.nDim(); dim++) {
     genInstr.setNodeFamilyForDim(nodeFamilies[randGen.getUniformIndexRN(2)], dim);
@@ -697,7 +697,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D_Without_Boundary) {
 }
 
 BOOST_AUTO_TEST_CASE(Complete_Grids) {
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
       for (size_t nDim = 2; nDim <= 4; nDim++) {
         for (LvlType maxLvl = 0; maxLvl <= 4; maxLvl++) {
@@ -1041,7 +1041,7 @@ BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_MIVec_SG_Gen_Instr) {
 }
 
 BOOST_AUTO_TEST_CASE(One_Dimension) {
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 2u, 1000u}) {
       for (LvlType maxLvl = 0; maxLvl <= 6; maxLvl++) {
         BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, boundary level offset "
@@ -1104,7 +1104,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_2D) {
 }
 
 BOOST_AUTO_TEST_CASE(Complete_Grids) {
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
       for (size_t nDim = 2; nDim <= 4; nDim++) {
         const LvlType highestMaxLvl = nDim <= 3 ? 5 : 4;
@@ -1206,7 +1206,7 @@ BOOST_AUTO_TEST_CASE(Random_Settings) {
 }
 
 BOOST_AUTO_TEST_CASE(Grid_Points_Have_The_Level_Of_Their_Tensor_Grid) {
-  for (NodeFamily* const nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
+  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
     for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 1000u}) {
       for (size_t nDim = 2; nDim <= 3; nDim++) {
         BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, boundary level offset "

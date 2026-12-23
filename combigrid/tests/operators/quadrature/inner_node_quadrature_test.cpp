@@ -26,8 +26,8 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_quadrature.hpp>
@@ -113,8 +113,8 @@ Factor factorOfLevel(const bool cc, const Lvl2GPCntFunc growth, const LvlType lv
 
 void configure(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth,
                const LvlType boundary, const HyperCubeArea& domain) {
-  genInstr.setNodeFamily(cc ? sgpp::combigrid::getClenshawCurtisNodes()
-                            : sgpp::combigrid::getEquidistantNodes());
+  genInstr.setNodeFamily(cc ? sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())
+                            : sgpp::combigrid::EquidistantNodes());
   genInstr.setLvl2GPCntFunc(growth);
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain(domain);

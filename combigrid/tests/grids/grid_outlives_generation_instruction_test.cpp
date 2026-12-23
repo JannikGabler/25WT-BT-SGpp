@@ -27,8 +27,8 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -50,7 +50,7 @@ const HyperCubeArea TEST_DOMAIN{{-1.0, 2.0}, {0.5, 1.5}};
 
 /// Sets the grid-defining attributes of the instructions of this file (nested nodes).
 void configure(MIVecSGGenInstr& genInstr) {
-  genInstr.setNodeFamilies({getClenshawCurtisNodes(), getEquidistantNodes()});
+  genInstr.setNodeFamilies({ClenshawCurtisNodes(), EquidistantNodes()});
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(1);
   genInstr.setDomain(TEST_DOMAIN);

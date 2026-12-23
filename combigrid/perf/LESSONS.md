@@ -9,7 +9,12 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - **`LD_LIBRARY_PATH=<repo>/lib` from the shell profile overrides a binary's run path** (WP-140): a snapshot binary run by hand silently tests the
   in-tree libraries → set it to the snapshot's `lib/` (`perf.py` does).
 - **Snapshots older than WP-140 lack its 20 reference cases**: `refcheck --snapshot` reports them as FAIL "case missing" → use `--filter`. The same
-  will hold for the cases changed by WP-139b2's reference patch.
+  holds for snapshots older than 65490c4ab and the 14 cases of WP-139b2's reference patch (188 cases since; 0 WARN expected).
+- **16-t micro sums with generations of L20 node lines are noise-dominated** (WP-139b2): 0.951x in one run, 0.96–0.98x with all CIs including 1 after 14
+  rounds → repeat long-line cases separately.
+- **The protection hook resolves relative paths against the session's directory** (WP-139b2; false positive for a scratch copy) → use absolute
+  destination paths.
+- **TSan reports false races on the operators** (does not see libgomp's barriers) (WP-139b2) → test the caches without OpenMP (`results/WP-139b2/tsan.sh`).
 - **Reference cases for 1D rules / methods need small levels** (WP-140): refcheck compares errors, and at high levels the CT hides a wrong coarse-level
   rule (cc b2 quadrature: 3-node rule undetected at d2 L4, FAIL from 1e-4 relative at d3 L4). The textbook operators share the library's 1D
   weights and cannot see a wrong rule → independent 60-digit oracle `results/WP-140/ct_oracle.py` (any product integrand).
@@ -559,3 +564,9 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-140 offset interpolation reference cases at d3 L4: the 31 / 33-node equi sets amplify round-off to 2.7e-9 (1.6e5 units) and errors of the 1D
   method are detected later than at d3 L3 → d3 L3.
 - WP-140 offset quadrature reference cases at d2 L4: blind to an error of the 3-node set for cc b2 → d3 L4.
+- WP-139b2 weights of new levels computed lazily by the gain indicator's parallel loop (`refine/sg/cc-cont/b0/d2`): 0.965x and +30 % memory (38.5 → 50.2 MiB;
+  presumably buffers of long rules in the thread arenas) → serially before the loop (0.996x, 38.5 MiB).
+- WP-139b2 one cache key object with its own family handle per (dimension, level) (16 threads building d100 L1 grids from one shared instruction): 0.26x
+  (reference counts) → one key reused (0.72x). Copy-on-write attributes would remove the rest; not worth the complexity (not tried).
+- WP-139b2 `boost::container::small_vector` for the function list of `NodeWeightFuncs` (bare construct + destroy, under load: 20 vs. 43 ns `std::vector`): Boost
+  is only an optional dependency (owner 12-23: stays so), ≈ 11 ns per call do not matter → plain `std::vector`.

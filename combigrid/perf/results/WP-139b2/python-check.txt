@@ -1,0 +1,10 @@
+SG_PYTHON=1 OPT=0 build in the tree, final code (third round)
+rejected: TypeError in method 'SGCoreAttributes_setNodeFamilies', argument 2 of type 'std::vector< sgpp::combi
+rejected: TypeError invalid null reference in method 'SGCoreAttributes_setNodeFamily', argument 2 of type 'sgp
+rejected: TypeError Wrong number or type of arguments for overloaded function 'new_NodeFamily'.
+rejected: TypeError Wrong number or type of arguments for overloaded function 'new_NodeFamily'.
+rejected: TypeError in method 'SGCoreAttributes_setNodeFamily', argument 2 of type 'sgpp::combigrid::NodeFamil
+rejected: RuntimeError getNodeFamilyForDim: dim out of range
+OK
+python_check.py: exit 0
+examples/python: 14 of 14 exit 0

@@ -22,7 +22,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
@@ -69,7 +69,7 @@ int main() {
 
   CompleteSGGenInstr genInstr(6, 3);
   genInstr.setDomain({0, 1});
-  genInstr.setNodeFamily(sgpp::combigrid::getClenshawCurtisNodes());
+  genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(0);
   const SparseGrid sg(genInstr);

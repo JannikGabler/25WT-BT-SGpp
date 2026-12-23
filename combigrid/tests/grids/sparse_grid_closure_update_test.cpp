@@ -42,10 +42,9 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
@@ -59,6 +58,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -166,10 +166,10 @@ std::vector<size_t> pointCountsOf(const SparseGridBase& grid) {
 
 /// Equidistant nodes whose generation throws for more than @c throwAbove inner
 /// nodes (0: never).
-class ThrowingEquidistantNodes : public sgpp::combigrid::node_families::EquidistantNodes {
+class ThrowingEquidistantNodes : public sgpp::combigrid::EquidistantNodes {
  public:
-  using NodeFamily::genDeltaNodesWithoutBoundary;
-  using NodeFamily::genNodesWithoutBoundary;
+  using EquidistantNodes::genDeltaNodesWithoutBoundary;
+  using EquidistantNodes::genNodesWithoutBoundary;
 
   void genNodesWithoutBoundary(const GPCntType nNodes, std::span<double> out) const override {
     throwIfAbove(nNodes);
@@ -183,7 +183,8 @@ class ThrowingEquidistantNodes : public sgpp::combigrid::node_families::Equidist
     EquidistantNodes::genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out);
   }
 
-  std::atomic<GPCntType> throwAbove{0};  ///< Inner node count above which generation throws.
+  /// Inner node count above which generation throws (all objects).
+  static inline std::atomic<GPCntType> throwAbove{0};
 
  private:
   void throwIfAbove(const GPCntType nNodes) const {
@@ -191,8 +192,6 @@ class ThrowingEquidistantNodes : public sgpp::combigrid::node_families::Equidist
     if (limit != 0 && nNodes > limit) throw std::runtime_error("node generation failed");
   }
 };
-
-ThrowingEquidistantNodes throwingNodes;  ///< A node family singleton (its address is its key).
 
 /// The doubling count function, throwing above level 2.
 GPCntType throwingAboveLvl2(const LvlType lvl) {
@@ -216,7 +215,7 @@ class ThreadCount {
 
 /// Grid settings of one test configuration.
 struct Settings {
-  NodeFamily* nodeFamily;
+  NodeFamily nodeFamily;
   LvlType boundaryLvlOffset;
   bool unitDomain;
 };
@@ -397,18 +396,18 @@ void checkUpdateAgainAfterFailure(const Settings& settings) {
   operatorResults(grid);  // Fills the cross-call cache (DSG defaults)
   const GridState before = stateOf(grid);
 
-  throwingNodes.throwAbove = 7;  // Level 2 has 7 inner nodes: level 3 throws
+  ThrowingEquidistantNodes::throwAbove = 7;  // Level 2 has 7 inner nodes: level 3 throws
   BOOST_CHECK_THROW(grid.assign(completeInstr(4, 3, settings)), std::runtime_error);
-  throwingNodes.throwAbove = 0;
+  ThrowingEquidistantNodes::throwAbove = 0;
   checkNodesEqual(grid, before);
 
   assignAndCompare<Assignable, Grid>(grid, completeInstr(4, 3, settings));
 }
 
-const std::vector<NodeFamily*>& allFamilies() {
-  static const std::vector<NodeFamily*> families{sgpp::combigrid::getFirstTypeChebyshevNodes(),
-                                                 sgpp::combigrid::getEquidistantNodes(),
-                                                 sgpp::combigrid::getClenshawCurtisNodes()};
+const std::vector<NodeFamily>& allFamilies() {
+  static const std::vector<NodeFamily> families{sgpp::combigrid::FirstTypeChebyshevNodes(),
+                                                sgpp::combigrid::EquidistantNodes(),
+                                                sgpp::combigrid::ClenshawCurtisNodes()};
   return families;
 }
 
@@ -417,13 +416,13 @@ const std::vector<NodeFamily*>& allFamilies() {
 BOOST_AUTO_TEST_SUITE(SparseGridBase_updateClosureDependentData)
 
 BOOST_AUTO_TEST_CASE(Update_Equals_Fresh_Grid) {
-  for (NodeFamily* family : allFamilies()) {
+  for (const NodeFamily& family : allFamilies()) {
     const bool nested = family->isNested(sgpp::combigrid::doublingLvl2GPCntFunction);
     for (LvlType offset = 0; offset <= 2; offset++) {
       for (const bool unitDomain : {true, false}) {
         for (size_t nDim = 1; nDim <= 3; nDim++) {
-          BOOST_TEST_CONTEXT("family " << family << ", offset " << offset << ", unit domain "
-                                       << unitDomain << ", nDim " << nDim) {
+          BOOST_TEST_CONTEXT("family " << typeid(*family).name() << ", offset " << offset
+                                       << ", unit domain " << unitDomain << ", nDim " << nDim) {
             const Settings settings{family, offset, unitDomain};
             checkGrowAndShrink<AssignableSG, SparseGrid>(nDim, settings,
                                                          sgpp::combigrid::getGlobalNodeCache());
@@ -443,7 +442,7 @@ BOOST_AUTO_TEST_CASE(Coefficients_Turning_Zero_And_Non_Zero) {
   // turns c(0,0) to 0 and c(1,0), c(0,1) to -1
   const LvlMIVec oldMIs{{2, 0}, {0, 2}};
   const LvlMIVec newMIs{{2, 0}, {0, 2}, {1, 1}};
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   MIVecSGGenInstr oldInstr(oldMIs), newInstr(newMIs);
   configure(oldInstr, settings);
   configure(newInstr, settings);
@@ -471,7 +470,7 @@ BOOST_AUTO_TEST_CASE(Coefficients_Turning_Zero_And_Non_Zero) {
 }
 
 BOOST_AUTO_TEST_CASE(Custom_Node_Cache) {
-  const Settings settings{sgpp::combigrid::getEquidistantNodes(), 0, false};
+  const Settings settings{sgpp::combigrid::EquidistantNodes(), 0, false};
   NodeCache cache;
   AssignableSG sg(completeInstr(1, 2, settings), cache);
   AssignableDSG dsg(completeInstr(1, 2, settings), cache);
@@ -486,7 +485,7 @@ BOOST_AUTO_TEST_CASE(Custom_Node_Cache) {
 }
 
 BOOST_AUTO_TEST_CASE(Node_Spans_Of_Kept_Levels_Stay_Valid) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   NodeCache cache(0);  // Retains no line: a released line would be generated anew
   AssignableSG grid(completeInstr(3, 2, settings), cache);
   std::vector<std::span<const double>> domainSpans, unitSpans;
@@ -513,7 +512,7 @@ BOOST_AUTO_TEST_CASE(Node_Spans_Of_Kept_Levels_Stay_Valid) {
 }
 
 BOOST_AUTO_TEST_CASE(Cross_Call_Operator_Data_Cache_Is_Cleared) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, true};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, true};
   const SourceFunc func(testFunc);
 
   AssignableDSG dsg(completeInstr(2, 3, settings));
@@ -537,7 +536,7 @@ BOOST_AUTO_TEST_CASE(Cross_Call_Operator_Data_Cache_Is_Cleared) {
 }
 
 BOOST_AUTO_TEST_CASE(Failed_Node_Generation_Keeps_Nodes_And_Allows_Update) {
-  const Settings settings{&throwingNodes, 1, false};
+  const Settings settings{ThrowingEquidistantNodes(), 1, false};
   for (const int nThreads : {1, omp_get_max_threads()}) {
     BOOST_TEST_CONTEXT("threads " << nThreads) {
       const ThreadCount threads(nThreads);
@@ -548,7 +547,7 @@ BOOST_AUTO_TEST_CASE(Failed_Node_Generation_Keeps_Nodes_And_Allows_Update) {
 }
 
 BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Keeps_Nodes_And_Allows_Update) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 0, true};
   CompleteSGGenInstr oldInstr = completeInstr(2, 2, settings);
   CompleteSGGenInstr newInstr = completeInstr(3, 2, settings);
   oldInstr.setLvl2GPCntFunc(throwingAboveLvl2);
@@ -562,7 +561,7 @@ BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Keeps_Nodes_And_Allows_Upd
 }
 
 BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Rebuilds_Its_State_With_Every_Update) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   OwnStateSG grid(completeInstr(2, 3, settings));
   BOOST_CHECK_EQUAL(grid.nUpdates, 1u);  // Its own override ran at construction
   BOOST_CHECK(grid.tgPointCounts == pointCountsOf(grid));
@@ -575,7 +574,7 @@ BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Rebuilds_Its_State_With_Every_Update) {
 }
 
 BOOST_AUTO_TEST_CASE(Derived_Grid_Type_Can_Be_Updated_Again_After_Failure) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   OwnStateSG grid(completeInstr(2, 3, settings));
   grid.failOwnState = true;
   BOOST_CHECK_THROW(grid.assign(completeInstr(3, 3, settings)), std::runtime_error);

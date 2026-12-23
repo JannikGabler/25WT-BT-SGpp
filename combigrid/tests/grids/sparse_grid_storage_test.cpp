@@ -44,9 +44,9 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -71,7 +71,7 @@ bool bitwiseEqual(const double a, const double b) {
 /// mapped onto the domain with tools::mapToDomain (@p onDomain).
 DataVector expectedNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
                          const LvlType lvl, const bool deltaNodes, const bool onDomain) {
-  const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
   const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
   DataVector nodes =
@@ -203,9 +203,9 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
                                 const HyperCubeArea& domain, const LvlType boundary) {
   CompleteSGGenInstr genInstr(maxLvl, families.size());
   for (size_t dim = 0; dim < families.size(); dim++) {
-    genInstr.setNodeFamilyForDim(families[dim] == 'e'   ? getEquidistantNodes()
-                                 : families[dim] == 'c' ? getClenshawCurtisNodes()
-                                                        : getFirstTypeChebyshevNodes(),
+    genInstr.setNodeFamilyForDim(families[dim] == 'e'   ? NodeFamily(EquidistantNodes())
+                                 : families[dim] == 'c' ? NodeFamily(ClenshawCurtisNodes())
+                                                        : FirstTypeChebyshevNodes(),
                                  dim);
   }
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
@@ -267,7 +267,7 @@ BOOST_AUTO_TEST_CASE(One_Dimension_And_Empty_Multi_Index_Set) {
       // No tensor grids: the nodes of level 0 of every dimension
       const LvlMIVec empty(2, 0);
       MIVecSGGenInstr emptyInstr(empty);
-      emptyInstr.setNodeFamily(getEquidistantNodes());
+      emptyInstr.setNodeFamily(EquidistantNodes());
       emptyInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
       emptyInstr.setBoundaryLevelOffset(boundary);
       const SparseGrid sg(emptyInstr);
@@ -309,7 +309,7 @@ BOOST_AUTO_TEST_CASE(Dimensions_Have_Their_Own_Maximum_Levels) {
   // One node family: dimensions share the lines of their common levels, each has its own levels
   const LvlMIVec mis{{1, 0, 0}, {0, 4, 0}, {0, 0, 3}};
   MIVecSGGenInstr genInstr(mis);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
+  genInstr.setNodeFamily(ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr.setDomain({{0.0, 1.0}, {-1.0, 1.0}, {0.0, 1.0}});
   genInstr.setBoundaryLevelOffset(1);
@@ -563,7 +563,7 @@ BOOST_AUTO_TEST_CASE(Handler_Slots_And_Line_Indices) {
     }
     const LvlMIVec empty(2, 0);
     MIVecSGGenInstr emptyInstr(empty);
-    emptyInstr.setNodeFamily(getClenshawCurtisNodes());
+    emptyInstr.setNodeFamily(ClenshawCurtisNodes());
     emptyInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     emptyInstr.setBoundaryLevelOffset(boundary);
     checkHandlerSlots(SparseGrid(emptyInstr), false);

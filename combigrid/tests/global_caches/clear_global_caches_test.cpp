@@ -22,8 +22,8 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -35,7 +35,7 @@ BOOST_AUTO_TEST_SUITE(Clear_Global_Caches)
 
 BOOST_AUTO_TEST_CASE(Clears_The_Global_Node_Cache) {
   NodeCache& global = getGlobalNodeCache();
-  const NodeLine held = global.getLine({getClenshawCurtisNodes(), 7, 0});
+  const NodeLine held = global.getLine({ClenshawCurtisNodes(), 7, 0});
   const double* const nodes = held.nodes(true).data();
   const std::vector<double> expected(nodes, nodes + held.nStoredNodes());
   BOOST_CHECK_GE(global.nRetainedLines(), size_t{1});
@@ -53,10 +53,10 @@ BOOST_AUTO_TEST_CASE(Clears_The_Global_Node_Cache) {
 
 BOOST_AUTO_TEST_CASE(Keeps_Caches_Owned_By_Objects) {
   NodeCache cache;
-  (void)cache.getLine({getClenshawCurtisNodes(), 7, 0});
+  (void)cache.getLine({ClenshawCurtisNodes(), 7, 0});
 
   CompleteSGGenInstr genInstr(3, 2);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
+  genInstr.setNodeFamily(ClenshawCurtisNodes());
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   const DeltasSparseGrid grid(genInstr);
   const SourceFunc f([](const auto& x) { return x[0] + 2.0 * x[1]; });

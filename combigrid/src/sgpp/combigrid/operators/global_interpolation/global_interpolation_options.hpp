@@ -9,6 +9,9 @@
  */
 #pragma once
 
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+
 namespace sgpp {
 namespace combigrid {
 
@@ -35,6 +38,27 @@ struct GlobalInterpolationOptions {
    * closed-form weights) or building the index costs up to the time of a call on small grids.
    */
   bool useCrossCallOperatorDataCache = true;
+
+  /**
+   * @brief The 1D interpolation methods for this call, for every level, instead of the methods of
+   * the grid's node families (default: none, i.e. the families' methods): one for all dimensions
+   * (@c options.method @c = @c MyMethod()) or a list with one entry per dimension
+   * (@c options.method @c = @c {MyMethod(), @c std::nullopt}; @c std::nullopt: the family's
+   * method).
+   *
+   * C++ only. Its weights (on a @c DeltasSparseGrid the whole index) belong to the call: they are
+   * computed for it and never kept, whatever @ref useCrossCallOperatorDataCache says, and the kept
+   * data of the families' methods is neither used nor changed. So a method with expensive weights
+   * (e.g. @f$O(n^2)@f$) pays for them in every call; to interpolate at many points, let a node
+   * family return the method.
+   *
+   * A list whose length is not the number of dimensions of the grid: the call throws
+   * @c std::invalid_argument.
+   *
+   * @warning Nothing checks whether a method fits the nodes of its dimensions (see @c
+   * InterpolationMethodBase).
+   */
+  DimOverrides<InterpolationMethod> method = {};
 };
 
 }  // namespace combigrid

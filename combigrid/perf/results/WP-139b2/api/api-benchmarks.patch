@@ -1,0 +1,144 @@
+diff --git a/combigrid/benchmarks/bachelor_thesis/comparison/sin_example_template.cpp b/combigrid/benchmarks/bachelor_thesis/comparison/sin_example_template.cpp
+index 0887ebf..9c11a7c 100644
+--- a/combigrid/benchmarks/bachelor_thesis/comparison/sin_example_template.cpp
++++ b/combigrid/benchmarks/bachelor_thesis/comparison/sin_example_template.cpp
+@@ -1,6 +1,6 @@
+ #include <cmath>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
+@@ -39,7 +39,7 @@ double perform(tools::Benchmarker<double>::BenchmarkerContext& ctx) {
+ 
+   // SG gen instr
+   CompleteSGGenInstr genInstr(maxLvl, nDim);
+-  genInstr.setNodeFamily(getClenshawCurtisNodes());
++  genInstr.setNodeFamily(ClenshawCurtisNodes());
+ 
+   ctx.markCheckpoint("SG Gen. Instruction");
+ 
+diff --git a/combigrid/benchmarks/bachelor_thesis/comparison/uq_electron_beam_template.cpp b/combigrid/benchmarks/bachelor_thesis/comparison/uq_electron_beam_template.cpp
+index a11d828..d5a9218 100644
+--- a/combigrid/benchmarks/bachelor_thesis/comparison/uq_electron_beam_template.cpp
++++ b/combigrid/benchmarks/bachelor_thesis/comparison/uq_electron_beam_template.cpp
+@@ -1,6 +1,6 @@
+ #include <cmath>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
+@@ -50,7 +50,7 @@ double perform(tools::Benchmarker<double>::BenchmarkerContext& ctx) {
+ 
+   // SG gen instr
+   CompleteSGGenInstr genInstr(maxLvl, nDim);
+-  genInstr.setNodeFamily(getClenshawCurtisNodes());
++  genInstr.setNodeFamily(ClenshawCurtisNodes());
+ 
+   ctx.markCheckpoint("SG Gen. Instruction");
+ 
+diff --git a/combigrid/benchmarks/dsg_quadrature/template_complete_dsg_quadrature.hpp b/combigrid/benchmarks/dsg_quadrature/template_complete_dsg_quadrature.hpp
+index ac90a2f..d4fb2f4 100644
+--- a/combigrid/benchmarks/dsg_quadrature/template_complete_dsg_quadrature.hpp
++++ b/combigrid/benchmarks/dsg_quadrature/template_complete_dsg_quadrature.hpp
+@@ -6,8 +6,8 @@
+ #include <omp.h>
+ #include <cmath>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
++#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+ #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
+@@ -44,7 +44,7 @@ inline double perform(const size_t nDim, const size_t maxLvl,
+ 
+   // SG gen instr
+   CompleteSGGenInstr genInstr(maxLvl, nDim);
+-  genInstr.setNodeFamily(getEquidistantNodes());
++  genInstr.setNodeFamily(EquidistantNodes());
+ 
+   ctx.markCheckpoint("Creation SG Gen. Instruction");
+ 
+diff --git a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
+index ab73074..f0bd5b1 100644
+--- a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
++++ b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
+@@ -29,7 +29,7 @@
+ #include <functional>
+ #include <random>
+ #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+ #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
+@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
+     const LvlMIVec input = randomMIVec(4, 25, 7, 4);
+     run("SparseGrid(MIVecSGGenInstr) d=4", reps, [&input]() {
+       sgpp::combigrid::MIVecSGGenInstr genInstr(input);
+-      genInstr.setNodeFamily(sgpp::combigrid::getClenshawCurtisNodes());
++      genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
+       genInstr.setLvl2GPCntFunc(sgpp::combigrid::linearLvl2GPCntFunction);
+       const sgpp::combigrid::SparseGrid sg(genInstr);
+       return sg.nTG();
+diff --git a/combigrid/benchmarks/perf/perf_problems.hpp b/combigrid/benchmarks/perf/perf_problems.hpp
+index 44f68a4..143c10c 100644
+--- a/combigrid/benchmarks/perf/perf_problems.hpp
++++ b/combigrid/benchmarks/perf/perf_problems.hpp
+@@ -23,9 +23,9 @@
+ #include <numbers>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+ #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
++#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
++#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
+ #include <sgpp/combigrid/node_families/node_family.hpp>
+ #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+@@ -68,10 +68,10 @@ class Rng {
+ 
+ /// @brief Node family by short name: "equi", "cc" (Clenshaw-Curtis = Chebyshev 2nd kind),
+ /// "cheb1" (Chebyshev 1st kind).
+-inline NodeFamily* nodeFamilyByName(const std::string& name) {
+-  if (name == "equi") return getEquidistantNodes();
+-  if (name == "cc") return getClenshawCurtisNodes();
+-  if (name == "cheb1") return getFirstTypeChebyshevNodes();
++inline NodeFamily nodeFamilyByName(const std::string& name) {
++  if (name == "equi") return EquidistantNodes();
++  if (name == "cc") return ClenshawCurtisNodes();
++  if (name == "cheb1") return FirstTypeChebyshevNodes();
+   throw std::invalid_argument("Unknown node family " + name);
+ }
+ 
+diff --git a/combigrid/benchmarks/quadrature/template_complete_sg_quadrature.hpp b/combigrid/benchmarks/quadrature/template_complete_sg_quadrature.hpp
+index 303892a..37c22cf 100644
+--- a/combigrid/benchmarks/quadrature/template_complete_sg_quadrature.hpp
++++ b/combigrid/benchmarks/quadrature/template_complete_sg_quadrature.hpp
+@@ -6,8 +6,8 @@
+ #include <omp.h>
+ #include <cmath>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
++#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
++#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+ #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
+@@ -43,7 +43,7 @@ inline double perform(const size_t nDim, const size_t maxLvl,
+ 
+   // SG gen instr
+   CompleteSGGenInstr genInstr(maxLvl, nDim);
+-  genInstr.setNodeFamily(getEquidistantNodes());
++  genInstr.setNodeFamily(EquidistantNodes());
+ 
+   ctx.markCheckpoint("Creation SG Gen. Instruction");
+ 

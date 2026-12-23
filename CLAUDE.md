@@ -54,9 +54,12 @@ reference.
   (family, inner count, coarser inner count (> 0: delta line), interval); `clear()` keeps lines in
   use valid. `clearGlobalCaches()` clears all process-wide data caches (today the node cache). New
   global caches are instances of the internal template `misc::SharedCache` (module reference).
-  `NodeFamily` delta generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place
-  overloads only).
-- **Rules / methods** (C++ only for custom ones): `NodeFamily::getQuadRule()` / `getInterpolationMethod()`
+- **Node families** are values: `NodeFamily` = `SharedObject<NodeFamilyBase>` (handle owning an immutable object; implicit
+  from any derived object: `setNodeFamily(ClenshawCurtisNodes())`). Built-ins: `EquidistantNodes`,
+  `FirstTypeChebyshevNodes`, `SecondTypeChebyshevNodes` (alias `ClenshawCurtisNodes`). `==` uses
+  `NodeFamilyBase::operator==` (pure virtual: every custom family defines it); built-ins by exact class. Lines, node sets,
+  tables and grids own their family. Delta generators take counts (`genDeltaNodes*(n, m, …)`; span and out-of-place overloads only).
+- **Rules / methods** (C++ only for custom ones): `NodeFamilyBase::getQuadRule()` / `getInterpolationMethod()`
   (no arguments, valid for every node set of the family; built-ins return copies of one static handle)
   return a `QuadRule` / `InterpolationMethod` = `SharedObject<QuadRuleBase / InterpolationMethodBase>`
   (immutable object used as a value). Both compute `genWeights(const NodeSet&, out)` (a `NodeSet` =
@@ -66,7 +69,9 @@ reference.
   `tools/operators/quadrature/quadrature_rules/`), `global_interpolation::BarycentricFormula` (default,
   generic O(n²) weights; equi) + closed-form subclasses for both Chebyshev families. Operators keep the
   weights per distinct node set in a `misc::NodeWeightTable` (see cross-call cache); no global weight
-  cache.
+  cache. Per call: options' `rule` (quadrature) / `method` (`interpolate`), C++ only: a `DimOverrides<QuadRule / InterpolationMethod>`
+  = one for all dimensions (`options.rule = MyRule()`) or a list per dimension (`{MyRule(), std::nullopt}`; `nullopt` = the
+  family's; wrong length throws); the weights are built for the call and never kept (nor is the kept data of the families used).
 - **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear`
   (`SparseGrid` only, [operators/textbook/](combigrid/src/sgpp/combigrid/operators/textbook/)): naive
   serial reference versions and test oracles (same results within round-off, same evaluation
@@ -108,7 +113,7 @@ reference.
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
 genInstr.setDomain({0, 1});
-genInstr.setNodeFamily(getClenshawCurtisNodes());
+genInstr.setNodeFamily(ClenshawCurtisNodes());
 genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
 genInstr.setBoundaryLevelOffset(0);
 const SparseGrid sg(genInstr);
@@ -215,14 +220,20 @@ Grids, MI sets, nodes:
 - `MIVecSGGenInstr` owns the closure of its input (`explicit` ctors from a `LvlMIVec`, closed once,
   or an `MIDownwardsClosure`). Grids copy only the instruction's `SGCoreAttributes` and depend on
   neither afterwards.
-- Node getters return raw `NodeFamily*` to static singletons — never delete or wrap them.
-  `getClenshawCurtisNodes()` and `getSecondTypeChebyshevNodes()` are the **same** singleton.
+- `NodeFamilyBase::operator==` of a custom family must compare its class and every parameter: equal families share lines and
+  weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). Compare handles or base references
+  (two objects of one derived class: C++20 ambiguity warning). A class derived from a built-in family equals only itself unless
+  it overrides the operator (then: no shared lines, unequal core attributes, lines of every object kept until `clear()`), and
+  inherits delta nodes, rule and method. The cache's hash ignores the family: lookups are linear in the number of cached
+  families with the same counts (sweeps over hundreds of parameters: `clearGlobalCaches()` now and then). `cond ?
+  ClenshawCurtisNodes() : EquidistantNodes()` needs an explicit `NodeFamily(…)` on one side.
+- Copying a handle counts references on a counter shared by all grids with the family: no copies per (dim, level) pair or in
+  parallel loops (pass `const NodeFamily&`; `setUnitLineKey` reuses a key).
+- Ask the core attributes (`includesBoundary(dim, lvl)`, `nNodes(dim, lvl)`), do not compare with the offset yourself.
 - Rules and methods compute weights from a `NodeSet` and store nothing; a rule / method that derives
   its weights from the counts (all built-ins except the generic barycentric formula) gives silently
   wrong results for other nodes. Weights are computed only through `genWeights` (`NodeSet` can be a
-  cache key later). Fetch handles outside hot loops (operators: once per call, `methodsOfDims`).
-- Node lines are kept by the family's address (`NodeSet` and kept `NodeWeightTable`s hold a
-  `NodeFamily*` until WP-139b2): a custom `NodeFamily` must outlive every use of its cached data.
+  cache key later). Fetch handles outside hot loops (operators: once per call, `methodsOfFamilies`).
 - `setBoundaryLevelOffset(k)`: boundary nodes in dimension j only if ℓ[j] ≥ k (0 = always).
 - Both grid types store the whole closure (also c = 0 MIs); they differ in nodes (regular / delta)
   and default `TGSelection` (what `nTG()`, ranges, `getTensorGridMIs()`, `getCoefficients()` and the
@@ -251,13 +262,14 @@ Grids, MI sets, nodes:
 - A custom `NodeCache` must outlive its grids (Python keeps it alive). Views (`TensorGridView`,
   `getUnitNodes` / `getDomainNodes` spans) are valid while the grid lives; a `TensorGrid` copy
   (`toTensorGrid()`) holds line handles and outlives grid and cache.
-- Operators get 1D quadrature weights from `NodeFamily::getQuadRule()->genWeights(NodeSet)` (boundary
-  choice = `lvl >= offset`; pure virtual). Built-in rules distinguish inside: equi Simpson (odd n) /
+- Operators get 1D quadrature weights from `NodeFamilyBase::getQuadRule()->genWeights(NodeSet)` (pure
+  virtual). Built-in rules distinguish inside: equi Simpson (odd n) /
   trapezoidal (even n), without boundary with extended end panels; CC (= cheb2) Clenshaw–Curtis /
   Fejér 2; cheb1 interpolatory / Fejér 1.
-- `misc::NodeWeightTable`: one row per distinct regular node set of a grid (both grid types), weight
-  function passed in, rows computed on first use or by `computeAllRows` (orphaned `omp for nowait`,
-  largest first; per-row mutex, a failed row is recomputed by the next request). Cross-call keys:
+- `misc::NodeWeightTable`: one row per distinct regular node set of a grid (both grid types) and weight function; functions
+  passed in (`misc::NodeWeightFuncs`: one for all dimensions or, with a per-call list, others for some), rows computed on first use or by `computeAllRows` (orphaned `omp for nowait`,
+  largest first; per-row mutex, a failed row is recomputed by the next request). The refinement's gain indicator keeps one
+  across calls and grows it (`extend`: computed rows are taken over, not moved; then `computeAllRowsSerially`). Cross-call keys:
   SG quadrature `"quadrature weights"`, SG interpolation `"interpolation weights"` (same type: the keys
   must differ).
 
@@ -338,6 +350,8 @@ bindings or a bound C++ API. Essentials:
   `%extend` forwarders. Rebuild with `SG_PYTHON=1` after such changes.
 - **Never run clang-format on `.i` files** (also not format-on-save): SWIG then fails with
   `Unknown SWIG preprocessor directive`.
+- Node families (`Functions.i`): `pysgpp.ClenshawCurtisNodes()`; converted implicitly as a single argument, but lists need
+  `NodeFamily(…)` elements (`setNodeFamilies([NodeFamily(EquidistantNodes()), …])`).
 - Refinement / closures (`DimensionAdaptiveRefinement.i`, `MIClosure.i`): `refine` on both grids
   (`%extend` forwarder + `%exception` in `COMBIGRID_SPARSE_GRID_BASE_METHODS`) with the four built-ins (proxies keep f / parts alive; no Python subclasses; the gain's constructor is
   overloaded for `SourceFunc` / `VectorSourceFunc`: `%pythonappend` reads `args[0]`), the built-in

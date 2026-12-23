@@ -69,7 +69,7 @@ double exactIntegral(const size_t j) {
 CompleteSGGenInstr rootInstr() {
   CompleteSGGenInstr instr(0, N_DIM);
   instr.setDomain({0.0, 1.0});
-  instr.setNodeFamily(getClenshawCurtisNodes());
+  instr.setNodeFamily(ClenshawCurtisNodes());
   instr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   instr.setBoundaryLevelOffset(1);
   return instr;

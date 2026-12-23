@@ -37,9 +37,9 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
@@ -66,9 +66,9 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
                                 const HyperCubeArea& domain, const LvlType boundary) {
   CompleteSGGenInstr genInstr(maxLvl, families.size());
   for (size_t dim = 0; dim < families.size(); dim++) {
-    genInstr.setNodeFamilyForDim(families[dim] == 'e'   ? getEquidistantNodes()
-                                 : families[dim] == 'c' ? getClenshawCurtisNodes()
-                                                        : getFirstTypeChebyshevNodes(),
+    genInstr.setNodeFamilyForDim(families[dim] == 'e'   ? NodeFamily(EquidistantNodes())
+                                 : families[dim] == 'c' ? NodeFamily(ClenshawCurtisNodes())
+                                                        : FirstTypeChebyshevNodes(),
                                  dim);
   }
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
@@ -92,7 +92,7 @@ HyperCubeArea makeDomain(const size_t nDim, const bool unit) {
 /// the delta nodes (deltas sparse grid) of the node family.
 DataVector expectedUnitNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
                              const LvlType lvl, const bool deltaNodes) {
-  const NodeFamily* const nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+  const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
   const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
   return deltaNodes
@@ -183,7 +183,7 @@ BOOST_AUTO_TEST_CASE(Quad_Weight_Table_Rows_Are_The_Weights_Of_The_Rules) {
             const bool includeBoundary = lvl >= boundary;
             const GPCntType nNodes = doublingLvl2GPCntFunction(lvl) + (includeBoundary ? 2 : 0);
             const DataVector expected = weight_test_tools::quadWeights(
-                *genInstr.getNodeFamilyForDim(dim), nNodes, includeBoundary);
+                genInstr.getNodeFamilyForDim(dim), nNodes, includeBoundary);
             const double* const weights = table.weights(dim, lvl).data();
             bool equal = true;
             for (GPCntType i = 0; i < nNodes; i++) {
@@ -213,7 +213,7 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
               const size_t row = index.row(dim, lvl);
               const bool includeBoundary = lvl >= boundary;
               const GPCntType nNodes = doublingLvl2GPCntFunction(lvl) + (includeBoundary ? 2 : 0);
-              const NodeFamily* const family = genInstr.getNodeFamilyForDim(dim);
+              const NodeFamily family = genInstr.getNodeFamilyForDim(dim);
               const DataVector expected = family->genNodes(nNodes, includeBoundary);
               BOOST_CHECK_EQUAL(index.rowDim(row), dim);
               BOOST_REQUIRE_EQUAL(index.nodes(row).size(), expected.size());
@@ -226,7 +226,7 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
               index.method(row).basisValues(0.3141, index.nodes(row), index.methodWeights(row),
                                             basis);
               const std::vector<double> expectedBasis =
-                  weight_test_tools::basisValues(*family, includeBoundary, 0.3141, expected);
+                  weight_test_tools::basisValues(family, includeBoundary, 0.3141, expected);
               BOOST_CHECK(std::ranges::equal(basis, expectedBasis, bitwiseEqual));
             }
           }

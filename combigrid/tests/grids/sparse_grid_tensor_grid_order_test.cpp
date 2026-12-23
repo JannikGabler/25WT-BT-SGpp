@@ -44,9 +44,9 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
@@ -60,6 +60,7 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -131,7 +132,7 @@ class AssignableDSG : public DeltasSparseGrid {
 
 /// Grid settings of one test configuration.
 struct Settings {
-  NodeFamily* nodeFamily;
+  NodeFamily nodeFamily;
   LvlType boundaryLvlOffset;
   bool unitDomain;
 };
@@ -335,10 +336,10 @@ void checkBothGridTypes(const SGGenInstr& genInstr) {
   }
 }
 
-const std::vector<NodeFamily*>& allFamilies() {
-  static const std::vector<NodeFamily*> families{sgpp::combigrid::getEquidistantNodes(),
-                                                 sgpp::combigrid::getClenshawCurtisNodes(),
-                                                 sgpp::combigrid::getFirstTypeChebyshevNodes()};
+const std::vector<NodeFamily>& allFamilies() {
+  static const std::vector<NodeFamily> families{sgpp::combigrid::EquidistantNodes(),
+                                                sgpp::combigrid::ClenshawCurtisNodes(),
+                                                sgpp::combigrid::FirstTypeChebyshevNodes()};
   return families;
 }
 
@@ -396,13 +397,14 @@ void checkGrownClosures(const SGGenInstr& genInstr, const Settings& settings, st
 BOOST_AUTO_TEST_SUITE(SparseGridBase_tensor_grid_order)
 
 BOOST_AUTO_TEST_CASE(Complete_Grids_Follow_The_Contract) {
-  for (NodeFamily* family : allFamilies()) {
+  for (const NodeFamily& family : allFamilies()) {
     for (LvlType offset = 0; offset <= 2; offset++) {
       for (const bool unitDomain : {true, false}) {
         for (const auto& [nDim, maxLvl] :
              std::vector<std::pair<size_t, LvlType>>{{1, 6}, {2, 7}, {3, 5}, {5, 4}, {8, 3}}) {
-          BOOST_TEST_CONTEXT("family " << family << ", offset " << offset << ", unit domain "
-                                       << unitDomain << ", d " << nDim << ", L " << maxLvl) {
+          BOOST_TEST_CONTEXT("family " << typeid(*family).name() << ", offset " << offset
+                                       << ", unit domain " << unitDomain << ", d " << nDim << ", L "
+                                       << maxLvl) {
             checkBothGridTypes(completeInstr(maxLvl, nDim, {family, offset, unitDomain}));
           }
         }
@@ -413,9 +415,9 @@ BOOST_AUTO_TEST_CASE(Complete_Grids_Follow_The_Contract) {
 
 BOOST_AUTO_TEST_CASE(Multi_Index_Vector_Grids_Follow_The_Contract) {
   const LvlMIVec mis{{4, 0, 1}, {0, 5, 0}, {2, 2, 2}, {1, 0, 6}, {3, 3, 0}};
-  for (NodeFamily* family : allFamilies()) {
+  for (const NodeFamily& family : allFamilies()) {
     for (LvlType offset = 0; offset <= 2; offset++) {
-      BOOST_TEST_CONTEXT("family " << family << ", offset " << offset) {
+      BOOST_TEST_CONTEXT("family " << typeid(*family).name() << ", offset " << offset) {
         MIVecSGGenInstr genInstr(mis);
         configure(genInstr, {family, offset, false});
         checkBothGridTypes(genInstr);
@@ -427,7 +429,7 @@ BOOST_AUTO_TEST_CASE(Multi_Index_Vector_Grids_Follow_The_Contract) {
 BOOST_AUTO_TEST_CASE(Large_Grids_Have_Head_And_Tail) {
   // Many tensor grids: the floor splits them into an exactly sorted head and a sum-lex tail (d10
   // L7: 19448 delta tensor grids, above the threshold of the parallel order check)
-  const Settings settings{sgpp::combigrid::getEquidistantNodes(), 1, true};
+  const Settings settings{sgpp::combigrid::EquidistantNodes(), 1, true};
   for (const auto& [nDim, maxLvl] :
        std::vector<std::pair<size_t, LvlType>>{{10, 5}, {6, 8}, {10, 7}}) {
     BOOST_TEST_CONTEXT("d " << nDim << ", L " << maxLvl) {
@@ -443,7 +445,7 @@ BOOST_AUTO_TEST_CASE(Large_Grids_Have_Head_And_Tail) {
 }
 
 BOOST_AUTO_TEST_CASE(Complete_And_Multi_Index_Vector_Grids_Of_The_Same_Set_Are_Equal) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   const CompleteSGGenInstr complete = completeInstr(4, 4, settings);
   const LvlMIVec maxima = generatedMIs(complete, /*nonZeroOnly=*/true).first;
   MIVecSGGenInstr mivec(maxima);
@@ -455,8 +457,7 @@ BOOST_AUTO_TEST_CASE(Complete_And_Multi_Index_Vector_Grids_Of_The_Same_Set_Are_E
 BOOST_AUTO_TEST_CASE(Single_Tensor_Grid) {
   for (const size_t nDim : {1, 3}) {
     BOOST_TEST_CONTEXT("d " << nDim) {
-      checkBothGridTypes(
-          completeInstr(0, nDim, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true}));
+      checkBothGridTypes(completeInstr(0, nDim, {sgpp::combigrid::ClenshawCurtisNodes(), 0, true}));
     }
   }
 }
@@ -464,7 +465,7 @@ BOOST_AUTO_TEST_CASE(Single_Tensor_Grid) {
 BOOST_AUTO_TEST_CASE(One_Dimension_Largest_First) {
   // d = 1 (equidistant, boundary level offset 0): the delta tensor grids of the levels 0, ..., 5
   // have 3, 2, 4, 8, 16, 32 points, all above the floor: by decreasing number of points
-  const Settings settings{sgpp::combigrid::getEquidistantNodes(), 0, true};
+  const Settings settings{sgpp::combigrid::EquidistantNodes(), 0, true};
   const SparseGrid sg(completeInstr(5, 1, settings));
   BOOST_REQUIRE_EQUAL(sg.nTG(), 1u);  // The reduced set of a 1D complete grid: level 5 only
   const DeltasSparseGrid dsg(completeInstr(5, 1, settings));
@@ -479,7 +480,7 @@ BOOST_AUTO_TEST_CASE(One_Dimension_Largest_First) {
 BOOST_AUTO_TEST_CASE(Equal_Sizes_In_Sum_Lex_Order) {
   // One inner node per level and the boundary on every level: every tensor grid has 3^d points
   CompleteSGGenInstr genInstr(3, 3);
-  configure(genInstr, {sgpp::combigrid::getEquidistantNodes(), 0, true});
+  configure(genInstr, {sgpp::combigrid::EquidistantNodes(), 0, true});
   genInstr.setLvl2GPCntFunc(oneNodePerLvl);
   const SparseGrid grid(genInstr);
   const std::vector<size_t> nGP = pointCounts(grid);
@@ -494,11 +495,11 @@ BOOST_AUTO_TEST_CASE(Equal_Sizes_In_Sum_Lex_Order) {
 
 BOOST_AUTO_TEST_CASE(Grown_Closures_Equal_Fresh_Grids) {
   std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
-  for (const Settings& settings : {Settings{sgpp::combigrid::getEquidistantNodes(), 1, true},
-                                   Settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, false}}) {
+  for (const Settings& settings : {Settings{sgpp::combigrid::EquidistantNodes(), 1, true},
+                                   Settings{sgpp::combigrid::ClenshawCurtisNodes(), 0, false}}) {
     for (const auto& [nDim, maxLvl] :
          std::vector<std::pair<size_t, LvlType>>{{1, 3}, {4, 3}, {9, 2}}) {
-      BOOST_TEST_CONTEXT("family " << settings.nodeFamily << ", d " << nDim) {
+      BOOST_TEST_CONTEXT("family " << typeid(*settings.nodeFamily).name() << ", d " << nDim) {
         const CompleteSGGenInstr genInstr = completeInstr(maxLvl, nDim, settings);
         checkGrownClosures<AssignableSG, SparseGrid>(genInstr, settings, rng);
         checkGrownClosures<AssignableDSG, DeltasSparseGrid>(genInstr, settings, rng);

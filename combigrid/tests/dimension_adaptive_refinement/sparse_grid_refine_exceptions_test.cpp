@@ -29,8 +29,7 @@
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -50,9 +49,9 @@ using namespace dim_adapt_ref_test;  // NOLINT(build/namespaces)
 namespace {
 
 /// Equidistant nodes whose generation throws for more than @c throwAbove inner nodes (0: never).
-class ThrowingEquidistantNodes : public sgpp::combigrid::node_families::EquidistantNodes {
+class ThrowingEquidistantNodes : public sgpp::combigrid::EquidistantNodes {
  public:
-  using NodeFamily::genNodesWithoutBoundary;
+  using EquidistantNodes::genNodesWithoutBoundary;
 
   void genNodesWithoutBoundary(const GPCntType nNodes, std::span<double> out) const override {
     const GPCntType limit = throwAbove.load();
@@ -60,10 +59,9 @@ class ThrowingEquidistantNodes : public sgpp::combigrid::node_families::Equidist
     EquidistantNodes::genNodesWithoutBoundary(nNodes, out);
   }
 
-  std::atomic<GPCntType> throwAbove{0};  ///< Inner node count above which generation throws.
+  /// Inner node count above which generation throws (all objects).
+  static inline std::atomic<GPCntType> throwAbove{0};
 };
-
-ThrowingEquidistantNodes throwingNodes;  ///< A node family singleton (its address is its key).
 
 /// Complete grid of level @p maxLvl in @p nDim dimensions, equidistant nodes with boundary
 /// offset 0 (large tensor grids already at low levels: parallel batches).
@@ -73,7 +71,7 @@ SparseGrid completeGrid(const LvlType maxLvl, const size_t nDim, const Settings&
   return SparseGrid(genInstr);
 }
 
-const Settings EQUI_B0{sgpp::combigrid::getEquidistantNodes(), 0, true};
+const Settings EQUI_B0{sgpp::combigrid::EquidistantNodes(), 0, true};
 
 /// Checks that @p grid still equals a fresh grid of the same complete instruction.
 void checkUnchanged(const SparseGrid& grid, const LvlType maxLvl, const Settings& settings) {
@@ -167,26 +165,26 @@ BOOST_AUTO_TEST_CASE(indicator_nan_value_throws) {
 }
 
 BOOST_AUTO_TEST_CASE(node_generation_exception_propagates) {
-  const Settings throwing{&throwingNodes, 1, true};
+  const Settings throwing{ThrowingEquidistantNodes(), 1, true};
   // Level 1 has 3 inner nodes, level 2 has 7: the nodes of the first round's new level 2 throw
-  throwingNodes.throwAbove = 0;
+  ThrowingEquidistantNodes::throwAbove = 0;
   SparseGrid grid = completeGrid(1, 2, throwing);
-  throwingNodes.throwAbove = 3;
+  ThrowingEquidistantNodes::throwAbove = 3;
   SyntheticIndicator indicator;
   BOOST_CHECK_THROW(grid.refine(indicator, boundedCriteria()), std::runtime_error);
   BOOST_CHECK_EQUAL(indicator.nBegin, 1U);
   BOOST_CHECK_EQUAL(indicator.nEnd, 0U);
-  throwingNodes.throwAbove = 0;
+  ThrowingEquidistantNodes::throwAbove = 0;
 
   // A root-only grid: level 1 fits, the nodes of the second round's new level 2 throw
-  throwingNodes.throwAbove = 0;
+  ThrowingEquidistantNodes::throwAbove = 0;
   SparseGrid root = completeGrid(0, 2, throwing);
-  throwingNodes.throwAbove = 3;
+  ThrowingEquidistantNodes::throwAbove = 3;
   SyntheticIndicator rootIndicator;
   BOOST_CHECK_THROW(root.refine(rootIndicator, boundedCriteria()), std::runtime_error);
   BOOST_CHECK_EQUAL(rootIndicator.nBegin, 1U);
   BOOST_CHECK_EQUAL(rootIndicator.nEnd, 0U);
-  throwingNodes.throwAbove = 0;
+  ThrowingEquidistantNodes::throwAbove = 0;
 }
 
 BOOST_AUTO_TEST_CASE(indicator_drops_its_data_when_the_core_attributes_change) {
@@ -199,7 +197,7 @@ BOOST_AUTO_TEST_CASE(indicator_drops_its_data_when_the_core_attributes_change) {
   BOOST_CHECK(!stats.indicatorReset);
   BOOST_CHECK_EQUAL(indicator.nClears, 0U);
 
-  const Settings shifted{sgpp::combigrid::getEquidistantNodes(), 0, false};
+  const Settings shifted{sgpp::combigrid::EquidistantNodes(), 0, false};
   SparseGrid other = completeGrid(1, 3, shifted);
   const size_t computedBefore = indicator.nComputed;
   stats = other.refine(indicator, boundedCriteria());

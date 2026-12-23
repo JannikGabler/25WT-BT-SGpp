@@ -31,7 +31,7 @@ namespace combigrid {
  *
  * @code
  * MIVecSGGenInstr genInstr(LvlMIVec{{3, 0}, {1, 2}});  // closure: 9 multi-indices
- * genInstr.setNodeFamily(getClenshawCurtisNodes());
+ * genInstr.setNodeFamily(ClenshawCurtisNodes());
  * const SparseGrid grid(genInstr);
  * @endcode
  */

@@ -23,9 +23,9 @@
 #include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -68,10 +68,10 @@ class Rng {
 
 /// @brief Node family by short name: "equi", "cc" (Clenshaw-Curtis = Chebyshev 2nd kind),
 /// "cheb1" (Chebyshev 1st kind).
-inline NodeFamily* nodeFamilyByName(const std::string& name) {
-  if (name == "equi") return getEquidistantNodes();
-  if (name == "cc") return getClenshawCurtisNodes();
-  if (name == "cheb1") return getFirstTypeChebyshevNodes();
+inline NodeFamily nodeFamilyByName(const std::string& name) {
+  if (name == "equi") return EquidistantNodes();
+  if (name == "cc") return ClenshawCurtisNodes();
+  if (name == "cheb1") return FirstTypeChebyshevNodes();
   throw std::invalid_argument("Unknown node family " + name);
 }
 

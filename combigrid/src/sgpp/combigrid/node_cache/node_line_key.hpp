@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstddef>
+#include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>
 
@@ -21,11 +22,11 @@ namespace combigrid {
  * interval. The key knows no levels or dimensions.
  *
  * - **Regular line** (@c nInnerNodesOfCoarserSet = 0): the @c nInnerNodes inner nodes of the
- *   family (@c NodeFamily::genNodesWithoutBoundary) framed by the boundary nodes 0 and 1.
+ *   family (@c NodeFamilyBase::genNodesWithoutBoundary) framed by the boundary nodes 0 and 1.
  * - **Delta line** (@c nInnerNodesOfCoarserSet > 0): the inner nodes of the set of
  *   @c nInnerNodes nodes that are not in the set of @c nInnerNodesOfCoarserSet nodes
- *   (@c NodeFamily::genDeltaNodesWithoutBoundary), framed by 0 and 1. A delta line with an empty
- *   coarser set is the regular line (same key).
+ *   (@c NodeFamilyBase::genDeltaNodesWithoutBoundary), framed by 0 and 1. A delta line with an
+ *   empty coarser set is the regular line (same key).
  * - **Interval**: [0, 1] (compared bitwise) is the unit line; any other interval is a domain line,
  *   the unit line mapped onto the interval with @c tools::mapToDomain.
  *
@@ -33,8 +34,8 @@ namespace combigrid {
  * (@c NodeLine::nodes).
  */
 struct NodeLineKey {
-  /// Node family (identity = the singleton pointer); must not be null.
-  const NodeFamily* nodeFamily = nullptr;
+  /// Node family (compared by @c NodeFamilyBase::operator==). The key keeps it alive.
+  NodeFamily nodeFamily;
   /// Number of inner nodes of the (regular) node set.
   GPCntType nInnerNodes = 0;
   /// Number of inner nodes of the coarser node set: 0 for a regular line, > 0 for a delta line.
@@ -58,7 +59,7 @@ struct NodeLineKey {
    * @brief The key of the unit line this line is mapped from (the same key on [0, 1]).
    * @return A copy of this key with the interval [0, 1].
    */
-  NodeLineKey unitKey() const noexcept;
+  NodeLineKey unitKey() const;
 
   /**
    * @brief Number of stored nodes of the line, including the two boundary nodes.
@@ -73,7 +74,7 @@ struct NodeLineKey {
    * @param other Other key.
    * @return Whether both keys denote the same line.
    */
-  bool operator==(const NodeLineKey& other) const noexcept;
+  bool operator==(const NodeLineKey& other) const;
 };
 
 }  // namespace combigrid

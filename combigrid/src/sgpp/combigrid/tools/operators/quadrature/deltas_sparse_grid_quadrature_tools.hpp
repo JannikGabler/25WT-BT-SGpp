@@ -18,7 +18,10 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature_options.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <vector>
 
 namespace sgpp {
@@ -66,16 +69,23 @@ misc::FlatNestedVec<double, 2> estimateDeltaTensorGrids(
  * delta level: first the weights of the delta nodes of level 0, then the ones of level 1, ...,
  * each block in the order of the nodes of the delta tensor grids. Hence the weights of the delta
  * nodes of level @c m start at index @c weights1D[dim][m-1].size() (at 0 for @c m = 0).
+ *
+ * @param deltasSparseGrid Deltas sparse grid.
+ * @param rule             1D rules given for the dimensions (else: the rules of the node families);
+ *                         have to fit the grid (@c DimOverrides::checkNDim).
  */
-misc::FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid);
+misc::FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid,
+                                             const DimOverrides<QuadRule>& rule = {});
 
 /**
  * @brief Returns the query-independent data of the quadrature on @p deltasSparseGrid (1D weights,
- * coefficient trie): from the grid's cross-call operator data cache if @p useCache (stored there
- * on the first call), else built for the caller.
+ * coefficient trie): from the grid's cross-call operator data cache if @p options ask for it
+ * (stored there on the first call), else built for the caller. With rules in @p options, always
+ * built for the caller, with the weights of these rules.
+ * @throws std::invalid_argument if the list of rules does not fit the grid.
  */
-std::shared_ptr<const misc::DSGQuadIndex> getIndex(const DeltasSparseGrid& deltasSparseGrid,
-                                                   bool useCache);
+std::shared_ptr<const misc::DSGQuadIndex> getIndex(
+    const DeltasSparseGrid& deltasSparseGrid, const DeltasSparseGridQuadratureOptions& options);
 
 }  // namespace dsg_quadrature
 }  // namespace tools

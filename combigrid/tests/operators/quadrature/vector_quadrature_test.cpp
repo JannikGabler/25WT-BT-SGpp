@@ -44,8 +44,8 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -105,7 +105,8 @@ void configure(SGGenInstr& genInstr, const std::string& nodes, const Lvl2GPCntFu
   const size_t nDim = genInstr.nDim();
   for (size_t dim = 0; dim < nDim; dim++) {
     const bool equi = nodes == "equidistant" || (nodes == "mixed" && dim % 2 == 0);
-    genInstr.setNodeFamilyForDim(equi ? getEquidistantNodes() : getClenshawCurtisNodes(), dim);
+    genInstr.setNodeFamilyForDim(equi ? NodeFamily(EquidistantNodes()) : ClenshawCurtisNodes(),
+                                 dim);
   }
   genInstr.setLvl2GPCntFunc(lvl2GPCntFunc);
   genInstr.setBoundaryLevelOffset(boundary);

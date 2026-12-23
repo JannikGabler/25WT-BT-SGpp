@@ -23,8 +23,8 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -50,7 +50,7 @@ double maxError(const Grid& grid) {
   return error;
 }
 
-CompleteSGGenInstr makeGenInstr(NodeFamily* const family, const LvlType lvl,
+CompleteSGGenInstr makeGenInstr(const NodeFamily& family, const LvlType lvl,
                                 const LvlType boundaryLvlOffset) {
   CompleteSGGenInstr genInstr(lvl, 1);
   genInstr.setNodeFamily(family);
@@ -68,7 +68,7 @@ BOOST_AUTO_TEST_SUITE(high_level_interpolation_accuracy)
 BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Nodes_Without_Boundary_Nodes) {
   // Up to 32767 inner nodes (level 14); the generic O(n^2) weights gave errors of 2e-8 there
   for (LvlType lvl = 12; lvl <= 14; lvl++) {
-    const CompleteSGGenInstr genInstr = makeGenInstr(getClenshawCurtisNodes(), lvl, NO_BOUNDARY);
+    const CompleteSGGenInstr genInstr = makeGenInstr(ClenshawCurtisNodes(), lvl, NO_BOUNDARY);
     BOOST_TEST_CONTEXT("level " << lvl) {
       BOOST_CHECK_SMALL(maxError(SparseGrid(genInstr)), 1e-12);
       // The deltas sparse grid adds the weighted values in delta order: at the ends (extrapolation:
@@ -83,7 +83,7 @@ BOOST_AUTO_TEST_CASE(First_Type_Chebyshev_Nodes) {
   // With and without the boundary nodes (with them, the generic weights gave 1e-10 at level 13)
   for (const LvlType offset : {LvlType{0}, NO_BOUNDARY}) {
     for (LvlType lvl = 12; lvl <= 13; lvl++) {
-      const CompleteSGGenInstr genInstr = makeGenInstr(getFirstTypeChebyshevNodes(), lvl, offset);
+      const CompleteSGGenInstr genInstr = makeGenInstr(FirstTypeChebyshevNodes(), lvl, offset);
       BOOST_TEST_CONTEXT("level " << lvl << " offset " << offset) {
         BOOST_CHECK_SMALL(maxError(SparseGrid(genInstr)), 1e-12);
       }

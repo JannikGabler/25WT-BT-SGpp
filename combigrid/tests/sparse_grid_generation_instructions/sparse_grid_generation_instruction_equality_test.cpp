@@ -22,7 +22,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
@@ -119,7 +119,7 @@ BOOST_AUTO_TEST_CASE(MIVec_SG_Gen_Instr) {
   BOOST_CHECK(equal(MIVecSGGenInstr(LvlMIVec(2, 0)), MIVecSGGenInstr(LvlMIVec(2, 0))));
 
   MIVecSGGenInstr b(sameClosure[1]);
-  b.setNodeFamily(getClenshawCurtisNodes());
+  b.setNodeFamily(ClenshawCurtisNodes());
   BOOST_CHECK(!equal(a, b));
 }
 

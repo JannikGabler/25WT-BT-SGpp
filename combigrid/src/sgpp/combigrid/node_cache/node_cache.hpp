@@ -38,9 +38,13 @@ namespace combigrid {
  * itself keeps (*retains*) a unit line until @c clear() iff its number of stored nodes @f$n@f$
  * (including the two boundary nodes) satisfies
  * @f$n \le \min\{\max\{K, S_f\}, R\}@f$, with the keep threshold @f$K@f$, the release threshold
- * @f$R@f$ and the suggestion @f$S_f@f$ = @c NodeFamily::getSuggestedNodeCacheKeepThreshold() of
+ * @f$R@f$ and the suggestion @f$S_f@f$ = @c NodeFamilyBase::getSuggestedNodeCacheKeepThreshold() of
  * its family. Domain lines are never retained (they are cheap copies, and the set of intervals of a
  * program is unbounded). Released lines die with their last user.
+ *
+ * **Node families.** Lines are shared by equal families (@c NodeFamilyBase::operator==). A line
+ * keeps its family alive; the cache drops a family with the last of its lines (at the latest in the
+ * @c clear() after their last use).
  *
  * **Thread safety.** All methods may be called concurrently; concurrent batches cannot deadlock.
  * The nodes are generated outside of the lock, in parallel with OpenMP (largest lines first) if the
@@ -71,8 +75,8 @@ class NodeCache {
    * @brief Returns the line of @p key, generating it if no live line of the key exists.
    * @param key Key of the line.
    * @return Handle of the line.
-   * @throws std::invalid_argument for an invalid key (null node family, a coarser set with more
-   * nodes than the set) and whatever the node family throws (e.g. for a non-nested pair).
+   * @throws std::invalid_argument for an invalid key (a coarser set with more nodes than the set)
+   * and whatever the node family throws (e.g. for a non-nested pair).
    */
   NodeLine getLine(const NodeLineKey& key);
 

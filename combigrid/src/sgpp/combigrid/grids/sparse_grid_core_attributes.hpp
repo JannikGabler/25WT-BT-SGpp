@@ -85,16 +85,28 @@ class SGCoreAttributes {
   std::pair<double, double> getDomainForDim(size_t dim) const;
 
   /// @brief Returns the per-dimension node families.
-  const std::vector<NodeFamily*>& getNodeFamilies() const;
+  const std::vector<NodeFamily>& getNodeFamilies() const;
 
   /// @brief Returns the node family for dimension @p dim.
-  NodeFamily* getNodeFamilyForDim(size_t dim) const;
+  const NodeFamily& getNodeFamilyForDim(size_t dim) const;
 
   /// @brief Returns the per-dimension level-to-grid-point-count growth functions.
   const std::vector<Lvl2GPCntFunc>& getLvl2GPCntFuncs() const;
 
   /// @brief Returns the level-to-count growth function for dimension @p dim.
   Lvl2GPCntFunc getLvl2GPCntFuncForDim(size_t dim) const;
+
+  /**
+   * @brief Returns whether the regular nodes of level @p lvl in dimension @p dim include the
+   * boundary nodes (see @ref getBoundaryLevelOffset).
+   */
+  bool includesBoundary(size_t dim, LvlType lvl) const;
+
+  /**
+   * @brief Returns the number of regular nodes of level @p lvl in dimension @p dim: the inner nodes
+   * (@ref getLvl2GPCntFuncForDim) plus the two boundary nodes if the level includes them.
+   */
+  size_t nNodes(size_t dim, LvlType lvl) const;
 
   /// @brief Returns the strategy of the combination coefficients (a prototype: never used to
   /// compute, closures get clones of it, see @ref getNewCTCoeffStrategyInstance).
@@ -120,11 +132,11 @@ class SGCoreAttributes {
   void setDomain(const HyperCubeArea& domain);
 
   /// @brief Sets the node family for dimension @p dim.
-  void setNodeFamilyForDim(NodeFamily* nodeFamily, size_t dim);
+  void setNodeFamilyForDim(const NodeFamily& nodeFamily, size_t dim);
   /// @brief Uses the same node family for every dimension.
-  void setNodeFamily(NodeFamily* nodeFamily);
+  void setNodeFamily(const NodeFamily& nodeFamily);
   /// @brief Replaces the per-dimension node families.
-  void setNodeFamilies(const std::vector<NodeFamily*>& nodeFamilies);
+  void setNodeFamilies(const std::vector<NodeFamily>& nodeFamilies);
 
   /// @brief Sets the level-to-count growth function for dimension @p dim.
   void setLvl2GPCntFuncForDim(Lvl2GPCntFunc lvl2GPCntFunc, size_t dim);
@@ -154,8 +166,8 @@ class SGCoreAttributes {
    * @brief Resizes the attributes to a different dimensionality.
    *
    * Per-dimension settings (domain / node families / growth functions) are truncated to the new
-   * length, or extended by value-initialized entries (domain interval @c (0, 0), no node family,
-   * no growth function), which have to be set before the attributes are used.
+   * length, or extended by entries that have to be set before the attributes are used (domain
+   * interval @c (0, 0), equidistant nodes, no growth function).
    *
    * @param newDimCnt New dimensionality.
    */
@@ -165,10 +177,10 @@ class SGCoreAttributes {
   double getVolumeOfDomain() const;
 
   /// @brief Returns the unique node families used across all dimensions.
-  std::vector<NodeFamily*> getUniqueNodeFamilies() const;
+  std::vector<NodeFamily> getUniqueNodeFamilies() const;
 
   /**
-   * @brief Returns whether the nodes are nested (see @c NodeFamily::isNested) in every
+   * @brief Returns whether the nodes are nested (see @c NodeFamilyBase::isNested) in every
    * dimension w.r.t. that dimension's level-to-grid-point-count function.
    *
    * @throws sgpp::base::not_implemented_exception if the nestedness of some node family
@@ -190,9 +202,9 @@ class SGCoreAttributes {
    * Strategies are compared by their dynamic type (<tt>typeid</tt>): every strategy so far has
    * no parameters.
    *
-   * Node families are compared by identity: every node family is a global singleton (the
-   * @c get*Nodes() getters), so equal pointers mean equal families (e.g. Clenshaw-Curtis and
-   * second-type Chebyshev nodes are the same singleton and compare equal).
+   * Node families are compared by @c NodeFamilyBase::operator==: built-in families are equal if
+   * they have the same class (Clenshaw-Curtis and second-type Chebyshev nodes are the same class),
+   * custom ones as they define it.
    *
    * @note Generation instructions (@c SGGenInstr) hide this operator with their own, which also
    * compares the multi-index recipe; to compare only the core attributes of instructions, compare
@@ -210,7 +222,7 @@ class SGCoreAttributes {
   LvlType boundaryLevelOffset;  ///< See @ref getBoundaryLevelOffset.
 
   HyperCubeArea domain;                       ///< Per-dimension @c (min, max) intervals.
-  std::vector<NodeFamily*> nodeFamilies;      ///< Per-dimension node generators (non-owning).
+  std::vector<NodeFamily> nodeFamilies;       ///< Per-dimension node families.
   std::vector<Lvl2GPCntFunc> lvl2GPCntFuncs;  ///< Per-dimension growth functions.
   std::shared_ptr<const CTCoeffStrategy> ctCoeffStrategy;  ///< Prototype (shared by copies).
 };

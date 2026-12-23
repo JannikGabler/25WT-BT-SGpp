@@ -52,7 +52,7 @@ using dim_adapt_ref_test::ThreadCount;
 
 namespace {
 
-const Settings CC_B1{sgpp::combigrid::getClenshawCurtisNodes(), 1, true};
+const Settings CC_B1{sgpp::combigrid::ClenshawCurtisNodes(), 1, true};
 
 /// Small criteria with an explicit maxBulk (d = 1 bounded by maxLevel).
 DimAdaptRefCriteria smallCriteria(const size_t nDim, const size_t maxEvaluations) {
@@ -189,10 +189,10 @@ BOOST_AUTO_TEST_CASE(indicator_data_is_reused_after_an_indicator_change) {
   BOOST_CHECK_GT(gain1.memoryBytes(), 0U);
 
   // Other core attributes: the data is dropped
-  SparseGrid other = completeGrid(1, 3, {sgpp::combigrid::getEquidistantNodes(), 1, true});
+  SparseGrid other = completeGrid(1, 3, {sgpp::combigrid::EquidistantNodes(), 1, true});
   const DimAdaptRefStatistics s4 = other.refine(profit1, smallCriteria(3, 1500));
   BOOST_CHECK(s4.indicatorReset);
-  checkIntegral(gain1, other, {sgpp::combigrid::getEquidistantNodes(), 1, true});
+  checkIntegral(gain1, other, {sgpp::combigrid::EquidistantNodes(), 1, true});
 }
 
 #ifdef SGPP_COMBIGRID_COMPILE_BOOST_POINT_VALUE_TABLE
@@ -301,7 +301,7 @@ BOOST_AUTO_TEST_CASE(composite_product_multiplies_and_forwards_every_hook) {
   BOOST_CHECK(product.memoryBytes() >= gain.memoryBytes() + cost.memoryBytes());
 
   // Other core attributes: both indicators drop their data
-  SparseGrid other = completeGrid(0, 3, {sgpp::combigrid::getEquidistantNodes(), 1, true});
+  SparseGrid other = completeGrid(0, 3, {sgpp::combigrid::EquidistantNodes(), 1, true});
   other.refine(product, criteria);
   BOOST_CHECK_EQUAL(gain.nClears, cost.nClears);
   BOOST_CHECK_GE(gain.nClears, 1U);

@@ -25,6 +25,8 @@ namespace combigrid {
  * - Copies share the object (a copy costs a reference count, no allocation); it lives until its
  *   last handle is gone. The handles may be used concurrently.
  * - Never empty, except after being moved from (then only assign to it or destroy it).
+ * - Constructing two handles from the same value gives two objects. Whether these are equal is up
+ *   to @p Base (see @ref operator==); keep one handle and copy it if they have to be the same.
  *
  * @warning The object is copied or moved from its *static* type: do not pass a reference to a base
  * class of the actual object (the derived part would be lost).
@@ -57,8 +59,21 @@ class SharedObject {
   /// @brief Returns the object (valid while a handle of it exists).
   const Base& operator*() const noexcept { return *object_; }
 
-  /// @brief Whether both handles refer to the same object.
-  bool operator==(const SharedObject& other) const noexcept = default;
+  /**
+   * @brief Whether both handles refer to the same object or, if objects of @p Base can be compared
+   * with @c ==, to objects that are equal.
+   *
+   * @note Needs the complete class @p Base: with a forward declaration only, its @c == would not be
+   * found.
+   */
+  bool operator==(const SharedObject& other) const {
+    static_assert(sizeof(Base) > 0, "Include the header of the base class.");
+    if constexpr (requires(const Base& a, const Base& b) { a == b; }) {
+      return object_ == other.object_ || *object_ == *other.object_;
+    } else {
+      return object_ == other.object_;
+    }
+  }
 
  private:
   std::shared_ptr<const Base> object_;

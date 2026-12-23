@@ -18,6 +18,7 @@
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/deltas_sparse_grid_global_interpolation_tools.hpp>
@@ -88,17 +89,20 @@ void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltas
 
 }  // namespace
 
+// The index with the weights of given methods belongs to the call, not to the grid: never kept.
 std::shared_ptr<const DSGGlobalInterpIndex> getIndex(const DeltasSparseGrid& deltasSparseGrid,
-                                                     const bool useCache) {
+                                                     const GlobalInterpolationOptions& options) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "interpolate (DeltasSparseGrid)",
       .description =
           "index: trie of the combination coefficients, regular 1D nodes, weights of the "
           "interpolation methods and delta orders per (dimension, level)",
       .key = ""};
+  options.method.checkNDim(deltasSparseGrid.nDim());
   return cross_operator_call::getOperatorData<DSGGlobalInterpIndex>(
-      deltasSparseGrid, useCache, DESCRIPTOR,
-      [&]() { return std::make_unique<DSGGlobalInterpIndex>(deltasSparseGrid); });
+      deltasSparseGrid, options.useCrossCallOperatorDataCache && options.method.isEmpty(),
+      DESCRIPTOR,
+      [&]() { return std::make_unique<DSGGlobalInterpIndex>(deltasSparseGrid, options.method); });
 }
 
 void fillBasisValuesOfRow(const DSGGlobalInterpIndex& index, const base::DataVector& normPoint,

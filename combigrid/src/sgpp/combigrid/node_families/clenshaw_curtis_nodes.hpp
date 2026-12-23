@@ -3,18 +3,19 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-#include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+/**
+ * @file clenshaw_curtis_nodes.hpp
+ * @brief Clenshaw-Curtis nodes, the common name of the second-type Chebyshev nodes.
+ */
+#pragma once
+
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 
 namespace sgpp {
 namespace combigrid {
 
-NodeFamily* getSecondTypeChebyshevNodes() {
-  static node_families::SecondTypeChebyshevNodes instance;
-
-  return &instance;
-}
+/// The nodes of the Clenshaw-Curtis quadrature: another name of @c SecondTypeChebyshevNodes.
+using ClenshawCurtisNodes = SecondTypeChebyshevNodes;
 
 }  // namespace combigrid
 }  // namespace sgpp

@@ -35,10 +35,9 @@
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key_hash.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -55,7 +54,7 @@ using DataVector = sgpp::base::DataVector;
 namespace {
 
 /// Equidistant nodes with a configurable suggested keep threshold (S_f).
-class SuggestingFamily : public node_families::EquidistantNodes {
+class SuggestingFamily : public EquidistantNodes {
  public:
   explicit SuggestingFamily(const size_t suggestion) : suggestion_(suggestion) {}
   size_t getSuggestedNodeCacheKeepThreshold() const override { return suggestion_; }
@@ -64,13 +63,13 @@ class SuggestingFamily : public node_families::EquidistantNodes {
   size_t suggestion_;
 };
 
-NodeFamily* const EQUI = getEquidistantNodes();
-NodeFamily* const CC = getClenshawCurtisNodes();
-NodeFamily* const CHEB1 = getFirstTypeChebyshevNodes();
+const NodeFamily EQUI = EquidistantNodes();
+const NodeFamily CC = ClenshawCurtisNodes();
+const NodeFamily CHEB1 = FirstTypeChebyshevNodes();
 const std::pair<double, double> UNIT = {0.0, 1.0};
 const std::pair<double, double> SHIFTED = {-0.5, 1.25};
 
-std::string nameOf(const NodeFamily* family) {
+std::string nameOf(const NodeFamily& family) {
   if (family == EQUI) return "equi";
   if (family == CC) return "cc";
   if (family == CHEB1) return "cheb1";
@@ -78,7 +77,7 @@ std::string nameOf(const NodeFamily* family) {
 }
 
 /// Key of level @p lvl with the doubling growth (delta: the nodes level @p lvl adds).
-NodeLineKey keyOf(const NodeFamily* family, const LvlType lvl, const bool delta,
+NodeLineKey keyOf(const NodeFamily& family, const LvlType lvl, const bool delta,
                   const std::pair<double, double>& interval = UNIT) {
   const GPCntType n = doublingLvl2GPCntFunction(lvl);
   const GPCntType m = (delta && lvl > 0) ? doublingLvl2GPCntFunction(lvl - 1) : 0;
@@ -107,7 +106,7 @@ const double* dataOf(const NodeLine& line) { return line.nodes(true).data(); }
 /// One key per (family, level 0-20, regular / delta) on @p interval (cheb1: regular only).
 std::vector<NodeLineKey> allKeys(const std::pair<double, double>& interval) {
   std::vector<NodeLineKey> keys;
-  for (const NodeFamily* family : {EQUI, CC, CHEB1}) {
+  for (const NodeFamily& family : {EQUI, CC, CHEB1}) {
     for (LvlType lvl = 0; lvl <= 20; lvl++) {
       keys.push_back(keyOf(family, lvl, false, interval));
       if (family != CHEB1) keys.push_back(keyOf(family, lvl, true, interval));
@@ -160,7 +159,7 @@ BOOST_AUTO_TEST_CASE(Equality_Hash_And_Kinds) {
   BOOST_CHECK(delta.isUnitLine() && delta.isDeltaLine());
   BOOST_CHECK(!shifted.isUnitLine() && !negativeZero.isUnitLine());
   BOOST_CHECK(shifted.unitKey() == regular);
-  BOOST_CHECK(NodeLineKey{} == (NodeLineKey{nullptr, 0, 0, UNIT}));  // defaults: unit interval
+  BOOST_CHECK(NodeLineKey{EQUI} == (NodeLineKey{EQUI, 0, 0, UNIT}));  // defaults: unit interval
 
   BOOST_CHECK_EQUAL(regular.nStoredNodes(), size_t{9});
   BOOST_CHECK_EQUAL(delta.nStoredNodes(), size_t{6});
@@ -208,7 +207,7 @@ BOOST_AUTO_TEST_CASE(Domain_Lines_Bitwise_Equal_To_The_Mapped_Unit_Lines) {
 
 BOOST_AUTO_TEST_CASE(Level_Zero_Delta_Line_Is_The_Regular_Line) {
   NodeCache cache;
-  for (const NodeFamily* family : {EQUI, CC}) {
+  for (const NodeFamily& family : {EQUI, CC}) {
     const NodeLine regular = cache.getLine(keyOf(family, 0, false));
     const NodeLine delta = cache.getLine(keyOf(family, 0, true));
     BOOST_CHECK_EQUAL(dataOf(regular), dataOf(delta));
@@ -308,7 +307,7 @@ BOOST_AUTO_TEST_CASE(Default_Thresholds) {
   BOOST_CHECK_EQUAL(cache.getReleaseThreshold(), constants::node_cache::DEFAULT_RELEASE_THRESHOLD);
   BOOST_CHECK_EQUAL(constants::node_cache::DEFAULT_KEEP_THRESHOLD, size_t{4096});
   BOOST_CHECK_EQUAL(constants::node_cache::DEFAULT_RELEASE_THRESHOLD, size_t{1} << 20);
-  for (const NodeFamily* family : {EQUI, CC, CHEB1}) {
+  for (const NodeFamily& family : {EQUI, CC, CHEB1}) {
     BOOST_CHECK_EQUAL(family->getSuggestedNodeCacheKeepThreshold(), size_t{0});
   }
   // Level 10 (2049 stored nodes) and delta level 11 (2050) are retained, level 11 (4097) not
@@ -341,12 +340,12 @@ BOOST_AUTO_TEST_CASE(Keep_Suggestion_And_Release_Threshold) {
   for (const Case& c : {Case{10, 20, 100, 20}, Case{10, 200, 100, 100}, Case{50, 20, 100, 50},
                         Case{50, 0, 30, 30}, Case{0, 0, 100, 0}}) {
     BOOST_TEST_CONTEXT("K = " << c.keep << ", S = " << c.suggestion << ", R = " << c.release) {
-      const SuggestingFamily family(c.suggestion);
+      const NodeFamily family = SuggestingFamily(c.suggestion);
       NodeCache cache(c.keep, c.release);
       // A line has at least 2 stored nodes: for T < 2, both lines are above the threshold
       const size_t atThreshold = std::max<size_t>(c.expected, 2);
       for (const size_t nStored : {atThreshold, atThreshold + 1}) {
-        (void)cache.getLine({&family, static_cast<GPCntType>(nStored - 2), 0});
+        (void)cache.getLine({family, static_cast<GPCntType>(nStored - 2), 0});
       }
       BOOST_CHECK_EQUAL(cache.nRetainedLines(), c.expected >= 2 ? size_t{1} : size_t{0});
     }
@@ -445,7 +444,6 @@ BOOST_AUTO_TEST_CASE(Invalid_Keys_Throw_And_Leave_The_Storage_Usable) {
   BOOST_CHECK_THROW(cache.getLine({EQUI, 7, 2}), std::invalid_argument);   // not nested
   BOOST_CHECK_THROW(cache.getLine({CHEB1, 7, 3}), std::invalid_argument);  // not nested
   BOOST_CHECK_THROW(cache.getLine({CC, 3, 7}), std::invalid_argument);     // m > n
-  BOOST_CHECK_THROW(cache.getLine({nullptr, 3, 0}), std::invalid_argument);
   BOOST_CHECK_THROW(cache.getLine({EQUI, 7, 2, SHIFTED}), std::invalid_argument);
   BOOST_CHECK_EQUAL(cache.nLines(), size_t{0});
 
@@ -494,7 +492,7 @@ BOOST_AUTO_TEST_CASE(Concurrent_Batches_Clear_And_Setters) {
     threads.emplace_back([&, t]() {
       std::mt19937 rng(static_cast<unsigned>(1234 + t));
       std::vector<std::vector<NodeLine>> held;
-      const NodeFamily* const families[] = {EQUI, CC};
+      const NodeFamily families[] = {EQUI, CC};
       const std::pair<double, double> intervals[] = {UNIT, SHIFTED, {2.0, 3.5}};
       for (int it = 0; it < ITERATIONS; it++) {
         std::vector<NodeLineKey> keys;

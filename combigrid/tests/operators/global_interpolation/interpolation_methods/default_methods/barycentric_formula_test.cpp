@@ -20,9 +20,9 @@
 #include <cstddef>
 #include <functional>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
@@ -39,17 +39,16 @@ namespace {
 /// A method on a node set: the generic formula or the method of the family.
 struct Case {
   std::string name;
-  const NodeFamily* family;
+  NodeFamily family;
   InterpolationMethod method;
 };
 
 std::vector<Case> cases() {
   const InterpolationMethod generic = global_interpolation::BarycentricFormula();
   std::vector<Case> result;
-  for (const auto& [name, family] :
-       {std::pair<std::string, const NodeFamily*>{"equi", getEquidistantNodes()},
-        {"cheb1", getFirstTypeChebyshevNodes()},
-        {"cc", getClenshawCurtisNodes()}}) {
+  for (const auto& [name, family] : {std::pair<std::string, NodeFamily>{"equi", EquidistantNodes()},
+                                     {"cheb1", FirstTypeChebyshevNodes()},
+                                     {"cc", ClenshawCurtisNodes()}}) {
     result.push_back({"generic " + name, family, generic});
     result.push_back({"own " + name, family, family->getInterpolationMethod()});
   }
@@ -77,7 +76,7 @@ void forAllSets(const std::function<void(const Case&, const NodeSet&)>& check) {
   for (const Case& c : cases()) {
     for (const bool boundary : {false, true}) {
       for (GPCntType nInner = 0; nInner <= 7; nInner++) {
-        const NodeSet set(*c.family, nInner, boundary);
+        const NodeSet set(c.family, nInner, boundary);
         BOOST_TEST_CONTEXT(c.name << " n " << set.size() << " boundary " << boundary) {
           check(c, set);
         }
@@ -147,10 +146,11 @@ BOOST_AUTO_TEST_CASE(closed_form_weights_equal_the_generic_ones) {
   // Up to a common factor: the generic weights have the maximum absolute value 1 and the sign of
   // prod_{j != i} (x_i - x_j), i.e. the last weight is positive
   const global_interpolation::BarycentricFormula generic;
-  for (const NodeFamily* family : {getFirstTypeChebyshevNodes(), getClenshawCurtisNodes()}) {
+  for (const NodeFamily& family :
+       {NodeFamily(FirstTypeChebyshevNodes()), NodeFamily(ClenshawCurtisNodes())}) {
     for (const bool boundary : {false, true}) {
       for (const GPCntType nInner : {1u, 2u, 3u, 7u, 30u, 63u, 128u}) {
-        const NodeSet set(*family, nInner, boundary);
+        const NodeSet set(family, nInner, boundary);
         std::vector<double> closed(set.size()), expected(set.size());
         family->getInterpolationMethod()->genWeights(set, closed);
         generic.genWeights(set, expected);

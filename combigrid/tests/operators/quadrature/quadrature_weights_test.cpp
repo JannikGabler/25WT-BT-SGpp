@@ -32,8 +32,8 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -110,10 +110,10 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const WeightConfig& config, const LvlMI
 
   HyperCubeArea domain(nDim, {0.0, 1.0});
   for (size_t dim = 0; dim < nDim; dim++) {
-    NodeFamily* const nodeFamily =
+    const NodeFamily nodeFamily =
         (config.nodes == "equi" || (config.nodes == "mixed" && dim % 2 == 1))
-            ? getEquidistantNodes()
-            : getClenshawCurtisNodes();
+            ? NodeFamily(EquidistantNodes())
+            : ClenshawCurtisNodes();
     genInstr->setNodeFamilyForDim(nodeFamily, dim);
     if (config.shiftedDomain) {
       domain[dim] = {-1.5 + 0.25 * static_cast<double>(dim), 0.5 + 0.75 * static_cast<double>(dim)};
@@ -152,7 +152,7 @@ void checkWeightsOfAllTensorGrids(const SparseGrid& sg) {
     for (size_t dim = 0; dim < sg.nDim(); dim++) {
       const GPCntType nNodes = tg.nGPInDim(dim);
       const DataVector expected =
-          weight_test_tools::quadWeights(*coreAttributes.getNodeFamilyForDim(dim), nNodes,
+          weight_test_tools::quadWeights(coreAttributes.getNodeFamilyForDim(dim), nNodes,
                                          tgData.mi[dim] >= coreAttributes.getBoundaryLevelOffset());
       const std::span<const double> used(scratch.rows.weightsOfDim[dim], nNodes);
 

@@ -32,14 +32,14 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/global_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <span>
 #include <vector>
-
-// TODO: Move the SparseGrid into the context like in quadrature_tools.hpp?
 
 namespace sgpp {
 namespace combigrid {
@@ -48,39 +48,35 @@ namespace tools {
 namespace global_interpolation {
 
 /**
- * @brief Computes the interpolant of every tensor grid of @p sparseGrid at @p normPoint (without
- * the coefficient) in parallel and stores it at the index of the tensor grid.
+ * @brief Computes the interpolant of every tensor grid of the grid of @p context at @p normPoint
+ * (without the coefficient) in parallel and stores it at the index of the tensor grid.
  *
  * Every value is computed by one thread with the same operations at every thread count, so the
  * values do not depend on the number of threads or the schedule; combined serially in the order
  * of the tensor grids (@c tools::numerics::compensatedDotProduct), the interpolation results are
  * bitwise independent of both.
  *
- * @param context    The interpolation methods of @p sparseGrid and their weights.
+ * @param context    The sparse grid, its interpolation methods and their weights.
  * @param sourceFunc Source function.
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param sparseGrid Sparse grid.
  * @return The value of tensor grid i at index i (size nTG).
  */
 std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context,
                                         const SourceFunc& sourceFunc,
-                                        const base::DataVector& normPoint,
-                                        const SparseGrid& sparseGrid);
+                                        const base::DataVector& normPoint);
 
 /**
  * @brief @ref estimateTensorGrids for a vector-valued source function.
  *
- * @param context    The interpolation methods of @p sparseGrid and their weights.
+ * @param context    The sparse grid, its interpolation methods and their weights.
  * @param sourceFunc Vector-valued source function (m outputs).
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param sparseGrid Sparse grid.
  * @return The m values of tensor grid i as sub-vector i (nTG sub-vectors of m values; the
  *         elements are index-major, i.e. the values of tensor grid i at i m, ..., i m + m - 1).
  */
 misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::GlobalInterpContext& context,
                                                    const VectorSourceFunc& sourceFunc,
-                                                   const base::DataVector& normPoint,
-                                                   const SparseGrid& sparseGrid);
+                                                   const base::DataVector& normPoint);
 
 /**
  * @brief Tensor-product global interpolation of @p sourceFunc on the tensor grid @p tg.
@@ -180,25 +176,26 @@ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& un
 
 /**
  * @brief Writes the weights of @p set of the interpolation method of its node family
- * (@c NodeFamily::getInterpolationMethod) to @p out.
+ * (@c NodeFamilyBase::getInterpolationMethod) to @p out.
  * @param set Node set.
  * @param out Output, @c out.size() == @c set.size().
  */
 void genWeightsOfFamily(const NodeSet& set, std::span<double> out);
 
 /**
- * @brief Returns per dimension the interpolation method of its node family.
+ * @brief Returns the interpolation method of the node family of every dimension.
  * @param coreAttributes Core attributes of a grid.
  */
-std::vector<InterpolationMethod> methodsOfDims(const SGCoreAttributes& coreAttributes);
+std::vector<InterpolationMethod> methodsOfFamilies(const SGCoreAttributes& coreAttributes);
 
 /**
- * @brief Returns the interpolation methods of @p sparseGrid and the table of their weights
- * (@ref genWeightsOfFamily): from the grid's cross-call operator data cache if @p useCache
- * (stored there on the first call), else new ones.
+ * @brief Returns the context of @p sparseGrid with the methods of its node families: from the
+ * grid's cross-call operator data cache if @p options ask for it (stored there on the first call),
+ * else a new one. With methods in @p options, always a new one, with these methods.
+ * @throws std::invalid_argument if the list of methods does not fit the grid.
  */
-std::shared_ptr<const misc::GlobalInterpContext> getContext(const SparseGrid& sparseGrid,
-                                                            bool useCache);
+std::shared_ptr<const misc::GlobalInterpContext> getContext(
+    const SparseGrid& sparseGrid, const GlobalInterpolationOptions& options);
 
 }  // namespace global_interpolation
 }  // namespace tools

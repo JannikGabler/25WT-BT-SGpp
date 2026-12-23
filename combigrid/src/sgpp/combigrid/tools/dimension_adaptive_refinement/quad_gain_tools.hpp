@@ -15,9 +15,9 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_gain_scratch.hpp>
-#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_weights_per_level.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <span>
 
@@ -39,7 +39,7 @@ namespace dim_adapt_ref {
  * @param scratch    Per-thread scratch of the row loop.
  */
 double tensorGridQuadrature(const SourceFunc& sourceFunc, TensorGridView tg,
-                            const misc::dim_adapt_ref::QuadWeightsPerLevel& weights,
+                            const misc::NodeWeightTable& weights,
                             misc::WeightedSumScratch& scratch);
 
 /**
@@ -53,8 +53,8 @@ double tensorGridQuadrature(const SourceFunc& sourceFunc, TensorGridView tg,
  * @param out        Output: m values.
  */
 void tensorGridQuadrature(const VectorSourceFunc& sourceFunc, TensorGridView tg,
-                          const misc::dim_adapt_ref::QuadWeightsPerLevel& weights,
-                          misc::WeightedSumScratch& scratch, std::span<double> out);
+                          const misc::NodeWeightTable& weights, misc::WeightedSumScratch& scratch,
+                          std::span<double> out);
 
 /**
  * @brief Computes the alternating sums @f$\sum_{\vec{z} \in \{0,1\}^d, \vec{\ell} - \vec{z}

@@ -6,8 +6,8 @@
 #include <omp.h>
 #include <cmath>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
@@ -43,7 +43,7 @@ inline double perform(const size_t nDim, const size_t maxLvl,
 
   // SG gen instr
   CompleteSGGenInstr genInstr(maxLvl, nDim);
-  genInstr.setNodeFamily(getEquidistantNodes());
+  genInstr.setNodeFamily(EquidistantNodes());
 
   ctx.markCheckpoint("Creation SG Gen. Instruction");
 

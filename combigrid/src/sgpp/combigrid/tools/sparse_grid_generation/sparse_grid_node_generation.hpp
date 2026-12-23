@@ -31,16 +31,23 @@ namespace sparse_grid_node_generation {
 NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, size_t dim, LvlType lvl,
                         bool deltaNodes);
 
+/// @brief Sets @p key to @ref unitLineKey; does not touch the family of the key if it is equal
+/// already (no reference counting; for loops over many levels).
+void setUnitLineKey(const SGCoreAttributes& coreAttributes, size_t dim, LvlType lvl,
+                    bool deltaNodes, NodeLineKey& key);
+
 /**
- * @brief Returns whether the boundary nodes belong to level @p lvl: for regular nodes iff the
- * level is at least the boundary level offset, for delta nodes iff it is the offset.
+ * @brief Returns whether the boundary nodes belong to (dimension @p dim, level @p lvl): for regular
+ * nodes as @c SGCoreAttributes::includesBoundary, for delta nodes iff the level is the first one
+ * that includes them.
  */
-bool includesBoundary(const SGCoreAttributes& coreAttributes, LvlType lvl, bool deltaNodes);
+bool includesBoundary(const SGCoreAttributes& coreAttributes, size_t dim, LvlType lvl,
+                      bool deltaNodes);
 
 /**
  * @brief Returns the regular nodes of (dimension @p dim, level @p lvl) as a node set: the inner
- * nodes of the level's count of the dimension's family, with the boundary nodes iff the level is at
- * least the boundary level offset (generates nothing).
+ * nodes of the level's count of the dimension's family, with the boundary nodes iff the level
+ * includes them (@c SGCoreAttributes::includesBoundary; generates nothing).
  */
 NodeSet regularNodeSet(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache, size_t dim,
                        LvlType lvl);

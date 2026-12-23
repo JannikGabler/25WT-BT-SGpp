@@ -42,7 +42,6 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
@@ -216,7 +215,7 @@ void withThreads(const int nThreads, const Body& body) {
 
 /// Equidistant nodes (doubling: nested) on [0, 1]^d with boundary level offset @p boundary.
 template <typename GenInstr>
-GenInstr& configure(GenInstr& genInstr, cg::NodeFamily* const nodes, const LvlType boundary) {
+GenInstr& configure(GenInstr& genInstr, const cg::NodeFamily& nodes, const LvlType boundary) {
   genInstr.setNodeFamily(nodes);
   genInstr.setLvl2GPCntFunc(cg::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(boundary);
@@ -227,7 +226,7 @@ GenInstr& configure(GenInstr& genInstr, cg::NodeFamily* const nodes, const LvlTy
 /// i.e. 1104 corner visits, and hundreds of distinct grid points), serial paths of the deltas
 /// sparse grid interpolations (d = 2, level 1: fewer than 128 grid points and 640 corner visits),
 /// a multi-index grid.
-std::vector<std::pair<std::string, std::unique_ptr<Grids>>> makeGrids(cg::NodeFamily* nodes) {
+std::vector<std::pair<std::string, std::unique_ptr<Grids>>> makeGrids(const cg::NodeFamily& nodes) {
   std::vector<std::pair<std::string, std::unique_ptr<Grids>>> grids;
   const auto add = [&](const std::string& name, const SGGenInstr& genInstr, DataVector point) {
     grids.emplace_back(name, std::make_unique<Grids>(genInstr, point));
@@ -265,7 +264,7 @@ void checkThrowAndRecover(const MakeFuncs& makeFuncs, Trigger& trigger,
                           const Check& checkException) {
   const Trigger never;
   const Funcs reference = plainFuncs(never);
-  for (const auto& [gridName, grids] : makeGrids(cg::getEquidistantNodes())) {
+  for (const auto& [gridName, grids] : makeGrids(cg::EquidistantNodes())) {
     for (const Op op : ALL_OPS) {
       for (const bool vector : {false, true}) {
         for (const bool useCache : {false, true}) {
@@ -294,28 +293,35 @@ void checkThrowAndRecover(const MakeFuncs& makeFuncs, Trigger& trigger,
 
 bool isEvaluationError(const EvaluationError& e) { return e.what() == MESSAGE; }
 
+/// The functions of an @c ArmedNodeFamily that throw.
+struct Arms {
+  std::atomic<bool> getter{false};         ///< getInterpolationMethod
+  std::atomic<bool> basisValues{false};    ///< InterpolationMethodBase::basisValues
+  std::atomic<bool> methodWeights{false};  ///< InterpolationMethodBase::genWeights
+  std::atomic<bool> weights{false};        ///< QuadRuleBase::genWeights
+};
+
 /// Equidistant nodes whose quadrature rule, interpolation method and method getter throw while
 /// armed (a user-defined family; otherwise as the built-in equidistant nodes).
-class ArmedNodeFamily : public cg::node_families::EquidistantNodes {
+class ArmedNodeFamily : public cg::EquidistantNodes {
  public:
-  std::atomic<bool> throwInGetter{false};         ///< getInterpolationMethod throws
-  std::atomic<bool> throwInBasisValues{false};    ///< InterpolationMethodBase::basisValues throws
-  std::atomic<bool> throwInMethodWeights{false};  ///< InterpolationMethodBase::genWeights throws
-  std::atomic<bool> throwInWeights{false};        ///< QuadRuleBase::genWeights throws
+  explicit ArmedNodeFamily(const Arms& arms) : arms_(&arms) {}
 
   QuadRule getQuadRule() const override {
-    return ArmedRule(EquidistantNodes::getQuadRule(), throwInWeights);
+    return ArmedRule(EquidistantNodes::getQuadRule(), arms_->weights);
   }
 
   InterpolationMethod getInterpolationMethod() const override {
-    if (throwInGetter.load()) {
+    if (arms_->getter.load()) {
       throw sgpp::base::not_implemented_exception("No interpolation method");
     }
-    return ArmedMethod(EquidistantNodes::getInterpolationMethod(), throwInMethodWeights,
-                       throwInBasisValues);
+    return ArmedMethod(EquidistantNodes::getInterpolationMethod(), arms_->methodWeights,
+                       arms_->basisValues);
   }
 
  private:
+  const Arms* arms_;
+
   static void throwIf(const std::atomic<bool>& armed, const char* const what) {
     if (armed.load()) throw sgpp::base::not_implemented_exception(what);
   }
@@ -357,13 +363,14 @@ class ArmedNodeFamily : public cg::node_families::EquidistantNodes {
   };
 };
 
-/// As checkThrowAndRecover, with a clean source function and @p armed of @p family thrown.
-void checkFamilyThrowAndRecover(ArmedNodeFamily& family, std::atomic<bool>& armed,
+/// As checkThrowAndRecover, with a clean source function and a family of @p arms, of which @p armed
+/// is thrown.
+void checkFamilyThrowAndRecover(const Arms& arms, std::atomic<bool>& armed,
                                 const std::vector<Op>& ops) {
   Trigger never;
   const SourceFunc f(scalarFunc(never));
   const VectorSourceFunc vf(vectorFunc(never), N_OUTPUTS);
-  for (const auto& [gridName, grids] : makeGrids(&family)) {
+  for (const auto& [gridName, grids] : makeGrids(ArmedNodeFamily(arms))) {
     for (const Op op : ops) {
       for (const bool vector : {false, true}) {
         for (const bool useCache : {false, true}) {
@@ -428,28 +435,28 @@ BOOST_AUTO_TEST_CASE(throwing_cached_source_function_reaches_the_caller) {
 BOOST_AUTO_TEST_CASE(throwing_interpolation_method_getter_reaches_the_caller) {
   // Both global interpolations get the methods serially, before their parallel regions (on a
   // deltas sparse grid when they build the index).
-  ArmedNodeFamily family;
-  checkFamilyThrowAndRecover(family, family.throwInGetter, {Op::InterpSG, Op::InterpDSG});
+  Arms arms;
+  checkFamilyThrowAndRecover(arms, arms.getter, {Op::InterpSG, Op::InterpDSG});
 }
 
 BOOST_AUTO_TEST_CASE(throwing_basis_values_reach_the_caller) {
-  ArmedNodeFamily family;
-  checkFamilyThrowAndRecover(family, family.throwInBasisValues, {Op::InterpSG, Op::InterpDSG});
+  Arms arms;
+  checkFamilyThrowAndRecover(arms, arms.basisValues, {Op::InterpSG, Op::InterpDSG});
 }
 
 BOOST_AUTO_TEST_CASE(throwing_interpolation_weights_reach_the_caller) {
   // Both global interpolations compute the weights of the methods inside their parallel regions
   // (weight table, kept across calls with the option on); threads waiting for a row whose
   // computation failed go on.
-  ArmedNodeFamily family;
-  checkFamilyThrowAndRecover(family, family.throwInMethodWeights, {Op::InterpSG, Op::InterpDSG});
+  Arms arms;
+  checkFamilyThrowAndRecover(arms, arms.methodWeights, {Op::InterpSG, Op::InterpDSG});
 }
 
 BOOST_AUTO_TEST_CASE(throwing_quadrature_weights_reach_the_caller) {
   // The quadrature on a sparse grid computes the weights inside its parallel region (weight
   // table, also cached across calls), the one on a deltas sparse grid when it builds its index.
-  ArmedNodeFamily family;
-  checkFamilyThrowAndRecover(family, family.throwInWeights, {Op::QuadSG, Op::QuadDSG});
+  Arms arms;
+  checkFamilyThrowAndRecover(arms, arms.weights, {Op::QuadSG, Op::QuadDSG});
 }
 
 BOOST_AUTO_TEST_CASE(failed_call_leaves_cached_operator_data_usable) {
@@ -458,7 +465,7 @@ BOOST_AUTO_TEST_CASE(failed_call_leaves_cached_operator_data_usable) {
   Trigger trigger;
   const SourceFunc f(scalarFunc(trigger));
   const VectorSourceFunc vf(vectorFunc(trigger), N_OUTPUTS);
-  for (const auto& [gridName, grids] : makeGrids(cg::getEquidistantNodes())) {
+  for (const auto& [gridName, grids] : makeGrids(cg::EquidistantNodes())) {
     for (const Op op : {Op::QuadSG, Op::QuadDSG, Op::InterpSG, Op::InterpDSG, Op::LinDSG}) {
       BOOST_TEST_CONTEXT(gridName << " " << opName(op)) {
         const std::vector<double> clean = call(op, *grids, f, vf, false, true);

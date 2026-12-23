@@ -34,7 +34,7 @@ namespace {
 /**
  * Returns, per dimension of @p tg, the weights on [0, 1] of the 1D quadrature rule that the node
  * family of the dimension defines for the nodes of the tensor grid in that dimension (their
- * number, with the boundary nodes iff the level is at least the boundary level offset).
+ * number, with the boundary nodes iff the level includes them).
  */
 std::vector<base::DataVector> quadratureWeights1D(const TensorGridView& tg,
                                                   const SGCoreAttributes& coreAttributes) {
@@ -42,12 +42,12 @@ std::vector<base::DataVector> quadratureWeights1D(const TensorGridView& tg,
   const LvlMIView levels = tg.getLevels();
 
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    const NodeFamily& nodeFamily = *coreAttributes.getNodeFamilyForDim(dim);
-    const bool includeBoundary = levels[dim] >= coreAttributes.getBoundaryLevelOffset();
+    const NodeFamily& nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
+    const bool includeBoundary = coreAttributes.includesBoundary(dim, levels[dim]);
     const GPCntType nInnerNodes = tg.nGPInDim(dim) - (includeBoundary ? 2 : 0);
     const NodeSet nodeSet(nodeFamily, nInnerNodes, includeBoundary);
     base::DataVector weightsOfDim(nodeSet.size());
-    nodeFamily.getQuadRule()->genWeights(nodeSet, std::span<double>(weightsOfDim));
+    nodeFamily->getQuadRule()->genWeights(nodeSet, std::span<double>(weightsOfDim));
     weights.push_back(weightsOfDim);
   }
 

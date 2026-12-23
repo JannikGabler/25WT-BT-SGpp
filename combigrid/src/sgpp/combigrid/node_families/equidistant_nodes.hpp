@@ -10,18 +10,13 @@
 #pragma once
 
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 
 namespace sgpp {
 namespace combigrid {
-
-/**
- * @brief Concrete @c NodeFamily implementations.
- */
-namespace node_families {
 
 /**
  * @brief Equidistant nodes on @f$[0,1]@f$.
@@ -33,23 +28,23 @@ namespace node_families {
  * the integral of the piecewise quadratic resp. linear interpolant; not of the
  * global polynomial interpolant, whose open / closed Newton-Cotes rules are
  * unstable for many nodes). The default 1D interpolation
- * method is the barycentric formula for any nodes (the default of @c NodeFamily).
+ * method is the barycentric formula for any nodes (the default of @c NodeFamilyBase).
  */
-class EquidistantNodes : public NodeFamily {
+class EquidistantNodes : public NodeFamilyBase {
  public:
   // The overloads of the base class (DataVector / out-of-place variants)
-  using NodeFamily::genDeltaNodesWithoutBoundary;
-  using NodeFamily::genNodesWithoutBoundary;
+  using NodeFamilyBase::genDeltaNodesWithoutBoundary;
+  using NodeFamilyBase::genNodesWithoutBoundary;
 
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamily::genNodesWithoutBoundary(GPCntType, std::span<double>) const
+  /// @copydoc NodeFamilyBase::genNodesWithoutBoundary(GPCntType, std::span<double>) const
   void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
 
   /**
-   * @brief Delta nodes (@ref NodeFamily::genDeltaNodesWithoutBoundary): the set of m inner nodes
-   * is a subset of the set of n iff (m + 1) divides (n + 1); the delta nodes are the
+   * @brief Delta nodes (@ref NodeFamilyBase::genDeltaNodesWithoutBoundary): the set of m inner
+   * nodes is a subset of the set of n iff (m + 1) divides (n + 1); the delta nodes are the
    * @f$j/(n+1)@f$ whose index j is no multiple of (n + 1) / (m + 1).
    * @throws std::invalid_argument if the sets are not nested.
    */
@@ -63,7 +58,7 @@ class EquidistantNodes : public NodeFamily {
   /// (@c quadrature_rules::EquidistantQuadRule).
   QuadRule getQuadRule() const override;
 
-  /// @copydoc NodeFamily::isNested
+  /// @copydoc NodeFamilyBase::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;
 
   /********
@@ -83,11 +78,10 @@ class EquidistantNodes : public NodeFamily {
   /********
   Operators
   ********/
-  /// @copydoc NodeFamily::operator==(const NodeFamily&) const
-  bool operator==(const NodeFamily& other) const override;
+  /// @brief Whether @p other is exactly of the class @c EquidistantNodes, too (not of a derived
+  /// one).
+  bool operator==(const NodeFamilyBase& other) const override;
 };
-
-}  // namespace node_families
 
 }  // namespace combigrid
 }  // namespace sgpp

@@ -1,0 +1,12 @@
+allocations per call, before:
+SG interpolate, kept weights       11.0
+SG interpolate, option off         29.0
+DSG interpolate, option off        81.0
+SG quadrature (default: off)       20.0
+SparseGrid construction d2 L1      60.0
+allocations per call, after:
+SG interpolate, kept weights       11.0
+SG interpolate, option off         31.0
+DSG interpolate, option off        83.0
+SG quadrature (default: off)       22.0
+SparseGrid construction d2 L1      60.0

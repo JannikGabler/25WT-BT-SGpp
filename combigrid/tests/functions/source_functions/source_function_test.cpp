@@ -32,8 +32,8 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
@@ -101,7 +101,7 @@ bool onDomainBoundary(const std::vector<uint64_t>& bits, const HyperCubeArea& do
   return false;
 }
 
-void checkOperatorsEvaluateIdenticalPoints(NodeFamily* nodes, const LvlType boundary,
+void checkOperatorsEvaluateIdenticalPoints(const NodeFamily& nodes, const LvlType boundary,
                                            const size_t nDim, const LvlType maxLvl,
                                            const HyperCubeArea& domain) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
@@ -204,8 +204,9 @@ BOOST_AUTO_TEST_SUITE_END()
 BOOST_AUTO_TEST_SUITE(source_function_points_of_the_operators)
 
 BOOST_AUTO_TEST_CASE(identical_points_unit_domain) {
-  for (NodeFamily* nodes :
-       {sgpp::combigrid::getEquidistantNodes(), sgpp::combigrid::getClenshawCurtisNodes()}) {
+  for (const NodeFamily& nodes :
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())}) {
     for (const LvlType boundary : {0u, 1u}) {
       for (const size_t nDim : {1, 2, 3}) {
         checkOperatorsEvaluateIdenticalPoints(nodes, boundary, nDim, 4,
@@ -216,8 +217,9 @@ BOOST_AUTO_TEST_CASE(identical_points_unit_domain) {
 }
 
 BOOST_AUTO_TEST_CASE(identical_points_shifted_domain) {
-  for (NodeFamily* nodes :
-       {sgpp::combigrid::getEquidistantNodes(), sgpp::combigrid::getClenshawCurtisNodes()}) {
+  for (const NodeFamily& nodes :
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())}) {
     for (const LvlType boundary : {0u, 1u}) {
       for (const size_t nDim : {1, 2, 3}) {
         checkOperatorsEvaluateIdenticalPoints(nodes, boundary, nDim, 4, shiftedDomain(nDim));

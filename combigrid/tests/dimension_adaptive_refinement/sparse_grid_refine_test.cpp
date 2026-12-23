@@ -36,9 +36,9 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
@@ -101,9 +101,10 @@ BOOST_AUTO_TEST_CASE(higher_dimensions) {
 }
 
 BOOST_AUTO_TEST_CASE(node_families_offsets_and_domains) {
-  for (NodeFamily* family :
-       {sgpp::combigrid::getEquidistantNodes(), sgpp::combigrid::getClenshawCurtisNodes(),
-        sgpp::combigrid::getFirstTypeChebyshevNodes()}) {
+  for (const NodeFamily& family :
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes())}) {
     for (const LvlType offset : {0U, 1U, 2U}) {
       for (const bool unit : {true, false}) {
         const Settings settings{family, offset, unit};
@@ -286,7 +287,7 @@ BOOST_AUTO_TEST_CASE(explicit_max_bulk_is_thread_count_independent) {
     criteria.maxBulk = 8;
     criteria.maxEvaluations = 50000;
     SparseGrid grid =
-        rootGrid<SparseGrid>(8, Settings{sgpp::combigrid::getEquidistantNodes(), 0, true});
+        rootGrid<SparseGrid>(8, Settings{sgpp::combigrid::EquidistantNodes(), 0, true});
     SyntheticIndicator indicator;
     grid.refine(indicator, criteria);
     sets[nThreads == 1 ? 0 : 1] = closureOf(grid);
@@ -308,7 +309,7 @@ BOOST_AUTO_TEST_CASE(max_seconds_zero_adds_nothing) {
 // Node lines never move: the spans of the (dimension, level) pairs the grid keeps stay valid
 // through a refinement, with new levels (unbounded) and without (maxLevel = the current maxima).
 BOOST_AUTO_TEST_CASE(node_spans_of_kept_levels_stay_valid) {
-  const Settings nonUnit{sgpp::combigrid::getClenshawCurtisNodes(), 1, false};
+  const Settings nonUnit{sgpp::combigrid::ClenshawCurtisNodes(), 1, false};
   for (const bool newLevels : {true, false}) {
     BOOST_TEST_CONTEXT("new levels " << newLevels) {
       CompleteSGGenInstr genInstr(2, 3);
@@ -353,7 +354,7 @@ BOOST_AUTO_TEST_CASE(grid_hands_its_nodes_to_the_engine) {
   for (const LvlType offset : {0U, 1U}) {
     for (const size_t nDim : {1, 3}) {
       BOOST_TEST_CONTEXT("offset " << offset << ", d" << nDim) {
-        const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), offset, false};
+        const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), offset, false};
         SparseGrid grid = rootGrid<SparseGrid>(nDim, settings);
         SyntheticIndicator indicator;
         indicator.checkContext = true;
@@ -387,7 +388,7 @@ BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
     }
     std::vector<size_t> nGP;
   };
-  SparseGrid grid = rootGrid<SparseGrid>(50, {sgpp::combigrid::getClenshawCurtisNodes(), 0, true});
+  SparseGrid grid = rootGrid<SparseGrid>(50, {sgpp::combigrid::ClenshawCurtisNodes(), 0, true});
   Recorder indicator;
   DimAdaptRefCriteria criteria;
   criteria.maxBulk = 1;
@@ -406,7 +407,7 @@ BOOST_AUTO_TEST_CASE(huge_tensor_grids_get_saturated_point_counts) {
 // d = 39, boundary nodes from level 0, dimension 0 up to level 2: products just below 2^64 (up
 // to 9 * 3^38) are exact (the indicator checks them against the tensor grids).
 BOOST_AUTO_TEST_CASE(point_counts_just_below_the_overflow_are_exact) {
-  const Settings settings{sgpp::combigrid::getClenshawCurtisNodes(), 0, true};
+  const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 0, true};
   SparseGrid grid = rootGrid<SparseGrid>(39, settings);
   SyntheticIndicator indicator;
   indicator.checkContext = true;

@@ -27,9 +27,9 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
 #include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
@@ -44,9 +44,9 @@
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
 
-static NodeFamily* const equidistantNodes = getEquidistantNodes();
-static NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
-static NodeFamily* const firstTypeChebyshevNodes = getFirstTypeChebyshevNodes();
+static const NodeFamily equidistantNodes = EquidistantNodes();
+static const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
+static const NodeFamily firstTypeChebyshevNodes = FirstTypeChebyshevNodes();
 
 namespace {
 
@@ -73,12 +73,12 @@ GPCntType nInnerOfCoarserSet(const Lvl2GPCntFunc lvl2GPCntFunc, const LvlType lv
 }
 
 /// The node families whose nodes are nested w.r.t. the doubling growth function.
-const std::vector<NodeFamily*>& nestedNodeFamilies() {
-  static const std::vector<NodeFamily*> funcs{equidistantNodes, clenshawCurtisNodes};
+const std::vector<NodeFamily>& nestedNodeFamilies() {
+  static const std::vector<NodeFamily> funcs{equidistantNodes, clenshawCurtisNodes};
   return funcs;
 }
 
-std::string nameOf(const NodeFamily* nodeFamily) {
+std::string nameOf(const NodeFamily& nodeFamily) {
   if (nodeFamily == equidistantNodes) return "equidistant";
   if (nodeFamily == clenshawCurtisNodes) return "Clenshaw-Curtis";
   if (nodeFamily == firstTypeChebyshevNodes) return "first type Chebyshev";
@@ -86,7 +86,7 @@ std::string nameOf(const NodeFamily* nodeFamily) {
 }
 
 /// Inner nodes of level @p lvl, i.e. the nodes of a regular tensor grid without boundary.
-DataVector innerNodes(const NodeFamily* nodeFamily, const Lvl2GPCntFunc lvl2GPCntFunc,
+DataVector innerNodes(const NodeFamily& nodeFamily, const Lvl2GPCntFunc lvl2GPCntFunc,
                       const LvlType lvl) {
   return nodeFamily->genNodesWithoutBoundary(lvl2GPCntFunc(lvl));
 }
@@ -99,7 +99,7 @@ bool containsNode(const DataVector& nodes, const double node) {
 }
 
 /// The inner nodes of level @p lvl that are no inner nodes of level @p lvl - 1 (in order).
-DataVector expectedInnerDeltaNodes(const NodeFamily* nodeFamily, const Lvl2GPCntFunc lvl2GPCntFunc,
+DataVector expectedInnerDeltaNodes(const NodeFamily& nodeFamily, const Lvl2GPCntFunc lvl2GPCntFunc,
                                    const LvlType lvl) {
   const DataVector nodes = innerNodes(nodeFamily, lvl2GPCntFunc, lvl);
 
@@ -166,7 +166,7 @@ BOOST_AUTO_TEST_CASE(Difference_Of_Consecutive_Node_Counts) {
 }
 
 BOOST_AUTO_TEST_CASE(Number_Of_New_Nodes) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
         const size_t nNewNodes =
@@ -187,7 +187,7 @@ Delta nodes
 BOOST_AUTO_TEST_SUITE(NodeFamily_delta_nodes)
 
 BOOST_AUTO_TEST_CASE(Equidistant_Handwritten) {
-  const NodeFamily* const ngf = equidistantNodes;
+  const NodeFamily ngf = equidistantNodes;
   const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
 
   checkNodes(ngf->genDeltaNodesWithoutBoundary(nInner(f, 0), nInnerOfCoarserSet(f, 0)),
@@ -205,7 +205,7 @@ BOOST_AUTO_TEST_CASE(Equidistant_Handwritten) {
 
 BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Handwritten) {
   // Level 1: the inner nodes are (1 - cos(k pi / 4)) / 2 for k = 1, 2, 3; k = 2 is the midpoint
-  const NodeFamily* const ngf = clenshawCurtisNodes;
+  const NodeFamily ngf = clenshawCurtisNodes;
   const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
   const double sqrt2 = std::sqrt(2.0);
 
@@ -218,7 +218,7 @@ BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Handwritten) {
 }
 
 BOOST_AUTO_TEST_CASE(Without_Boundary_Are_The_New_Inner_Nodes) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
         checkNodes(nodeFamily->genDeltaNodesWithoutBoundary(
@@ -231,7 +231,7 @@ BOOST_AUTO_TEST_CASE(Without_Boundary_Are_The_New_Inner_Nodes) {
 }
 
 BOOST_AUTO_TEST_CASE(With_Boundary_Are_Framed_By_Zero_And_One) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
         checkNodes(
@@ -248,7 +248,7 @@ BOOST_AUTO_TEST_CASE(Bitwise_The_Regular_Nodes_At_The_Even_Positions) {
   // With the doubling growth, the inner nodes of level l at the even 0-based positions are the
   // nodes level l adds to level l - 1 (all nodes at level 0). Both generators compute them with
   // the same operations, so they agree bitwise (within one build), also with the boundary nodes.
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= 20; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
         const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
@@ -276,7 +276,7 @@ BOOST_AUTO_TEST_CASE(Bitwise_The_Regular_Nodes_At_The_Even_Positions) {
 }
 
 BOOST_AUTO_TEST_CASE(Boundary_Flag_Selects_Variant) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
         const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
@@ -295,7 +295,7 @@ BOOST_AUTO_TEST_CASE(Boundary_Flag_Selects_Variant) {
 BOOST_AUTO_TEST_CASE(In_Place_Variant_Writes_Only_Into_The_Span) {
   constexpr double SENTINEL = -1.0;
 
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       for (const bool includeBoundary : {false, true}) {
         BOOST_TEST_CONTEXT(nameOf(nodeFamily)
@@ -323,7 +323,7 @@ BOOST_AUTO_TEST_CASE(Delta_Nodes_Of_All_Levels_Partition_The_Finest_Level) {
   // 1D analogue of the grid point partition of a deltas sparse grid: The delta nodes of the
   // levels 0, ..., L (with the boundary on the boundary level offset) contain every node of the
   // regular level-L nodes exactly once and nothing else.
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType maxLvl = 0; maxLvl <= MAX_LVL; maxLvl++) {
       for (LvlType boundaryLvlOffset = 0; boundaryLvlOffset <= maxLvl + 1; boundaryLvlOffset++) {
         BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, max. level " << maxLvl
@@ -368,7 +368,7 @@ BOOST_AUTO_TEST_CASE(Delta_Nodes_Of_All_Levels_Partition_The_Finest_Level) {
 BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
   // Level 0 is the pair (f(0), 0) (empty coarser set): it is nested for every family, see
   // Empty_Coarser_Set_Gives_The_Regular_Nodes
-  const std::vector<std::pair<NodeFamily*, Lvl2GPCntFunc>> nonNestedSettings{
+  const std::vector<std::pair<NodeFamily, Lvl2GPCntFunc>> nonNestedSettings{
       {equidistantNodes, linearLvl2GPCntFunction},
       {clenshawCurtisNodes, linearLvl2GPCntFunction},
       {firstTypeChebyshevNodes, linearLvl2GPCntFunction},
@@ -391,7 +391,7 @@ BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
 }
 
 BOOST_AUTO_TEST_CASE(Coarser_Set_Larger_Than_The_Set_Throws) {
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_THROW(nodeFamily->genDeltaNodesWithoutBoundary(3, 7), std::invalid_argument);
@@ -403,7 +403,7 @@ BOOST_AUTO_TEST_CASE(Coarser_Set_Larger_Than_The_Set_Throws) {
 
 BOOST_AUTO_TEST_CASE(Tripling_Growth_Is_Not_Nested) {
   // 1, 3, 9, ... inner nodes: neither the equidistant nor the Chebyshev sets are nested
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       const Lvl2GPCntFunc f = triplingLvl2GPCntFunction;
@@ -415,7 +415,7 @@ BOOST_AUTO_TEST_CASE(Tripling_Growth_Is_Not_Nested) {
 }
 
 BOOST_AUTO_TEST_CASE(Empty_Coarser_Set_Gives_The_Regular_Nodes) {
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     for (const GPCntType n :
          {GPCntType{0}, GPCntType{1}, GPCntType{2}, GPCntType{7}, GPCntType{12}}) {
@@ -434,7 +434,7 @@ BOOST_AUTO_TEST_CASE(Empty_Coarser_Set_Gives_The_Regular_Nodes) {
 }
 
 BOOST_AUTO_TEST_CASE(Equal_Counts_Give_No_Delta_Node) {
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_EQUAL(nodeFamily->genDeltaNodesWithoutBoundary(7, 7).size(), size_t{0});
@@ -447,7 +447,7 @@ BOOST_AUTO_TEST_CASE(All_Count_Pairs) {
   // Every pair (n, m), m <= n <= 40: nested iff the inner nodes of m are inner nodes of n (by
   // brute force); then the delta nodes are the set difference, in order, and bitwise the regular
   // nodes of n at their positions; otherwise the generator throws.
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (GPCntType n = 0; n <= 40; n++) {
       const DataVector nodes = nodeFamily->genNodesWithoutBoundary(n);
       for (GPCntType m = 0; m <= n; m++) {
@@ -500,7 +500,7 @@ BOOST_AUTO_TEST_CASE(Known_Settings) {
 
 BOOST_AUTO_TEST_CASE(Agrees_With_Brute_Force) {
   // Nested: every node of every level is also a node of the next level
-  for (NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     for (const Lvl2GPCntFunc f : {linearLvl2GPCntFunction, doublingLvl2GPCntFunction}) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily)
@@ -523,7 +523,7 @@ BOOST_AUTO_TEST_CASE(Agrees_With_Brute_Force) {
 }
 
 BOOST_AUTO_TEST_CASE(Unknown_Growth_Function_Throws) {
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_THROW(nodeFamily->isNested(triplingLvl2GPCntFunction),
@@ -583,7 +583,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_Values) {
   BOOST_CHECK_EQUAL(mapFromDeltaLvl(3, 2, 4), 27u);
 
   // Both nested node families share the index maps
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK(nodeFamily->getNodeIdxMapBetweenLvls(doublingLvl2GPCntFunction) ==
                   mapBetweenLvls);
@@ -594,7 +594,7 @@ BOOST_AUTO_TEST_CASE(Handwritten_Values) {
 }
 
 BOOST_AUTO_TEST_CASE(Map_Between_Levels_Preserves_The_Node) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
     const NodeIdxLvlMapFunc map = nodeFamily->getNodeIdxMapBetweenLvls(f);
 
@@ -621,7 +621,7 @@ BOOST_AUTO_TEST_CASE(Map_Between_Levels_Preserves_The_Node) {
 }
 
 BOOST_AUTO_TEST_CASE(Map_Between_Levels_Is_Identity_On_The_Same_Level_And_Transitive) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
     const NodeIdxLvlMapFunc map = nodeFamily->getNodeIdxMapBetweenLvls(f);
 
@@ -642,7 +642,7 @@ BOOST_AUTO_TEST_CASE(Map_Between_Levels_Is_Identity_On_The_Same_Level_And_Transi
 }
 
 BOOST_AUTO_TEST_CASE(Map_From_Delta_Level_Preserves_The_Node) {
-  for (const NodeFamily* const nodeFamily : nestedNodeFamilies()) {
+  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     const Lvl2GPCntFunc f = doublingLvl2GPCntFunction;
     const NodeIdxLvlMapFunc map = nodeFamily->getNodeIdxMapFromDeltaTGLvlToRegularLvl(f);
 
@@ -669,7 +669,7 @@ BOOST_AUTO_TEST_CASE(Map_From_Delta_Level_Preserves_The_Node) {
 }
 
 BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
-  const std::vector<std::pair<NodeFamily*, Lvl2GPCntFunc>> nonNestedSettings{
+  const std::vector<std::pair<NodeFamily, Lvl2GPCntFunc>> nonNestedSettings{
       {equidistantNodes, linearLvl2GPCntFunction},
       {clenshawCurtisNodes, linearLvl2GPCntFunction},
       {firstTypeChebyshevNodes, linearLvl2GPCntFunction},
@@ -687,7 +687,7 @@ BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
 }
 
 BOOST_AUTO_TEST_CASE(Unknown_Growth_Function_Throws) {
-  for (const NodeFamily* const nodeFamily :
+  for (const NodeFamily& nodeFamily :
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_THROW(nodeFamily->getNodeIdxMapBetweenLvls(triplingLvl2GPCntFunction),

@@ -15,7 +15,6 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <span>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -27,10 +26,6 @@ namespace {
 /// Generates the nodes of the unit line of @p key with the generators of its family, directly into
 /// a buffer of its final size (no zero fill, no copy).
 misc::NodeLineData generateUnitLine(const NodeLineKey& key) {
-  if (key.nodeFamily == nullptr) {
-    throw std::invalid_argument("The node family of a key must not be null.");
-  }
-
   const size_t nNodes = key.nStoredNodes();
   auto nodes = std::make_unique_for_overwrite<double[]>(nNodes);
   const std::span<double> out(nodes.get(), nNodes);

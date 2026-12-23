@@ -20,6 +20,7 @@
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
+#include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -41,6 +42,7 @@ DimAdaptRefQuadGainIndicator::DimAdaptRefQuadGainIndicator(const SourceFunc& sou
       nOutputs_(1),
       rankingNorm_(maxNorm()),
       values_(1),
+      weights_(&tools::quadrature::genWeightsOfFamily),
       integral_(1, UNKNOWN) {}
 
 DimAdaptRefQuadGainIndicator::DimAdaptRefQuadGainIndicator(const VectorSourceFunc& sourceFunc)
@@ -48,6 +50,7 @@ DimAdaptRefQuadGainIndicator::DimAdaptRefQuadGainIndicator(const VectorSourceFun
       nOutputs_(sourceFunc.nOutputs()),
       rankingNorm_(maxNorm()),
       values_(sourceFunc.nOutputs()),
+      weights_(&tools::quadrature::genWeightsOfFamily),
       integral_(sourceFunc.nOutputs(), UNKNOWN) {}
 
 /// Called once on m zeros: a norm for another number of outputs throws here, not in a refinement.
@@ -193,9 +196,15 @@ void DimAdaptRefQuadGainIndicator::keepValues(const DimAdaptRefContext& context,
   }
 }
 
-/// Weights and rules are obtained serially, before a parallel loop reads them (they may throw).
+/**
+ * The weights of new levels are computed serially, before the parallel loop reads them. Computed by
+ * the threads of the loop on their first use, the buffers of long rules stay in the threads' malloc
+ * arenas: refining a 2-dimensional grid with a budget of 16 million points took 30 % more memory and
+ * 3 % more time (16 threads).
+ */
 void DimAdaptRefQuadGainIndicator::prepare(const DimAdaptRefContext& context) {
-  weights_.extend(context.coreAttributes, context.nodeHandler, context.closure.maxLvls());
+  weights_.extend(context.coreAttributes, context.nodeHandler);
+  weights_.computeAllRowsSerially();
   qOfIdx_.resize(context.closure.size() * nOutputs_, UNKNOWN);
 }
 

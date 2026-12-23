@@ -46,9 +46,9 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -179,11 +179,11 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config, LvlMIVec& miVec) 
     genInstr = std::make_unique<CompleteSGGenInstr>(3, config.nDim);
   }
   for (size_t dim = 0; dim < config.nDim; dim++) {
-    NodeFamily* nodeFamily = getEquidistantNodes();
+    NodeFamily nodeFamily = EquidistantNodes();
     if (config.nodes == "cc" || (config.nodes == "mixed" && dim % 2 == 0)) {
-      nodeFamily = getClenshawCurtisNodes();
+      nodeFamily = ClenshawCurtisNodes();
     } else if (config.nodes == "cheb1") {
-      nodeFamily = getFirstTypeChebyshevNodes();
+      nodeFamily = FirstTypeChebyshevNodes();
     }
     genInstr->setNodeFamilyForDim(nodeFamily, dim);
   }

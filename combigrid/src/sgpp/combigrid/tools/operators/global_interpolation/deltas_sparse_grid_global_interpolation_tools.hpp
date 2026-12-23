@@ -32,6 +32,7 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_global_interpolation_index.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
 #include <span>
 
 namespace sgpp {
@@ -42,11 +43,12 @@ namespace dsg_global_interpolation {
 
 /**
  * @brief Returns the index of the global interpolation on @p deltasSparseGrid: from the grid's
- * cross-call operator data cache if @p useCache (built on the first call, thread-safe), else
- * built for the caller.
+ * cross-call operator data cache if @p options ask for it (built on the first call, thread-safe),
+ * else built for the caller. With a method in @p options, always built for the caller, with the
+ * weights of that method.
  */
-std::shared_ptr<const misc::DSGGlobalInterpIndex> getIndex(const DeltasSparseGrid& deltasSparseGrid,
-                                                           bool useCache);
+std::shared_ptr<const misc::DSGGlobalInterpIndex> getIndex(
+    const DeltasSparseGrid& deltasSparseGrid, const GlobalInterpolationOptions& options);
 
 /**
  * @brief Computes the basis values of the 1D interpolant of row @p row (dimension j, level l) at

@@ -31,11 +31,9 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
@@ -47,6 +45,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace sgpp::combigrid;
@@ -58,7 +57,7 @@ namespace {
 /// is given (a method that keeps nothing between calls).
 class RecomputingMethod : public InterpolationMethodBase {
  public:
-  explicit RecomputingMethod(const NodeFamily& family) : family_(&family) {}
+  explicit RecomputingMethod(NodeFamily family) : family_(std::move(family)) {}
 
   void genWeights(const NodeSet&, const std::span<double> out) const override {
     std::ranges::fill(out, std::numeric_limits<double>::quiet_NaN());  // not used
@@ -69,14 +68,14 @@ class RecomputingMethod : public InterpolationMethodBase {
     // The node set of the nodes: with boundary nodes iff the first one is 0
     const bool includeBoundary = nodes.size() >= 2 && nodes.front() == 0.0;
     const auto nInner = static_cast<GPCntType>(nodes.size() - (includeBoundary ? 2 : 0));
-    const NodeSet set(*family_, nInner, includeBoundary);
+    const NodeSet set(family_, nInner, includeBoundary);
     std::vector<double> weights(nodes.size());
     family_->getInterpolationMethod()->genWeights(set, weights);
     family_->getInterpolationMethod()->basisValues(x, nodes, weights, out);
   }
 
  private:
-  const NodeFamily* family_;
+  NodeFamily family_;
 };
 
 /// The nodes of @p Base with a @c RecomputingMethod for the method of @p Base.
@@ -91,18 +90,16 @@ class RecomputingFamily : public Base {
   Base builtIn_;
 };
 
-/// A built-in family and its recomputing counterpart (never destroyed: node lines are kept by the
-/// address of their family).
+/// A built-in family and its recomputing counterpart.
 struct FamilyPair {
   std::string name;
-  NodeFamily* builtIn;
-  NodeFamily* forwarding;
+  NodeFamily builtIn;
+  NodeFamily forwarding;
 };
 
 std::vector<FamilyPair> familyPairs() {
-  static RecomputingFamily<node_families::EquidistantNodes> equi;
-  static RecomputingFamily<node_families::FirstTypeChebyshevNodes> cheb1;
-  return {{"equi", getEquidistantNodes(), &equi}, {"cheb1", getFirstTypeChebyshevNodes(), &cheb1}};
+  return {{"equi", EquidistantNodes(), RecomputingFamily<EquidistantNodes>()},
+          {"cheb1", FirstTypeChebyshevNodes(), RecomputingFamily<FirstTypeChebyshevNodes>()}};
 }
 
 double testFunc(const DataVector& x) {
@@ -116,7 +113,7 @@ void testFuncVec(const DataVector& x, const std::span<double> out) {
   out[1] = std::cos(x[0] + x[x.size() - 1]);
 }
 
-CompleteSGGenInstr makeGenInstr(NodeFamily* const nodeFamily, const LvlType maxLvl,
+CompleteSGGenInstr makeGenInstr(const NodeFamily& nodeFamily, const LvlType maxLvl,
                                 const size_t nDim, const LvlType boundary) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodeFamily);
@@ -209,7 +206,7 @@ BOOST_AUTO_TEST_CASE(Custom_Node_Cache_Gives_The_Same_Results) {
       checkBitwise(results(SparseGrid(genInstr, nodeCache)), expected, "SG " + family.name);
     }
   }
-  const CompleteSGGenInstr genInstr = makeGenInstr(getEquidistantNodes(), 4, 2, 1);
+  const CompleteSGGenInstr genInstr = makeGenInstr(EquidistantNodes(), 4, 2, 1);
   const std::vector<double> expected = results(DeltasSparseGrid(genInstr));
   NodeCache nodeCache;
   checkBitwise(results(DeltasSparseGrid(genInstr, nodeCache)), expected, "DSG");
@@ -225,7 +222,7 @@ BOOST_AUTO_TEST_CASE(Families_And_Counts_Mixed_Over_The_Dimensions) {
     CompleteSGGenInstr reference = makeGenInstr(pairs[0].forwarding, 3, 4, boundary);
     for (CompleteSGGenInstr* const instr : {&genInstr, &reference}) {
       instr->setLvl2GPCntFuncForDim(shiftedDoubling, 1);
-      instr->setNodeFamilyForDim(getClenshawCurtisNodes(), 3);
+      instr->setNodeFamilyForDim(ClenshawCurtisNodes(), 3);
     }
     genInstr.setNodeFamilyForDim(pairs[1].builtIn, 2);
     reference.setNodeFamilyForDim(pairs[1].forwarding, 2);
@@ -237,8 +234,8 @@ BOOST_AUTO_TEST_CASE(Families_And_Counts_Mixed_Over_The_Dimensions) {
 BOOST_AUTO_TEST_CASE(Concurrent_Calls_Of_User_Threads) {
   // Threads of the caller interpolate on their own and on shared grids while the global caches
   // are cleared
-  const CompleteSGGenInstr equi = makeGenInstr(getEquidistantNodes(), 4, 2, 0);
-  const CompleteSGGenInstr cheb1 = makeGenInstr(getFirstTypeChebyshevNodes(), 4, 2, 1);
+  const CompleteSGGenInstr equi = makeGenInstr(EquidistantNodes(), 4, 2, 0);
+  const CompleteSGGenInstr cheb1 = makeGenInstr(FirstTypeChebyshevNodes(), 4, 2, 1);
   const SparseGrid sharedSG(equi);
   const DeltasSparseGrid sharedDSG(equi);
   const std::vector<double> expectedEqui = results(sharedSG);

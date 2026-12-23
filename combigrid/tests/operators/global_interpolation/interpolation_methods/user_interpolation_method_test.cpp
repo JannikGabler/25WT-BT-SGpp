@@ -28,9 +28,8 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
@@ -101,16 +100,16 @@ class PiecewiseLinear : public InterpolationMethodBase {
 };
 
 /// The Clenshaw-Curtis nodes with a forwarding method.
-class ForwardingFamily : public node_families::SecondTypeChebyshevNodes {
+class ForwardingFamily : public SecondTypeChebyshevNodes {
  public:
   InterpolationMethod getInterpolationMethod() const override {
     return ForwardingMethod(SecondTypeChebyshevNodes::getInterpolationMethod(), calls);
   }
-  mutable Calls calls;
+  static inline Calls calls;  ///< A family in a handle is immutable
 };
 
 /// The equidistant nodes with piecewise linear interpolation.
-class PiecewiseLinearFamily : public node_families::EquidistantNodes {
+class PiecewiseLinearFamily : public EquidistantNodes {
  public:
   InterpolationMethod getInterpolationMethod() const override { return PiecewiseLinear(); }
 };
@@ -126,7 +125,7 @@ void testFuncVec(const DataVector& x, const std::span<double> out) {
   out[1] = std::cos(x[0] + x[x.size() - 1]);
 }
 
-CompleteSGGenInstr makeGenInstr(NodeFamily* const nodeFamily, const LvlType maxLvl,
+CompleteSGGenInstr makeGenInstr(const NodeFamily& nodeFamily, const LvlType maxLvl,
                                 const size_t nDim, const LvlType boundary, const bool unit) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodeFamily);
@@ -160,14 +159,14 @@ std::vector<double> results(const Grid& grid, const DataVector& point) {
 /// Calls @p check(user, builtIn, context) with the results of both grid types on grids of the
 /// user family and of the built-in family, over dimensions, levels, boundaries, domains, points.
 template <typename Check>
-void forEachConfig(NodeFamily& family, Check check) {
+void forEachConfig(const NodeFamily& family, Check check) {
   for (const size_t nDim : {1u, 2u, 3u}) {
     for (const LvlType boundary : {0u, 1u}) {
       for (const bool unit : {true, false}) {
         const LvlType maxLvl = nDim == 1 ? 6 : 4;
-        const CompleteSGGenInstr userInstr = makeGenInstr(&family, maxLvl, nDim, boundary, unit);
+        const CompleteSGGenInstr userInstr = makeGenInstr(family, maxLvl, nDim, boundary, unit);
         const CompleteSGGenInstr builtInInstr =
-            makeGenInstr(getClenshawCurtisNodes(), maxLvl, nDim, boundary, unit);
+            makeGenInstr(ClenshawCurtisNodes(), maxLvl, nDim, boundary, unit);
         const SparseGrid userSG(userInstr), builtInSG(builtInInstr);
         const DeltasSparseGrid userDSG(userInstr), builtInDSG(builtInInstr);
         for (const DataVector& point : queryPoints(nDim, unit)) {
@@ -186,27 +185,26 @@ void forEachConfig(NodeFamily& family, Check check) {
 BOOST_AUTO_TEST_SUITE(user_interpolation_method)
 
 BOOST_AUTO_TEST_CASE(Forwarding_User_Method_Gives_The_Built_In_Results) {
-  static ForwardingFamily family;  // outlives its node lines in the global node cache
-  family.calls.genWeights = 0;
-  family.calls.basisValues = 0;
-  forEachConfig(family, [](const std::vector<double>& user, const std::vector<double>& builtIn,
-                           const std::string& context) {
-    BOOST_TEST_CONTEXT(context) {
-      for (size_t k = 0; k < user.size(); k++) BOOST_CHECK_EQUAL(user[k], builtIn[k]);
-    }
-  });
-  BOOST_CHECK_GT(family.calls.genWeights.load(), 0u);
-  BOOST_CHECK_GT(family.calls.basisValues.load(), 0u);
+  ForwardingFamily::calls.genWeights = 0;
+  ForwardingFamily::calls.basisValues = 0;
+  forEachConfig(ForwardingFamily(),
+                [](const std::vector<double>& user, const std::vector<double>& builtIn,
+                   const std::string& context) {
+                  BOOST_TEST_CONTEXT(context) {
+                    for (size_t k = 0; k < user.size(); k++) BOOST_CHECK_EQUAL(user[k], builtIn[k]);
+                  }
+                });
+  BOOST_CHECK_GT(ForwardingFamily::calls.genWeights.load(), 0u);
+  BOOST_CHECK_GT(ForwardingFamily::calls.basisValues.load(), 0u);
 }
 
 BOOST_AUTO_TEST_CASE(Piecewise_Linear_Method_Gives_The_Multilinear_Interpolant) {
   // With boundary nodes on all levels, the tensor products of the 1D piecewise linear interpolants
   // are the multilinear interpolants of the tensor grids
-  static PiecewiseLinearFamily family;  // outlives its node lines in the global node cache
   for (const size_t nDim : {1u, 2u, 3u}) {
     for (const bool unit : {true, false}) {
       CompleteSGGenInstr genInstr(nDim == 1 ? 5 : 3, nDim);
-      genInstr.setNodeFamily(&family);
+      genInstr.setNodeFamily(PiecewiseLinearFamily());
       genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
       genInstr.setBoundaryLevelOffset(0);
       if (!unit) genInstr.setDomain({-1.0, 2.5});

@@ -16,8 +16,9 @@ namespace sgpp {
 namespace combigrid {
 
 /**
- * @brief Hash of a @c NodeLineKey over all fields (the interval bounds by their bit patterns),
- * consistent with @c NodeLineKey::operator==.
+ * @brief Hash of a @c NodeLineKey over the counts and the interval (its bounds by their bit
+ * patterns), consistent with @c NodeLineKey::operator==. The node family does not enter, as equal
+ * families may be different objects; lines of different families collide.
  */
 struct NodeLineKeyHash {
   /**

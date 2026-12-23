@@ -9,13 +9,11 @@
  */
 #pragma once
 
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <span>
 
 namespace sgpp {
 namespace combigrid {
-
-namespace node_families {
 
 /**
  * @brief Chebyshev nodes of the first kind, mapped to @f$[0,1]@f$.
@@ -25,20 +23,20 @@ namespace node_families {
  * @f$n@f$-th Chebyshev polynomial of the first kind shifted onto the
  * unit interval. These nodes are not nested across different @c nNodes.
  */
-class FirstTypeChebyshevNodes : public NodeFamily {
+class FirstTypeChebyshevNodes : public NodeFamilyBase {
  public:
   // The overloads of the base class (DataVector / out-of-place variants)
-  using NodeFamily::genDeltaNodesWithoutBoundary;
-  using NodeFamily::genNodesWithoutBoundary;
+  using NodeFamilyBase::genDeltaNodesWithoutBoundary;
+  using NodeFamilyBase::genNodesWithoutBoundary;
 
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamily::genNodesWithoutBoundary(GPCntType, std::span<double>) const
+  /// @copydoc NodeFamilyBase::genNodesWithoutBoundary(GPCntType, std::span<double>) const
   void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
 
   /**
-   * @brief Delta nodes (@ref NodeFamily::genDeltaNodesWithoutBoundary) of the trivially nested
+   * @brief Delta nodes (@ref NodeFamilyBase::genDeltaNodesWithoutBoundary) of the trivially nested
    * pairs only: all nodes for an empty coarser set (m = 0), none for m = n.
    * @throws std::invalid_argument for every other pair (the nested pairs n = (2k + 1) m, e.g.
    * a tripling growth, are not supported).
@@ -60,7 +58,7 @@ class FirstTypeChebyshevNodes : public NodeFamily {
   /// (@c global_interpolation::FirstTypeChebyshevBarycentricFormula).
   InterpolationMethod getInterpolationMethod() const override;
 
-  /// @copydoc NodeFamily::isNested
+  /// @copydoc NodeFamilyBase::isNested
   bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;
 
   /********
@@ -80,11 +78,10 @@ class FirstTypeChebyshevNodes : public NodeFamily {
   /********
   Operators
   ********/
-  /// @copydoc NodeFamily::operator==(const NodeFamily&) const
-  bool operator==(const NodeFamily& other) const override;
+  /// @brief Whether @p other is exactly of the class @c FirstTypeChebyshevNodes, too (not of a
+  /// derived one).
+  bool operator==(const NodeFamilyBase& other) const override;
 };
-
-}  // namespace node_families
 
 }  // namespace combigrid
 }  // namespace sgpp

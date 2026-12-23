@@ -29,8 +29,8 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
@@ -146,7 +146,7 @@ double absSinIntegral(const double a, const double b) {
 }
 
 /// sin on [a, b] with random a in [-1, 0], b in [0.5, 2] (the integral vanishes for b = -a).
-void checkSinRandomInterval1D(NodeFamily* const nodes, const LvlType maxLvl, const double relTol) {
+void checkSinRandomInterval1D(const NodeFamily& nodes, const LvlType maxLvl, const double relTol) {
   const double a = randGen.getUniformRN(-1.0, 0.0);
   const double b = randGen.getUniformRN(0.5, 2.0);
 
@@ -161,7 +161,7 @@ void checkSinRandomInterval1D(NodeFamily* const nodes, const LvlType maxLvl, con
 }
 
 /// prod_k sin(x_k) on a random cube (each interval as in checkSinRandomInterval1D).
-void checkSinRandomCube3D(NodeFamily* const nodes, const LvlType maxLvl, const double relTol) {
+void checkSinRandomCube3D(const NodeFamily& nodes, const LvlType maxLvl, const double relTol) {
   CompleteSGGenInstr genInstr(maxLvl, 3);
   genInstr.setNodeFamily(nodes);
 
@@ -180,7 +180,7 @@ void checkSinRandomCube3D(NodeFamily* const nodes, const LvlType maxLvl, const d
 }
 
 /// a x + b on [0, 1] with random a in [-2, 2], b in [-1, 1] (the integral vanishes for b = -a/2).
-void checkLinearUnitCube1D(NodeFamily* const nodes, const LvlType maxLvl, const double relTol) {
+void checkLinearUnitCube1D(const NodeFamily& nodes, const LvlType maxLvl, const double relTol) {
   const double a = randGen.getUniformRN(-2.0, 2.0);
   const double b = randGen.getUniformRN(-1.0, 1.0);
 
@@ -194,7 +194,7 @@ void checkLinearUnitCube1D(NodeFamily* const nodes, const LvlType maxLvl, const 
 }
 
 /// a x + b on a random interval (a, b, interval bounds random).
-void checkLinearRandomInterval1D(NodeFamily* const nodes, const LvlType maxLvl,
+void checkLinearRandomInterval1D(const NodeFamily& nodes, const LvlType maxLvl,
                                  const double relTol) {
   const double aCoeff = randGen.getUniformRN(-2.0, 2.0);
   const double bCoeff = randGen.getUniformRN(-1.0, 1.0);
@@ -214,7 +214,7 @@ void checkLinearRandomInterval1D(NodeFamily* const nodes, const LvlType maxLvl,
 }
 
 /// prod_k x_k^{e_k} on a random cube, e_k in 0..3 (odd e_k: the integral vanishes for b = -a).
-void checkMonomialRandomCubeND(NodeFamily* const nodes, const LvlType maxLvl, const double relTol) {
+void checkMonomialRandomCubeND(const NodeFamily& nodes, const LvlType maxLvl, const double relTol) {
   const size_t nDim = 1 + randGen.getUniformIndexRN(4);  // 1..4
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodes);
@@ -247,7 +247,7 @@ void checkMonomialRandomCubeND(NodeFamily* const nodes, const LvlType maxLvl, co
 }
 
 /// Random polynomial (1..4 terms, coefficients in [-2, 2], exponents 0..3) on the unit cube.
-void checkRandomPolynomialUnitCubeND(NodeFamily* const nodes, const double relTol) {
+void checkRandomPolynomialUnitCubeND(const NodeFamily& nodes, const double relTol) {
   const size_t nDim = 1 + randGen.getUniformIndexRN(4);                           // 1..4
   const LvlType maxLvl = static_cast<LvlType>(6 + randGen.getUniformIndexRN(3));  // 6..8
   const size_t nTerms = 1 + randGen.getUniformIndexRN(4);                         // 1..4
@@ -411,12 +411,12 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_1D) {
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_interval_1D) {
-  withClockSeed([] { checkSinRandomInterval1D(getEquidistantNodes(), 9, 1e-12); });
+  withClockSeed([] { checkSinRandomInterval1D(EquidistantNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_interval_1D_pinned_seeds) {
   withSeeds(SIN_INTERVAL_1D_PINNED_SEEDS,
-            [] { checkSinRandomInterval1D(getEquidistantNodes(), 9, 1e-12); });
+            [] { checkSinRandomInterval1D(EquidistantNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_unit_cube_2D) {
@@ -460,30 +460,29 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_3D) {
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_cube_3D) {
-  withClockSeed([] { checkSinRandomCube3D(getEquidistantNodes(), 9, 1e-12); });
+  withClockSeed([] { checkSinRandomCube3D(EquidistantNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_cube_3D_pinned_seeds) {
-  withSeeds(SIN_CUBE_3D_PINNED_SEEDS,
-            [] { checkSinRandomCube3D(getEquidistantNodes(), 9, 1e-12); });
+  withSeeds(SIN_CUBE_3D_PINNED_SEEDS, [] { checkSinRandomCube3D(EquidistantNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_unit_cube_1D) {
-  withClockSeed([] { checkLinearUnitCube1D(getEquidistantNodes(), 4, 1e-14); });
+  withClockSeed([] { checkLinearUnitCube1D(EquidistantNodes(), 4, 1e-14); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_unit_cube_1D_pinned_seeds) {
   withSeeds(LINEAR_UNIT_CUBE_1D_PINNED_SEEDS,
-            [] { checkLinearUnitCube1D(getEquidistantNodes(), 4, 1e-14); });
+            [] { checkLinearUnitCube1D(EquidistantNodes(), 4, 1e-14); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_random_interval_1D) {
-  withClockSeed([] { checkLinearRandomInterval1D(getEquidistantNodes(), 6, 1e-12); });
+  withClockSeed([] { checkLinearRandomInterval1D(EquidistantNodes(), 6, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_random_interval_1D_pinned_seeds) {
   withSeeds(LINEAR_INTERVAL_1D_PINNED_SEEDS,
-            [] { checkLinearRandomInterval1D(getEquidistantNodes(), 6, 1e-12); });
+            [] { checkLinearRandomInterval1D(EquidistantNodes(), 6, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(quadratic_func_unit_cube_1D) {
@@ -570,16 +569,16 @@ BOOST_AUTO_TEST_CASE(monomial_unit_cube_random_nD) {
 }
 
 BOOST_AUTO_TEST_CASE(monomial_random_cube_nD) {
-  withClockSeed([] { checkMonomialRandomCubeND(getEquidistantNodes(), 8, 1e-11); });
+  withClockSeed([] { checkMonomialRandomCubeND(EquidistantNodes(), 8, 1e-11); });
 }
 
 BOOST_AUTO_TEST_CASE(monomial_random_cube_nD_pinned_seeds) {
   withSeeds(MONOMIAL_CUBE_PINNED_SEEDS,
-            [] { checkMonomialRandomCubeND(getEquidistantNodes(), 8, 1e-11); });
+            [] { checkMonomialRandomCubeND(EquidistantNodes(), 8, 1e-11); });
 }
 
 BOOST_AUTO_TEST_CASE(random_polynomial_unit_cube_nD) {
-  withClockSeed([] { checkRandomPolynomialUnitCubeND(getEquidistantNodes(), 1e-11); });
+  withClockSeed([] { checkRandomPolynomialUnitCubeND(EquidistantNodes(), 1e-11); });
 }
 
 BOOST_AUTO_TEST_SUITE_END()
@@ -593,7 +592,7 @@ BOOST_AUTO_TEST_CASE(zero_func_unit_cube) {
     const LvlType maxLvl = static_cast<LvlType>(4 + randGen.getUniformIndexRN(3));  // 4...6
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genContantSourceFunction(0);
 
     const SparseGrid sg(genInstr);
@@ -612,7 +611,7 @@ BOOST_AUTO_TEST_CASE(constant_func_unit_cube_1D) {
     const double value = randGen.getUniformRN(-1, 1);
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genContantSourceFunction(value);
 
     const SparseGrid sg(genInstr);
@@ -633,7 +632,7 @@ BOOST_AUTO_TEST_CASE(constant_func_unit_cube_nD) {
     const double value = randGen.getUniformRN(-1, 1);
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genContantSourceFunction(value);
 
     const SparseGrid sg(genInstr);
@@ -654,7 +653,7 @@ BOOST_AUTO_TEST_CASE(constant_func_random_cube_nD) {
     const double value = randGen.getUniformRN(-2.0, 2.0);
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
 
     double volume = 1.0;
     for (size_t d = 0; d < nDim; ++d) {
@@ -681,7 +680,7 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_1D) {
     const LvlType maxLvl = static_cast<LvlType>(10 + randGen.getUniformIndexRN(3));  // 10...12
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genSinSourceFunction();
 
     const SparseGrid sg(genInstr);
@@ -695,12 +694,12 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_1D) {
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_interval_1D) {
-  withClockSeed([] { checkSinRandomInterval1D(getClenshawCurtisNodes(), 9, 1e-12); });
+  withClockSeed([] { checkSinRandomInterval1D(ClenshawCurtisNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_interval_1D_pinned_seeds) {
   withSeeds(SIN_INTERVAL_1D_PINNED_SEEDS,
-            [] { checkSinRandomInterval1D(getClenshawCurtisNodes(), 9, 1e-12); });
+            [] { checkSinRandomInterval1D(ClenshawCurtisNodes(), 9, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_unit_cube_2D) {
@@ -710,7 +709,7 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_2D) {
     const LvlType maxLvl = static_cast<LvlType>(10 + randGen.getUniformIndexRN(3));  // 10...12
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genSinSourceFunction();
 
     const SparseGrid sg(genInstr);
@@ -731,7 +730,7 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_3D) {
     const LvlType maxLvl = static_cast<LvlType>(10 + randGen.getUniformIndexRN(3));  // 10..12
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genSinSourceFunction();
 
     const SparseGrid sg(genInstr);
@@ -746,30 +745,30 @@ BOOST_AUTO_TEST_CASE(sin_func_unit_cube_3D) {
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_cube_3D) {
-  withClockSeed([] { checkSinRandomCube3D(getClenshawCurtisNodes(), 12, 1e-10); });
+  withClockSeed([] { checkSinRandomCube3D(ClenshawCurtisNodes(), 12, 1e-10); });
 }
 
 BOOST_AUTO_TEST_CASE(sin_func_random_cube_3D_pinned_seeds) {
   withSeeds(SIN_CUBE_3D_PINNED_SEEDS,
-            [] { checkSinRandomCube3D(getClenshawCurtisNodes(), 12, 1e-10); });
+            [] { checkSinRandomCube3D(ClenshawCurtisNodes(), 12, 1e-10); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_unit_cube_1D) {
-  withClockSeed([] { checkLinearUnitCube1D(getClenshawCurtisNodes(), 5, 1e-14); });
+  withClockSeed([] { checkLinearUnitCube1D(ClenshawCurtisNodes(), 5, 1e-14); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_unit_cube_1D_pinned_seeds) {
   withSeeds(LINEAR_UNIT_CUBE_1D_PINNED_SEEDS,
-            [] { checkLinearUnitCube1D(getClenshawCurtisNodes(), 5, 1e-14); });
+            [] { checkLinearUnitCube1D(ClenshawCurtisNodes(), 5, 1e-14); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_random_interval_1D) {
-  withClockSeed([] { checkLinearRandomInterval1D(getClenshawCurtisNodes(), 6, 1e-12); });
+  withClockSeed([] { checkLinearRandomInterval1D(ClenshawCurtisNodes(), 6, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(linear_func_random_interval_1D_pinned_seeds) {
   withSeeds(LINEAR_INTERVAL_1D_PINNED_SEEDS,
-            [] { checkLinearRandomInterval1D(getClenshawCurtisNodes(), 6, 1e-12); });
+            [] { checkLinearRandomInterval1D(ClenshawCurtisNodes(), 6, 1e-12); });
 }
 
 BOOST_AUTO_TEST_CASE(quadratic_func_unit_cube_1D) {
@@ -780,7 +779,7 @@ BOOST_AUTO_TEST_CASE(quadratic_func_unit_cube_1D) {
     const LvlType maxLvl = 12;
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc = genQuadraticSourceFunction(1, 0, 0);
 
     const SparseGrid sg(genInstr);
@@ -802,7 +801,7 @@ BOOST_AUTO_TEST_CASE(quadratic_func_random_interval_1D) {
     const double b = randGen.getUniformRN(0.5, 2.0);
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     genInstr.setDomainForDim({a, b}, 0);
 
     const SourceFunc sourceFunc = genQuadraticSourceFunction(1, 0, 0);
@@ -831,7 +830,7 @@ BOOST_AUTO_TEST_CASE(monomial_unit_cube_random_nD) {
     }
 
     CompleteSGGenInstr genInstr(maxLvl, nDim);
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     const SourceFunc sourceFunc([exponents](const DataVector& point) {
       double v = 1.0;
       for (size_t i = 0; i < point.getSize(); ++i) {
@@ -859,16 +858,16 @@ BOOST_AUTO_TEST_CASE(monomial_unit_cube_random_nD) {
 }
 
 BOOST_AUTO_TEST_CASE(monomial_random_cube_nD) {
-  withClockSeed([] { checkMonomialRandomCubeND(getClenshawCurtisNodes(), 8, 1e-11); });
+  withClockSeed([] { checkMonomialRandomCubeND(ClenshawCurtisNodes(), 8, 1e-11); });
 }
 
 BOOST_AUTO_TEST_CASE(monomial_random_cube_nD_pinned_seeds) {
   withSeeds(MONOMIAL_CUBE_PINNED_SEEDS,
-            [] { checkMonomialRandomCubeND(getClenshawCurtisNodes(), 8, 1e-11); });
+            [] { checkMonomialRandomCubeND(ClenshawCurtisNodes(), 8, 1e-11); });
 }
 
 BOOST_AUTO_TEST_CASE(random_polynomial_unit_cube_nD) {
-  withClockSeed([] { checkRandomPolynomialUnitCubeND(getClenshawCurtisNodes(), 1e-11); });
+  withClockSeed([] { checkRandomPolynomialUnitCubeND(ClenshawCurtisNodes(), 1e-11); });
 }
 
 BOOST_AUTO_TEST_CASE(multiindex_vector_sg_gen_instr) {
@@ -877,7 +876,7 @@ BOOST_AUTO_TEST_CASE(multiindex_vector_sg_gen_instr) {
   // nDim = 3
   const LvlMIVec mis{{5, 5, 0}, {0, 4, 1}, {5, 3, 2}, {0, 2, 3}, {0, 1, 4}, {0, 0, 5}};
   MIVecSGGenInstr genInstr(mis);
-  genInstr.setNodeFamily(getClenshawCurtisNodes());
+  genInstr.setNodeFamily(ClenshawCurtisNodes());
   genInstr.setDomain({0, 2 * M_PI});
 
   const SparseGrid sg(genInstr);
@@ -897,8 +896,8 @@ Tensor grids of the quadrature operator, compared with a naive sum over the grid
 
 namespace {
 
-NodeFamily* const equidistantNodes = getEquidistantNodes();
-NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
+const NodeFamily equidistantNodes = EquidistantNodes();
+const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
 
 /// f(x) = exp(-|x - 0.3|^2) * (1 + x_0): not separable, distinguishes the grid points
 double gaussianFunc(const DataVector& x) {
@@ -955,7 +954,7 @@ NaiveTGQuadrature naiveTGQuadrature(const SourceFunc& sourceFunc, const TensorGr
   for (size_t dim = 0; dim < nDim; dim++) {
     weights1D[dim].resize(nGPPerDim[dim]);
     weights1D[dim] =
-        weight_test_tools::quadWeights(*genInstr.getNodeFamilyForDim(dim), nGPPerDim[dim],
+        weight_test_tools::quadWeights(genInstr.getNodeFamilyForDim(dim), nGPPerDim[dim],
                                        tgView.mi[dim] >= genInstr.getBoundaryLevelOffset());
   }
 
@@ -1079,7 +1078,7 @@ BOOST_AUTO_TEST_CASE(Process_Tensor_Grid_Matches_Naive_Sum) {
               for (SGGenInstr* const genInstr : {static_cast<SGGenInstr*>(&completeGenInstr),
                                                  static_cast<SGGenInstr*>(&miVecGenInstr)}) {
                 for (size_t dim = 0; dim < nDim; dim++) {
-                  NodeFamily* const nodeFamily =
+                  const NodeFamily nodeFamily =
                       (nodes == "equidistant" ||
                        (nodes == "mixed" && randGen.getUniformIndexRN(2) == 0))
                           ? equidistantNodes

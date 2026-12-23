@@ -36,7 +36,7 @@ vectorSourceFunc = pysgpp.VectorSourceFunc(func, nOutputs)
 
 genInstr = pysgpp.CompleteSGGenInstr(6, 3)
 genInstr.setDomain((0, 1))
-genInstr.setNodeFamily(pysgpp.getClenshawCurtisNodes())
+genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
 genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
 genInstr.setBoundaryLevelOffset(0)
 

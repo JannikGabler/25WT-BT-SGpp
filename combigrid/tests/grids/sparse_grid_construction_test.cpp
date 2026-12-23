@@ -39,9 +39,9 @@
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
@@ -58,9 +58,9 @@ using namespace sgpp::combigrid;
 
 static sgpp::base::RandomNumberGenerator& randGen =
     sgpp::base::RandomNumberGenerator::getInstance();
-static NodeFamily* const equidistantNodes = getEquidistantNodes();
-static NodeFamily* const clenshawCurtisNodes = getClenshawCurtisNodes();
-static NodeFamily* const firstTypeChebyshevNodes = getFirstTypeChebyshevNodes();
+static const NodeFamily equidistantNodes = EquidistantNodes();
+static const NodeFamily clenshawCurtisNodes = ClenshawCurtisNodes();
+static const NodeFamily firstTypeChebyshevNodes = FirstTypeChebyshevNodes();
 
 namespace {
 
@@ -115,7 +115,7 @@ std::string toString(const LvlMI& mi) {
 }
 
 /// The @p nInnerNodes inner nodes of @p nodeFamily, framed by 0 and 1 if @p withBoundary.
-sgpp::base::DataVector expectedNodes(const NodeFamily* nodeFamily, const GPCntType nInnerNodes,
+sgpp::base::DataVector expectedNodes(const NodeFamily& nodeFamily, const GPCntType nInnerNodes,
                                      const bool withBoundary) {
   const sgpp::base::DataVector innerNodes = nodeFamily->genNodesWithoutBoundary(nInnerNodes);
 
@@ -305,8 +305,8 @@ CTCoeffType sumOfCoeffs(const SparseGridBase& sg) {
 /// Assigns random node families and growth functions per dimension and a random boundary
 /// level offset in {0, 1, 2}.
 void setRandomSettings(SGGenInstr& genInstr) {
-  NodeFamily* const nodeFamilies[] = {equidistantNodes, clenshawCurtisNodes,
-                                      firstTypeChebyshevNodes};
+  const NodeFamily nodeFamilies[] = {equidistantNodes, clenshawCurtisNodes,
+                                     firstTypeChebyshevNodes};
   const Lvl2GPCntFunc lvl2GPCntFuncs[] = {linearLvl2GPCntFunction, doublingLvl2GPCntFunction};
 
   for (size_t dim = 0; dim < genInstr.nDim(); dim++) {
@@ -395,8 +395,8 @@ BOOST_AUTO_TEST_CASE(Complex_2D) {
 
   // Dimension 0: 2^(l+1) - 1 equidistant inner nodes, dimension 1: l + 1 Clenshaw-Curtis inner
   // nodes. Boundary nodes for every level >= 1. The tensor grid (0, 0) has coefficient 0.
-  const NodeFamily* const eq = equidistantNodes;
-  const NodeFamily* const cc = clenshawCurtisNodes;
+  const NodeFamily eq = equidistantNodes;
+  const NodeFamily cc = clenshawCurtisNodes;
 
   ExpectedSG expected(2);
   expected.addTensorGrid(ExpectedTGData{
@@ -600,8 +600,8 @@ BOOST_AUTO_TEST_CASE(Downwards_Closed_2D) {
   genInstr.setBoundaryLevelOffset(1);
 
   // Inclusion-exclusion yields c(2, 0) = c(1, 1) = 1, c(1, 0) = -1 and c(0, 0) = c(0, 1) = 0
-  const NodeFamily* const cc = clenshawCurtisNodes;
-  const NodeFamily* const eq = equidistantNodes;
+  const NodeFamily cc = clenshawCurtisNodes;
+  const NodeFamily eq = equidistantNodes;
 
   ExpectedSG expected(2);
   expected.addTensorGrid(

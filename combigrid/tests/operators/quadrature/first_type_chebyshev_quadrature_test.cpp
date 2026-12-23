@@ -26,7 +26,7 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
@@ -95,7 +95,7 @@ double meanOfFactor(const size_t k) {
 void checkExact(SGGenInstr& genInstr, const LvlMI& ell, const LvlType boundary,
                 const bool shifted) {
   const size_t nDim = ell.size();
-  genInstr.setNodeFamily(sgpp::combigrid::getFirstTypeChebyshevNodes());
+  genInstr.setNodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes());
   genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(boundary);
   const HyperCubeArea domain = shifted ? shiftedDomain(nDim) : HyperCubeArea(nDim, {0.0, 1.0});
@@ -133,7 +133,7 @@ void checkExact(SGGenInstr& genInstr, const LvlMI& ell, const LvlType boundary,
 }
 
 /// Equidistant nodes whose quadrature rule is missing (a user-defined family without a rule).
-class NoRuleNodeFamily : public sgpp::combigrid::node_families::EquidistantNodes {
+class NoRuleNodeFamily : public sgpp::combigrid::EquidistantNodes {
  public:
   QuadRule getQuadRule() const override {
     throw sgpp::base::not_implemented_exception("No quadrature rule");
@@ -191,9 +191,8 @@ BOOST_AUTO_TEST_CASE(anisotropic_grids_are_exact_on_their_polynomial_spaces) {
 }
 
 BOOST_AUTO_TEST_CASE(missing_rule_throws_catchable_exception_at_any_thread_count) {
-  NoRuleNodeFamily noRule;
   CompleteSGGenInstr genInstr(4, 3);
-  genInstr.setNodeFamily(&noRule);
+  genInstr.setNodeFamily(NoRuleNodeFamily());
   genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);

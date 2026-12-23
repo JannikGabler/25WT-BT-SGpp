@@ -6,14 +6,16 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 
 namespace sgpp {
 namespace combigrid {
 namespace misc {
 
-DSGQuadIndex::DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid)
-    : weights1D_(tools::dsg_quadrature::comp1DWeights(deltasSparseGrid)),
+DSGQuadIndex::DSGQuadIndex(const DeltasSparseGrid& deltasSparseGrid,
+                           const DimOverrides<QuadRule>& rule)
+    : weights1D_(tools::dsg_quadrature::comp1DWeights(deltasSparseGrid, rule)),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                  deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {}
 

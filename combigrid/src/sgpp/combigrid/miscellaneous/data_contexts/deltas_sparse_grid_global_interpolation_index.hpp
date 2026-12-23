@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
@@ -59,8 +60,11 @@ class DSGGlobalInterpIndex {
   /**
    * @brief Builds the index of @p deltasSparseGrid. The grid must outlive the index.
    * @param deltasSparseGrid Deltas sparse grid (nested nodes, d > 0).
+   * @param method           Methods given for the dimensions (else: the methods of the node
+   *  families); have to fit the grid.
    */
-  explicit DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid);
+  explicit DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid,
+                                const DimOverrides<InterpolationMethod>& method = {});
 
   /// @brief Returns the number of dimensions d.
   size_t nDim() const noexcept { return nodes_.nDim(); }

@@ -50,19 +50,23 @@
 // Vector norms
 #include <sgpp/combigrid/functions/norms/default_norms.hpp>
 
-// Node families and their singleton getters
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/second_type_chebyshev_nodes_getter.hpp>
+// Node families
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
+#include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 
 // Interfaces of custom quadrature rules and interpolation methods (C++ only, not bound in Python):
-// node sets, the rule / method base classes and their handles
+// node sets, the rule / method base classes, their handles and the lists of them per dimension
+#include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method_base.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
+#include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule_base.hpp>
 
 // Node cache: lazy, shared 1D node lines (process-wide instance and custom caches)
 #include <sgpp/combigrid/node_cache/node_cache.hpp>

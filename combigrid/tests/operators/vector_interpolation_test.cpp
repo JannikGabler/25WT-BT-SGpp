@@ -37,9 +37,9 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
@@ -95,10 +95,10 @@ LvlMIVec anisotropicMIs(const size_t nDim) {
   return LvlMIVec(std::vector<LvlMI>{first, ones, last});
 }
 
-NodeFamily* nodeFamilyByName(const std::string& nodes) {
-  if (nodes == "equi") return getEquidistantNodes();
-  if (nodes == "cc") return getClenshawCurtisNodes();
-  return getFirstTypeChebyshevNodes();
+NodeFamily nodeFamilyByName(const std::string& nodes) {
+  if (nodes == "equi") return EquidistantNodes();
+  if (nodes == "cc") return ClenshawCurtisNodes();
+  return FirstTypeChebyshevNodes();
 }
 
 /// The generation instruction of a test configuration (complete grid: maximum level 3; else

@@ -15,7 +15,6 @@
  */
 #pragma once
 
-#include <cstdint>
 #include <functional>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
@@ -26,8 +25,6 @@
 
 namespace sgpp {
 namespace combigrid {
-
-class NodeFamily;  ///< Forward declaration to avoid circular includes.
 
 /******************************************************************************************
 -Variable types-
@@ -95,8 +92,6 @@ Should not be changed.
 using HyperCubeArea = std::vector<std::pair<double, double>>;
 // using SourceFunc =
 // std::function<double(const base::DataVector&)>;  // double (*)(const sgpp::base::DataVector&);
-
-// using NodeFamily = sgpp::base::DataVector (*)(GPCntType);
 
 /**
  * @brief Function pointer mapping a refinement level to the number of grid

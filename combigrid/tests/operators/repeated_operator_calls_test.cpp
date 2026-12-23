@@ -30,9 +30,9 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/deltas_sparse_grid_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/deltas_sparse_grid_linear_interpolation.hpp>
@@ -72,10 +72,10 @@ const std::vector<RepeatConfig>& repeatConfigs() {
   return configs;
 }
 
-NodeFamily* nodeFamily(const std::string& nodes) {
-  if (nodes == "equi") return sgpp::combigrid::getEquidistantNodes();
-  if (nodes == "cc") return sgpp::combigrid::getClenshawCurtisNodes();
-  return sgpp::combigrid::getFirstTypeChebyshevNodes();
+NodeFamily nodeFamily(const std::string& nodes) {
+  if (nodes == "equi") return sgpp::combigrid::EquidistantNodes();
+  if (nodes == "cc") return sgpp::combigrid::ClenshawCurtisNodes();
+  return sgpp::combigrid::FirstTypeChebyshevNodes();
 }
 
 CompleteSGGenInstr makeGenInstr(const RepeatConfig& config) {

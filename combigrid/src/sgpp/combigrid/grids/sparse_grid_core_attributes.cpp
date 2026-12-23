@@ -9,7 +9,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
@@ -29,6 +29,12 @@ const std::shared_ptr<const CTCoeffStrategy>& regularStrategy() {
   return prototype;
 }
 
+/// The default node family, one object for all attributes.
+const NodeFamily& defaultNodeFamily() {
+  static const NodeFamily family = EquidistantNodes();
+  return family;
+}
+
 }  // namespace
 
 /***********
@@ -38,7 +44,7 @@ Constructors
 SGCoreAttributes::SGCoreAttributes(const size_t nDim)
     : boundaryLevelOffset(0),
       domain(nDim, {0, 1}),
-      nodeFamilies(nDim, getEquidistantNodes()),
+      nodeFamilies(nDim, defaultNodeFamily()),
       lvl2GPCntFuncs(nDim, doublingLvl2GPCntFunction),
       ctCoeffStrategy(regularStrategy()) {}
 
@@ -56,9 +62,9 @@ std::pair<double, double> SGCoreAttributes::getDomainForDim(const size_t dim) co
   return domain[dim];
 }
 
-const std::vector<NodeFamily*>& SGCoreAttributes::getNodeFamilies() const { return nodeFamilies; }
+const std::vector<NodeFamily>& SGCoreAttributes::getNodeFamilies() const { return nodeFamilies; }
 
-NodeFamily* SGCoreAttributes::getNodeFamilyForDim(const size_t dim) const {
+const NodeFamily& SGCoreAttributes::getNodeFamilyForDim(const size_t dim) const {
   return nodeFamilies[dim];
 }
 
@@ -68,6 +74,14 @@ const std::vector<Lvl2GPCntFunc>& SGCoreAttributes::getLvl2GPCntFuncs() const {
 
 Lvl2GPCntFunc SGCoreAttributes::getLvl2GPCntFuncForDim(const size_t dim) const {
   return lvl2GPCntFuncs[dim];
+}
+
+bool SGCoreAttributes::includesBoundary(const size_t dim, const LvlType lvl) const {
+  return lvl >= boundaryLevelOffset;
+}
+
+size_t SGCoreAttributes::nNodes(const size_t dim, const LvlType lvl) const {
+  return size_t{lvl2GPCntFuncs[dim](lvl)} + (includesBoundary(dim, lvl) ? 2 : 0);
 }
 
 const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return *ctCoeffStrategy; }
@@ -97,15 +111,15 @@ void SGCoreAttributes::setDomain(const std::vector<std::pair<double, double>>& d
   std::copy_n(domain.begin(), nElemsToCopy, this->domain.begin());
 }
 
-void SGCoreAttributes::setNodeFamilyForDim(NodeFamily* const nodeFamily, const size_t dim) {
+void SGCoreAttributes::setNodeFamilyForDim(const NodeFamily& nodeFamily, const size_t dim) {
   nodeFamilies[dim] = nodeFamily;
 }
 
-void SGCoreAttributes::setNodeFamily(NodeFamily* const nodeFamily) {
+void SGCoreAttributes::setNodeFamily(const NodeFamily& nodeFamily) {
   std::fill(nodeFamilies.begin(), nodeFamilies.end(), nodeFamily);
 }
 
-void SGCoreAttributes::setNodeFamilies(const std::vector<NodeFamily*>& nodeFamilies) {
+void SGCoreAttributes::setNodeFamilies(const std::vector<NodeFamily>& nodeFamilies) {
   const size_t nElemsToCopy = std::min(this->nodeFamilies.size(), nodeFamilies.size());
   std::copy_n(nodeFamilies.begin(), nElemsToCopy, this->nodeFamilies.begin());
 }
@@ -135,7 +149,7 @@ Helper operations
 ****************/
 void SGCoreAttributes::resize(const size_t newDimCnt) {
   domain.resize(newDimCnt);
-  nodeFamilies.resize(newDimCnt);
+  nodeFamilies.resize(newDimCnt, defaultNodeFamily());
   lvl2GPCntFuncs.resize(newDimCnt);
 }
 
@@ -152,21 +166,11 @@ double SGCoreAttributes::getVolumeOfDomain() const {
   return volume;
 }
 
-std::vector<NodeFamily*> SGCoreAttributes::getUniqueNodeFamilies() const {
-  std::vector<NodeFamily*> uniqueNodeFamilies;
+std::vector<NodeFamily> SGCoreAttributes::getUniqueNodeFamilies() const {
+  std::vector<NodeFamily> uniqueNodeFamilies;
 
-  for (NodeFamily* const candidate : nodeFamilies) {
-    bool unique = true;
-
-    for (NodeFamily* const nodeFamily : uniqueNodeFamilies) {
-      // There should be only one object for each unique NodeFamily
-      if (candidate == nodeFamily) {
-        unique = false;
-        break;
-      }
-    }
-
-    if (unique) {
+  for (const NodeFamily& candidate : nodeFamilies) {
+    if (std::ranges::find(uniqueNodeFamilies, candidate) == uniqueNodeFamilies.end()) {
       uniqueNodeFamilies.push_back(candidate);
     }
   }
@@ -189,7 +193,6 @@ Operators
 ********/
 
 bool SGCoreAttributes::operator==(const SGCoreAttributes& other) const {
-  // NodeFamily* and Lvl2GPCntFunc are compared by address (node families are singletons)
   return boundaryLevelOffset == other.boundaryLevelOffset && domain == other.domain &&
          nodeFamilies == other.nodeFamilies && lvl2GPCntFuncs == other.lvl2GPCntFuncs &&
          typeid(*ctCoeffStrategy) == typeid(*other.ctCoeffStrategy);

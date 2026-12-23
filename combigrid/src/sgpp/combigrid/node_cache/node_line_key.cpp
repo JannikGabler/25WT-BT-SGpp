@@ -25,7 +25,7 @@ bool NodeLineKey::isUnitLine() const noexcept {
 
 bool NodeLineKey::isDeltaLine() const noexcept { return nInnerNodesOfCoarserSet > 0; }
 
-NodeLineKey NodeLineKey::unitKey() const noexcept {
+NodeLineKey NodeLineKey::unitKey() const {
   return {nodeFamily, nInnerNodes, nInnerNodesOfCoarserSet, {0.0, 1.0}};
 }
 
@@ -36,11 +36,12 @@ size_t NodeLineKey::nStoredNodes() const {
   return static_cast<size_t>(nInnerNodes) - nInnerNodesOfCoarserSet + 2;
 }
 
-bool NodeLineKey::operator==(const NodeLineKey& other) const noexcept {
-  return nodeFamily == other.nodeFamily && nInnerNodes == other.nInnerNodes &&
+// The families last: comparing them may take a virtual call.
+bool NodeLineKey::operator==(const NodeLineKey& other) const {
+  return nInnerNodes == other.nInnerNodes &&
          nInnerNodesOfCoarserSet == other.nInnerNodesOfCoarserSet &&
          bitwiseEqual(interval.first, other.interval.first) &&
-         bitwiseEqual(interval.second, other.interval.second);
+         bitwiseEqual(interval.second, other.interval.second) && nodeFamily == other.nodeFamily;
 }
 
 }  // namespace combigrid

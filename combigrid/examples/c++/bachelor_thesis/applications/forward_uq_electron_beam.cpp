@@ -3,7 +3,7 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/benchmarking/benchmarker.hpp>
@@ -46,7 +46,7 @@ double perform(const size_t nDim, const LvlType maxLvl) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
 
   // Use equidistant nodes
-  genInstr.setNodeFamily(getEquidistantNodes());
+  genInstr.setNodeFamily(EquidistantNodes());
 
   /* === 3. Generate Sparse Grid === */
   SparseGrid sg(genInstr);

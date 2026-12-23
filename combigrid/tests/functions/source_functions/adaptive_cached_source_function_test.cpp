@@ -45,9 +45,9 @@
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/caching/adaptive/cost_timer.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/global_interpolation.hpp>
 #include <sgpp/combigrid/operators/linear_interpolation/linear_interpolation.hpp>
 #include <sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp>
@@ -121,7 +121,7 @@ HyperCubeArea shiftedDomain(const size_t nDim) {
 
 /// A sparse grid (and deltas sparse grid for nested families) with 4 interpolation points.
 struct Problem {
-  Problem(NodeFamily* nodes, const LvlType boundary, const size_t nDim, const LvlType maxLvl,
+  Problem(const NodeFamily& nodes, const LvlType boundary, const size_t nDim, const LvlType maxLvl,
           const HyperCubeArea& domain, const bool withQuadrature)
       : genInstr(maxLvl, nDim), quadrature(withQuadrature) {
     genInstr.setNodeFamily(nodes);
@@ -192,7 +192,7 @@ struct SampleEveryEvaluation {
 };
 
 Problem smallProblem() {
-  return Problem(sgpp::combigrid::getClenshawCurtisNodes(), 1, 2, 4, shiftedDomain(2), true);
+  return Problem(sgpp::combigrid::ClenshawCurtisNodes(), 1, 2, 4, shiftedDomain(2), true);
 }
 
 }  // namespace
@@ -205,9 +205,9 @@ BOOST_AUTO_TEST_CASE(adaptive_equals_uncached_bitwise) {
   // runs mix all modes, also within operator calls.
   withThreads(1, []() {
     for (const auto& [nodes, withQuadrature] :
-         {std::pair{sgpp::combigrid::getEquidistantNodes(), true},
-          std::pair{sgpp::combigrid::getClenshawCurtisNodes(), true},
-          std::pair{sgpp::combigrid::getFirstTypeChebyshevNodes(), false}}) {
+         {std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()), true},
+          std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes()), true},
+          std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes()), false}}) {
       for (const LvlType boundary : {0u, 1u}) {
         for (const size_t nDim : {1, 2, 3}) {
           for (const bool shifted : {false, true}) {
@@ -233,8 +233,7 @@ BOOST_AUTO_TEST_CASE(adaptive_equals_uncached_bitwise) {
 
 BOOST_AUTO_TEST_CASE(cheap_function_is_switched_off_and_probed) {
   withThreads(1, []() {
-    const Problem problem(sgpp::combigrid::getClenshawCurtisNodes(), 0, 3, 5, shiftedDomain(3),
-                          true);
+    const Problem problem(sgpp::combigrid::ClenshawCurtisNodes(), 0, 3, 5, shiftedDomain(3), true);
     const CachedSourceFunc cached(negligibleFunc, ADAPTIVE);
     const double plain = sgpp::combigrid::quadrature(SourceFunc(negligibleFunc), *problem.sg);
     BOOST_CHECK_EQUAL(sgpp::combigrid::quadrature(cached, *problem.sg), plain);
@@ -309,7 +308,7 @@ BOOST_AUTO_TEST_CASE(concurrent_operator_calls_on_one_function) {
   // switch the mode independently of the timing. (Starting concurrently instead, the first
   // windows also time hits on values of the other threads; under contention their cost is of the
   // order of the function's, and whether caching is switched off depends on the timing.)
-  const Problem problem(sgpp::combigrid::getClenshawCurtisNodes(), 1, 4, 5, shiftedDomain(4), true);
+  const Problem problem(sgpp::combigrid::ClenshawCurtisNodes(), 1, 4, 5, shiftedDomain(4), true);
   const double reference = sgpp::combigrid::quadrature(SourceFunc(negligibleFunc), *problem.sg);
   const CachedSourceFunc cached(negligibleFunc, ADAPTIVE);
   withThreads(1, [&]() {

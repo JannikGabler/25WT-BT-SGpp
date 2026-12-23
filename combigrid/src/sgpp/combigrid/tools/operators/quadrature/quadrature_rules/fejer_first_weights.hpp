@@ -31,7 +31,7 @@ namespace quadrature {
  * positive, summing to 1 and exact for polynomials of degree @f$n - 1@f$ (@f$n@f$ for odd
  * @f$n@f$, by symmetry).
  *
- * With boundary nodes (@c NodeFamily::genNodesWithBoundary: 0, the @f$m = n - 2@f$ first-kind
+ * With boundary nodes (@c NodeFamilyBase::genNodesWithBoundary: 0, the @f$m = n - 2@f$ first-kind
  * nodes, 1) the rule is the interpolatory rule on all @f$n@f$ nodes, i.e. the integral of the
  * polynomial interpolant of degree @f$n - 1@f$ through them (exact for degree @f$n - 1@f$, @f$n@f$
  * for odd @f$n@f$). Writing the interpolant as the one through the inner nodes plus
@@ -51,7 +51,7 @@ namespace quadrature {
  *
  * @param out             Output: the weights, @c out.size() = n.
  * @param includeBoundary Whether the nodes include 0 and 1 (as
- *                        @c NodeFamily::genNodesWithBoundary).
+ *                        @c NodeFamilyBase::genNodesWithBoundary).
  */
 void genFejerFirstWeights(std::span<double> out, bool includeBoundary);
 

@@ -20,7 +20,6 @@
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/criteria_validation.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
 #include <sgpp/combigrid/tools/numerics/saturating_arithmetic.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -417,18 +416,12 @@ void DimAdaptRefEngine::insertCandidates(const size_t idx) {
 /// @name Point counts
 /// @{
 
-/// Regular nodes: the count function's inner nodes plus the two boundary nodes from the boundary
-/// level offset on (as @c misc::SGNodeHandler has them, without generating them).
+/// The regular nodes of the level (as @c misc::SGNodeHandler has them, without generating them).
 size_t DimAdaptRefEngine::nodeCount(const size_t dim, const LvlType lvl) {
   std::vector<size_t>& counts = nodeCounts_[dim];
 
   while (counts.size() <= lvl) {
-    const auto next = static_cast<LvlType>(counts.size());
-    const bool boundary =
-        sparse_grid_node_generation::includesBoundary(coreAttributes_, next, false);
-
-    counts.push_back(static_cast<size_t>(coreAttributes_.getLvl2GPCntFuncForDim(dim)(next)) +
-                     (boundary ? 2 : 0));
+    counts.push_back(coreAttributes_.nNodes(dim, static_cast<LvlType>(counts.size())));
   }
   return counts[lvl];
 }

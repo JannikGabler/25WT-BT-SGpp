@@ -6,7 +6,7 @@
 #include <cassert>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
+#include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -32,8 +32,8 @@ GPCntType nDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInnerNodesOf
 Regular nodes
 **************/
 
-void NodeFamily::genNodes(const GPCntType nNodes, const std::span<double> out,
-                          const bool includeBoundary) const {
+void NodeFamilyBase::genNodes(const GPCntType nNodes, const std::span<double> out,
+                              const bool includeBoundary) const {
   if (includeBoundary) {
     genNodesWithBoundary(nNodes, out);
   } else {
@@ -41,13 +41,15 @@ void NodeFamily::genNodes(const GPCntType nNodes, const std::span<double> out,
   }
 }
 
-base::DataVector NodeFamily::genNodes(const GPCntType nNodes, const bool includeBoundary) const {
+base::DataVector NodeFamilyBase::genNodes(const GPCntType nNodes,
+                                          const bool includeBoundary) const {
   base::DataVector result(nNodes);
   genNodes(nNodes, std::span<double>(result), includeBoundary);
   return result;
 }
 
-void NodeFamily::genNodesWithBoundary(const GPCntType nNodes, const std::span<double> out) const {
+void NodeFamilyBase::genNodesWithBoundary(const GPCntType nNodes,
+                                          const std::span<double> out) const {
   assert(out.size() == nNodes);
 
   if (nNodes == 1) {
@@ -59,13 +61,13 @@ void NodeFamily::genNodesWithBoundary(const GPCntType nNodes, const std::span<do
   }
 }
 
-base::DataVector NodeFamily::genNodesWithBoundary(const GPCntType nNodes) const {
+base::DataVector NodeFamilyBase::genNodesWithBoundary(const GPCntType nNodes) const {
   base::DataVector result(nNodes);
   genNodesWithBoundary(nNodes, std::span<double>(result));
   return result;
 }
 
-base::DataVector NodeFamily::genNodesWithoutBoundary(const GPCntType nNodes) const {
+base::DataVector NodeFamilyBase::genNodesWithoutBoundary(const GPCntType nNodes) const {
   base::DataVector result(nNodes);
   genNodesWithoutBoundary(nNodes, std::span<double>(result));
   return result;
@@ -75,8 +77,9 @@ base::DataVector NodeFamily::genNodesWithoutBoundary(const GPCntType nNodes) con
 Delta nodes
 **************/
 
-void NodeFamily::genDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet,
-                               const std::span<double> out, const bool includeBoundary) const {
+void NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
+                                   const GPCntType nInnerNodesOfCoarserSet,
+                                   const std::span<double> out, const bool includeBoundary) const {
   if (includeBoundary) {
     genDeltaNodesWithBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out);
   } else {
@@ -85,18 +88,18 @@ void NodeFamily::genDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInn
   }
 }
 
-base::DataVector NodeFamily::genDeltaNodes(const GPCntType nInnerNodes,
-                                           const GPCntType nInnerNodesOfCoarserSet,
-                                           const bool includeBoundary) const {
+base::DataVector NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
+                                               const GPCntType nInnerNodesOfCoarserSet,
+                                               const bool includeBoundary) const {
   base::DataVector result(nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet) +
                           (includeBoundary ? 2 : 0));
   genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, std::span<double>(result), includeBoundary);
   return result;
 }
 
-void NodeFamily::genDeltaNodesWithBoundary(const GPCntType nInnerNodes,
-                                           const GPCntType nInnerNodesOfCoarserSet,
-                                           const std::span<double> out) const {
+void NodeFamilyBase::genDeltaNodesWithBoundary(const GPCntType nInnerNodes,
+                                               const GPCntType nInnerNodesOfCoarserSet,
+                                               const std::span<double> out) const {
   const GPCntType nDelta = nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet);
   assert(out.size() == static_cast<size_t>(nDelta) + 2);
 
@@ -105,7 +108,7 @@ void NodeFamily::genDeltaNodesWithBoundary(const GPCntType nInnerNodes,
   out[nDelta + 1] = 1.0;
 }
 
-base::DataVector NodeFamily::genDeltaNodesWithBoundary(
+base::DataVector NodeFamilyBase::genDeltaNodesWithBoundary(
     const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet) const {
   base::DataVector result(static_cast<size_t>(nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet)) +
                           2);
@@ -113,7 +116,7 @@ base::DataVector NodeFamily::genDeltaNodesWithBoundary(
   return result;
 }
 
-base::DataVector NodeFamily::genDeltaNodesWithoutBoundary(
+base::DataVector NodeFamilyBase::genDeltaNodesWithoutBoundary(
     const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet) const {
   base::DataVector result(nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet));
   genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, std::span<double>(result));
@@ -124,12 +127,12 @@ base::DataVector NodeFamily::genDeltaNodesWithoutBoundary(
 Getters
 **************/
 
-InterpolationMethod NodeFamily::getInterpolationMethod() const {
+InterpolationMethod NodeFamilyBase::getInterpolationMethod() const {
   static const InterpolationMethod method = global_interpolation::BarycentricFormula();
   return method;
 }
 
-size_t NodeFamily::getSuggestedNodeCacheKeepThreshold() const { return 0; }
+size_t NodeFamilyBase::getSuggestedNodeCacheKeepThreshold() const { return 0; }
 
 }  // namespace combigrid
 }  // namespace sgpp

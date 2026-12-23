@@ -33,9 +33,9 @@
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
-#include <sgpp/combigrid/node_families/getter/clenshaw_curtis_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/equidistant_nodes_getter.hpp>
-#include <sgpp/combigrid/node_families/getter/first_type_chebyshev_nodes_getter.hpp>
+#include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+#include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+#include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -57,7 +57,7 @@ CompleteSGGenInstr equiGenInstr(const LvlType maxLvl, const HyperCubeArea& domai
                                 const LvlType boundaryLevelOffset) {
   CompleteSGGenInstr genInstr(maxLvl, domain.size());
   genInstr.setDomain(domain);
-  genInstr.setNodeFamily(getEquidistantNodes());
+  genInstr.setNodeFamily(EquidistantNodes());
   genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
   genInstr.setBoundaryLevelOffset(boundaryLevelOffset);
   return genInstr;
@@ -223,11 +223,11 @@ BOOST_AUTO_TEST_CASE(Golden_Points_2D_Inner_Only) {
 }
 
 BOOST_AUTO_TEST_CASE(Copies_Match_Views) {
-  const std::vector<NodeFamily*> families = {getEquidistantNodes(), getClenshawCurtisNodes(),
-                                             getFirstTypeChebyshevNodes()};
+  const std::vector<NodeFamily> families = {EquidistantNodes(), ClenshawCurtisNodes(),
+                                            FirstTypeChebyshevNodes()};
   const std::vector<HyperCubeArea> domains = {{{0.0, 1.0}, {0.0, 1.0}, {0.0, 1.0}},
                                               {{-1.0, 2.0}, {0.5, 0.75}, {3.0, 4.0}}};
-  for (NodeFamily* const family : families) {
+  for (const NodeFamily& family : families) {
     for (const HyperCubeArea& domain : domains) {
       for (const LvlType offset : {0, 1}) {
         CompleteSGGenInstr genInstr(3, domain.size());
@@ -237,7 +237,7 @@ BOOST_AUTO_TEST_CASE(Copies_Match_Views) {
         genInstr.setBoundaryLevelOffset(offset);
         BOOST_TEST_CONTEXT("Offset " << offset << ", domain lower " << domain[0].first) {
           checkCopiesMatchViews(SparseGrid(genInstr));
-          if (family != getFirstTypeChebyshevNodes()) {  // Deltas grids need nested nodes
+          if (family != FirstTypeChebyshevNodes()) {  // Deltas grids need nested nodes
             checkCopiesMatchViews(DeltasSparseGrid(genInstr));
           }
         }
@@ -277,7 +277,7 @@ BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
     auto cache = std::make_unique<NodeCache>(0, 0);
     CompleteSGGenInstr genInstr(4, 2);
     genInstr.setDomain({{-1.0, 3.0}, {0.0, 1.0}});
-    genInstr.setNodeFamily(getClenshawCurtisNodes());
+    genInstr.setNodeFamily(ClenshawCurtisNodes());
     genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
     genInstr.setBoundaryLevelOffset(1);
     const auto sg = std::make_unique<SparseGrid>(genInstr, *cache);
@@ -299,9 +299,9 @@ BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
 
 BOOST_AUTO_TEST_CASE(Construction_From_Lines) {
   NodeCache cache;
-  const std::vector<NodeLineKey> keys = {{getEquidistantNodes(), 3, 0, {0.0, 1.0}},
-                                         {getClenshawCurtisNodes(), 1, 0, {-2.0, 2.0}},
-                                         {getEquidistantNodes(), 3, 1, {0.0, 1.0}}};
+  const std::vector<NodeLineKey> keys = {{EquidistantNodes(), 3, 0, {0.0, 1.0}},
+                                         {ClenshawCurtisNodes(), 1, 0, {-2.0, 2.0}},
+                                         {EquidistantNodes(), 3, 1, {0.0, 1.0}}};
   const std::vector<NodeLine> lines = cache.getLines(keys);
   const TensorGrid tg(lines, {true, false, false});
 
@@ -339,7 +339,7 @@ BOOST_AUTO_TEST_CASE(Empty_Tensor_Grids) {
 
   // A dimension without nodes: the inner part of a line without inner nodes
   const TensorGrid noPoints(getGlobalNodeCache().getLines(std::vector<NodeLineKey>{
-                                {getEquidistantNodes(), 0}, {getEquidistantNodes(), 1}}),
+                                {EquidistantNodes(), 0}, {EquidistantNodes(), 1}}),
                             {false, true});
   BOOST_CHECK(noPoints.getGPCntPerDim() == GPMI({0, 3}));
   BOOST_CHECK_EQUAL(noPoints.nGP(), 0u);
@@ -348,7 +348,7 @@ BOOST_AUTO_TEST_CASE(Empty_Tensor_Grids) {
 
 BOOST_AUTO_TEST_CASE(Invalid_Arguments_Throw) {
   const std::vector<NodeLine> lines = getGlobalNodeCache().getLines(
-      std::vector<NodeLineKey>{{getEquidistantNodes(), 1}, {getEquidistantNodes(), 3}});
+      std::vector<NodeLineKey>{{EquidistantNodes(), 1}, {EquidistantNodes(), 3}});
   BOOST_CHECK_THROW(TensorGrid(lines, {true}), std::invalid_argument);
   BOOST_CHECK_THROW(TensorGrid(lines, {true, true, true}), std::invalid_argument);
   BOOST_CHECK_THROW(TensorGrid({lines[0], NodeLine()}, {true, true}), std::invalid_argument);

@@ -150,11 +150,11 @@ class ProductionRule {
   ProductionRule(const SGCoreAttributes& attributes, const NodesPerDim& unit,
                  const LvlMIView levels) {
     for (size_t k = 0; k < unit.size(); k++) {
-      const NodeFamily& family = *attributes.getNodeFamilyForDim(k);
-      const bool includeBoundary = levels[k] >= attributes.getBoundaryLevelOffset();
+      const NodeFamily& family = attributes.getNodeFamilyForDim(k);
+      const bool includeBoundary = attributes.includesBoundary(k, levels[k]);
       const NodeSet set(family, static_cast<GPCntType>(unit[k].size() - (includeBoundary ? 2 : 0)),
                         includeBoundary);
-      methods.push_back(family.getInterpolationMethod());
+      methods.push_back(family->getInterpolationMethod());
       weights.emplace_back(set.size());
       methods.back()->genWeights(set, weights.back());
     }

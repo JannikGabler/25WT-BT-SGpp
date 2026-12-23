@@ -14,6 +14,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/global_interpolation_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
@@ -22,6 +23,7 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/global_interpolation_options.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
@@ -43,9 +45,10 @@ namespace global_interpolation {
 namespace {
 
 /**
- * Calls @p process(tgIdx, scratch) for every tensor grid of @p sparseGrid in parallel, with a
- * scratch per thread for m = @p nOutputs (0 for a scalar source function). Before, the threads
- * start the weights of the interpolation methods missing in @p context (largest first, no barrier).
+ * Calls @p process(tgIdx, scratch) for every tensor grid of the grid of @p context in parallel,
+ * with a scratch per thread for m = @p nOutputs (0 for a scalar source function). Before, the
+ * threads start the weights of the interpolation methods missing in @p context (largest first, no
+ * barrier).
  *
  * The cost of a tensor grid is about proportional to its number of grid points, which differ by
  * orders of magnitude: the tensor grids are handed out one at a time, in the grid's order
@@ -54,8 +57,9 @@ namespace {
  * tensor grids are skipped.
  */
 template <typename Process>
-void forEachTensorGrid(const misc::GlobalInterpContext& context, const SparseGrid& sparseGrid,
-                       const size_t nOutputs, Process&& process) {
+void forEachTensorGrid(const misc::GlobalInterpContext& context, const size_t nOutputs,
+                       Process&& process) {
+  const SparseGrid& sparseGrid = context.sparseGrid;
   const size_t nTG = sparseGrid.nTG();
   tools::parallel::ParallelExceptionCapture exceptions;
   const bool computeRows =
@@ -79,10 +83,10 @@ void forEachTensorGrid(const misc::GlobalInterpContext& context, const SparseGri
 
 std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context,
                                         const SourceFunc& sourceFunc,
-                                        const base::DataVector& normPoint,
-                                        const SparseGrid& sparseGrid) {
+                                        const base::DataVector& normPoint) {
+  const SparseGrid& sparseGrid = context.sparseGrid;
   std::vector<double> values(sparseGrid.nTG());
-  forEachTensorGrid(context, sparseGrid, 0, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
+  forEachTensorGrid(context, 0, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
     values[tgIdx] =
         processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
                           sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch);
@@ -92,16 +96,15 @@ std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context
 
 misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::GlobalInterpContext& context,
                                                    const VectorSourceFunc& sourceFunc,
-                                                   const base::DataVector& normPoint,
-                                                   const SparseGrid& sparseGrid) {
+                                                   const base::DataVector& normPoint) {
+  const SparseGrid& sparseGrid = context.sparseGrid;
   const size_t nOutputs = sourceFunc.nOutputs();
   misc::FlatNestedVec<double, 2> values(sparseGrid.nTG(), nOutputs);
-  forEachTensorGrid(
-      context, sparseGrid, nOutputs, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
-        processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                          sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch,
-                          values[tgIdx]);
-      });
+  forEachTensorGrid(context, nOutputs, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
+    processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
+                      sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch,
+                      values[tgIdx]);
+  });
   return values;
 }
 
@@ -178,27 +181,29 @@ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& un
 }
 
 void genWeightsOfFamily(const NodeSet& set, const std::span<double> out) {
-  set.nodeFamily().getInterpolationMethod()->genWeights(set, out);
+  set.nodeFamily()->getInterpolationMethod()->genWeights(set, out);
 }
 
-std::vector<InterpolationMethod> methodsOfDims(const SGCoreAttributes& coreAttributes) {
+std::vector<InterpolationMethod> methodsOfFamilies(const SGCoreAttributes& coreAttributes) {
   std::vector<InterpolationMethod> methods;
   methods.reserve(coreAttributes.nDim());
-  for (size_t dim = 0; dim < coreAttributes.nDim(); dim++) {
-    methods.push_back(coreAttributes.getNodeFamilyForDim(dim)->getInterpolationMethod());
+  for (const NodeFamily& nodeFamily : coreAttributes.getNodeFamilies()) {
+    methods.push_back(nodeFamily->getInterpolationMethod());
   }
   return methods;
 }
 
-std::shared_ptr<const misc::GlobalInterpContext> getContext(const SparseGrid& sparseGrid,
-                                                            const bool useCache) {
+// The context of given methods belongs to the call, not to the grid: never kept.
+std::shared_ptr<const misc::GlobalInterpContext> getContext(
+    const SparseGrid& sparseGrid, const GlobalInterpolationOptions& options) {
   static constexpr misc::CrossCallOperatorDataDescriptor DESCRIPTOR{
       .operatorName = "interpolate (SparseGrid)",
       .description = "1D interpolation methods and their weights per distinct node set of the grid",
       .key = "interpolation weights"};
+  options.method.checkNDim(sparseGrid.nDim());
   return cross_operator_call::getOperatorData<misc::GlobalInterpContext>(
-      sparseGrid, useCache, DESCRIPTOR,
-      [&]() { return std::make_unique<misc::GlobalInterpContext>(sparseGrid); });
+      sparseGrid, options.useCrossCallOperatorDataCache && options.method.isEmpty(), DESCRIPTOR,
+      [&]() { return std::make_unique<misc::GlobalInterpContext>(sparseGrid, options.method); });
 }
 
 }  // namespace global_interpolation
