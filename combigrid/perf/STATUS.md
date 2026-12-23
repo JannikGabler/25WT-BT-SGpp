@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-140 (2026-12-22; accepted, commit pending) · Next free WP number: 142 ·
+Last processed: WP-140 (2026-12-22; accepted, 54811e015) · Next free WP number: 142 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -68,7 +68,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 | – | WP-133 | Application example: practical feasibility test part 2 (S3 ignition delay / Cantera, L2-Sea d 16, S5 preCICE elastic tube) (owner 12-17; from WP-131) | planned · **unranked** (owner places it; after WP-132 if still needed) |
 | – | WP-123 | OpenBLAS pool vs. combigrid's OpenMP regions: exploration (mechanism, who needs Armadillo / OpenBLAS, realism, options a–e with numbers; revisits WP-10) (owner 12-10; from WP-120: mivec b1 d15 / d20 5–11x in affected processes) | ready · **unranked** (owner 12-11: leave unranked); WP-128: second mechanism (team shrink, fixed), tiny DSG `interpolate` now exposed; RP-8: still visible (mivec d15 +70–80 ms every round), RP-8 recommends the exploration |
 | – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implement (owner 12-14; from WP-108) | planned · **owner-placed** (12-14: after WP-110 (R7), before WP-111 (R8)) |
-| next | WP-139b2 | Re-design part 2: **first** a protected reference-case patch (owner 12-22: equi L5 / L6 → L3, new multilinear b ≥ 2 + cheb1 b ≥ 1 cases); then node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | **ready** (prompt waits for the owner's go) · **owner-placed** |
+| next | WP-139b2 | Re-design part 2: **first** a protected reference-case patch (owner 12-22: equi L5 / L6 → L3, new multilinear b ≥ 2 + cheb1 b ≥ 1 cases); then node families as values (fixes the custom-family cache bug), per-call rule / method options, refinement indicator on the table, Python, examples, docs (plan step 3–6; protected patches) | **in progress** (prompt issued 12-22) · **owner-placed** |
 | then | WP-141 | SG global interpolation: allocation-free per-thread scratch (tiny SG `interpolate` at ≥ 2 t +1.4–2.5 µs since WP-139b1: glibc tcache overflow of base's aligned `operator new`; compare WP-33 (c); re-measure refine d100 s10 0.94x) (from WP-139b1) | planned · after 139b2, before 139c · **owner-placed** (12-21) |
 | then | WP-139c | Nestedness by node positions (`positionsInFinerSet`, any nested growth) + `GrowthFunction` instead of `Lvl2GPCntFunc` (absorbs WP-63; protected patches) | planned · after 139b2 · **owner-placed** |
 | then | WP-139d | Simplification review of the complete module: list for the owner first, then the agreed changes | planned · after 139c · **owner-placed** |
@@ -103,7 +103,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
 ## Next action
 
-**WP-139b2** (starts with the agreed reference-case patch) — **ready**, prompt waits for the owner's go (commit WP-140 first) →
+**WP-139b2** (starts with the agreed reference-case patch) — **in progress** (prompt issued 12-22) →
 WP-141 (allocation-free SG interpolation scratch; owner 12-21) → 139c → 139d (agreed plan `results/WP-138/plan.md`), then WP-110 (R7,
 feature; D9 in-session; prompt written against 139b / c) → WP-129 (owner 12-14) → 111 (R8). WP-137 only if justified. WPs 132 / 133 / 134 / 135
 wait for the owner's placement. Accepted order up to WP-140: HISTORY.md. Small optimization
@@ -177,7 +177,8 @@ Rule: such WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shif
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-22 WP-140 **accepted** (owner; commit pending; test coverage): 20 new reference cases (158 → 178; patches applied + rehashed by the owner),
+- 2026-12-22 WP-140 committed 54811e015 (hash recorded). **WP-139b2** prompt issued, status in progress.
+- 2026-12-22 WP-140 **accepted** (owner; 54811e015; test coverage): 20 new reference cases (158 → 178; patches applied + rehashed by the owner),
   4 of them FAIL before WP-139a's fix; refcheck 175 OK / 3 known WARN / 0 FAIL; no library change. Owner: (1) replace the equi L5 / L6
   interpolation cases by L3 versions, (2) add multilinear b ≥ 2 and cheb1 interpolation b ≥ 1 cases → one patch at the start of WP-139b2, before any
   library change. PLAN: 139b2 → ready, "From WP-140" in 139b2 / c, Numerics D, Docs AI; LESSONS: 2 dropped lines + 3 notes. Rule-7

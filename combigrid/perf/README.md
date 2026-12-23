@@ -297,7 +297,7 @@ waited-for grandchildren).
 
 ## Reference check
 
-`perf_reference` computes 178 cases with exact solutions:
+`perf_reference` computes 188 cases with exact solutions:
 - coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
   d = 1–20; complete, deltas and MIVec grids;
 - 104 since the setup;
@@ -315,7 +315,14 @@ waited-for grandchildren).
   - `interp/{sg,dsg}/cc/bnone/d2/L5`: fails on the cc bug fixed by WP-139a;
   - `quad/sg/cheb1/{b0,b3}/d3/L4`;
   - small sizes on purpose: the check compares errors, and at high levels the combination hides the error of a coarse
-    level (sensitivity table and 60-digit oracle: `results/WP-140/`).
+    level (sensitivity table and 60-digit oracle: `results/WP-140/`);
+- 10 interpolation cases for the same node sets (WP-139b2; oracle for all interpolation cases, sensitivity:
+  `results/WP-139b2/reference/`):
+  - multilinear, offsets b2 / b3, equi / cc, SG / DSG (d2 L3): the outer cells end at 0 and 1 without nodes there;
+  - global, `interp/sg/cheb1/{b1,b3}/d2/L4`.
+
+Global interpolation with equidistant nodes: d1 and d2 use L3 since WP-139b2. The former d1 L6 and d2 L5 values
+consisted of amplified round-off (up to 1.0 away from the true value), which gave WARNs for harmless changes.
 
 `perf.py refcheck` compares a build against `reference/reference.jsonl` (recorded on
 the unoptimized code) at 1 and 16 threads, using `reference/tolerances.json`:

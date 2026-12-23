@@ -1,0 +1,15 @@
+case; per inner-only node set (n nodes): smallest relative 1D error -> WARN/FAIL
+interp/sg/equi/b0/d1/L3/cos-shifted          
+interp/dsg/equi/b0/d1/L3/cos-shifted         
+interp/sg/equi/b0/d2/L3/cos-shifted          
+interp/dsg/equi/b0/d2/L3/cos-shifted         
+interplin/sg/equi/b2/d2/L3/cos-shifted     3n 1e-02/6e-02  constant: FAIL  extrapolated: FAIL
+interplin/dsg/equi/b2/d2/L3/cos-shifted    3n 1e-02/6e-02  constant: FAIL  extrapolated: FAIL
+interplin/sg/equi/b3/d2/L3/cos-shifted     3n 1e-02/6e-02  7n 2e-03/2e-02  constant: FAIL  extrapolated: FAIL
+interplin/dsg/equi/b3/d2/L3/cos-shifted    3n 1e-02/6e-02  7n 2e-03/2e-02  constant: FAIL  extrapolated: FAIL
+interplin/sg/cc/b2/d2/L3/cos-shifted       3n 2e-02/6e-02  constant: FAIL  extrapolated: FAIL
+interplin/dsg/cc/b2/d2/L3/cos-shifted      3n 2e-02/6e-02  constant: FAIL  extrapolated: FAIL
+interplin/sg/cc/b3/d2/L3/cos-shifted       3n 2e-02/6e-02  7n 2e-02/3e-02  constant: FAIL  extrapolated: FAIL
+interplin/dsg/cc/b3/d2/L3/cos-shifted      3n 2e-02/6e-02  7n 2e-02/3e-02  constant: FAIL  extrapolated: FAIL
+interp/sg/cheb1/b1/d2/L4/cos-shifted         
+interp/sg/cheb1/b3/d2/L4/cos-shifted       3n 3e-04/6e-03  7n 6e-08/1e-06  

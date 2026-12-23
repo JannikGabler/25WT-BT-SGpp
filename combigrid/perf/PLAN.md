@@ -311,7 +311,7 @@ lower ranks are low / unsized (see their entries).
 | next | WP-139a | Bug fix: cc `interpolate` without boundary nodes (from WP-138) | **accepted** (owner 2026-12-20; bug fix) | result: correct (d1 L4 2.2e-6 → 3e-15), judged cases neutral; interim O(n²) first call + accuracy loss at high levels until 139b1 |
 | – | WP-139b1 | Re-design part 1: handle, `NodeSet`, stateless rules / methods, one kernel, `NodeWeightTable`, weight cache removed | **accepted** (owner 2026-12-21; f5bde0f8b; refactoring; incl. the tiny-grid and option-off costs) | result: src −856 / tests −417 lines, suite 0.997x, cc bnone L14 1.35 s / 2.0e-8 → 1.0 ms / 1.6e-14, quadrature bitwise |
 | – | WP-140 | Protected reference case(s): cc `interpolate` without boundary nodes + cheb1 quadrature + offsets b2 / b3 (from WP-139a) | **accepted** (owner 2026-12-22; test coverage) | result: 158 → 178 cases, 4 FAIL before the WP-139a fix, refcheck 175 OK / 3 known WARN; no library change |
-| next | WP-139b2 | Re-design part 2: reference-case patch first (owner 2026-12-22), then families as values, per-call rule / method, indicator, Python, docs | **ready** · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
+| next | WP-139b2 | Re-design part 2: reference-case patch first (owner 2026-12-22), then families as values, per-call rule / method, indicator, Python, docs | **in progress** (prompt issued 2026-12-22) · **owner-placed** | simpler API, custom-family cache bug gone; neutral |
 | then | WP-141 | SG global interpolation: allocation-free per-thread scratch (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | planned · after 139b2, before 139c · **owner-placed** (2026-12-21) | tiny SG `interpolate` calls at ≥ 2 t back to (or below) WP-139b1-before (−1.4…−2.5 µs per 3–8 µs call); judged ≈ 0 |
 | then | WP-139c | Nestedness by node positions + `GrowthFunction` | planned · after 139b2 · **owner-placed** | DSG for any nested growth; neutral |
 | then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
@@ -6658,8 +6658,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   reference values stay untouched.
 - **Extra cases** (owner 2026-12-21: yes): offset b2 / b3 cases (equi + CC, SG + DSG; no reference / e2e case has b ≥ 2, WP-84 was judged by micro
   cases only) and `quad/sg/cheb1-*` in the same patch.
-- **Judge**: existing reference cases bitwise; the new case fails on ce44ad9d9 (bug) and passes on HEAD. **Status**: **accepted** (owner 2026-12-22; commit
-  pending; `summaries/WP-140-reference-cases-offsets.md`). **Result**: 20 cases (offsets b2 / b3 quadrature d3 L4 + interpolation d3 L3, cc bnone d2 L5, cheb1
+- **Judge**: existing reference cases bitwise; the new case fails on ce44ad9d9 (bug) and passes on HEAD. **Status**: **accepted** (owner 2026-12-22;
+  54811e015; `summaries/WP-140-reference-cases-offsets.md`). **Result**: 20 cases (offsets b2 / b3 quadrature d3 L4 + interpolation d3 L3, cc bnone d2 L5, cheb1
   quadrature b0 / b3), 4 of them FAIL on ce44ad9d9; the 158 old records bitwise; tolerances unchanged; +≈ 60 ms per `perf_reference` run.
 - **From WP-139b1** (accepted 2026-12-21): cc without boundary now uses the closed form (−1)^i x_i (1 − x_i): SG error ≤ 1e-12 up to L14 incl. x = 0 / 1;
   the DSG stays at 1.6e-11 (L12) / 1.4e-10 (L14) at the domain ends (plain sum in delta order, Numerics A) → a DSG case needs a tolerance for that or
@@ -6672,7 +6672,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   if complicated keep `QuadWeightsPerLevel` and report); Python, examples, docs.
 - **Protected patches** (owner): `perf_problems.hpp` + one line each in the 5 files of plan §3.
 - **Covers the custom-family cache bug** (WP-138 entry above): both reproducers `results/WP-136/proto/` as regression tests (second under ASan).
-- **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: **ready** (WP-140 accepted 2026-12-22; prompt waits for the owner).
+- **Judge**: as 139b1; additionally generation at d = 100 (shared pointers in keys), `refine/`. **Status**: **in progress** (prompt issued 2026-12-22).
+  Judging note: `perf_problems.hpp` is compiled into `perf_e2e` → its patch can move the integrands there (±2–6 % on cheap `exp` cases, header
+  "Benchmark-binary placement"); a hybrid snapshot is impossible across the ABI break → compare integrand placement / instructions instead.
 - **From WP-139b1** (accepted 2026-12-21): `NodeSet` and kept `NodeWeightTable`s hold `NodeFamily*` (interim) → handles here; `SharedObject::operator==`
   (today: same object) gets `Base::equals` for families; `QuadWeightsPerLevel` (keyed by `NodeSet`, linear search) → table rows (the indicator item);
   `NodeSet::nodes()` first call not thread-safe (copies are) → keep or fix with the handle. Option off / cleared caches on equi grids recompute O(n²)

@@ -27,8 +27,9 @@
  *
  * Boundary offsets b2 / b3 and bnone (no boundary nodes on any level): the coarse levels (bnone:
  * all levels) have several inner nodes and no boundary nodes, which selects other quadrature rules
- * and interpolation weights than b0 / b1. The sizes are small on purpose: at high levels the
- * combination hides an error of a coarse level.
+ * and interpolation weights than b0 / b1. Multilinear interpolation takes 0 and 1 as the outer cell
+ * ends of these levels (the same interpolant as with b0, computed on other nodes). The sizes are
+ * small on purpose: at high levels the combination hides an error of a coarse level.
  *
  * Usage: perf_reference [--list] [--filter REGEX] [--threads N]
  * The check is performed by combigrid/perf/scripts/perf.py refcheck.
@@ -637,10 +638,10 @@ void addQuadCase(std::vector<std::pair<std::string, CaseFunc>>& cases, const std
 template <typename Grid>
 void addInterpCase(std::vector<std::pair<std::string, CaseFunc>>& cases, const std::string& grid,
                    const std::string& nodes, const LvlType boundary, const size_t nDim,
-                   const LvlType maxLvl) {
-  const std::string name =
-      "interp/" + grid + "/" + cfg(nodes, boundary, nDim, maxLvl) + "/cos-shifted";
-  cases.emplace_back(name, interpCase<Grid>(name, false, nodes, boundary, nDim, maxLvl));
+                   const LvlType maxLvl, const bool linear = false) {
+  const std::string name = (linear ? "interplin/" : "interp/") + grid + "/" +
+                           cfg(nodes, boundary, nDim, maxLvl) + "/cos-shifted";
+  cases.emplace_back(name, interpCase<Grid>(name, linear, nodes, boundary, nDim, maxLvl));
 }
 
 /// Node sets with several inner nodes and no boundary nodes: boundary offsets 2 and 3 (quadrature
@@ -662,6 +663,22 @@ void addBoundaryOffsetCases(std::vector<std::pair<std::string, CaseFunc>>& cases
   addInterpCase<DeltasSparseGrid>(cases, "dsg", "cc", NO_BOUNDARY, 2, 5);
   for (const LvlType boundary : {0u, 3u}) {  // first-type nodes are not nested: no DSG
     addQuadCase<SparseGrid>(cases, "sg", "cheb1", boundary, 3, 4);
+  }
+}
+
+/// Multilinear interpolation with boundary offsets 2 and 3 (nested family x grid type), and global
+/// interpolation with first-type Chebyshev nodes and offsets 1 and 3 (b1: one inner node on level
+/// 0, boundary nodes above; b3: 1, 3 and 7 inner nodes on levels 0 to 2, boundary nodes above).
+/// d = 2, as in d = 3 the larger combination error hides more errors of the outer cells.
+void addInterpBoundaryOffsetCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
+  for (const std::string nodes : {"equi", "cc"}) {
+    for (const LvlType boundary : {2u, 3u}) {
+      addInterpCase<SparseGrid>(cases, "sg", nodes, boundary, 2, 3, true);
+      addInterpCase<DeltasSparseGrid>(cases, "dsg", nodes, boundary, 2, 3, true);
+    }
+  }
+  for (const LvlType boundary : {1u, 3u}) {  // first-type nodes are not nested: no DSG
+    addInterpCase<SparseGrid>(cases, "sg", "cheb1", boundary, 2, 4);
   }
 }
 
@@ -703,9 +720,11 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
   }
 
   const std::vector<std::pair<size_t, LvlType>> interpSizes{{1, 6}, {2, 5}, {3, 4}, {5, 3}};
+  // Equidistant nodes: small levels, as the values of high ones consist of amplified round-off
+  const std::vector<std::pair<size_t, LvlType>> equiInterpSizes{{1, 3}, {2, 3}, {3, 4}, {5, 3}};
   for (const auto& [nodes, boundary] : std::vector<std::pair<std::string, LvlType>>{
            {"cc", 0}, {"cc", 1}, {"cheb1", 0}, {"equi", 0}}) {
-    for (const auto& [nDim, maxLvl] : interpSizes) {
+    for (const auto& [nDim, maxLvl] : nodes == "equi" ? equiInterpSizes : interpSizes) {
       const std::string name = "interp/sg/" + cfg(nodes, boundary, nDim, maxLvl) + "/cos-shifted";
       add(name, interpCase(name, false, nodes, boundary, nDim, maxLvl));
       if (nodes != "cheb1") {  // Deltas sparse grids need nested nodes
@@ -732,6 +751,7 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
   addExpensiveInterpCases(cases);
   addRefineCases(cases);
   addBoundaryOffsetCases(cases);
+  addInterpBoundaryOffsetCases(cases);
   return cases;
 }
 

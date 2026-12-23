@@ -1,0 +1,15 @@
+case                                       CT error     unit | |v - CT_60|  units | |v - textb.|  units | |exact - exact_60|
+interp/sg/equi/b0/d1/L3/cos-shifted         2.3e-19  1.1e-15 |     1.2e-14  10.66 |      1.4e-14  12.10 |            1.9e-16
+interp/dsg/equi/b0/d1/L3/cos-shifted        2.3e-19  1.1e-15 |     1.3e-14  11.30 |      1.4e-14  12.74 |            1.9e-16
+interp/sg/equi/b0/d2/L3/cos-shifted         3.3e-07  5.2e-15 |     3.0e-13  58.23 |      2.9e-13  55.67 |            1.2e-16
+interp/dsg/equi/b0/d2/L3/cos-shifted        3.3e-07  3.9e-15 |     2.2e-13  56.55 |      2.1e-13  53.14 |            1.2e-16
+interplin/sg/equi/b2/d2/L3/cos-shifted      5.3e-03  3.9e-15 |     1.7e-16   0.04 |      3.3e-16   0.08 |            1.2e-16
+interplin/dsg/equi/b2/d2/L3/cos-shifted     5.3e-03  3.3e-15 |     1.4e-16   0.04 |      4.4e-16   0.14 |            1.2e-16
+interplin/sg/equi/b3/d2/L3/cos-shifted      5.3e-03  3.8e-15 |     1.7e-16   0.05 |      3.3e-16   0.09 |            1.2e-16
+interplin/dsg/equi/b3/d2/L3/cos-shifted     5.3e-03  3.2e-15 |     1.4e-16   0.04 |      4.4e-16   0.14 |            1.2e-16
+interplin/sg/cc/b2/d2/L3/cos-shifted        1.2e-02  3.9e-15 |     4.0e-16   0.10 |      2.2e-16   0.06 |            1.2e-16
+interplin/dsg/cc/b2/d2/L3/cos-shifted       1.2e-02  3.3e-15 |     2.0e-16   0.06 |      5.6e-16   0.17 |            1.2e-16
+interplin/sg/cc/b3/d2/L3/cos-shifted        1.2e-02  3.8e-15 |     4.0e-16   0.11 |      2.2e-16   0.06 |            1.2e-16
+interplin/dsg/cc/b3/d2/L3/cos-shifted       1.2e-02  3.2e-15 |     2.0e-16   0.06 |      5.6e-16   0.18 |            1.2e-16
+interp/sg/cheb1/b1/d2/L4/cos-shifted        2.1e-10  6.7e-15 |     1.0e-15   0.15 |      1.3e-15   0.20 |            1.2e-16
+interp/sg/cheb1/b3/d2/L4/cos-shifted        2.0e-07  5.8e-15 |     1.2e-15   0.21 |      2.3e-15   0.40 |            1.2e-16
