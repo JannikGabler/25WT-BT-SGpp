@@ -15,14 +15,8 @@
  * of the source function. Interface used by the kernels:
  * - @c Acc: accumulator of the values of all outputs, created by @c zeroAcc(slot);
  * - @c evaluate(point): the values at a point (in problem coordinates);
- * - @c evaluateNormalizedInPlace(point, area): the values at a normalized point (mapped onto
- *   @c area in place, as @c SourceFunc::evaluateNormalizedInPlace);
- * - @c evaluateNormalizedInPlace(point, area, dst, idx): the same, written to slot @c idx of the
- *   vector @c dst (m doubles per slot; the scalar instantiation is @c dst[idx] = value);
- * - @c evaluateInto(point, dst): the values at a point, written to a slot of a value store (m
- *   doubles from @c dst); @c valueAt(store, slot): the values in a slot of a value store;
- * - @c addScaled(acc, weight, values): @c acc += weight * values (values: of @c evaluate,
- *   @c valueAt or an accumulator);
+ * - @c addScaled(acc, weight, values): @c acc += weight * values (values: of @c evaluate or an
+ *   accumulator);
  * - @c store(acc, out): writes the accumulated values of all outputs to @c out.
  */
 #pragma once
@@ -30,8 +24,6 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -64,35 +56,6 @@ class ScalarValues {
    * @return Function value.
    */
   double evaluate(const base::DataVector& point) const { return sourceFunc->evaluate(point); }
-
-  /**
-   * @brief Evaluates the source function at a normalized point.
-   * @param point Point in @f$[0,1]^d@f$, overwritten with its image in @p area.
-   * @param area  Domain.
-   * @return Function value.
-   */
-  double evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area) const {
-    return sourceFunc->evaluateNormalizedInPlace(point, area);
-  }
-
-  /// @brief As @ref evaluateNormalizedInPlace(base::DataVector&, const HyperCubeArea&) const,
-  /// writing the value to slot @p idx of @p dst (@c dst[idx]).
-  void evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area,
-                                 std::vector<double>& dst, const size_t idx) const {
-    dst[idx] = sourceFunc->evaluateNormalizedInPlace(point, area);
-  }
-
-  /**
-   * @brief Evaluates the source function and writes the value to @p dst (slot of a value store).
-   * @param point Point in problem coordinates.
-   * @param dst   Destination (one @c double).
-   */
-  void evaluateInto(const base::DataVector& point, double* const dst) const {
-    *dst = sourceFunc->evaluate(point);
-  }
-
-  /// @brief Returns the value in slot @p slot of a value store (one @c double per slot).
-  static double valueAt(const double* const store, const size_t slot) { return store[slot]; }
 
   /// @brief @p acc += @p weight * @p value.
   static void addScaled(Acc& acc, const double weight, const double value) {

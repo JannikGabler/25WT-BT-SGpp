@@ -6,7 +6,6 @@
 #include <cassert>
 #include <sgpp/base/exception/data_exception.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
-#include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <utility>
 
 namespace sgpp {
@@ -48,15 +47,6 @@ base::DataVector VectorSourceFunc::evaluate(const base::DataVector& point) const
   evaluate(point, std::span<double>(result.data(), result.size()));
 
   return result;
-}
-
-void VectorSourceFunc::evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area,
-                                                 std::span<double> out) const {
-  assert(point.size() == area.size());
-
-  tools::denormalizeDataVector(point, area);
-
-  evaluate(point, out);
 }
 
 // Intentionally empty

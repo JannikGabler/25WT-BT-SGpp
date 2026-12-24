@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
@@ -42,6 +43,7 @@
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/interpolation_methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -221,11 +223,28 @@ struct LinScratch {
       : nb(nDim), lo(nDim), hi(nDim), weights(size_t{1} << nDim), gp(nDim) {}
 };
 
+/// @brief Per dimension the two nodes of @p tg around the normalized point @p q (as the operator:
+/// (node, node) on a node, (0, first) below and (last, 1) above all nodes).
+inline void neighbors(const TensorGrid& tg, const base::DataVector& q,
+                      std::vector<std::pair<double, double>>& out) {
+  for (size_t k = 0; k < tg.nDim(); k++) {
+    const std::span<const double> nodes = tg.nodesInDim(k);
+    const auto it = std::ranges::lower_bound(nodes, q[k]);
+    if (it == nodes.end()) {
+      out[k] = {nodes.back(), 1.0};
+    } else if (std::abs(*it - q[k]) <= 1e-12) {
+      out[k] = {*it, *it};
+    } else {
+      out[k] = {it == nodes.begin() ? 0.0 : *(it - 1), *it};
+    }
+  }
+}
+
 /// @brief Brackets the normalized point @p q in @p tg (as the operator) and maps the bracketing
 /// coordinates onto @p domain (@c s.lo / @c s.hi).
 inline void bracket(const TensorGrid& tg, const base::DataVector& q, const HyperCubeArea& domain,
                     LinScratch& s) {
-  tg.getNeighborsForLinInterpolation(q, s.nb);
+  neighbors(tg, q, s.nb);
   for (size_t k = 0; k < tg.nDim(); k++) {
     const double lower = domain[k].first, width = domain[k].second - domain[k].first;
     s.lo[k] = tools::mapToDomain(s.nb[k].first, lower, width);

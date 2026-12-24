@@ -114,9 +114,6 @@ BOOST_AUTO_TEST_CASE(Core_Attributes_Setters_And_Getters) {
   BOOST_CHECK_EQUAL(attributes.nNodes(0, 1), size_t{3});
   BOOST_CHECK_EQUAL(attributes.nNodes(1, 1), size_t{5});
   BOOST_CHECK_EQUAL(attributes.nNodes(2, 2), size_t{9 + 2});
-
-  attributes.resize(4);
-  BOOST_CHECK(attributes.getGrowthFunctionForDim(3) == doubling);
 }
 
 BOOST_AUTO_TEST_CASE(Core_Attributes_Compare_The_Growths) {

@@ -125,25 +125,29 @@ class SGCoreAttributes {
   /// @brief Sets the boundary level offset (see @ref getBoundaryLevelOffset).
   void setBoundaryLevelOffset(LvlType boundaryLevelOffset);
 
-  /// @brief Replaces the @p dim -th component of the domain.
+  /// @brief Replaces the @p dim -th component of the domain (@c std::out_of_range if there is
+  /// none).
   void setDomainForDim(std::pair<double, double> interval, size_t dim);
   /// @brief Sets every dimension to the same @p interval.
   void setDomain(std::pair<double, double> interval);
-  /// @brief Replaces the entire domain.
+  /// @brief Replaces the entire domain (one interval per dimension, else
+  /// @c std::invalid_argument).
   void setDomain(const HyperCubeArea& domain);
 
-  /// @brief Sets the node family for dimension @p dim.
+  /// @brief Sets the node family for dimension @p dim (@c std::out_of_range if there is none).
   void setNodeFamilyForDim(const NodeFamily& nodeFamily, size_t dim);
   /// @brief Uses the same node family for every dimension.
   void setNodeFamily(const NodeFamily& nodeFamily);
-  /// @brief Replaces the per-dimension node families.
+  /// @brief Replaces the per-dimension node families (one per dimension, else
+  /// @c std::invalid_argument).
   void setNodeFamilies(const std::vector<NodeFamily>& nodeFamilies);
 
-  /// @brief Sets the growth function for dimension @p dim.
+  /// @brief Sets the growth function for dimension @p dim (@c std::out_of_range if there is none).
   void setGrowthFunctionForDim(const GrowthFunction& growthFunction, size_t dim);
   /// @brief Uses the same growth function for every dimension.
   void setGrowthFunction(const GrowthFunction& growthFunction);
-  /// @brief Replaces the per-dimension growth functions.
+  /// @brief Replaces the per-dimension growth functions (one per dimension, else
+  /// @c std::invalid_argument).
   void setGrowthFunctions(const std::vector<GrowthFunction>& growthFunctions);
 
   /**
@@ -163,22 +167,8 @@ class SGCoreAttributes {
   /// @name Helper operations
   /// @{
 
-  /**
-   * @brief Resizes the attributes to a different dimensionality.
-   *
-   * Per-dimension settings (domain / node families / growth functions) are truncated to the new
-   * length, or extended by entries that have to be set before the attributes are used (domain
-   * interval @c (0, 0), equidistant nodes, doubling growth).
-   *
-   * @param newDimCnt New dimensionality.
-   */
-  void resize(size_t newDimCnt);
-
   /// @brief Returns the volume of the domain.
   double getVolumeOfDomain() const;
-
-  /// @brief Returns the unique node families used across all dimensions.
-  std::vector<NodeFamily> getUniqueNodeFamilies() const;
 
   /// @}
 

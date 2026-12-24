@@ -198,8 +198,6 @@ namespace constants = sgpp::combigrid::constants;
 // a BoolVector / sequence of bool, one entry per dimension). getNodesPerDim returns an owned copy
 // of the concatenated nodes; the spans of nodesInDim / getLines are replaced by copies
 // (nodesInDim(dim) -> DataVector, getLines() -> tuple of NodeLine handles).
-// Internal helper of the linear interpolation operator.
-%ignore sgpp::combigrid::TensorGrid::getNeighborsForLinInterpolation;
 %ignore sgpp::combigrid::TensorGrid::nodesInDim;
 %ignore sgpp::combigrid::TensorGrid::getLines;
 %rename(nodesInDim) sgpp::combigrid::TensorGrid::nodesInDimCopy;

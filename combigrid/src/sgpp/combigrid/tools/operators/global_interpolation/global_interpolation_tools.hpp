@@ -113,41 +113,6 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
                        std::span<double> out);
 
 /**
- * @brief As @ref processTensorGrid(const SourceFunc&, const base::DataVector&, TensorGridView,
- * TensorGridView, const misc::GlobalInterpContext&, misc::GlobalInterpScratch&), with a scratch of
- * its own.
- * @note Allocates the scratch; the operator reuses one scratch per thread.
- *
- * @param sourceFunc Source function to evaluate at the grid points.
- * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param tg         Tensor grid (of the sparse grid of @p context).
- * @param unitTG     The same tensor grid with its nodes on the unit interval.
- * @param context    The interpolation methods of the sparse grid and their weights.
- * @return Interpolated value on this single tensor grid.
- */
-double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& normPoint,
-                         const TensorGridView& tg, const TensorGridView& unitTG,
-                         const misc::GlobalInterpContext& context);
-
-/**
- * @brief As @ref processTensorGrid(const VectorSourceFunc&, const base::DataVector&,
- * TensorGridView, TensorGridView, const misc::GlobalInterpContext&, misc::GlobalInterpScratch&,
- * std::span<double>), with a
- * scratch of its own.
- * @note Allocates the scratch; the operator reuses one scratch per thread.
- *
- * @param sourceFunc Vector-valued source function to evaluate at the grid points.
- * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param tg         Tensor grid (of the sparse grid of @p context).
- * @param unitTG     The same tensor grid with its nodes on the unit interval.
- * @param context    The interpolation methods of the sparse grid and their weights.
- * @param out        Output: the m interpolated values (size m).
- */
-void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVector& normPoint,
-                       const TensorGridView& tg, const TensorGridView& unitTG,
-                       const misc::GlobalInterpContext& context, std::span<double> out);
-
-/**
  * @brief Prepares the row loop over @p tg: 1D basis values at @p normPoint
  * (@ref fillBasisValues) and iterated dimensions (@c tools::weighted_sum).
  *

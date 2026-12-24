@@ -29,11 +29,6 @@ namespace combigrid {
 
 double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& point,
                          const SparseGrid& sparseGrid) {
-  if (point.size() != sparseGrid.nDim()) {
-    throw std::invalid_argument(
-        "The size of the point doesn't match the dimensionality of the sparse grid.");
-  }
-
   // The cell is computed in normalized coordinates, with the nodes on the unit interval
   const base::DataVector normPoint =
       normalizeDataVector(point, sparseGrid.getCoreAttributes().getDomain());
@@ -51,9 +46,6 @@ void interpolateLinear(const VectorSourceFunc& sourceFunc, const base::DataVecto
                        const SparseGrid& sparseGrid, const std::span<double> result) {
   if (result.size() != sourceFunc.nOutputs()) {
     throw std::invalid_argument("The size of the result is not the number of outputs");
-  } else if (point.size() != sparseGrid.nDim()) {
-    throw std::invalid_argument(
-        "The size of the point doesn't match the dimensionality of the sparse grid.");
   }
 
   const base::DataVector normPoint =

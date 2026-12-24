@@ -15,9 +15,7 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
 #include <span>
-#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -79,41 +77,6 @@ class VectorValues {
   const double* evaluate(const base::DataVector& point) const {
     sourceFunc->evaluate(point, std::span<double>(buffer, nOutputs_));
     return buffer;
-  }
-
-  /**
-   * @brief Evaluates the source function at a normalized point.
-   * @param point Point in @f$[0,1]^d@f$, overwritten with its image in @p area.
-   * @param area  Domain.
-   * @return The m function values (valid until the next evaluation).
-   */
-  const double* evaluateNormalizedInPlace(base::DataVector& point,
-                                          const HyperCubeArea& area) const {
-    sourceFunc->evaluateNormalizedInPlace(point, area, std::span<double>(buffer, nOutputs_));
-    return buffer;
-  }
-
-  /// @brief As @ref evaluateNormalizedInPlace(base::DataVector&, const HyperCubeArea&) const,
-  /// writing the m values to slot @p idx of @p dst (@c dst[idx * m + k]) instead of the buffer.
-  void evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area,
-                                 std::vector<double>& dst, const size_t idx) const {
-    sourceFunc->evaluateNormalizedInPlace(
-        point, area, std::span<double>(dst.data() + idx * nOutputs_, nOutputs_));
-  }
-
-  /**
-   * @brief Evaluates the source function and writes the m values to @p dst (slot of a value
-   * store).
-   * @param point Point in problem coordinates.
-   * @param dst   Destination (m doubles).
-   */
-  void evaluateInto(const base::DataVector& point, double* const dst) const {
-    sourceFunc->evaluate(point, std::span<double>(dst, nOutputs_));
-  }
-
-  /// @brief Returns the m values in slot @p slot of a value store (m doubles per slot).
-  const double* valueAt(const double* const store, const size_t slot) const {
-    return store + slot * nOutputs_;
   }
 
   /// @brief @p acc += @p weight * @p values (m values, output by output).

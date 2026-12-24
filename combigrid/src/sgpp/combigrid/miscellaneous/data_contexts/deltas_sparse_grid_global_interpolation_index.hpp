@@ -34,8 +34,8 @@ namespace misc {
 /**
  * @brief Query-independent data of the global interpolation on a deltas sparse grid: everything
  * the 1D weights of a query point (the Lagrange basis values, see
- * @c tools::dsg_global_interpolation::compBasisValues) and the global weights of the grid points
- * (the row loop of the deltas sparse grid quadrature) need besides the point.
+ * @c tools::dsg_global_interpolation::fillBasisValuesOfRow) and the global weights of the grid
+ * points (the row loop of the deltas sparse grid quadrature) need besides the point.
  *
  * <b>Rows.</b> One row per (dimension j, level l), l = 0, ..., maxLvl(j) (the maximum level of
  * dimension j over the multi-indices of the grid), row(j, l) = the slot index of (j, l) in the

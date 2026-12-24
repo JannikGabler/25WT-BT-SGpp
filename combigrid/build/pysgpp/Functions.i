@@ -137,7 +137,7 @@ ClenshawCurtisNodes = SecondTypeChebyshevNodes  # another name of the same nodes
 }
 %template(NodeFamily) sgpp::combigrid::SharedObject<sgpp::combigrid::NodeFamilyBase>;
 
-// SGGenInstr::getNodeFamilies / setNodeFamilies / getUniqueNodeFamilies (elements: copies). A
+// SGGenInstr::getNodeFamilies / setNodeFamilies (elements: copies). A
 // NodeFamily has no default constructor.
 %std_nodefconst_type(sgpp::combigrid::SharedObject<sgpp::combigrid::NodeFamilyBase>);
 namespace std {

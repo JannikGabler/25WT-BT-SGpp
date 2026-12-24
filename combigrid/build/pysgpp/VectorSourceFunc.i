@@ -27,10 +27,8 @@
     const std::function<void(const base::DataVector&, std::span<double>)>&, size_t);
 %ignore sgpp::combigrid::VectorSourceFunc::VectorSourceFunc(
     std::function<void(const base::DataVector&, std::span<double>)>&&, size_t);
-// std::span has no typemap: evaluate is replaced by an overload returning a DataVector below,
-// evaluateNormalizedInPlace (an internal step of the operators) is not exposed.
+// std::span has no typemap: evaluate is replaced by an overload returning a DataVector below.
 %ignore sgpp::combigrid::VectorSourceFunc::evaluate(const base::DataVector&, std::span<double>) const;
-%ignore sgpp::combigrid::VectorSourceFunc::evaluateNormalizedInPlace;
 // The end-of-operator hook (e.g. of a CachedVectorSourceFunc) is an internal step of the
 // operators.
 %ignore sgpp::combigrid::VectorSourceFunc::finishOperatorCall;

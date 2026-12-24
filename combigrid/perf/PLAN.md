@@ -315,7 +315,7 @@ lower ranks are low / unsized (see their entries).
 | – | WP-141 | SG global interpolation: fewer allocations per call (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | **accepted** (owner 2026-12-23; optimization; incl. `misc::IteratedDim` and slower tiny `quadrature` calls at 2–4 t) | result: 4 allocations fewer per thread and call, tiny default calls 1.05–1.22x at 2 / 16 t (−0.2…−1.1 µs), suite 1.002x, bitwise, existing files −23 lines |
 | – | WP-142 | `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141) | planned · low priority | unsized; µs per tiny SG `quadrature` call at ≥ 2 t; judged 0 |
 | – | WP-139c | Re-design part 3: nestedness by node positions + `GrowthFunction` (absorbs WP-63) | **accepted** (owner 2026-12-24; feature + clean-up; incl. the micro costs) | result: DSG for every nested family × growth, suite 1.001x, 195 reference cases bitwise |
-| next | WP-139d | Simplification review of the complete module | **ready** (prompt waits for the owner's go) · **owner-placed** | less code; neutral; shared-instruction contention (0.68x) possibly gone |
+| next | WP-139d | Simplification review of the complete module | **in progress** (prompt issued 2026-12-24) · **owner-placed** | less code; neutral; shared-instruction contention (0.68x) possibly gone |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
@@ -6721,8 +6721,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   consecutive levels (construction + `refine`), one shared delta order; then `GrowthFunction` (`DoublingGrowth`, `LinearGrowth(first, step)`)
   instead of `Lvl2GPCntFunc` (≈ 400 mechanical places), Python, examples, docs. Protected patches: `perf_problems.hpp`, `multiindex_vector_benchmark.cpp`.
 - **Tests**: the 43 combinations of `results/WP-138/proto/unusual_growths.cpp`; non-nested growths throw; DSG `refine` with a custom growth.
-- **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: **accepted** (owner 2026-12-24; part A 2064fe69c, rest: commit
-  pending; `summaries/WP-139c-nestedness-growth-functions.md`). **Result**: as planned; part A has 7 cases (equi, cc, cheb1; even counts). Suite 1.001x, memory 1.000,
+- **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: **accepted** (owner 2026-12-24; part A 2064fe69c, rest:
+  4aebad9b6; `summaries/WP-139c-nestedness-growth-functions.md`). **Result**: as planned; part A has 7 cases (equi, cc, cheb1; even counts). Suite 1.001x, memory 1.000,
   195 reference cases bitwise. A DSG checks only the levels it has (cheb1 + doubling growth: accepted up to level 1, throws from level 2). Costs (micro): 16 t
   building d100 L1 grids from one shared instruction 0.68x SG / 0.71x DSG (on top of 139b2's 0.72x), DSG generation equi d2 L20 1.36 → 1.80 ms (positions
   check on long node sets), ≈ +1.5 µs per d100 grid. The final version (check up front) was re-measured on 8 DSG cases only (SG code unchanged).
@@ -6735,7 +6735,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 
 ### WP-139d — Simplification review of the complete module (owner)
 - **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
-  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **ready** (prompt waits for the owner's go).
+  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **in progress** (prompt issued 2026-12-24).
 - **From WP-139b2** (accepted 2026-12-23), candidates: merge `tools::dim_adapt_ref::tensorGridQuadrature` and `tools::quadrature::processTensorGrid`
   (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes and, since 139c, doubling growth) → remove (= hygiene O).
 - **From WP-141** (accepted 2026-12-23), candidate: drop `weightsOfDim` in favour of `iterDims[dim].weights` (`results/WP-141/proto/variant-v2.patch`; fewer

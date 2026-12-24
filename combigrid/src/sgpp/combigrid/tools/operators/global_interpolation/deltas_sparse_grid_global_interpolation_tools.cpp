@@ -120,18 +120,6 @@ void fillBasisValuesOfRow(const DSGGlobalInterpIndex& index, const base::DataVec
   }
 }
 
-FlatNestedVec<double, 3> compBasisValues(const DSGGlobalInterpIndex& index,
-                                         const base::DataVector& normPoint) {
-  assert(normPoint.size() == index.nDim());
-
-  FlatNestedVec<double, 3> weights = index.weightLayout();
-  std::vector<double> regular(index.maxRowSize());
-  for (size_t row = 0; row < index.nRows(); row++) {
-    fillBasisValuesOfRow(index, normPoint, row, regular, weights);
-  }
-  return weights;
-}
-
 double evaluateInterpolant(const DSGGlobalInterpIndex& index,
                            const DeltasSparseGrid& deltasSparseGrid,
                            const base::DataVector& normPoint, const SourceFunc& sourceFunc) {

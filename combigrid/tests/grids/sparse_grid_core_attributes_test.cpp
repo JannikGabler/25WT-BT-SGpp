@@ -159,42 +159,29 @@ BOOST_AUTO_TEST_CASE(Per_Dimension_And_Uniform_Setters) {
   BOOST_CHECK_CLOSE_FRACTION(attributes.getVolumeOfDomain(), 5.0 * 2.0 * 5.0, 1e-15);
 }
 
-// The vector setters copy the leading min(nDim, size) entries and keep the others.
-BOOST_AUTO_TEST_CASE(Vector_Setters_Copy_Leading_Entries) {
-  SGCoreAttributes attributes(3);
-  attributes.setDomain(HyperCubeArea{{1.0, 2.0}});
-  attributes.setNodeFamilies(
-      {clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes, clenshawCurtisNodes});
-  attributes.setGrowthFunctions({LinearGrowth()});
+// A list needs one entry per dimension, a dimension has to exist; a refused call changes nothing.
+BOOST_AUTO_TEST_CASE(Setters_Check_Sizes) {
+  SGCoreAttributes attributes = customAttributes();
+  for (const size_t n : {0u, 1u, 2u, 4u}) {
+    BOOST_CHECK_THROW(attributes.setDomain(HyperCubeArea(n, {1.0, 2.0})), std::invalid_argument);
+    BOOST_CHECK_THROW(
+        attributes.setNodeFamilies(std::vector<NodeFamily>(n, firstTypeChebyshevNodes)),
+        std::invalid_argument);
+    BOOST_CHECK_THROW(
+        attributes.setGrowthFunctions(std::vector<GrowthFunction>(n, LinearGrowth(5, 7))),
+        std::invalid_argument);
+  }
+  BOOST_CHECK_THROW(attributes.setDomainForDim({1.0, 2.0}, 3), std::out_of_range);
+  BOOST_CHECK_THROW(attributes.setNodeFamilyForDim(firstTypeChebyshevNodes, 3), std::out_of_range);
+  BOOST_CHECK_THROW(attributes.setGrowthFunctionForDim(LinearGrowth(5, 7), 3), std::out_of_range);
+  checkEqual(attributes, customAttributes());
 
-  BOOST_CHECK(attributes.getDomain() == HyperCubeArea({{1.0, 2.0}, {0.0, 1.0}, {0.0, 1.0}}));
-  BOOST_CHECK(
-      attributes.getNodeFamilies() ==
-      std::vector<NodeFamily>({clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes}));
-  BOOST_CHECK(attributes.getGrowthFunctions() ==
-              std::vector<GrowthFunction>({LinearGrowth(), DoublingGrowth(), DoublingGrowth()}));
-}
-
-BOOST_AUTO_TEST_CASE(Helper_Operations) {
-  BOOST_CHECK_EQUAL(SGCoreAttributes(0).getVolumeOfDomain(), 0.0);
-
-  SGCoreAttributes attributes(4);
-  // Clenshaw-Curtis and second-type Chebyshev nodes are the same class
-  attributes.setNodeFamilies(
-      {clenshawCurtisNodes, equidistantNodes, SecondTypeChebyshevNodes(), equidistantNodes});
-  BOOST_CHECK(attributes.getUniqueNodeFamilies() ==
-              std::vector<NodeFamily>({clenshawCurtisNodes, equidistantNodes}));
-
-  attributes.setNodeFamilyForDim(firstTypeChebyshevNodes, 3);
-
-  attributes.resize(2);
-  BOOST_CHECK_EQUAL(attributes.nDim(), 2u);
-  BOOST_CHECK(attributes.getNodeFamilies() ==
-              std::vector<NodeFamily>({clenshawCurtisNodes, equidistantNodes}));
-  attributes.resize(3);
-  BOOST_CHECK(attributes.getDomainForDim(2) == std::make_pair(0.0, 0.0));
-  BOOST_CHECK(attributes.getNodeFamilyForDim(2) == equidistantNodes);
-  BOOST_CHECK(attributes.getGrowthFunctionForDim(2) == GrowthFunction(DoublingGrowth()));
+  SGCoreAttributes noDims(0);
+  noDims.setDomain(HyperCubeArea{});
+  noDims.setNodeFamilies({});
+  noDims.setGrowthFunctions({});
+  BOOST_CHECK_EQUAL(noDims.nDim(), 0u);
+  BOOST_CHECK_EQUAL(noDims.getVolumeOfDomain(), 0.0);
 }
 
 BOOST_AUTO_TEST_CASE(Boundary_And_Node_Counts_Per_Level) {
@@ -273,8 +260,7 @@ BOOST_AUTO_TEST_CASE(Equality) {
       [](SGCoreAttributes& a) { a.setBoundaryLevelOffset(0); },
       [](SGCoreAttributes& a) { a.setDomainForDim({0.0, 1.0 + 1e-15}, 0); },
       [](SGCoreAttributes& a) { a.setNodeFamilyForDim(firstTypeChebyshevNodes, 1); },
-      [](SGCoreAttributes& a) { a.setGrowthFunctionForDim(LinearGrowth(), 2); },
-      [](SGCoreAttributes& a) { a.resize(2); }};
+      [](SGCoreAttributes& a) { a.setGrowthFunctionForDim(LinearGrowth(), 2); }};
   for (size_t i = 0; i < changes.size(); i++) {
     BOOST_TEST_CONTEXT("change " << i) {
       SGCoreAttributes changed = customAttributes();

@@ -177,27 +177,6 @@ class TensorGrid {
   *******/
 
   /**
-   * @brief Returns a range of the grid points whose elements may be modified.
-   *
-   * Every element is a working copy whose entries the loop body may overwrite, e.g. to
-   * transform the coordinates in place:
-   * @code
-   * // GPMI& mi, base::DataVector& gp
-   * for (auto& [mi, gp] : tensorGrid.gridPointsMutable()) { ... }
-   * @endcode
-   * The tensor grid itself is not modified, which is why this is available
-   * for const tensor grids. Since the iterator has to assume that every entry
-   * was altered, advancing rewrites all of them instead of only the changed
-   * ones; prefer @ref gridPointsImmutable for read-only access.
-   *
-   * The loop body must not change the number of entries of @c mi or @c gp
-   * (see @c misc::TensorGridMutableIterator).
-   */
-  misc::TensorGridMutableRange gridPointsMutable() const noexcept {
-    return misc::TensorGridMutableRange(nGPPerDim_, nodesOfDim_.data(), nGP_);
-  }
-
-  /**
    * @brief Returns a range of the grid points (read-only elements), in the order of the linear
    * grid-point index:
    * @code
@@ -222,43 +201,6 @@ class TensorGrid {
    * @return @c true if the grids are equal.
    */
   bool operator==(const TensorGrid& other) const;
-
-  /// @}
-
-  /// @name Utilities
-  /// @{
-
-  /**
-   * @brief Locates the per-dimension neighbors that bracket the query point.
-   *
-   * For each dimension the function finds the largest grid node @f$\le@f$
-   * the query value and the smallest node @f$\ge@f$ it. The resulting
-   * pairs can be used directly by piecewise-linear interpolation.
-   *
-   * Special cases:
-   * - The query coordinate equals a grid node: both pair entries are set
-   *   to that node.
-   * - The query coordinate falls below all grid nodes: the lower neighbor
-   *   is set to @c 0.0 and the upper neighbor is the smallest grid node.
-   * - The query coordinate exceeds all grid nodes: the lower neighbor is
-   *   the largest grid node and the upper neighbor is set to @c 1.0
-   *   (sentinel signaling boundary extrapolation).
-   *
-   * @param point Query point; must have @c >=nDim() entries.
-   * @param out   Output vector of @c (lower, upper) pairs (size @c >=nDim()).
-   */
-  void getNeighborsForLinInterpolation(const base::DataVector& point,
-                                       std::vector<std::pair<double, double>>& out) const;
-
-  /**
-   * @brief Out-of-place variant of
-   * @ref getNeighborsForLinInterpolation(const base::DataVector&,
-   * std::vector<std::pair<double,double>>&) const.
-   * @param point Query point.
-   * @return Newly allocated vector of @c (lower, upper) pairs.
-   */
-  std::vector<std::pair<double, double>> getNeighborsForLinInterpolation(
-      const base::DataVector& point) const;
 
   /// @}
 

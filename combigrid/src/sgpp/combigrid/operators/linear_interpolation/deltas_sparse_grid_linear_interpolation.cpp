@@ -4,7 +4,6 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
@@ -33,14 +32,15 @@ namespace combigrid {
 namespace {
 
 /**
- * Interpolates at @p point (index per @p options) and adds the m interpolated values to @p result
- * (zero on entry): prepares the context, runs the transforms of all dimensions and the evaluation
- * (in parallel unless the call is small: in a team of one thread, the OpenMP runtime still makes a
- * system call at every barrier) and adds the chunk sums in order. The first exception of the
- * evaluation (source function, allocations) is rethrown after it (the transforms do not throw).
+ * Interpolates at @p normPoint (index per @p options) and adds the m interpolated values to @p
+ * result (zero on entry): prepares the context, runs the transforms of all dimensions and the
+ * evaluation (in parallel unless the call is small: in a team of one thread, the OpenMP runtime
+ * still makes a system call at every barrier) and adds the chunk sums in order. The first exception
+ * of the evaluation (source function, allocations) is rethrown after it (the transforms do not
+ * throw).
  */
 template <typename SourceFuncType>
-void interpolateLinearDSG(const SourceFuncType& sourceFunc, const base::DataVector& point,
+void interpolateLinearDSG(const SourceFuncType& sourceFunc, const base::DataVector& normPoint,
                           const DeltasSparseGrid& deltasSparseGrid,
                           const LinearInterpolationOptions& options,
                           const std::span<double> result) {
@@ -50,7 +50,7 @@ void interpolateLinearDSG(const SourceFuncType& sourceFunc, const base::DataVect
   const DSGLinInterpIndex& index = *indexPtr;
   const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
   DSGLinInterpContext context(index);
-  dsg::prepareContext(index, tools::normalizeDataVector(point, domain), domain, context);
+  dsg::prepareContext(index, normPoint, domain, context);
   DSGLinInterpSlotScratch slots(index, result.size());
   tools::parallel::ParallelExceptionCapture exceptions;
 
@@ -77,11 +77,12 @@ void interpolateLinearDSG(const SourceFuncType& sourceFunc, const base::DataVect
 double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& point,
                          const DeltasSparseGrid& deltasSparseGrid,
                          const LinearInterpolationOptions& options) {
-  assert(point.size() == deltasSparseGrid.nDim());
+  const base::DataVector normPoint =
+      tools::normalizeDataVector(point, deltasSparseGrid.getCoreAttributes().getDomain());
   double result = 0.0;
 
   if (deltasSparseGrid.nDim() > 0) {
-    interpolateLinearDSG(sourceFunc, point, deltasSparseGrid, options,
+    interpolateLinearDSG(sourceFunc, normPoint, deltasSparseGrid, options,
                          std::span<double>(&result, 1));
   }
 
@@ -96,11 +97,12 @@ void interpolateLinear(const VectorSourceFunc& sourceFunc, const base::DataVecto
   if (result.size() != sourceFunc.nOutputs()) {
     throw std::invalid_argument("The size of the result is not the number of outputs");
   }
-  assert(point.size() == deltasSparseGrid.nDim());
+  const base::DataVector normPoint =
+      tools::normalizeDataVector(point, deltasSparseGrid.getCoreAttributes().getDomain());
   std::ranges::fill(result, 0.0);
 
   if (deltasSparseGrid.nDim() > 0) {
-    interpolateLinearDSG(sourceFunc, point, deltasSparseGrid, options, result);
+    interpolateLinearDSG(sourceFunc, normPoint, deltasSparseGrid, options, result);
   }
 
   sourceFunc.finishOperatorCall();

@@ -173,32 +173,6 @@ BOOST_AUTO_TEST_CASE(copies_call_copies_of_the_callable) {
   BOOST_CHECK_EQUAL(copy.evaluate(x), 1.0);
 }
 
-BOOST_AUTO_TEST_CASE(evaluate_normalized_maps_onto_the_domain) {
-  const SourceFunc f(weightedSum);
-
-  for (const size_t nDim : {1, 3}) {
-    const HyperCubeArea domain = shiftedDomain(nDim);
-    DataVector unit(nDim);
-    DataVector mapped(nDim);
-    for (size_t k = 0; k < nDim; k++) {
-      unit[k] = 0.125 + 0.25 * static_cast<double>(k);
-      mapped[k] = std::fma(unit[k], domain[k].second - domain[k].first, domain[k].first);
-    }
-
-    const DataVector unitBefore(unit);
-    const double outOfPlace = f.evaluateNormalizedOutOfPlace(unit, domain);
-    BOOST_CHECK(unit == unitBefore);  // input unchanged
-
-    const double inPlace = f.evaluateNormalizedInPlace(unit, domain);
-    BOOST_CHECK_EQUAL(inPlace, outOfPlace);
-    // Overwritten with the mapped point, bitwise as tools::mapToDomain (std::fma)
-    for (size_t k = 0; k < nDim; k++) {
-      BOOST_CHECK_EQUAL(std::bit_cast<uint64_t>(unit[k]), std::bit_cast<uint64_t>(mapped[k]));
-    }
-    BOOST_CHECK_EQUAL(inPlace, weightedSum(mapped));
-  }
-}
-
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(source_function_points_of_the_operators)

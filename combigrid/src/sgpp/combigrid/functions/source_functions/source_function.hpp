@@ -13,7 +13,6 @@
 #include <functional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/miscellaneous/cpp_concepts/cpp_concepts.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
 
 namespace sgpp {
 namespace combigrid {
@@ -21,9 +20,6 @@ namespace combigrid {
 /**
  * @brief Adapter around a user-supplied function
  * @f$f : \mathbb{R}^d \to \mathbb{R}@f$ used by all sparse-grid operators.
- *
- * Beyond plain forwarding, the wrapper can transform a normalized
- * @f$[0,1]^d@f$ point into the actual problem domain before evaluating.
  *
  * Every operator calls @ref finishOperatorCall once at its end; a @c CachedSourceFunc overrides
  * it to notify its cache. A plain source function evaluates the wrapped callable directly.
@@ -85,32 +81,6 @@ class SourceFunc {
    * @return Function value.
    */
   double evaluate(const base::DataVector& point) const;
-
-  /**
-   * @brief Evaluates the source function on a normalized point in @f$[0,1]^d@f$,
-   * mapping it onto @p area before forwarding to the user callable.
-   *
-   * @warning To avoid memory allocations, @p point is overwritten in place
-   * with its image in problem coordinates.
-   *
-   * @param point Normalized point in @f$[0,1]^d@f$ (modified in place).
-   * @param area  Hyper-rectangular target domain to map onto.
-   * @return Function value at the mapped point.
-   */
-  double evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area) const;
-
-  /**
-   * @brief Out-of-place variant of @ref evaluateNormalizedInPlace.
-   *
-   * Allocates a temporary buffer instead of mutating @p point.
-   *
-   * @param point Normalized point in @f$[0,1]^d@f$.
-   * @param area  Hyper-rectangular target domain.
-   * @return Function value at the mapped point.
-   * @note Allocates memory; avoid in hot loops.
-   */
-  double evaluateNormalizedOutOfPlace(const base::DataVector& point,
-                                      const HyperCubeArea& area) const;
 
   /// @}
 

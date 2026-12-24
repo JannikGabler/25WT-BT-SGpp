@@ -84,32 +84,6 @@ BOOST_AUTO_TEST_CASE(copies_call_copies_of_the_callable) {
   BOOST_CHECK_EQUAL(out, 1.0);
 }
 
-BOOST_AUTO_TEST_CASE(evaluate_normalized_maps_onto_the_domain) {
-  const VectorSourceFunc f(weightedSums, 2);
-
-  for (const size_t nDim : {1, 3}) {
-    HyperCubeArea domain(nDim);
-    DataVector unit(nDim);
-    DataVector mapped(nDim);
-    for (size_t i = 0; i < nDim; i++) {
-      domain[i] = {-0.5 + 0.1 * static_cast<double>(i), 1.0 + 0.2 * static_cast<double>(i)};
-      unit[i] = 0.125 + 0.25 * static_cast<double>(i);
-      mapped[i] = unit[i] * (domain[i].second - domain[i].first) + domain[i].first;
-    }
-    std::vector<double> expected(2);
-    weightedSums(mapped, expected);
-
-    std::vector<double> out(2);
-    f.evaluateNormalizedInPlace(unit, domain, out);
-    for (size_t i = 0; i < nDim; i++) {
-      BOOST_CHECK_CLOSE(unit[i], mapped[i], 1e-13);  // overwritten with the mapped point
-    }
-    for (size_t k = 0; k < 2; k++) {
-      BOOST_CHECK_CLOSE(out[k], expected[k], 1e-12);
-    }
-  }
-}
-
 BOOST_AUTO_TEST_CASE(zero_outputs_are_rejected) {
   BOOST_CHECK_THROW(VectorSourceFunc(weightedSums, 0), sgpp::base::data_exception);
 }

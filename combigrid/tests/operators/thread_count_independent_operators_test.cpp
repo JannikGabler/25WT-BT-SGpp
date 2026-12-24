@@ -163,6 +163,9 @@ std::vector<double> sgInterpolationsInOrder(const SparseGrid& grid) {
   const sgpp::combigrid::misc::GlobalInterpContext methods(grid);
   const SourceFunc f(testFunc);
   const VectorSourceFunc fVec(testFuncVec, N_OUTPUTS);
+  const size_t maxSum = grid.getMaxTGSumOverGPCntsPerDim();
+  sgpp::combigrid::misc::GlobalInterpScratch globalScratch(grid.nDim(), maxSum);
+  sgpp::combigrid::misc::GlobalInterpScratch globalVecScratch(grid.nDim(), maxSum, N_OUTPUTS);
   sgpp::combigrid::misc::LinInterpScratch linScratch(grid.nDim());
   sgpp::combigrid::misc::LinInterpScratch linVecScratch(grid.nDim(), N_OUTPUTS);
   const std::vector<double> coefficients = coefficientsOf(grid);
@@ -176,8 +179,8 @@ std::vector<double> sgInterpolationsInOrder(const SparseGrid& grid) {
       const auto tg = grid.getDomainTensorGrid(tgIdx).tensorGrid;
       const auto unitTG = grid.getUnitTensorGrid(tgIdx).tensorGrid;
       std::vector<double> global(1 + N_OUTPUTS), linear(1 + N_OUTPUTS);
-      global[0] = global::processTensorGrid(f, normPoint, tg, unitTG, methods);
-      global::processTensorGrid(fVec, normPoint, tg, unitTG, methods,
+      global[0] = global::processTensorGrid(f, normPoint, tg, unitTG, methods, globalScratch);
+      global::processTensorGrid(fVec, normPoint, tg, unitTG, methods, globalVecScratch,
                                 std::span<double>(global).subspan(1));
       linear[0] = linear::processTensorGrid(f, normPoint, unitTG, coreAttributes, linScratch);
       linear::processTensorGrid(fVec, normPoint, unitTG, coreAttributes, linVecScratch,

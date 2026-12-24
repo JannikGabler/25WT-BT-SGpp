@@ -1,0 +1,345 @@
+diff --git a/combigrid/src/sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp b/combigrid/src/sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp
+index 132ecf86e..3d542155f 100644
+--- a/combigrid/src/sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp
++++ b/combigrid/src/sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp
+@@ -56,8 +56,7 @@ struct WeightedSumScratch {
+    *                 source function (no @ref valueBuffer).
+    */
+   explicit WeightedSumScratch(const size_t nDim, const size_t nOutputs = 0)
+-      : weightsOfDim(nDim),
+-        nIterDims(0),
++      : nIterDims(0),
+         iterDims(nDim),
+         gp(nDim),
+         weightProducts(nDim + 1),
+@@ -66,7 +65,6 @@ struct WeightedSumScratch {
+   /// @brief @c weightsOfDim[k]: start of the 1D weights of dimension @c k of the current tensor
+   /// grid, one per node (in the order of the nodes); set by the caller before
+   /// @c tools::weighted_sum::setUpIterDims.
+-  std::vector<const double*> weightsOfDim;
+ 
+   /// @brief Number of iterated dimensions (at least 1).
+   size_t nIterDims;
+diff --git a/combigrid/src/sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp b/combigrid/src/sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp
+index 2fb8d024c..70f4fe209 100644
+--- a/combigrid/src/sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp
++++ b/combigrid/src/sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp
+@@ -51,7 +51,7 @@ class SharedObject {
+    */
+   template <std::derived_from<Base> T>
+   SharedObject(T object)  // NOLINT(runtime/explicit)
+-      : object_(std::make_shared<const T>(std::move(object))) {}
++      : object_(share(std::move(object))) {}
+ 
+   /// @brief Access to the members of the object.
+   const Base* operator->() const noexcept { return object_.get(); }
+@@ -76,6 +76,18 @@ class SharedObject {
+   }
+ 
+  private:
++  /// Objects without data members (only a pointer to the virtual functions) are all the same: one
++  /// object per class, never destroyed and not counted (a shared_ptr without control block).
++  template <typename T>
++  static std::shared_ptr<const Base> share(T object) {
++    if constexpr (sizeof(T) == sizeof(void*)) {
++      static const T* const instance = new T(std::move(object));
++      return std::shared_ptr<const Base>(std::shared_ptr<const Base>(), instance);
++    } else {
++      return std::make_shared<const T>(std::move(object));
++    }
++  }
++
+   std::shared_ptr<const Base> object_;
+ };
+ 
+diff --git a/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.cpp b/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.cpp
+index 387dfd8ee..8034c36ad 100644
+--- a/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.cpp
++++ b/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.cpp
+@@ -54,33 +54,32 @@ bool RegularCTCoeffStrategy::inserted(const MIDownwardsClosure& closure, const s
+                                       const std::span<CTCoeffType> coefficients) {
+   assert(idx + 1 == closure.size() && coefficients.size() == closure.size());
+ 
+-  collectSupport(closure.getMI(idx));
++  const LvlMIView lvls = closure.getMI(idx);
++  std::vector<size_t> support_;
++  support_.reserve(lvls.size());
++  for (size_t dim = 0; dim < lvls.size(); dim++) {
++    if (lvls[dim] != 0) support_.push_back(dim);
++  }
+ 
+   if (support_.size() >= 63) throw std::length_error("multi-index with too many components");
+ 
+   coefficients[idx] = 1;
+-  addToBackwardBox(closure, idx, coefficients);
++  addToBackwardBox(closure, idx, support_, coefficients);
+   return true;
+ }
+ 
+-void RegularCTCoeffStrategy::collectSupport(const LvlMIView mi) {
+-  support_.clear();
+-  for (size_t dim = 0; dim < mi.size(); dim++) {
+-    if (mi[dim] != 0) support_.push_back(dim);
+-  }
+-}
+-
+ /**
+  * Gray-code walk over the subsets z of supp(l): step g toggles bit ctz(g) (component support[bit]
+  * goes down by one when the bit turns on, up when it turns off), the parity alternates, and the
+  * probe's hash follows from the previous one.
+  */
+ void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure, const size_t idx,
++                                              const std::vector<size_t>& support_,
+                                               const std::span<CTCoeffType> coefficients) {
+   const LvlMIView mi = closure.getMI(idx);
+   const uint64_t nSubsets = uint64_t{1} << support_.size();
+ 
+-  probe_.assign(mi.begin(), mi.end());
++  std::vector<LvlType> probe_(mi.begin(), mi.end());
+   uint64_t h = closure.hash(idx);
+   CTCoeffType parity = 1;
+ 
+@@ -100,7 +99,7 @@ void RegularCTCoeffStrategy::addToBackwardBox(const MIDownwardsClosure& closure,
+ }
+ 
+ size_t RegularCTCoeffStrategy::memoryBytes() const noexcept {
+-  return probe_.capacity() * sizeof(LvlType) + support_.capacity() * sizeof(size_t);
++  return 0;
+ }
+ 
+ /// No parameters; the scratch is not copied.
+diff --git a/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp b/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp
+index a06a9123a..7b3cd5d3d 100644
+--- a/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp
++++ b/combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp
+@@ -41,16 +41,13 @@ class RegularCTCoeffStrategy : public CTCoeffStrategy {
+   std::unique_ptr<CTCoeffStrategy> clone() const override;
+ 
+  private:
+-  /// @brief Writes the dimensions of the non-zero components of @p mi into @ref support_.
+-  void collectSupport(LvlMIView mi);
++
+ 
+   /// @brief Adds @f$(-1)^{|\vec{z}|_1}@f$ to @p coefficients of the backward box of @p idx
+   /// without @p idx itself (needs @ref support_ of @p idx).
+   void addToBackwardBox(const MIDownwardsClosure& closure, size_t idx,
++                        const std::vector<size_t>& support_,
+                         std::span<CTCoeffType> coefficients);
+-
+-  std::vector<LvlType> probe_;   ///< Scratch: a member of the backward box.
+-  std::vector<size_t> support_;  ///< Scratch: the non-zero dimensions.
+ };
+ 
+ }  // namespace combigrid
+diff --git a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.cpp b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.cpp
+index ce83ebad0..7e1400e29 100644
+--- a/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.cpp
+@@ -38,13 +38,8 @@ double tensorGridQuadrature(const SourceFunc& sourceFunc, const TensorGridView t
+   assert(tg.nGP() > 0);
+ 
+   const LvlMIView lvls = tg.getLevels();
+-  const double** const weightsOfDim = scratch.weightsOfDim.data();
+-
+-  for (size_t dim = 0; dim < tg.nDim(); dim++) {
+-    weightsOfDim[dim] = weights.weights(dim, lvls[dim]).data();
+-  }
+-
+-  weighted_sum::setUpIterDims(tg, scratch);
++  weighted_sum::setUpIterDims(
++      tg, [&](const size_t dim) { return weights.weights(dim, lvls[dim]).data(); }, scratch);
+   return weighted_sum::sumOverRows(misc::ScalarValues(sourceFunc), scratch);
+ }
+ 
+@@ -54,13 +49,8 @@ void tensorGridQuadrature(const VectorSourceFunc& sourceFunc, const TensorGridVi
+   assert(tg.nGP() > 0 && out.size() == sourceFunc.nOutputs());
+ 
+   const LvlMIView lvls = tg.getLevels();
+-  const double** const weightsOfDim = scratch.weightsOfDim.data();
+-
+-  for (size_t dim = 0; dim < tg.nDim(); dim++) {
+-    weightsOfDim[dim] = weights.weights(dim, lvls[dim]).data();
+-  }
+-
+-  weighted_sum::setUpIterDims(tg, scratch);
++  weighted_sum::setUpIterDims(
++      tg, [&](const size_t dim) { return weights.weights(dim, lvls[dim]).data(); }, scratch);
+   const misc::VectorValues values(sourceFunc, scratch.valueBuffer);
+   values.store(weighted_sum::sumOverRows(values, scratch), out.data());
+ }
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.cpp b/combigrid/src/sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.cpp
+index c7105f66d..146d5084b 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.cpp
+@@ -31,6 +31,7 @@
+ #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
+ #include <span>
++#include <utility>
+ #include <vector>
+ 
+ using sgpp::combigrid::misc::GlobalInterpScratch;
+@@ -157,7 +158,11 @@ void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView&
+                        const TensorGridView& unitTG, const misc::GlobalInterpContext& context,
+                        GlobalInterpScratch& scratch) {
+   fillBasisValues(normPoint, unitTG, context, scratch);
+-  weighted_sum::setUpIterDims(tg, scratch.rows);
++  const double* next = scratch.basisValues.data();
++  weighted_sum::setUpIterDims(
++      tg,
++      [&](const size_t dim) { return std::exchange(next, next + tg.nGPInDim(dim)); },
++      scratch.rows);
+ }
+ 
+ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& unitTG,
+@@ -175,7 +180,6 @@ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& un
+     context.methodOfDim[dim]->basisValues(
+         normPoint[dim], nodes, context.weightTable.weights(dim, lvls[dim]),
+         std::span<double>(basisValues.data() + offset, nodes.size()));
+-    scratch.rows.weightsOfDim[dim] = basisValues.data() + offset;
+     offset += nodes.size();
+   }
+ }
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/quadrature/quadrature_tools.cpp b/combigrid/src/sgpp/combigrid/tools/operators/quadrature/quadrature_tools.cpp
+index 27893e266..f8a7da428 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/quadrature/quadrature_tools.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/quadrature/quadrature_tools.cpp
+@@ -139,18 +139,12 @@ void processTensorGrid(const QuadratureContext& context, const VectorSourceFunc&
+  */
+ void prepareTensorGrid(const QuadratureContext& context, const TensorGridView tg,
+                        QuadratureScratch& scratch) {
+-  getWeights(context, tg, scratch);
+-  weighted_sum::setUpIterDims(tg, scratch.rows);
+-}
+-
+-void getWeights(const QuadratureContext& context, const TensorGridView tg,
+-                QuadratureScratch& scratch) {
+-  const LvlMIView lvls = tg.getLevels();
+-  const double** const weightsOfDim = scratch.rows.weightsOfDim.data();
+-
+-  for (size_t dim = 0; dim < tg.nDim(); dim++) {
+-    weightsOfDim[dim] = context.weightTable.weights(dim, lvls[dim]).data();
+-  }
++  weighted_sum::setUpIterDims(
++      tg,
++      [&, lvls = tg.getLevels()](const size_t dim) {
++        return context.weightTable.weights(dim, lvls[dim]).data();
++      },
++      scratch.rows);
+ }
+ 
+ void genWeightsOfFamily(const NodeSet& set, const std::span<double> out) {
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.cpp b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.cpp
+index cdb57ee3c..6aee5610f 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.cpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.cpp
+@@ -21,43 +21,6 @@ namespace combigrid {
+ namespace tools {
+ namespace weighted_sum {
+ 
+-/**
+- * Determines the iterated dimensions of @p tg (see WeightedSumScratch) with their nodes (from the
+- * node lines of the grid, in domain coordinates) and weights (scratch.weightsOfDim, set by the
+- * caller), all at node index 0, the first grid point and the weight products of the first grid
+- * point.
+- */
+-void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
+-  const size_t nDim = tg.nDim();
+-  const size_t rowDim = findRowDim(tg);
+-
+-  assert(nDim >= 1);
+-  assert(scratch.weightsOfDim.size() == nDim);
+-
+-  size_t nIterDims = 1;
+-  double constWeight = 1.0;  // Product of the weights of the dimensions that are not iterated
+-
+-  for (size_t dim = 0; dim < nDim; dim++) {
+-    const GPCntType nNodes = tg.nGPInDim(dim);
+-    const std::span<const double> nodes = tg.nodesInDim(dim);
+-    const double* const weights = scratch.weightsOfDim[dim];
+-    scratch.gp[dim] = nodes[0];
+-
+-    if (dim != rowDim && nNodes == 1) {
+-      constWeight *= weights[0];
+-      continue;
+-    }
+-
+-    const size_t j = (dim == rowDim) ? 0 : nIterDims++;
+-    scratch.iterDims[j] = {
+-        .dim = dim, .nodes = nodes.data(), .weights = weights, .nNodes = nNodes, .nodeIdx = 0};
+-  }
+-
+-  scratch.nIterDims = nIterDims;
+-  scratch.weightProducts[nIterDims] = constWeight;
+-  updateWeightProducts(scratch.iterDims.data(), scratch.weightProducts.data(), nIterDims - 1);
+-}
+-
+ /**
+  * Returns the row dimension: the first dimension with more than one node (or the last dimension
+  * if there is none).
+diff --git a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp
+index 1212a9f38..222ee6b69 100644
+--- a/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp
++++ b/combigrid/src/sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp
+@@ -18,11 +18,13 @@
+  */
+ #pragma once
+ 
++#include <cassert>
+ #include <cstddef>
+ #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
+ #include <sgpp/combigrid/miscellaneous/data_scratches/iterated_dimension.hpp>
+ #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
+ #include <sgpp/combigrid/type_defs.hpp>
++#include <span>
+ 
+ namespace sgpp {
+ namespace combigrid {
+@@ -39,7 +41,6 @@ namespace weighted_sum {
+  * @param tg      Tensor grid (at least one dimension).
+  * @param scratch Scratch space with the weights of @p tg.
+  */
+-void setUpIterDims(TensorGridView tg, misc::WeightedSumScratch& scratch);
+ 
+ /**
+  * @brief Returns the row dimension of the row loop: the first dimension with more than one node
+@@ -61,6 +62,39 @@ size_t findRowDim(TensorGridView tg);
+ void updateWeightProducts(const misc::IteratedDim* const iterDims, double* const weightProducts,
+                           size_t j);
+ 
++template <typename WeightsOfDim>
++void setUpIterDims(const TensorGridView tg, WeightsOfDim&& weightsOfDim,
++                   misc::WeightedSumScratch& scratch) {
++  const size_t nDim = tg.nDim();
++  const size_t rowDim = findRowDim(tg);
++
++  assert(nDim >= 1);
++
++  size_t nIterDims = 1;
++  double constWeight = 1.0;  // Product of the weights of the dimensions that are not iterated
++
++  for (size_t dim = 0; dim < nDim; dim++) {
++    const GPCntType nNodes = tg.nGPInDim(dim);
++    const std::span<const double> nodes = tg.nodesInDim(dim);
++    const double* const weights = weightsOfDim(dim);
++    scratch.gp[dim] = nodes[0];
++
++    if (dim != rowDim && nNodes == 1) {
++      constWeight *= weights[0];
++      continue;
++    }
++
++    const size_t j = (dim == rowDim) ? 0 : nIterDims++;
++    scratch.iterDims[j] = {
++        .dim = dim, .nodes = nodes.data(), .weights = weights, .nNodes = nNodes, .nodeIdx = 0};
++  }
++
++  scratch.nIterDims = nIterDims;
++  scratch.weightProducts[nIterDims] = constWeight;
++  updateWeightProducts(scratch.iterDims.data(), scratch.weightProducts.data(), nIterDims - 1);
++}
++
++
+ /**
+  * @brief Sums the weight times the source function over all grid points of a tensor grid
+  * prepared by @ref setUpIterDims; the weight of a grid point is the

@@ -11,7 +11,6 @@
  */
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_linear_interpolation_index.hpp>
@@ -60,9 +59,6 @@ struct DSGLinInterpContext {
 
   /// @brief Returns the level of first appearance λ of an id.
   static constexpr LvlType idLvl(const uint32_t id) { return id >> 2; }
-
-  /// @brief Returns the number of bits (0 or 1) an id contributes to the sub-index of the slot.
-  static constexpr uint32_t idShift(const uint32_t id) { return (id >> 1) & 1; }
 
   /// @brief Returns the index s of an id among the coordinates new at its level.
   static constexpr uint32_t idSub(const uint32_t id) { return id & 1; }

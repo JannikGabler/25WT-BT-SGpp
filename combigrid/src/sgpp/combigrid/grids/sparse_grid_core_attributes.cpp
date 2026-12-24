@@ -14,6 +14,7 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
+#include <string>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -40,6 +41,14 @@ const NodeFamily& defaultNodeFamily() {
 const GrowthFunction& defaultGrowthFunction() {
   static const GrowthFunction growthFunction = DoublingGrowth();
   return growthFunction;
+}
+
+/// Checks a list passed to a setter.
+void checkOneEntryPerDim(const size_t nEntries, const size_t nDim) {
+  if (nEntries != nDim) {
+    throw std::invalid_argument("The list has " + std::to_string(nEntries) +
+                                " entries, but there are " + std::to_string(nDim) + " dimensions.");
+  }
 }
 
 }  // namespace
@@ -106,7 +115,7 @@ void SGCoreAttributes::setBoundaryLevelOffset(const LvlType boundaryLevelOffset)
 }
 
 void SGCoreAttributes::setDomainForDim(const std::pair<double, double> interval, const size_t dim) {
-  domain[dim] = interval;
+  domain.at(dim) = interval;
 }
 
 void SGCoreAttributes::setDomain(const std::pair<double, double> interval) {
@@ -114,12 +123,12 @@ void SGCoreAttributes::setDomain(const std::pair<double, double> interval) {
 }
 
 void SGCoreAttributes::setDomain(const std::vector<std::pair<double, double>>& domain) {
-  const size_t nElemsToCopy = std::min(this->domain.size(), domain.size());
-  std::copy_n(domain.begin(), nElemsToCopy, this->domain.begin());
+  checkOneEntryPerDim(domain.size(), nDim());
+  this->domain = domain;
 }
 
 void SGCoreAttributes::setNodeFamilyForDim(const NodeFamily& nodeFamily, const size_t dim) {
-  nodeFamilies[dim] = nodeFamily;
+  nodeFamilies.at(dim) = nodeFamily;
 }
 
 void SGCoreAttributes::setNodeFamily(const NodeFamily& nodeFamily) {
@@ -127,8 +136,8 @@ void SGCoreAttributes::setNodeFamily(const NodeFamily& nodeFamily) {
 }
 
 void SGCoreAttributes::setNodeFamilies(const std::vector<NodeFamily>& nodeFamilies) {
-  const size_t nElemsToCopy = std::min(this->nodeFamilies.size(), nodeFamilies.size());
-  std::copy_n(nodeFamilies.begin(), nElemsToCopy, this->nodeFamilies.begin());
+  checkOneEntryPerDim(nodeFamilies.size(), nDim());
+  this->nodeFamilies = nodeFamilies;
 }
 
 void SGCoreAttributes::setGrowthFunctionForDim(const GrowthFunction& growthFunction,
@@ -141,8 +150,8 @@ void SGCoreAttributes::setGrowthFunction(const GrowthFunction& growthFunction) {
 }
 
 void SGCoreAttributes::setGrowthFunctions(const std::vector<GrowthFunction>& growthFunctions) {
-  const size_t nElemsToCopy = std::min(this->growthFunctions.size(), growthFunctions.size());
-  std::copy_n(growthFunctions.begin(), nElemsToCopy, this->growthFunctions.begin());
+  checkOneEntryPerDim(growthFunctions.size(), nDim());
+  this->growthFunctions = growthFunctions;
 }
 
 void SGCoreAttributes::setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy) {
@@ -155,12 +164,6 @@ void SGCoreAttributes::setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy>
 /****************
 Helper operations
 ****************/
-void SGCoreAttributes::resize(const size_t newDimCnt) {
-  domain.resize(newDimCnt);
-  nodeFamilies.resize(newDimCnt, defaultNodeFamily());
-  growthFunctions.resize(newDimCnt, defaultGrowthFunction());
-}
-
 double SGCoreAttributes::getVolumeOfDomain() const {
   if (nDim() == 0) {
     return 0;
@@ -172,18 +175,6 @@ double SGCoreAttributes::getVolumeOfDomain() const {
   }
 
   return volume;
-}
-
-std::vector<NodeFamily> SGCoreAttributes::getUniqueNodeFamilies() const {
-  std::vector<NodeFamily> uniqueNodeFamilies;
-
-  for (const NodeFamily& candidate : nodeFamilies) {
-    if (std::ranges::find(uniqueNodeFamilies, candidate) == uniqueNodeFamilies.end()) {
-      uniqueNodeFamilies.push_back(candidate);
-    }
-  }
-
-  return uniqueNodeFamilies;
 }
 
 /********

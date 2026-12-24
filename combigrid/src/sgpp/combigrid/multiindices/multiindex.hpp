@@ -12,13 +12,13 @@
 #include <cassert>
 #include <cstddef>
 #include <initializer_list>
-#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+// TODO: Fix code indentation
 namespace sgpp {
 namespace combigrid {
 
@@ -129,27 +129,23 @@ class MI {
   ******************/
 
   /**
-   * @brief Maps the multi-index to a linear index using row-major (last-dim-fastest)
-   * layout.
+   * @brief Returns the position of the multi-index in the index space
+   * @f$\{0, \dots, n_0 - 1\} \times \dots \times \{0, \dots, n_{d-1} - 1\}@f$, counted with the
+   * first dimension running fastest: @f$i_0 + n_0 \cdot (i_1 + n_1 \cdot (i_2 + \cdots))@f$ (0 for
+   * d = 0).
    *
-   * The linear index is computed as
-   * @f$\mathrm{idx} = i_0 + n_0 \cdot (i_1 + n_1 \cdot (i_2 + \cdots))@f$
-   * where @c nPerDim provides the per-dimension extents @f$n_k@f$.
+   * For a node multi-index of a tensor grid and the numbers of nodes per dimension
+   * (@c TensorGrid::getGPCntPerDim), it is the linear index of the grid point, e.g. for
+   * @c TensorGrid::getGridPoint(size_t).
    *
-   * @param nPerDim Per-dimension extents (size of the index space along each axis).
-   * @return Linear index into a flattened tensor of shape @c nPerDim.
+   * @param nPerDim Extents @f$n_k@f$ (one per dimension, else @c std::logic_error).
    */
   size_t toLinearIndex(const MI<T>& nPerDim) const {
-    // TODO: Check if this method works as intended and is implemented correctly
-    if (nDim() == 0) {
-      return 0;
-    }
+    check_same_size(*this, nPerDim);
 
-    size_t idx = static_cast<size_t>(data_[nDim() - 1]);
-
-    for (size_t dim = nDim() - 2; dim != std::numeric_limits<size_t>::max(); dim--) {
-      idx *= nPerDim[dim + 1];
-      idx += static_cast<size_t>(data_[dim]);
+    size_t idx = 0;
+    for (size_t dim = nDim(); dim-- > 0;) {
+      idx = idx * nPerDim[dim] + data_[dim];
     }
     return idx;
   }

@@ -133,8 +133,7 @@ miscellaneous/         (namespace misc)
   numerics/              DoubleDouble: unevaluated sum hi + lo of two doubles (FMA product,
                          TwoSum), header-inline; the projected coefficients of the DSG sub-tries
                          (ProjectedSubTrieBuilder)
-  iterators/             TensorGridIterator (grid points + MIs without materializing the grid)
-  bounding_boxes/        discrete rectangular / unit boxes over MI grids + iterators
+  iterators/             TensorGridConstIterator (grid points + MIs without materializing the grid)
   caching/               boost_point_value_table/: BoostPointValueTable (sharded table of the
                          source-function cache) and its parts in namespace
                          misc::boost_point_value_table: Shard (spin lock, counters, RecordArena,
@@ -156,8 +155,7 @@ miscellaneous/         (namespace misc)
                          adaptive_rules (nextAdaptiveMode: pure, tested with injected costs)
   exceptions/            CacheFileException (namespace sgpp::combigrid; file_exception owning
                          its message)
-  concurrency/           ConcurrentTaskQueue (node-lookup pipeline, commented out), SpinLock
-  vector_map/            VectorMap (tiny linear-search map)
+  concurrency/           SpinLock, CopyableOnceFlag
 multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain container of MI
                        lists — no set operations, no cached values, no moveMI (vec[d] = vec[s]);
                        only the read-only check isDownwardsClosed() on MIVec / MIVecView (MIVec
@@ -261,11 +259,12 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
   forwardRealDFT (CC weights), convolveCyclicallyConjugated (Bluestein of Fejér-1), exactly
   reduced reducedAngle / unitRoot, requireFFTBackend (throws base::dependency_exception without
   a backend; every transform calls it))
-  math/ (binomial, pow, ceil), numerics/ (namespace tools::numerics: compensated summation,
+  math/ (binomial), numerics/ (namespace tools::numerics: compensated summation,
   CompensatedSum + compensatedSum(s) / compensatedDotProduct(s); saturatingMultiply / saturatingAdd), comparison/ (nearly_equal), data_vector/ (normalization
-  [0,1]^d ↔ domain; mapToDomain = std::fma, the one unit → domain mapping of all operators),
-  collections/ (k-way unique merge), node_families/ (equidistant node index maps,
-  namespace tools::equidistant_nodes), os/, concurrency.hpp (range partitioning), iterators.hpp, benchmarking/
+  [0,1]^d ↔ domain; normalizeDataVector throws std::invalid_argument on a point of the wrong size = the size check of all
+  interpolation operators; mapToDomain = std::fma, the one unit → domain mapping of all operators),
+  collections/ (vectorBytes), node_families/ (equidistant node index maps,
+  namespace tools::equidistant_nodes), os/, concurrency.hpp (range partitioning), benchmarking/
   parallel/ (namespace tools::parallel: ParallelExceptionCapture, carries the first exception of
   a parallel region out of it; WP-85)
 ```
@@ -458,9 +457,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   nodes = a user `NodeFamilyBase` class). Node API as the view's: `nGPInDim`, `nodesInDim` (span),
   `getGPCntPerDim` (`const&`), `getNodesPerDim()` (by value: concatenated copy), `getGridPoint*`,
   plus `getLines()` / `includesBoundaryInDim(dim)`. First-dimension-fastest linear indexing; the
-  grid-point iterators (`misc::TensorGrid{Const,Mutable}Iterator`, ranges `gridPointsImmutable()` /
-  `gridPointsMutable()`) read a per-dim pointer array (`const double* const*`; the const iterator
-  caches dim 0's pointer). Copies share the lines (no node copy). Not stored in sparse grids:
+  grid-point iterator (`misc::TensorGridConstIterator`, range `gridPointsImmutable()`; the mutable one was removed in WP-139d)
+  reads a per-dim pointer array (`const double* const*`; it caches dim 0's pointer). Copies share the lines (no node copy). Not stored in sparse grids:
   `TensorGridView::toTensorGrid()` takes the lines of the view's slots from the grid's
   `misc::SGNodeHandler` (the view holds a cold `const SGNodeHandler*`, 40 B; unit vs. domain
   slots by comparing `slots_` with `unitSlots().data()`; boundary choice = slot size == stored
@@ -473,7 +471,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   ([grids/sparse_grid_core_attributes.hpp](../src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp),
   WP-89): domain, per-dim `NodeFamily`, per-dim `GrowthFunction`, boundary level offset with their
   getters / setters, `includesBoundary(dim, lvl)` / `nNodes(dim, lvl)` (regular nodes incl. boundary, `size_t`;
-  the one place that knows the offset, WP-139b2), `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
+  the one place that knows the offset, WP-139b2), `getVolumeOfDomain`; since WP-139d the list setters (`setDomain`, `setNodeFamilies`,
+  `setGrowthFunctions`) need one entry per dimension (`std::invalid_argument`, before: silently the first entries) and the `…ForDim` setters
+  check the dimension (`std::out_of_range`); `resize` and `getUniqueNodeFamilies` were removed,
   `operator==` (node families and growths by the `operator==` of their base classes, domains with `==`,
   strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
   `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
@@ -511,8 +511,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     lookup per MI). The closing cost
     moved from the grid construction into the instruction's ctor (e2e `mivec`: `setup` phase).
 - `SourceFunc` ([functions/source_functions/source_function.hpp](../src/sgpp/combigrid/functions/source_functions/source_function.hpp)):
-  wraps `std::function<double(const base::DataVector&)>`; maps `[0,1]^d → domain` before calling it
-  (`tools::mapToDomain`). End-of-operator hook: every operator calls the virtual
+  wraps `std::function<double(const base::DataVector&)>` on the domain (the operators pass domain points: nodes of the domain
+  lines or `tools::mapToDomain`; the `evaluateNormalized…` functions were removed in WP-139d). End-of-operator hook: every operator calls the virtual
   `finishOperatorCall()` once at its end (empty for plain functions, overridden by the cached
   classes; never per evaluation). Same for `VectorSourceFunc`. Virtual destructor, defaulted copy /
   move; copying or assigning a subclass object (slicing) is a deleted overload
@@ -579,7 +579,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - `VectorSourceFunc` ([functions/source_functions/vector_source_function.hpp](../src/sgpp/combigrid/functions/source_functions/vector_source_function.hpp)):
   f: Ω → ℝ^m; wraps `std::function<void(const base::DataVector&, std::span<double>)>` + `nOutputs`
   (m ≥ 1; 0 throws `base::data_exception`); `nOutputs()`, `evaluate(point, out)`,
-  `evaluateNormalizedInPlace(point, area, out)`. `out.size()` is only asserted (no per-evaluation
+  `out.size()` is only asserted (no per-evaluation
   check). All operators take it through separate overloads; their kernels are templates over
   `ScalarValues` / `VectorValues` (no runtime dispatch, scalar path unchanged). The global
   interpolations of both grid types use the 1D basis values `InterpolationMethodBase::basisValues(x,

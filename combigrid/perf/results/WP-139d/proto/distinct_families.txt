@@ -1,0 +1,13 @@
+1 thread
+(1) n distinct families in one d100 L1 grid (b1), lines already cached:
+  n =   1: generation    58.2 us, quadrature (new weight table)    78.3 us
+  n =   5: generation    73.5 us, quadrature (new weight table)    84.5 us
+  n =  20: generation   129.5 us, quadrature (new weight table)   115.4 us
+  n = 100: generation   402.6 us, quadrature (new weight table)   239.1 us
+(2) a new family per d5 L4 grid, after n earlier ones:
+  n =     1:    27.0 us per grid
+  n =    10:    30.5 us per grid
+  n =   100:    36.7 us per grid
+  n =  1000:   163.4 us per grid
+  n = 10000:  1657.0 us per grid
+  cleared before every grid: 25.2 us

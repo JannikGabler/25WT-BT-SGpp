@@ -17,8 +17,8 @@
  * level @f$\ell@f$ (dimension @f$k@f$): for the quadrature its weight in the 1D quadrature rule of
  * level @f$\ell@f$ (@c tools::dsg_quadrature::comp1DWeights), for the global interpolation the
  * value of its basis function of the 1D interpolant of level @f$\ell@f$ at the query point
- * (@c tools::dsg_global_interpolation::compBasisValues). The sum is factorized along a trie over
- * the levels (@c misc::CTCoeffTrie):
+ * (@c tools::dsg_global_interpolation::fillBasisValuesOfRow). The sum is factorized along a trie
+ * over the levels (@c misc::CTCoeffTrie):
  * @f$W = \sum_{\ell_0} w_{0,\ell_0}(i_0) \sum_{\ell_1} w_{1,\ell_1}(i_1) \cdots
  * \sum_{\ell_{d-1}} w_{d-1,\ell_{d-1}}(i_{d-1})\, c_{\vec{\ell}}@f$.
  * Iterating over the grid points of @f$\Delta_{\vec{m}}@f$ with dimension 0 fastest, the partial

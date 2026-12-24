@@ -320,7 +320,5 @@ bool raisePendingSourceFuncError(const Func* sourceFunc) {
 %ignore sgpp::combigrid::SourceFunc::finishOperatorCall;
 
 COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::SourceFunc::evaluate)
-COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::SourceFunc::evaluateNormalizedInPlace)
-COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::SourceFunc::evaluateNormalizedOutOfPlace)
 
 %include "combigrid/src/sgpp/combigrid/functions/source_functions/source_function.hpp"

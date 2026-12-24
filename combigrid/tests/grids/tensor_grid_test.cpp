@@ -72,16 +72,6 @@ Points iteratedPoints(const TensorGrid& tg) {
   return result;
 }
 
-/// The grid points of @p tg in the order of its mutable iterator.
-Points mutablyIteratedPoints(const TensorGrid& tg) {
-  Points result;
-  for (misc::TensorGridIteratorElement& point : tg.gridPointsMutable()) {
-    result.emplace_back(point.gp.begin(), point.gp.end());
-    point.gp[0] = -1e300;  // Must not leak into the next grid point
-  }
-  return result;
-}
-
 /// The grid points of @p tg by linear index.
 Points indexedPoints(const TensorGridView tg) {
   Points result;
@@ -102,7 +92,6 @@ void checkGolden(const SparseGridBase& sg, const LvlMI& mi, const bool onDomain,
 
   BOOST_CHECK_EQUAL(tg.nGP(), expected.size());
   BOOST_CHECK(iteratedPoints(tg) == expected);
-  BOOST_CHECK(mutablyIteratedPoints(tg) == expected);
   BOOST_CHECK(indexedPoints((*it).tensorGrid) == expected);
   for (size_t idx = 0; idx < expected.size(); idx++) {
     const DataVector gp = tg.getGridPoint(idx);
@@ -158,7 +147,6 @@ void checkCopiesMatchViews(const SparseGridBase& sg) {
         BOOST_CHECK(static_cast<const std::vector<double>&>(tgNodes) ==
                     static_cast<const std::vector<double>&>(viewNodes));
         BOOST_CHECK(iteratedPoints(tg) == indexedPoints(view.tensorGrid));
-        BOOST_CHECK(mutablyIteratedPoints(tg) == indexedPoints(view.tensorGrid));
         BOOST_CHECK(copy == view.toTensorGridCTData());
       }
     }
@@ -343,7 +331,7 @@ BOOST_AUTO_TEST_CASE(Empty_Tensor_Grids) {
                             {false, true});
   BOOST_CHECK(noPoints.getGPCntPerDim() == GPMI({0, 3}));
   BOOST_CHECK_EQUAL(noPoints.nGP(), 0u);
-  BOOST_CHECK(noPoints.gridPointsMutable().begin() == std::default_sentinel);
+  BOOST_CHECK(noPoints.gridPointsImmutable().begin() == std::default_sentinel);
 }
 
 BOOST_AUTO_TEST_CASE(Invalid_Arguments_Throw) {

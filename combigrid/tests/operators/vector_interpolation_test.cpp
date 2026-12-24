@@ -165,7 +165,7 @@ std::vector<double> absLagrangeSums(const TensorGridView unitTG, const HyperCube
       offset += n;
     }
     tg.getGridPoint(idx, gp);
-    tools::denormalizeDataVector(gp, domain);
+    gp = tools::denormalizeDataVector(gp, domain);
     components(gp, values);
     for (size_t k = 0; k < nOutputs; k++) sums[k] += std::abs(basis * values[k]);
   }
@@ -200,6 +200,9 @@ std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVecto
                                            const size_t nOutputs) {
   const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
   const misc::GlobalInterpContext methods(sg);
+  const size_t maxSum = sg.getMaxTGSumOverGPCntsPerDim();
+  misc::GlobalInterpScratch vectorScratch(sg.nDim(), maxSum, nOutputs);
+  misc::GlobalInterpScratch scalarScratch(sg.nDim(), maxSum);
   std::vector<DataVector> vectorPoints, scalarPoints;
   const VectorSourceFunc vectorFunc = recordingVectorFunc(nOutputs, vectorPoints);
   std::vector<double> scales(nOutputs, 0.0);
@@ -210,7 +213,7 @@ std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVecto
     std::vector<double> out(nOutputs, std::numeric_limits<double>::quiet_NaN());
     vectorPoints.clear();
     tools::global_interpolation::processTensorGrid(vectorFunc, normPoint, tgData.tensorGrid, unitTG,
-                                                   methods, out);
+                                                   methods, vectorScratch, out);
     const std::vector<double> tgScales =
         absLagrangeSums(unitTG, coreAttributes.getDomain(), normPoint, nOutputs);
 
@@ -221,7 +224,7 @@ std::vector<double> checkGlobalTensorGrids(const SparseGrid& sg, const DataVecto
         return component(x, k);
       });
       const double scalar = tools::global_interpolation::processTensorGrid(
-          fk, normPoint, tgData.tensorGrid, unitTG, methods);
+          fk, normPoint, tgData.tensorGrid, unitTG, methods, scalarScratch);
       BOOST_CHECK_SMALL(out[k] - scalar, ULP_TOL * EPS * tgScales[k] + 1e-300);
       BOOST_REQUIRE_EQUAL(vectorPoints.size(), scalarPoints.size());
       for (size_t i = 0; i < vectorPoints.size(); i++) {

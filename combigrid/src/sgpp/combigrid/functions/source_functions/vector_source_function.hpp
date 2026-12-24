@@ -104,20 +104,6 @@ class VectorSourceFunc {
    */
   base::DataVector evaluate(const base::DataVector& point) const;
 
-  /**
-   * @brief Evaluates the source function on a normalized point in @f$[0,1]^d@f$,
-   * mapping it onto @p area before forwarding to the user callable.
-   *
-   * @warning To avoid memory allocations, @p point is overwritten in place
-   * with its image in problem coordinates.
-   *
-   * @param point Normalized point in @f$[0,1]^d@f$ (modified in place).
-   * @param area  Hyper-rectangular target domain to map onto.
-   * @param out   Function values at the mapped point (size @ref nOutputs).
-   */
-  void evaluateNormalizedInPlace(base::DataVector& point, const HyperCubeArea& area,
-                                 std::span<double> out) const;
-
   /// @name Bookkeeping
   /// @{
 

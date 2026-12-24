@@ -3,9 +3,8 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-#include <cassert>
+#include <functional>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
-#include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <utility>
 
 namespace sgpp {
@@ -21,22 +20,6 @@ SourceFunc::SourceFunc(std::function<double(const base::DataVector&)>&& func)
 //     : func(std::move(func)), hook_(std::move(hook)) {}
 
 double SourceFunc::evaluate(const base::DataVector& point) const { return func(point); }
-
-double SourceFunc::evaluateNormalizedInPlace(base::DataVector& point,
-                                             const HyperCubeArea& area) const {
-  assert(point.size() == area.size());
-
-  tools::denormalizeDataVector(point, area);
-
-  return evaluate(point);
-}
-
-double SourceFunc::evaluateNormalizedOutOfPlace(const base::DataVector& point,
-                                                const HyperCubeArea& area) const {
-  assert(point.size() == area.size());
-
-  return evaluate(tools::denormalizeDataVector(point, area));
-}
 
 // Intentionally empty
 void SourceFunc::finishOperatorCall() const {}

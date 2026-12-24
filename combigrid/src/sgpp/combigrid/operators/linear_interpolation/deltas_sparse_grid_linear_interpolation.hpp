@@ -57,6 +57,7 @@ namespace combigrid {
  * @param deltasSparseGrid Deltas sparse grid (nested nodes) to interpolate on.
  * @param options          Options (see @c LinearInterpolationOptions).
  * @return Interpolated value (0 for a grid without dimensions).
+ * @throws std::invalid_argument if @p point does not have one coordinate per dimension.
  */
 double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& point,
                          const DeltasSparseGrid& deltasSparseGrid,
@@ -75,7 +76,8 @@ double interpolateLinear(const SourceFunc& sourceFunc, const base::DataVector& p
  * @param deltasSparseGrid Deltas sparse grid (nested nodes) to interpolate on.
  * @param result           Output: the m interpolated values.
  * @param options          Options (see @c LinearInterpolationOptions).
- * @throws std::invalid_argument if the size of @p result is not m.
+ * @throws std::invalid_argument if the size of @p result is not m or @p point does not have
+ * one coordinate per dimension.
  */
 void interpolateLinear(const VectorSourceFunc& sourceFunc, const base::DataVector& point,
                        const DeltasSparseGrid& deltasSparseGrid, std::span<double> result,

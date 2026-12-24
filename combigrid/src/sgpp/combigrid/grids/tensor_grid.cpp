@@ -161,42 +161,5 @@ bool TensorGrid::operator==(const TensorGrid& other) const {
   return true;
 }
 
-/*****************
-Utility operations
-*****************/
-void TensorGrid::getNeighborsForLinInterpolation(
-    const base::DataVector& point, std::vector<std::pair<double, double>>& out) const {
-  assert(point.size() >= nDim() && out.size() >= nDim());
-
-  if (nGP_ == 0) {
-    return;
-  }
-
-  for (size_t dim = 0; dim < nDim(); dim++) {
-    const std::span<const double> nodes = nodesInDim(dim);
-    const double value = point[dim];
-    const auto it = std::ranges::lower_bound(nodes, value);
-
-    if (it == nodes.end()) {  // No node >= value
-      out[dim] = {nodes.back(), 1.0};
-    } else if (std::abs(*it - value) <= 1E-12) {  // There is a node equal to value
-      out[dim] = {*it, *it};
-    } else if (it == nodes.begin()) {  // No node <= value
-      out[dim] = {0.0, nodes.front()};
-    } else {
-      out[dim] = {*(it - 1), *it};
-    }
-  }
-}
-
-std::vector<std::pair<double, double>> TensorGrid::getNeighborsForLinInterpolation(
-    const base::DataVector& point) const {
-  assert(point.size() >= nDim());
-
-  std::vector<std::pair<double, double>> result(nDim());
-  getNeighborsForLinInterpolation(point, result);
-  return result;
-}
-
 }  // namespace combigrid
 }  // namespace sgpp

@@ -38,9 +38,9 @@ namespace lin_interpolation {
 namespace {
 
 /**
- * Neighbors of the normalized coordinate @p x among the sorted unit @p nodes of one dimension (as
- * TensorGrid::getNeighborsForLinInterpolation): the first node >= x equals x up to 1e-12: both
- * are that node; below all nodes: (0, first node); above all nodes: (last node, 1).
+ * Neighbors of the normalized coordinate @p x among the sorted unit @p nodes of one dimension: the
+ * first node >= x equals x up to 1e-12: both are that node; below all nodes: (0, first node); above
+ * all nodes: (last node, 1).
  *
  * The first node >= x is found by a branchless binary search (the same index as std::lower_bound):
  * the halving steps select with a conditional move instead of a data-dependent branch. Compared

@@ -139,20 +139,6 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
   values.store(weighted_sum::sumOverRows(values, scratch.rows), out.data());
 }
 
-double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& normPoint,
-                         const TensorGridView& tg, const TensorGridView& unitTG,
-                         const misc::GlobalInterpContext& context) {
-  GlobalInterpScratch scratch(tg.nDim(), tg.sumOfGPCntsPerDim());
-  return processTensorGrid(sourceFunc, normPoint, tg, unitTG, context, scratch);
-}
-
-void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVector& normPoint,
-                       const TensorGridView& tg, const TensorGridView& unitTG,
-                       const misc::GlobalInterpContext& context, const std::span<double> out) {
-  GlobalInterpScratch scratch(tg.nDim(), tg.sumOfGPCntsPerDim(), sourceFunc.nOutputs());
-  processTensorGrid(sourceFunc, normPoint, tg, unitTG, context, scratch, out);
-}
-
 void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView& tg,
                        const TensorGridView& unitTG, const misc::GlobalInterpContext& context,
                        GlobalInterpScratch& scratch) {

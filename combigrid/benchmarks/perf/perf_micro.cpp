@@ -495,9 +495,9 @@ void addSolQuadTG(Suite& suite, const std::string& nodes, const LvlType boundary
   });
 }
 
-/// Iterating all grid points of the largest tensor grid with the mutable range (as quadrature).
+/// Iterating all grid points of the largest tensor grid (TensorGrid::gridPointsImmutable).
 void addIterateTG(Suite& suite, const size_t nDim, const LvlType maxLvl) {
-  suite.addMicro("micro/tg/iterate_mutable/" + cfg("equi", 0, nDim, maxLvl), [=](MicroRun& run) {
+  suite.addMicro("micro/tg/iterate/" + cfg("equi", 0, nDim, maxLvl), [=](MicroRun& run) {
     CompleteSGGenInstr genInstr(maxLvl, nDim);
     perf::configure(genInstr, "equi", 0, perf::unitDomain(nDim));
     const SparseGrid sg(genInstr);
@@ -506,31 +506,26 @@ void addIterateTG(Suite& suite, const size_t nDim, const LvlType maxLvl) {
     run.setItems(static_cast<double>(tg.nGP()));
     run.measure([&]() {
       double sum = 0.0;
-      for (auto& [mi, gp] : tg.gridPointsMutable()) sum += gp[0] + static_cast<double>(mi[0]);
+      for (const auto& [mi, gp] : tg.gridPointsImmutable())
+        sum += gp[0] + static_cast<double>(mi[0]);
       doNotOptimize(sum);
     });
   });
 }
 
-/// SourceFunc::evaluateNormalizedInPlace (affine map + std::function call), per point.
-void addEvalNormalized(Suite& suite, const size_t nDim) {
-  suite.addMicro(
-      "micro/sourcefunc/eval_normalized_in_place/d" + std::to_string(nDim), [=](MicroRun& run) {
-        const SourceFunc sourceFunc(perf::expSum);
-        const HyperCubeArea domain = perf::shiftedDomain(nDim);
-        const std::vector<DataVector> points = perf::randomPoints(perf::unitDomain(nDim), 1024, 7);
-        DataVector gp(nDim);
+/// SourceFunc::evaluate (std::function call), per point.
+void addEvaluate(Suite& suite, const size_t nDim) {
+  suite.addMicro("micro/sourcefunc/evaluate/d" + std::to_string(nDim), [=](MicroRun& run) {
+    const SourceFunc sourceFunc(perf::expSum);
+    const std::vector<DataVector> points = perf::randomPoints(perf::shiftedDomain(nDim), 1024, 7);
 
-        run.setItems(static_cast<double>(points.size()));
-        run.measure([&]() {
-          double sum = 0.0;
-          for (const DataVector& point : points) {
-            std::copy(point.begin(), point.end(), gp.begin());
-            sum += sourceFunc.evaluateNormalizedInPlace(gp, domain);
-          }
-          doNotOptimize(sum);
-        });
-      });
+    run.setItems(static_cast<double>(points.size()));
+    run.measure([&]() {
+      double sum = 0.0;
+      for (const DataVector& point : points) sum += sourceFunc.evaluate(point);
+      doNotOptimize(sum);
+    });
+  });
 }
 
 /// 1D Clenshaw-Curtis weights (generated once per tensor grid and dimension by quadrature()).
@@ -832,11 +827,12 @@ void addInterpTG(Suite& suite, const std::string& nodes, const size_t nDim, cons
     const TensorGridCTDataView tgData = largestDomainTensorGrid(sg);
     const cg::TensorGridView unitTG = sg.getUnitTensorGrid(largestTGIdx(sg)).tensorGrid;
     const cg::misc::GlobalInterpContext methods(sg);
+    cg::misc::GlobalInterpScratch scratch(nDim, sg.getMaxTGSumOverGPCntsPerDim());
 
     run.setItems(static_cast<double>(tgData.tensorGrid.nGP()));
     run.measure([&]() {
       doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
-          sourceFunc, normPoint, tgData.tensorGrid, unitTG, methods));
+          sourceFunc, normPoint, tgData.tensorGrid, unitTG, methods, scratch));
     });
   });
 }
@@ -1240,12 +1236,13 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const std::vector<SourceFunc> funcs = cosProdScalarFuncs(m);
     const cg::misc::GlobalInterpContext methods(*s.sg);
+    cg::misc::GlobalInterpScratch scratch(nDim, s.sg->getMaxTGSumOverGPCntsPerDim());
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
       for (const SourceFunc& f : funcs) {
-        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg,
-                                                                         *s.unitTG, methods));
+        doNotOptimize(cg::tools::global_interpolation::processTensorGrid(
+            f, s.normPoint, *s.tg, *s.unitTG, methods, scratch));
       }
     });
   });
@@ -1254,20 +1251,22 @@ void addVectorInterpTG(Suite& suite, const std::string& nodes, const size_t nDim
     const VectorInterpSetup s(nodes, 0, nDim, maxLvl, 99);
     const cg::VectorSourceFunc f = cosProdVectorFunc(m);
     const cg::misc::GlobalInterpContext methods(*s.sg);
+    const size_t maxSum = s.sg->getMaxTGSumOverGPCntsPerDim();
+    cg::misc::GlobalInterpScratch scratch(nDim, maxSum, m), scalarScratch(nDim, maxSum);
     std::vector<double> result(m), scalars;
 
     cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, methods,
-                                                       result);
+                                                       scratch, result);
     for (const SourceFunc& fk : cosProdScalarFuncs(m)) {
-      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(fk, s.normPoint, *s.tg,
-                                                                           *s.unitTG, methods));
+      scalars.push_back(cg::tools::global_interpolation::processTensorGrid(
+          fk, s.normPoint, *s.tg, *s.unitTG, methods, scalarScratch));
     }
     compareResults(run, name, result, scalars);
 
     run.setItems(static_cast<double>(s.tg->nGP() * m));
     run.measure([&]() {
       cg::tools::global_interpolation::processTensorGrid(f, s.normPoint, *s.tg, *s.unitTG, methods,
-                                                         result);
+                                                         scratch, result);
       doNotOptimize(result.data());
       perf::clobberMemory();
     });
@@ -1870,7 +1869,7 @@ int main(int argc, char** argv) {
   addSolQuadTG(suite, "equi", 0, 5, 10);
   addSolQuadTG(suite, "equi", 0, 10, 4);
   addIterateTG(suite, 10, 4);
-  addEvalNormalized(suite, 10);
+  addEvaluate(suite, 10);
   addCCWeights(suite, 33);
   addCCWeights(suite, 1025);
   addCCWeights(suite, 32769);

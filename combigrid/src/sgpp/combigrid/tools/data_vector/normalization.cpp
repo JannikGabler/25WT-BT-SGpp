@@ -7,22 +7,20 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <stdexcept>
+#include <string>
 
 namespace sgpp {
 namespace combigrid {
+
 namespace tools {
 
-void normalizeDataVector(base::DataVector& point, const HyperCubeArea& area) {
-  assert(point.size() == area.size());
-
-  for (size_t dim = 0; dim < point.size(); dim++) {
-    point[dim] -= area[dim].first;
-    point[dim] /= area[dim].second - area[dim].first;
-  }
-}
-
 base::DataVector normalizeDataVector(const base::DataVector& point, const HyperCubeArea& area) {
-  assert(point.size() == area.size());
+  if (point.size() != area.size()) {
+    throw std::invalid_argument("The point has " + std::to_string(point.size()) +
+                                " coordinates, but the domain has " + std::to_string(area.size()) +
+                                " dimensions.");
+  }
 
   base::DataVector result(point);
 
@@ -32,14 +30,6 @@ base::DataVector normalizeDataVector(const base::DataVector& point, const HyperC
   }
 
   return result;
-}
-
-void denormalizeDataVector(base::DataVector& point, const HyperCubeArea& area) {
-  assert(point.size() == area.size());
-
-  for (size_t dim = 0; dim < point.size(); dim++) {  // Transform on to the area
-    point[dim] = mapToDomain(point[dim], area[dim].first, area[dim].second - area[dim].first);
-  }
 }
 
 base::DataVector denormalizeDataVector(const base::DataVector& point, const HyperCubeArea& area) {
@@ -55,5 +45,6 @@ base::DataVector denormalizeDataVector(const base::DataVector& point, const Hype
 }
 
 }  // namespace tools
+
 }  // namespace combigrid
 }  // namespace sgpp

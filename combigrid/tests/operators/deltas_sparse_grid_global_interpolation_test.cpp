@@ -431,8 +431,12 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Match_Quadrature_Layout) {
       const DeltasSparseGrid dsg(*genInstr);
       const misc::DSGGlobalInterpIndex& index = *tools::dsg_global_interpolation::getIndex(dsg, {});
       const misc::FlatNestedVec<double, 3> weights = tools::dsg_quadrature::comp1DWeights(dsg);
-      const misc::FlatNestedVec<double, 3> basisValues =
-          tools::dsg_global_interpolation::compBasisValues(index, DataVector(3, 0.37));
+      misc::FlatNestedVec<double, 3> basisValues = index.weightLayout();
+      std::vector<double> regular(index.maxRowSize());
+      for (size_t row = 0; row < index.nRows(); row++) {
+        tools::dsg_global_interpolation::fillBasisValuesOfRow(index, DataVector(3, 0.37), row,
+                                                              regular, basisValues);
+      }
 
       BOOST_TEST_CONTEXT(nodes << " b" << boundary) {
         BOOST_CHECK_EQUAL(basisValues.size(), weights.size());

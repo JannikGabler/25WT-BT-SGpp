@@ -29,6 +29,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/unit_test_suite.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -138,13 +139,22 @@ struct RefCorner {
   double weight;
 };
 
+/// The nodes around @p x (definition in the file comment): (node, node) if @p x is a node, 0 resp.
+/// 1 where there is no node below resp. above.
+std::pair<double, double> neighbors(const std::span<const double> nodes, const double x) {
+  const auto it = std::ranges::lower_bound(nodes, x);
+  if (it == nodes.end()) return {nodes.back(), 1.0};
+  if (std::abs(*it - x) <= 1e-12) return {*it, *it};
+  return {it == nodes.begin() ? 0.0 : *(it - 1), *it};
+}
+
 /// The corners of the cell of @p normPoint in @p tg, in the order of their index (definition
 /// in the file comment), mapped onto @p domain with tools::denormalizeDataVector.
 std::vector<RefCorner> referenceCorners(const TensorGrid& tg, const DataVector& normPoint,
                                         const HyperCubeArea& domain) {
   const size_t nDim = tg.nDim();
   std::vector<std::pair<double, double>> nb(nDim);
-  tg.getNeighborsForLinInterpolation(normPoint, nb);
+  for (size_t k = 0; k < nDim; k++) nb[k] = neighbors(tg.nodesInDim(k), normPoint[k]);
   std::vector<RefCorner> corners;
 
   for (size_t idx = 0; idx < (size_t{1} << nDim); idx++) {
@@ -164,8 +174,7 @@ std::vector<RefCorner> referenceCorners(const TensorGrid& tg, const DataVector& 
         point[k] = nb[k].first;
       }
     }
-    tools::denormalizeDataVector(point, domain);
-    corners.push_back({point, weight});
+    corners.push_back({tools::denormalizeDataVector(point, domain), weight});
   }
   return corners;
 }

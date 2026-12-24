@@ -576,7 +576,7 @@ size_t distinctCornersPerTG(const Problem& pr) {
     for (size_t t = 0; t < pr.tgs.size(); t++) {
       seen.clear();
       for (const DataVector& q : pr.normPoints) {
-        pr.tgs[t]->tensorGrid.getNeighborsForLinInterpolation(q, s.nb);
+        sol::neighbors(pr.tgs[t]->tensorGrid, q, s.nb);
         for (size_t c = 0; c < (size_t{1} << pr.cfg.nDim); c++) {
           seen.insert(hashCorner(s, c, pr.cfg.nDim));
         }
@@ -665,7 +665,7 @@ struct LinDedupCall {
   std::vector<std::array<double, 2>> coords;                    ///< [j * (L+1) + lambda][s]
 };
 
-/// Bracket of x in sorted nodes, as TensorGrid::getNeighborsForLinInterpolation.
+/// Bracket of x in sorted nodes, as sol::neighbors.
 std::pair<double, double> bracketOf(const std::vector<double>& nodes, const double x) {
   const auto it = std::lower_bound(nodes.begin(), nodes.end(), x);
   if (it == nodes.end()) return {nodes.back(), 1.0};

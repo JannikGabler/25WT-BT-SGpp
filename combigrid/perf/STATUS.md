@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-139c (2026-12-24; accepted, commit pending) · Next free WP number: 143 ·
+Last processed: WP-139c (2026-12-24; accepted, 4aebad9b6) · Next free WP number: 143 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -66,7 +66,7 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-139d | Simplification review of the complete module (list for the owner first) + analysis of an optional `NodeFamilyBase::hash()` (owner 12-23) + handles without reference counting for built-in objects (from WP-139c) | **ready** (prompt waits for the owner's go) · owner-placed |
+| next | WP-139d | Simplification review of the complete module (list for the owner first) + analysis of an optional `NodeFamilyBase::hash()` (owner 12-23) + handles without reference counting for built-in objects (from WP-139c) | **in progress** (prompt issued 12-24) · owner-placed |
 | then | WP-110 | R7: interpolation indicators (D9 in-session; prompt against 139b / c) | planned · owner-placed |
 | then | WP-129 | Vector refinement: outputs of very different magnitudes (propose, discuss with the owner, implement) | planned · owner-placed (12-14) |
 | then | RP-9 | Re-profiling (rule 7: due before the next optimization WP) | planned · placed by the master |
@@ -99,7 +99,7 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 ## Next action
 
-**WP-139d** (ready; prompt waits for the owner's go) (plan: `results/WP-138/plan.md`) → WP-110 → WP-129 → RP-9 → WP-111. Everything else waits for
+**WP-139d** (in progress, prompt issued 12-24; plan: `results/WP-138/plan.md`) → WP-110 → WP-129 → RP-9 → WP-111. Everything else waits for
 the owner's placement or its rank. Backlogs at the end of PLAN.md: code hygiene (→ WP-54 → WP-55), numerics, documentation (owner 12-05).
 
 ## Open decisions for the owner
@@ -140,7 +140,8 @@ Rule: non-optimization WPs count only if a group changes ≥ 1.3x or a hot-spot 
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-24 WP-139c **accepted** (owner; commit pending; feature + clean-up; part A 2064fe69c): DSG for every nested family × growth (positions of the nodes),
+- 2026-12-24 WP-139c committed 4aebad9b6 (hash recorded). **WP-139d** prompt issued, status in progress.
+- 2026-12-24 WP-139c **accepted** (owner; 4aebad9b6; feature + clean-up; part A 2064fe69c): DSG for every nested family × growth (positions of the nodes),
   `GrowthFunction` (`DoublingGrowth`, `LinearGrowth`) instead of `Lvl2GPCntFunc`, one shared delta order; suite 1.001x, memory 1.000 (2 `MEM+`: d100
   refinement, glibc mmap threshold; 1 `MEM-`), 195 cases bitwise. Costs accepted: one shared d100 instruction at 16 t 0.68x / 0.71x, DSG generation equi d2 L20
   1.36 → 1.80 ms, ≈ +1.5 µs per d100 grid. PLAN: 139d → ready, "From WP-139c" in 139d, 110; hygiene O, Docs AL; LESSONS: 2 dropped lines + 3 notes.

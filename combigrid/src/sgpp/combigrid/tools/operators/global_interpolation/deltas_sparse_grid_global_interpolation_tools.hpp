@@ -19,7 +19,7 @@
  * the deltas sparse grid quadrature with the 1D quadrature weights replaced by the 1D basis
  * values at @f$\vec{x}@f$, so both operators share the weighted sum over the grid points
  * (@c tools::dsg_weighted_sum): a call computes the basis values of every (dimension, level) in
- * delta order (@ref compBasisValues), then sums the weighted values of the delta tensor grids
+ * delta order (@ref fillBasisValuesOfRow), then sums the weighted values of the delta tensor grids
  * (in parallel).
  */
 #pragma once
@@ -64,17 +64,6 @@ std::shared_ptr<const misc::DSGGlobalInterpIndex> getIndex(
 void fillBasisValuesOfRow(const misc::DSGGlobalInterpIndex& index,
                           const base::DataVector& normPoint, size_t row, std::span<double> regular,
                           misc::FlatNestedVec<double, 3>& weights);
-
-/**
- * @brief Computes the 1D weights of the query point: the basis values of every row
- * (@ref fillBasisValuesOfRow), in the layout of @c tools::dsg_quadrature::comp1DWeights.
- *
- * @param index     Index of the deltas sparse grid.
- * @param normPoint Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @return @c weights[dim][lvl]: the basis values of the nodes in delta order.
- */
-misc::FlatNestedVec<double, 3> compBasisValues(const misc::DSGGlobalInterpIndex& index,
-                                               const base::DataVector& normPoint);
 
 /**
  * @brief Evaluates the interpolant at the query point: computes the basis values, then sums the

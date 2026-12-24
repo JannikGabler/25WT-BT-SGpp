@@ -34,11 +34,6 @@ namespace combigrid {
 
 double interpolate(const SourceFunc& sourceFunc, const base::DataVector& point,
                    const SparseGrid& sparseGrid, const GlobalInterpolationOptions& options) {
-  if (point.size() != sparseGrid.nDim()) {
-    throw std::invalid_argument(
-        "The size of the point doesn't match the dimensionality of the sparse grid.");
-  }
-
   // The basis values are computed in normalized coordinates (see tools::global_interpolation)
   const HyperCubeArea& domain = sparseGrid.getCoreAttributes().getDomain();
   const base::DataVector normPoint = normalizeDataVector(point, domain);
@@ -58,9 +53,6 @@ void interpolate(const VectorSourceFunc& sourceFunc, const base::DataVector& poi
                  const GlobalInterpolationOptions& options) {
   if (result.size() != sourceFunc.nOutputs()) {
     throw std::invalid_argument("The size of the result is not the number of outputs");
-  } else if (point.size() != sparseGrid.nDim()) {
-    throw std::invalid_argument(
-        "The size of the point doesn't match the dimensionality of the sparse grid.");
   }
 
   const HyperCubeArea& domain = sparseGrid.getCoreAttributes().getDomain();

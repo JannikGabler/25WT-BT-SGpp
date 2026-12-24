@@ -92,9 +92,8 @@ void prepareContext(const misc::DSGLinInterpIndex& index, const base::DataVector
 
 /**
  * @brief @ref prepareContext for dimension @p dim: walks the levels 0 ... maxLvl(dim), brackets
- * @p x in the nodes of each level (the union of the delta nodes up to that level, as
- * @c TensorGrid::getNeighborsForLinInterpolation does in the nodes of a tensor grid) and assigns
- * each bracketing coordinate the id of its first appearance.
+ * @p x in the nodes of each level (the union of the delta nodes up to that level; @ref bracketOf)
+ * and assigns each bracketing coordinate the id of its first appearance.
  *
  * @param index  Index of the deltas sparse grid.
  * @param x      Normalized query coordinate.
@@ -117,7 +116,7 @@ size_t lowerBoundFrom(std::span<const double> nodes, double x, size_t hint);
 /**
  * @brief Bracket of a coordinate in sorted nodes, given the largest node below it and the
  * smallest node at or above it (-inf / +inf if there is none), with the rules of
- * @c TensorGrid::getNeighborsForLinInterpolation: (largest, 1) if no node is at or above @p x;
+ * @c interpolateLinear on a @c SparseGrid: (largest, 1) if no node is at or above @p x;
  * (node, node) if the node at or above @p x is within 1e-12 of @p x; (0, smallest) if no node is
  * below @p x; else (below, at or above).
  */

@@ -155,7 +155,7 @@ std::pair<double, double> weights1D(double x, double lower, double upper);
 /**
  * @brief Prepares the corner loop (@ref sumOverCorners) on one tensor grid.
  *
- * Brackets @p point in @p unitTG (as @c TensorGrid::getNeighborsForLinInterpolation), maps the
+ * Brackets @p point in @p unitTG, maps the
  * bracketing coordinates onto
  * @p domain (@c tools::mapToDomain, as @c tools::denormalizeDataVector), computes the 1D weights
  * (@ref weights1D), builds the corner weight table of the first

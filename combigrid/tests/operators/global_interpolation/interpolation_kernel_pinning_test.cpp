@@ -193,7 +193,7 @@ double scale(const SparseGrid& sg, const DataVector& point, const size_t k) {
         offset += n;
       }
       tg.getGridPoint(idx, gp);
-      tools::denormalizeDataVector(gp, domain);
+      gp = tools::denormalizeDataVector(gp, domain);
       tgSum += std::abs(basis * component(gp, k));
     }
     result += std::abs(static_cast<double>(tgData.coefficient)) * tgSum;

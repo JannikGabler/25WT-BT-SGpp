@@ -5,9 +5,8 @@
 
 /**
  * @file tensor_grid_iterator_test.cpp
- * @brief Boost.Test cases for iterating the grid points of a @c TensorGrid:
- * the read-only iteration of the tensor grid itself, the mutable iteration
- * via @c TensorGrid::gridPointsMutable(), and the iterator interface.
+ * @brief Boost.Test cases for iterating the grid points of a @c TensorGrid
+ * (@c TensorGrid::gridPointsImmutable()) and the iterator interface.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -23,10 +22,8 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
 #include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
-#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
-#include <sgpp/combigrid/miscellaneous/bounding_boxes/discrete_rectangular_bounding_box.hpp>
 #include <sgpp/combigrid/miscellaneous/iterators/tensor_grid_iterator.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
@@ -44,7 +41,6 @@
 
 using sgpp::combigrid::misc::TensorGridImmutableRange;
 using sgpp::combigrid::misc::TensorGridIteratorElement;
-using sgpp::combigrid::misc::TensorGridMutableRange;
 using namespace sgpp::combigrid;
 using sgpp::base::DataVector;
 
@@ -104,6 +100,7 @@ void checkPoint(const TensorGrid& tg, const size_t idx,
   tg.getGridPointAndMI(idx, expectedGP, expectedMI);
 
   BOOST_CHECK(point.mi == expectedMI);
+  BOOST_CHECK_EQUAL(point.mi.toLinearIndex(tg.getGPCntPerDim()), idx);
   for (size_t dim = 0; dim < tg.nDim(); dim++) {
     BOOST_CHECK_EQUAL(point.gp[dim], expectedGP[dim]);
   }
@@ -118,32 +115,6 @@ void checkConstIteration(const TensorGrid& tg) {
       idx++;
     }
     BOOST_CHECK_EQUAL(idx, tg.nGP());
-  }
-}
-
-/// Iterates @p tg via gridPointsMutable(), checks every element and lets @p alter modify it.
-template <typename Alter>
-void checkMutableIteration(const TensorGrid& tg, Alter alter) {
-  BOOST_TEST_CONTEXT(describe(tg)) {
-    size_t idx = 0;
-    for (TensorGridIteratorElement& point : tg.gridPointsMutable()) {
-      checkPoint(tg, idx, point);
-      alter(idx, point);
-      idx++;
-    }
-    BOOST_CHECK_EQUAL(idx, tg.nGP());
-  }
-}
-
-void keepUnchanged(size_t, TensorGridIteratorElement&) {}
-
-/// Overwrites every entry of the element with values that are valid for no grid point.
-void overwriteAllEntries(size_t, TensorGridIteratorElement& point) {
-  for (GPCntType& idx : point.mi) {
-    idx = 4000000000u;
-  }
-  for (double& coordinate : point.gp) {
-    coordinate = -12345.678;
   }
 }
 
@@ -334,196 +305,13 @@ BOOST_AUTO_TEST_CASE(Structured_Bindings) {
 
 BOOST_AUTO_TEST_SUITE_END()
 
-BOOST_AUTO_TEST_SUITE(TensorGrid_mutable_iteration)
-
-BOOST_AUTO_TEST_CASE(Unaltered_Elements) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t rep = 0; rep < 30; rep++) {
-      checkMutableIteration(randomTensorGrid(5, 6), keepUnchanged);
-    }
-    for (const TensorGrid& tg : edgeCaseGrids()) {
-      checkMutableIteration(tg, keepUnchanged);
-    }
-  }
-}
-
-// Whatever the loop body writes into the element must be gone after the increment.
-BOOST_AUTO_TEST_CASE(Altered_Entries_Are_Rewritten) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t rep = 0; rep < 30; rep++) {
-      checkMutableIteration(randomTensorGrid(5, 6), overwriteAllEntries);
-    }
-    for (const TensorGrid& tg : edgeCaseGrids()) {
-      checkMutableIteration(tg, overwriteAllEntries);
-    }
-  }
-}
-
-// The loop body may exchange the containers for others with the same number of entries, e.g.
-// to take a grid point out of the loop without copying it.
-BOOST_AUTO_TEST_CASE(Containers_May_Be_Swapped_For_Equally_Sized_Ones) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    for (size_t rep = 0; rep < 10; rep++) {
-      const TensorGrid tg = randomTensorGrid(5, 6);
-      GPMI takenMI(tg.nDim(), 4000000000u);
-      DataVector takenGP(tg.nDim(), -12345.678);
-
-      size_t idx = 0;
-      for (TensorGridIteratorElement& point : tg.gridPointsMutable()) {
-        checkPoint(tg, idx, point);
-        point.mi.swap(takenMI);
-        point.gp.swap(takenGP);
-        // The swapped-out containers hold the grid point, the element holds garbage.
-        checkPoint(tg, idx, TensorGridIteratorElement{takenMI, takenGP});
-        idx++;
-      }
-      BOOST_CHECK_EQUAL(idx, tg.nGP());
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Empty_Grids) {
-  for (const TensorGrid& tg : emptyGrids()) {
-    BOOST_TEST_CONTEXT(describe(tg)) {
-      const TensorGridMutableRange range = tg.gridPointsMutable();
-      BOOST_CHECK(range.begin() == range.end());
-      checkMutableIteration(tg, overwriteAllEntries);
-    }
-  }
-}
-
-// Altering the working copies must not change the tensor grid.
-BOOST_AUTO_TEST_CASE(Tensor_Grid_Is_Not_Modified) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    const TensorGrid tg = randomTensorGrid(4, 5);
-    const GPMI nGPPerDimBefore = tg.getGPCntPerDim();
-    const std::vector<double> nodesBefore = tg.getNodesPerDim();
-
-    checkMutableIteration(tg, overwriteAllEntries);
-
-    BOOST_CHECK(tg.getGPCntPerDim() == nGPPerDimBefore);
-    BOOST_CHECK(static_cast<const std::vector<double>&>(tg.getNodesPerDim()) == nodesBefore);
-  }
-}
-
-// Without interference of the loop body the element stays in the same storage.
-BOOST_AUTO_TEST_CASE(Storage_Is_Reused) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    const TensorGrid tg = randomTensorGrid(GPMI{3, 1, 4, 2});
-
-    const TensorGridIteratorElement* firstPoint = nullptr;
-    const GPCntType* firstMIData = nullptr;
-    const double* firstGPData = nullptr;
-    size_t idx = 0;
-    for (TensorGridIteratorElement& point : tg.gridPointsMutable()) {
-      if (firstPoint == nullptr) {
-        firstPoint = &point;
-        firstMIData = point.mi.data();
-        firstGPData = point.gp.data();
-      }
-      BOOST_CHECK_EQUAL(&point, firstPoint);
-      BOOST_CHECK_EQUAL(point.mi.data(), firstMIData);
-      BOOST_CHECK_EQUAL(point.gp.data(), firstGPData);
-      overwriteAllEntries(idx++, point);
-    }
-  }
-}
-
-// The use case of the quadrature operator: the coordinates are transformed in place by
-// SourceFunc::evaluateNormalizedInPlace. The result must agree (same summation order) with the
-// loop over a bounding box with TensorGrid::getGridPoint.
-BOOST_AUTO_TEST_CASE(In_Place_Evaluation_Equals_Bounding_Box_Loop) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    const SourceFunc sourceFunc([](const DataVector& x) {
-      double result = 0.5;
-      for (size_t dim = 0; dim < x.size(); dim++) {
-        result += static_cast<double>(dim + 1) * x[dim] * x[dim];
-      }
-      return result;
-    });
-
-    for (size_t rep = 0; rep < 10; rep++) {
-      const TensorGrid tg = randomTensorGrid(4, 6);
-      const size_t nDim = tg.nDim();
-      HyperCubeArea bounds(nDim);
-      for (std::pair<double, double>& interval : bounds) {
-        interval.first = randGen.getUniformRN(-3.0, 0.0);
-        interval.second = randGen.getUniformRN(1.0, 4.0);
-      }
-
-      double expected = 0;
-      DataVector gp(nDim);
-      const misc::DiscRectBB<GPCntType> iterationBB(GPMI(nDim), tg.getGPCntPerDim(), false);
-      for (const GPMI& gpMI : iterationBB) {
-        tg.getGridPoint(gpMI, gp);
-        expected += static_cast<double>(gpMI.sumOfElems<size_t>() + 1) *
-                    sourceFunc.evaluateNormalizedInPlace(gp, bounds);
-      }
-
-      double result = 0;
-      for (TensorGridIteratorElement& point : tg.gridPointsMutable()) {
-        result += static_cast<double>(point.mi.sumOfElems<size_t>() + 1) *
-                  sourceFunc.evaluateNormalizedInPlace(point.gp, bounds);
-      }
-
-      // Not compared exactly: the compiler may fuse multiply-add differently in the two loops.
-      BOOST_TEST_CONTEXT(describe(tg)) { BOOST_CHECK_CLOSE_FRACTION(result, expected, 1e-13); }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Structured_Bindings) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    const TensorGrid tg = randomTensorGrid(4, 5);
-
-    size_t idx = 0;
-    for (auto& [mi, gp] : tg.gridPointsMutable()) {
-      static_assert(std::is_same<decltype(mi), GPMI>::value, "mi must be a modifiable GPMI");
-      static_assert(std::is_same<decltype(gp), DataVector>::value,
-                    "gp must be a modifiable base::DataVector");
-      checkPoint(tg, idx, TensorGridIteratorElement{mi, gp});
-      for (size_t dim = 0; dim < tg.nDim(); dim++) {
-        mi[dim] += 17;
-        gp[dim] = 2.0 * gp[dim] - 1.0;
-      }
-      idx++;
-    }
-    BOOST_CHECK_EQUAL(idx, tg.nGP());
-  }
-}
-
-BOOST_AUTO_TEST_SUITE_END()
-
 BOOST_AUTO_TEST_SUITE(TensorGrid_iterator_interface)
 
-// static_assert(std::same_as<TensorGrid::const_iterator, TensorGridConstIterator>);
-// static_assert(std::same_as<TensorGrid::iterator, TensorGrid::const_iterator>,
-//               "Iterating a tensor grid must be read-only");
-// static_assert(std::same_as<TensorGrid::mutable_iterator, TensorGridMutableIterator>);
-
-// static_assert(std::ranges::input_range<TensorGrid>);
-// static_assert(std::ranges::input_range<const TensorGrid>);
 static_assert(std::ranges::input_range<TensorGridImmutableRange>);
-static_assert(std::ranges::input_range<TensorGridMutableRange>);
-// static_assert(
-//     std::same_as<std::ranges::range_reference_t<TensorGrid>, const TensorGridIteratorElement&>,
-//     "Iterating a non-const tensor grid must be read-only as well");
-// static_assert(std::same_as<std::ranges::range_reference_t<const TensorGrid>,
-//                            const TensorGridIteratorElement&>);
-static_assert(std::same_as<std::ranges::range_reference_t<TensorGridMutableRange>,
-                           TensorGridIteratorElement&>);
-// static_assert(std::same_as<std::ranges::sentinel_t<const TensorGrid>, std::default_sentinel_t>);
+static_assert(std::same_as<std::ranges::range_reference_t<TensorGridImmutableRange>,
+                           const TensorGridIteratorElement&>);
 static_assert(
-    std::same_as<std::ranges::sentinel_t<TensorGridMutableRange>, std::default_sentinel_t>);
-// The iterators of the mutable range refer to the tensor grid, not to the range object.
-static_assert(std::ranges::borrowed_range<TensorGridMutableRange>);
+    std::same_as<std::ranges::sentinel_t<TensorGridImmutableRange>, std::default_sentinel_t>);
 static_assert(!std::ranges::borrowed_range<TensorGrid>);
 
 BOOST_AUTO_TEST_CASE(Explicit_Iterator_Loop) {
@@ -537,16 +325,6 @@ BOOST_AUTO_TEST_CASE(Explicit_Iterator_Loop) {
       BOOST_CHECK_EQUAL(&it->mi, &(*it).mi);
       BOOST_CHECK(!(it == std::default_sentinel));
       BOOST_CHECK(std::default_sentinel != it);
-      idx++;
-    }
-    BOOST_CHECK_EQUAL(idx, tg.nGP());
-
-    idx = 0;
-    const TensorGridMutableRange range = tg.gridPointsMutable();
-    for (auto it = range.begin(); it != range.end(); it++) {
-      checkPoint(tg, idx, *it);
-      it->gp[0] = -1.0;
-      (*it).mi[0] = 99;
       idx++;
     }
     BOOST_CHECK_EQUAL(idx, tg.nGP());
@@ -565,13 +343,6 @@ BOOST_AUTO_TEST_CASE(Reaching_The_End) {
     }
     BOOST_CHECK(it == std::default_sentinel);
     BOOST_CHECK(std::default_sentinel == it);
-
-    auto mutableIt = tg.gridPointsMutable().begin();
-    for (size_t i = 0; i < tg.nGP(); i++) {
-      BOOST_CHECK(mutableIt != std::default_sentinel);
-      ++mutableIt;
-    }
-    BOOST_CHECK(mutableIt == std::default_sentinel);
   }
 }
 
@@ -596,22 +367,11 @@ BOOST_AUTO_TEST_CASE(Copies_Advance_Independently) {
     checkPoint(tg, 5, *it);
     checkPoint(tg, 6, *copy);
 
-    // The iterators of the mutable range outlive the (temporary) range object.
-    auto mutableIt = tg.gridPointsMutable().begin();
-    ++mutableIt;
-    auto mutableCopy = mutableIt;
-    overwriteAllEntries(0, *mutableIt);
-    checkPoint(tg, 1, *mutableCopy);
-    ++mutableCopy;
-    ++mutableIt;
-    ++mutableIt;
-    checkPoint(tg, 2, *mutableCopy);
-    checkPoint(tg, 3, *mutableIt);
-
-    auto moved = std::move(mutableIt);
-    checkPoint(tg, 3, *moved);
+    // The iterators outlive the (temporary) range object
+    auto moved = std::move(copy);
+    checkPoint(tg, 6, *moved);
     ++moved;
-    checkPoint(tg, 4, *moved);
+    checkPoint(tg, 7, *moved);
   }
 }
 
@@ -638,20 +398,6 @@ BOOST_AUTO_TEST_CASE(Ranges_Algorithms_And_Views) {
         tg.gridPointsImmutable(),
         [&tg, &idx](const TensorGridIteratorElement& point) { checkPoint(tg, idx++, point); });
     BOOST_CHECK_EQUAL(idx, tg.nGP());
-
-    idx = 0;
-    std::ranges::for_each(tg.gridPointsMutable(), [&tg, &idx](TensorGridIteratorElement& point) {
-      checkPoint(tg, idx, point);
-      overwriteAllEntries(idx++, point);
-    });
-    BOOST_CHECK_EQUAL(idx, tg.nGP());
-
-    // An algorithm can hand back an iterator of the temporary mutable range (borrowed range).
-    auto found = std::ranges::find_if(
-        tg.gridPointsMutable(),
-        [](const TensorGridIteratorElement& point) { return point.mi[2] == 1; });
-    BOOST_REQUIRE(found != std::default_sentinel);
-    checkPoint(tg, 12, *found);
 
     // Grid points whose node index in the last dimension is 1: the linear indices 12, ..., 23.
     idx = 12;

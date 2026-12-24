@@ -4,7 +4,6 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
-#include <cassert>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
@@ -29,16 +28,15 @@ namespace combigrid {
 double interpolate(const SourceFunc& sourceFunc, const base::DataVector& point,
                    const DeltasSparseGrid& deltasSparseGrid,
                    const GlobalInterpolationOptions& options) {
-  assert(point.size() == deltasSparseGrid.nDim());
+  const base::DataVector normPoint =
+      tools::normalizeDataVector(point, deltasSparseGrid.getCoreAttributes().getDomain());
   double result = 0.0;
 
   if (deltasSparseGrid.nDim() > 0) {
     const std::shared_ptr<const DSGGlobalInterpIndex> indexPtr =
         getIndex(deltasSparseGrid, options);
     const DSGGlobalInterpIndex& index = *indexPtr;
-    const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
-    result = evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
-                                 sourceFunc);
+    result = evaluateInterpolant(index, deltasSparseGrid, normPoint, sourceFunc);
   }
 
   sourceFunc.finishOperatorCall();
@@ -52,16 +50,15 @@ void interpolate(const VectorSourceFunc& sourceFunc, const base::DataVector& poi
   if (result.size() != sourceFunc.nOutputs()) {
     throw std::invalid_argument("interpolate: The size of the result is not the number of outputs");
   }
-  assert(point.size() == deltasSparseGrid.nDim());
+  const base::DataVector normPoint =
+      tools::normalizeDataVector(point, deltasSparseGrid.getCoreAttributes().getDomain());
   std::ranges::fill(result, 0.0);
 
   if (deltasSparseGrid.nDim() > 0) {
     const std::shared_ptr<const DSGGlobalInterpIndex> indexPtr =
         getIndex(deltasSparseGrid, options);
     const DSGGlobalInterpIndex& index = *indexPtr;
-    const HyperCubeArea& domain = deltasSparseGrid.getCoreAttributes().getDomain();
-    evaluateInterpolant(index, deltasSparseGrid, tools::normalizeDataVector(point, domain),
-                        sourceFunc, result);
+    evaluateInterpolant(index, deltasSparseGrid, normPoint, sourceFunc, result);
   }
 
   sourceFunc.finishOperatorCall();
