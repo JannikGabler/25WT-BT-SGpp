@@ -5,7 +5,6 @@
 
 #include <cassert>
 #include <memory>
-#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -25,7 +24,7 @@
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
-#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -34,7 +33,6 @@ using sgpp::combigrid::misc::DeltaWeightedSumScratch;
 using sgpp::combigrid::misc::FlatNestedVec;
 using sgpp::combigrid::misc::GenericDSGOperatorContext;
 using sgpp::combigrid::tools::dsg_weighted_sum::processDeltaTensorGrid;
-using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -44,58 +42,34 @@ namespace dsg_quadrature {
 
 std::vector<double> estimateDeltaTensorGrids(const GenericDSGOperatorContext& context,
                                              const SourceFunc& sourceFunc) {
-  const DeltasSparseGrid& deltasSparseGrid = context.deltasSparseGrid;
-  const size_t nTG = deltasSparseGrid.nTG();
+  const DeltasSparseGrid& grid = context.deltasSparseGrid;
 
-  std::vector<double> values(nTG);
-  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
-
-#pragma omp parallel
-  {
-    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
-        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim());
-
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
-    // first
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() {
-        values[tgIdx] = processDeltaTensorGrid(
-            context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx), *scratch);
+  std::vector<double> values(grid.nTG());
+  parallel::forEachWithScratch(
+      grid.nTG(),
+      [&]() { return DeltaWeightedSumScratch(grid.nDim(), grid.getMaxTGSumOverGPCntsPerDim()); },
+      [&](const size_t tgIdx, DeltaWeightedSumScratch& scratch) {
+        values[tgIdx] =
+            processDeltaTensorGrid(context, sourceFunc, grid.getDomainTensorGrid(tgIdx), scratch);
       });
-    }
-  }
-  exceptions.rethrowIfFailed();
-
   return values;
 }
 
 FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContext& context,
                                                   const VectorSourceFunc& sourceFunc) {
-  const DeltasSparseGrid& deltasSparseGrid = context.deltasSparseGrid;
-  const size_t nTG = deltasSparseGrid.nTG();
+  const DeltasSparseGrid& grid = context.deltasSparseGrid;
   const size_t nOutputs = sourceFunc.nOutputs();
 
-  FlatNestedVec<double, 2> values(nTG, nOutputs);
-  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
-
-#pragma omp parallel
-  {
-    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
-        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
-
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
-    // first
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() {
-        processDeltaTensorGrid(context, sourceFunc, deltasSparseGrid.getDomainTensorGrid(tgIdx),
-                               *scratch, values[tgIdx]);
+  FlatNestedVec<double, 2> values(grid.nTG(), nOutputs);
+  parallel::forEachWithScratch(
+      grid.nTG(),
+      [&]() {
+        return DeltaWeightedSumScratch(grid.nDim(), grid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
+      },
+      [&](const size_t tgIdx, DeltaWeightedSumScratch& scratch) {
+        processDeltaTensorGrid(context, sourceFunc, grid.getDomainTensorGrid(tgIdx), scratch,
+                               values[tgIdx]);
       });
-    }
-  }
-  exceptions.rethrowIfFailed();
-
   return values;
 }
 

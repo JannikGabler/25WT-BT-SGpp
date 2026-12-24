@@ -41,6 +41,17 @@ class BarycentricFormula : public InterpolationMethodBase {
   void genWeights(const NodeSet& set, std::span<double> out) const override;
 
   /**
+   * @brief Writes the barycentric weights of any @p nodes, scaled to a maximum absolute value of 1.
+   *
+   * The products are computed as sums of logarithms (no over- or underflow for any number of
+   * nodes).
+   *
+   * @param nodes 1D nodes, pairwise different.
+   * @param out   Output, the same size as @p nodes; must not overlap them.
+   */
+  static void genWeights(std::span<const double> nodes, std::span<double> out);
+
+  /**
    * @brief Writes the basis values at @p x in one pass over the nodes.
    *
    * If @p x is a node (up to round-off), the result is the unit vector of that node. One and two

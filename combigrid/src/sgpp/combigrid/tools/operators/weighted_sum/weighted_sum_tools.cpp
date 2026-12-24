@@ -10,7 +10,6 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <span>
 
 using sgpp::combigrid::misc::IteratedDim;
 using sgpp::combigrid::misc::WeightedSumScratch;
@@ -20,43 +19,6 @@ namespace combigrid {
 
 namespace tools {
 namespace weighted_sum {
-
-/**
- * Determines the iterated dimensions of @p tg (see WeightedSumScratch) with their nodes (from the
- * node lines of the grid, in domain coordinates) and weights (scratch.weightsOfDim, set by the
- * caller), all at node index 0, the first grid point and the weight products of the first grid
- * point.
- */
-void setUpIterDims(const TensorGridView tg, WeightedSumScratch& scratch) {
-  const size_t nDim = tg.nDim();
-  const size_t rowDim = findRowDim(tg);
-
-  assert(nDim >= 1);
-  assert(scratch.weightsOfDim.size() == nDim);
-
-  size_t nIterDims = 1;
-  double constWeight = 1.0;  // Product of the weights of the dimensions that are not iterated
-
-  for (size_t dim = 0; dim < nDim; dim++) {
-    const GPCntType nNodes = tg.nGPInDim(dim);
-    const std::span<const double> nodes = tg.nodesInDim(dim);
-    const double* const weights = scratch.weightsOfDim[dim];
-    scratch.gp[dim] = nodes[0];
-
-    if (dim != rowDim && nNodes == 1) {
-      constWeight *= weights[0];
-      continue;
-    }
-
-    const size_t j = (dim == rowDim) ? 0 : nIterDims++;
-    scratch.iterDims[j] = {
-        .dim = dim, .nodes = nodes.data(), .weights = weights, .nNodes = nNodes, .nodeIdx = 0};
-  }
-
-  scratch.nIterDims = nIterDims;
-  scratch.weightProducts[nIterDims] = constWeight;
-  updateWeightProducts(scratch.iterDims.data(), scratch.weightProducts.data(), nIterDims - 1);
-}
 
 /**
  * Returns the row dimension: the first dimension with more than one node (or the last dimension

@@ -39,6 +39,9 @@ functions/
                                         SourceFuncCache, SourceFuncCacheConfig, CachePolicy,
                                         AdaptiveCacheMode, CacheStatistics, CachedSourceFunc,
                                         CachedVectorSourceFunc
+ct_coeff_strategies/   CTCoeffStrategyBase / handle CTCoeffStrategy: how a CTCoeffMIClosure computes the
+                       combination coefficients; built-in RegularCTCoeffStrategy (WP-139d: own directory,
+                       before in multiindices/; details: ct_coeff_mi_closure below)
 node_families/         NodeFamilyBase (abstract 1D node family) / handle NodeFamily, EquidistantNodes,
                        FirstTypeChebyshevNodes, SecondTypeChebyshevNodes (alias ClenshawCurtisNodes,
                        own header), NodeSet
@@ -105,18 +108,19 @@ miscellaneous/         (namespace misc)
                          QuadWeightTable): weights per distinct regular NodeSet of a grid (either
                          type), weight function passed in, computed once (per-row mutex; a failed
                          row is recomputed) on first use or eagerly by all threads (computeAllRows,
-                         largest row first), shared by all threads; users: SG quadrature
-                         (QuadratureContext), SG interpolation (GlobalInterpContext: methods per
-                         dimension + table), DSG interpolation (in DSGGlobalInterpIndex), DSG
+                         largest row first), shared by all threads; users: SG quadrature,
+                         the gain indicator, SG and DSG interpolation (GlobalInterpContext: methods per
+                         dimension + table of a grid of either type; for DSG a member of
+                         DSGGlobalInterpIndex since WP-139d), DSG
                          quadrature (comp1DWeights);
                          GenericDSGOperatorContext; DSGLinInterpIndex (per grid) and
                          DSGLinInterpContext (per call) of the DSG linear interpolation;
                          DSGGlobalInterpIndex (per grid) of the DSG global interpolation)
-  data_scratches/        per-thread scratch: WeightedSumScratch (SG weighted sum; points to the 1D
-                         weights per dimension, IteratedDim = one iterated dimension of its row loop;
+  data_scratches/        per-thread scratch: WeightedSumScratch (SG weighted sum: quadrature, gain
+                         indicator; IteratedDim = one iterated dimension of its row loop, points to its
+                         nodes and 1D weights;
                          few lists on purpose: base's aligned operator new gets slow from the 9th
-                         (<= 24 bytes) / 5th (larger) held chunk of a size class on; wrapped by QuadratureScratch (weights in the
-                         NodeWeightTable) and GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
+                         (<= 24 bytes) / 5th (larger) held chunk of a size class on; wrapped by GlobalInterpScratch (basis values; nodes straight from the lines, WP-94)),
                          DeltaWeightedSumScratch (DSG weighted sum: quadrature and global
                          interpolation; its projected sub-trie of ProjectedTrieNode), linear
                          interpolation, DSG linear interpolation (per thread, and
@@ -189,7 +193,7 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119; Python-bound since WP-107, as is
                          RegularCTCoeffStrategy): subclass owning the CT coefficients (WP-125: its
                          own vector; computed by a CTCoeffStrategy = SharedObject<CTCoeffStrategyBase>
-                         (ct_coeff_strategy{_base,}; WP-139d, before: unique_ptr + clone()), an immutable
+                         (ct_coeff_strategies/; WP-139d, before: unique_ptr + clone()), an immutable
                          object shared by closures and copies: compute(closure, coeffs&) const,
                          inserted(closure, idx, coeffs) const → bool (false = lazy: recomputed at the
                          next read, under a CopyableOnceFlag, thread-safe), pure virtual ==):
@@ -240,17 +244,16 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          1/(4j²−1) for the CC and Fejér-1 weights), global_interpolation/
                          (global_interpolation_tools, namespace tools::global_interpolation;
                          deltas_sparse_grid_global_interpolation_tools, namespace
-                         tools::dsg_global_interpolation; interpolation_methods/: generic
-                         barycentric weights tools::genBarycentricWeights),
+                         tools::dsg_global_interpolation; the generic barycentric weights are
+                         BarycentricFormula::genWeights(nodes, out) since WP-139d),
                          linear_interpolation/ (linear_interpolation_tools, namespace
                          tools::lin_interpolation; dsg_linear_interpolation_tools, namespace
                          tools::dsg_lin_interpolation)
   dimension_adaptive_refinement/  (tools::dim_adapt_ref) the engine DimAdaptRefEngine, ActiveQueue,
-                         criteria validation, the batch loop forEachInBatch (work gate) and the
-                         kernels of DimAdaptRefQuadGainIndicator (quad_gain_tools: tensorGridQuadrature =
-                         the SG quadrature kernel weighted_sum::sumOverRows with the indicator's
-                         weights, scalar and vector overload; backwardBoxDifference = compensated
-                         sum over the backward box, m values per MI, one walk)
+                         criteria validation, and quad_gain_tools of DimAdaptRefQuadGainIndicator
+                         (its Q per tensor grid = tools::quadrature::processTensorGrid, the kernel of
+                         the SG quadrature, since WP-139d): backwardBoxDifference = compensated
+                         sum over the backward box, m values per MI, one walk
   multiindex/, multiindex_view/   MI helpers; multiindex/backward_box (tools::mi::forEachInBackwardBox,
   WP-139d: the one Gray-code walk over the backward box of a closure's MI, visit(index, sign), at most 62 non-zero
   components; used by RegularCTCoeffStrategy::inserted and backwardBoxDifference); multiindex_vector/downwards_closedness (the check
@@ -270,7 +273,8 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
   collections/ (vectorBytes), node_families/ (equidistant node index maps,
   namespace tools::equidistant_nodes), os/, benchmarking/
   parallel/ (namespace tools::parallel: ParallelExceptionCapture, carries the first exception of
-  a parallel region out of it; WP-85)
+  a parallel region out of it; WP-85; forEachWithScratch(n, makeScratch, body[, beforeLoop]):
+  the one parallel loop of the operators and indicators, see "Exceptions in parallel regions"; WP-139d)
 ```
 
 Benchmarks live outside `src/` in [combigrid/benchmarks/](../benchmarks/) (`perf/` = the
@@ -455,14 +459,14 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   (future) builds a new grid per step, so its caches start empty; nothing to invalidate.
 - `TensorGrid` ([grids/tensor_grid.hpp](../src/sgpp/combigrid/grids/tensor_grid.hpp)): stand-alone
   tensor grid on node lines (WP-93): per dim a `NodeLine` handle + boundary choice (whole line or
-  inner part) + cached node pointer / count (`nGPPerDim_`, `nodesOfDim_`); constructors
+  inner part) + the span of its nodes (`nodesOfDim_`); constructors
   `TensorGrid()` and `TensorGrid(std::vector<NodeLine>, std::vector<bool> includeBoundary)` (throws
   `std::invalid_argument` on a size mismatch / empty handle; no raw-node constructors: custom
   nodes = a user `NodeFamilyBase` class). Node API as the view's: `nGPInDim`, `nodesInDim` (span),
-  `getGPCntPerDim` (`const&`), `getNodesPerDim()` (by value: concatenated copy), `getGridPoint*`,
+  `getGPCntPerDim` (by value since WP-139d), `getNodesPerDim()` (by value: concatenated copy), `getGridPoint*`,
   plus `getLines()` / `includesBoundaryInDim(dim)`. First-dimension-fastest linear indexing; the
   grid-point iterator (`misc::TensorGridConstIterator`, range `gridPointsImmutable()`; the mutable one was removed in WP-139d)
-  reads a per-dim pointer array (`const double* const*`; it caches dim 0's pointer). Copies share the lines (no node copy). Not stored in sparse grids:
+  reads the per-dim node spans (it caches dim 0's pointer and count). Copies share the lines (no node copy). Not stored in sparse grids:
   `TensorGridView::toTensorGrid()` takes the lines of the view's slots from the grid's
   `misc::SGNodeHandler` (the view holds a cold `const SGNodeHandler*`, 40 B; unit vs. domain
   slots by comparing `slots_` with `unitSlots().data()`; boundary choice = slot size == stored
@@ -743,7 +747,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   return types (`std::vector<double>` / `FlatNestedVec<double, 2>(nTG, m)` per call): DSG
   quadrature (`tools::dsg_quadrature::estimateDeltaTensorGrids` → slot per delta TG, then
   `compensatedSum(s)`: the global weights already contain the coefficients), SG `interpolate` /
-  `interpolateLinear` (`tools::{global,lin}_interpolation::estimateTensorGrids(f, normPoint, sg)`
+  `interpolateLinear` (`tools::{global,lin}_interpolation::estimateTensorGrids`
   → slot per TG, then `compensatedDotProduct(s)` with the coefficients). `compensatedDotProducts`
   / `compensatedSums` keep up to 8 accumulators on the stack per pass (no heap allocation).
   Every operator is now bitwise thread-count independent (the DSG interpolations were already,
@@ -842,7 +846,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `runtime_error`) / `markedOld` / `endRefinement` (not on exceptions, like `finishOperatorCall`),
   `memoryBytes` / `clear`; `adoptCoreAttributes` (non-virtual) clears the indicator's data when
   the grid's core attributes change. Context indices are per call (data across calls keyed by
-  content: `MIRecordMap`). Batch helper `tools::dim_adapt_ref::forEachInBatch` (always one parallel
+  content: `MIRecordMap`). Batches run through `tools::parallel::forEachWithScratch` (WP-139d, was `forEachInBatch`; always one parallel
   region, no work gate since WP-128 (`refine/ expensive` 1.64 → 0.82 s), dynamic, per-thread
   scratch, `ParallelExceptionCapture`). Exceptions (owner D4, WP-120): invalid criteria throw
   before any change; an exception of the indicator or the node generation leaves a grid that may
@@ -864,7 +868,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   set it for thread-count-independent results); at least one bounding criterion is required. Repeated calls (also with another
   indicator) give the same grid as one built from the same MI set.
 - **Rules for indicators**: values ≥ 0, not NaN, depending only on the MI and its backward box (the engine re-asks: cache by
-  content, `MIRecordMap`); one virtual call per batch, never per point; batches run through `forEachInBatch`. The built-ins hold f,
+  content, `MIRecordMap`); one virtual call per batch, never per point; batches run through `tools::parallel::forEachWithScratch`. The built-ins hold f,
   composites their parts **by reference** (they must outlive the indicator; no slicing of a `CachedSourceFunc`). Output norms run
   serially (ranking: after the batch's parallel loop; tolerance: engine), are checked like indicator values and must not depend on
   the call history; every built-in norm returns a single non-negative value bitwise unchanged (scalar results stay bitwise).
@@ -897,7 +901,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     Output k equals the scalar indicator on output k within round-off (the vector and scalar row
     loops may differ in the last bits under FMA contraction); for m = 1 the walk does the same
     additions as before (scalar refinement bitwise unchanged, WP-108 digest). Exceptions of f: rethrown by
-    `forEachInBatch`; the kept records stay valid (the indicator stays usable; the grid may only
+    `forEachWithScratch`; the kept records stay valid (the indicator stays usable; the grid may only
     be destroyed, `SparseGridBase::refine`).
   - `DimAdaptRefTGPointCountIndicator`: ranking = 1 / `context.nGP` (saturated counts as 1.8e19).
   - `DimAdaptRefNewPointsIndicator`: ranking = 1 / Π_k m_k(ℓ_k) (+inf if 0), m_k(l) = domain nodes of (k, l) not
@@ -1010,7 +1014,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `std::terminate` from inside the OpenMP region); a kept table keeps the failed row uncomputed.
 - **Exceptions in parallel regions** (WP-85): an exception that leaves an OpenMP region calls
   `std::terminate`. Every operator region runs its work items through
-  `tools::parallel::ParallelExceptionCapture` ([tools/parallel/](../src/sgpp/combigrid/tools/parallel/)):
+  `tools::parallel::ParallelExceptionCapture` ([tools/parallel/](../src/sgpp/combigrid/tools/parallel/)), all but the DSG linear
+  interpolation through the shared loop `tools::parallel::forEachWithScratch` (WP-139d: region, scratch per thread, optional first
+  pass (weight-table rows, basis values), `schedule(dynamic) nowait` in index order, rethrow):
   `run(body)` per tensor grid (SG / DSG quadrature, SG global and linear interpolation, DSG global
   interpolation), per weight-table row (`NodeWeightTable::computeAllRows(exceptions)`), per basis
   row (DSG global interpolation) and per chunk (DSG linear interpolation; also on its serial path,

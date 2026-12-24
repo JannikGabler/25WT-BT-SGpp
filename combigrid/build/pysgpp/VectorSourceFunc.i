@@ -19,14 +19,12 @@
 // sequence of exactly m numbers raises ValueError (wrong length) or TypeError after the call, like
 // an exception raised by the callable itself.
 
-// The std::function constructors cannot be called from Python; they are replaced by the
+// The std::function constructor cannot be called from Python; it is replaced by the
 // PyObject* constructor below ('pyfunc' activates the callable-checking 'in' typemap, see
 // SourceFunc.i). The C++ constructor throws base::data_exception (-> RuntimeError) for
 // nOutputs = 0.
 %ignore sgpp::combigrid::VectorSourceFunc::VectorSourceFunc(
-    const std::function<void(const base::DataVector&, std::span<double>)>&, size_t);
-%ignore sgpp::combigrid::VectorSourceFunc::VectorSourceFunc(
-    std::function<void(const base::DataVector&, std::span<double>)>&&, size_t);
+    std::function<void(const base::DataVector&, std::span<double>)>, size_t);
 // std::span has no typemap: evaluate is replaced by an overload returning a DataVector below.
 %ignore sgpp::combigrid::VectorSourceFunc::evaluate(const base::DataVector&, std::span<double>) const;
 // The end-of-operator hook (e.g. of a CachedVectorSourceFunc) is an internal step of the

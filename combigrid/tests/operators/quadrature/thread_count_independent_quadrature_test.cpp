@@ -26,8 +26,7 @@
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
+#include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
@@ -73,9 +72,8 @@ std::vector<std::vector<double>> tensorGridEstimates(const SparseGrid& grid) {
   sgpp::combigrid::tools::parallel::ParallelExceptionCapture exceptions;
   table.computeAllRows(exceptions);
   exceptions.rethrowIfFailed();
-  const sgpp::combigrid::misc::QuadratureContext context{.sparseGrid = grid, .weightTable = table};
-  sgpp::combigrid::misc::QuadratureScratch scratch(grid.nDim());
-  sgpp::combigrid::misc::QuadratureScratch vecScratch(grid.nDim(), N_OUTPUTS);
+  sgpp::combigrid::misc::WeightedSumScratch scratch(grid.nDim());
+  sgpp::combigrid::misc::WeightedSumScratch vecScratch(grid.nDim(), N_OUTPUTS);
   const SourceFunc f(testFunc);
   const VectorSourceFunc fVec(testFuncVec, N_OUTPUTS);
 
@@ -83,8 +81,8 @@ std::vector<std::vector<double>> tensorGridEstimates(const SparseGrid& grid) {
   for (size_t tgIdx = 0; tgIdx < grid.nTG(); tgIdx++) {
     const auto tgData = grid.getDomainTensorGrid(tgIdx);
     std::vector<double> values(1 + N_OUTPUTS);
-    values[0] = quad_tools::processTensorGrid(context, f, tgData.tensorGrid, scratch);
-    quad_tools::processTensorGrid(context, fVec, tgData.tensorGrid, vecScratch,
+    values[0] = quad_tools::processTensorGrid(f, tgData.tensorGrid, table, scratch);
+    quad_tools::processTensorGrid(fVec, tgData.tensorGrid, table, vecScratch,
                                   std::span<double>(values).subspan(1));
     estimates.push_back(values);
   }

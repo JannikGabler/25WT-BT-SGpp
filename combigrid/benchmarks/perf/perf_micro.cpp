@@ -45,10 +45,8 @@
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/linear_interpolation_scratch.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
@@ -73,7 +71,6 @@
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
-#include <sgpp/combigrid/tools/operators/global_interpolation/interpolation_methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_rules/clenshaw_curtis_weights.hpp>
@@ -227,13 +224,12 @@ void addProcessTG(Suite& suite, const std::string& nodes, const LvlType boundary
     const SparseGrid sg(genInstr);
     const SourceFunc sourceFunc(perf::expSum);
     const cg::misc::NodeWeightTable weightTable(sg, &cg::tools::quadrature::genWeightsOfFamily);
-    const cg::misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-    cg::misc::QuadratureScratch scratch(nDim);
+    cg::misc::WeightedSumScratch scratch(nDim);
     const cg::TensorGridView tg = largestDomainTensorGrid(sg).tensorGrid;
 
     run.setItems(static_cast<double>(tg.nGP()));
     run.measure([&]() {
-      doNotOptimize(cg::tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch));
+      doNotOptimize(cg::tools::quadrature::processTensorGrid(sourceFunc, tg, weightTable, scratch));
     });
   });
 }
@@ -249,8 +245,7 @@ void addProcessAllTGs(Suite& suite, const std::string& nodes, const LvlType boun
         const SparseGrid sg(genInstr);
         const SourceFunc sourceFunc(perf::expSum);
         const cg::misc::NodeWeightTable weightTable(sg, &cg::tools::quadrature::genWeightsOfFamily);
-        const cg::misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-        cg::misc::QuadratureScratch scratch(nDim);
+        cg::misc::WeightedSumScratch scratch(nDim);
         size_t nGP = 0;
         for (const auto& tgData : sg.domainTensorGrids()) nGP += tgData.tensorGrid.nGP();
 
@@ -260,7 +255,7 @@ void addProcessAllTGs(Suite& suite, const std::string& nodes, const LvlType boun
           double sum = 0.0;
           for (const auto& tgData : sg.domainTensorGrids()) {
             sum += tgData.coefficient * cg::tools::quadrature::processTensorGrid(
-                                            context, sourceFunc, tgData.tensorGrid, scratch);
+                                            sourceFunc, tgData.tensorGrid, weightTable, scratch);
           }
           doNotOptimize(sum);
         });
@@ -336,7 +331,7 @@ void addDeltaQuadOperator(Suite& suite, const std::string& nodes, const LvlType 
   });
 }
 
-/// Tensor grids and context of the vector-valued quadrature cases (addVectorQuad).
+/// Tensor grids and weights of the vector-valued quadrature cases (addVectorQuad).
 struct VectorQuadSetup {
   VectorQuadSetup(const std::string& nodes, const LvlType boundary, const size_t nDim,
                   const LvlType maxLvl, const bool allTGs)
@@ -346,10 +341,6 @@ struct VectorQuadSetup {
     weightTable.emplace(*sg, &cg::tools::quadrature::genWeightsOfFamily);
     tgs = selectTGs(*sg, allTGs);
     for (const auto& tgData : tgs) nGP += static_cast<double>(tgData.tensorGrid.nGP());
-  }
-
-  cg::misc::QuadratureContext context() const {
-    return {.sparseGrid = *sg, .weightTable = *weightTable};
   }
 
   CompleteSGGenInstr genInstr;
@@ -373,8 +364,7 @@ void addVectorQuad(Suite& suite, const std::string& nodes, const LvlType boundar
 
   suite.addMicro(kernel + "_scalar_x_m/" + name, [=](MicroRun& run) {
     const VectorQuadSetup s(nodes, boundary, nDim, maxLvl, allTGs);
-    const cg::misc::QuadratureContext context = s.context();
-    cg::misc::QuadratureScratch scratch(nDim);
+    cg::misc::WeightedSumScratch scratch(nDim);
     std::vector<SourceFunc> funcs;
     for (size_t k = 0; k < m; k++) {
       funcs.emplace_back([k](const DataVector& x) { return expSumK(x, k); });
@@ -385,8 +375,8 @@ void addVectorQuad(Suite& suite, const std::string& nodes, const LvlType boundar
       for (const SourceFunc& f : funcs) {
         double sum = 0.0;
         for (const auto& tgData : s.tgs) {
-          sum += tgData.coefficient *
-                 cg::tools::quadrature::processTensorGrid(context, f, tgData.tensorGrid, scratch);
+          sum += tgData.coefficient * cg::tools::quadrature::processTensorGrid(
+                                          f, tgData.tensorGrid, *s.weightTable, scratch);
         }
         doNotOptimize(sum);
       }
@@ -395,8 +385,7 @@ void addVectorQuad(Suite& suite, const std::string& nodes, const LvlType boundar
 
   suite.addMicro(kernel + "_vec/" + name, [=](MicroRun& run) {
     const VectorQuadSetup s(nodes, boundary, nDim, maxLvl, allTGs);
-    const cg::misc::QuadratureContext context = s.context();
-    cg::misc::QuadratureScratch scratch(nDim, m);
+    cg::misc::WeightedSumScratch scratch(nDim, m);
     const cg::VectorSourceFunc f(
         [](const DataVector& x, std::span<double> out) {
           for (size_t k = 0; k < out.size(); k++) out[k] = expSumK(x, k);
@@ -407,13 +396,14 @@ void addVectorQuad(Suite& suite, const std::string& nodes, const LvlType boundar
     // Vector vs. scalar results tensor grid by tensor grid (tensor grid-major, output-minor)
     std::vector<double> vecPerTG, scalarPerTG;
     for (const auto& tgData : s.tgs) {
-      cg::tools::quadrature::processTensorGrid(context, f, tgData.tensorGrid, scratch, tgResult);
+      cg::tools::quadrature::processTensorGrid(f, tgData.tensorGrid, *s.weightTable, scratch,
+                                               tgResult);
       vecPerTG.insert(vecPerTG.end(), tgResult.begin(), tgResult.end());
-      cg::misc::QuadratureScratch scalarScratch(nDim);
+      cg::misc::WeightedSumScratch scalarScratch(nDim);
       for (size_t k = 0; k < m; k++) {
         const SourceFunc fk([k](const DataVector& x) { return expSumK(x, k); });
         scalarPerTG.push_back(cg::tools::quadrature::processTensorGrid(
-            context, fk, tgData.tensorGrid, scalarScratch));
+            fk, tgData.tensorGrid, *s.weightTable, scalarScratch));
       }
     }
     compareResults(run, name, vecPerTG, scalarPerTG);
@@ -422,7 +412,8 @@ void addVectorQuad(Suite& suite, const std::string& nodes, const LvlType boundar
     run.measure([&]() {
       std::fill(sum.begin(), sum.end(), 0.0);
       for (const auto& tgData : s.tgs) {
-        cg::tools::quadrature::processTensorGrid(context, f, tgData.tensorGrid, scratch, tgResult);
+        cg::tools::quadrature::processTensorGrid(f, tgData.tensorGrid, *s.weightTable, scratch,
+                                                 tgResult);
         for (size_t k = 0; k < m; k++) sum[k] += tgData.coefficient * tgResult[k];
       }
       doNotOptimize(sum.data());
@@ -1060,7 +1051,7 @@ void addSolBarycentricCached(Suite& suite, const GPCntType nNodes) {
                    const DataVector nodesVec = nodeFamily->genNodes(nNodes, false);
                    const std::vector<double> x(nodesVec.begin(), nodesVec.end());
                    std::vector<double> w(nNodes);
-                   cg::tools::genBarycentricWeights(x, w);
+                   cg::global_interpolation::BarycentricFormula::genWeights(x, w);
                    std::vector<double> values(nNodes);
                    for (GPCntType i = 0; i < nNodes; i++) values[i] = std::cos(3.0 * x[i]);
 

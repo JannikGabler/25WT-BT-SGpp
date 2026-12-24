@@ -11,7 +11,7 @@
 #pragma once
 
 #include <cstddef>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>

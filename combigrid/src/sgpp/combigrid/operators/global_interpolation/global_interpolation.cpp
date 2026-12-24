@@ -40,7 +40,8 @@ double interpolate(const SourceFunc& sourceFunc, const base::DataVector& point,
   const std::shared_ptr<const misc::GlobalInterpContext> context = getContext(sparseGrid, options);
 
   // One value per tensor grid, stored at its index
-  const std::vector<double> tgValues = estimateTensorGrids(*context, sourceFunc, normPoint);
+  const std::vector<double> tgValues =
+      estimateTensorGrids(sparseGrid, *context, sourceFunc, normPoint);
   const double result = compensatedDotProduct<double>(sparseGrid.getCoefficients(), tgValues);
 
   sourceFunc.finishOperatorCall();
@@ -60,7 +61,8 @@ void interpolate(const VectorSourceFunc& sourceFunc, const base::DataVector& poi
   const std::shared_ptr<const misc::GlobalInterpContext> context = getContext(sparseGrid, options);
 
   // m values per tensor grid, stored at its index
-  const FlatNestedVec<double, 2> tgValues = estimateTensorGrids(*context, sourceFunc, normPoint);
+  const FlatNestedVec<double, 2> tgValues =
+      estimateTensorGrids(sparseGrid, *context, sourceFunc, normPoint);
   compensatedDotProducts<double>(sparseGrid.getCoefficients(), tgValues, result);
 
   sourceFunc.finishOperatorCall();

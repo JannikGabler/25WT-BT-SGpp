@@ -32,8 +32,8 @@
 %ignore sgpp::combigrid::CTCoeffStrategyBase::compute;
 %ignore sgpp::combigrid::CTCoeffStrategyBase::inserted;
 %ignore sgpp::combigrid::CTCoeffStrategyBase::operator==;
-%include "combigrid/src/sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp"
-%include "combigrid/src/sgpp/combigrid/multiindices/ct_coeff_strategy.hpp"
+%include "combigrid/src/sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp"
+%include "combigrid/src/sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp"
 
 // The declaration leaves out the overrides of the pure virtual functions (notabstract: SWIG would
 // not wrap the constructor else).

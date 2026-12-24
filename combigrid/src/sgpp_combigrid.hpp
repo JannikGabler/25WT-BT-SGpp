@@ -24,16 +24,19 @@
 
 #pragma once
 
-// TODO: Split this block up (e.g. the ct coeff strategy)
-// Type aliases and multi-indices
+// Type aliases
+#include <sgpp/combigrid/type_defs.hpp>
+
+// Multi-indices: single ones, lists and downwards-closed sets
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/type_defs.hpp>
+
+// Strategies of the combination coefficients
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/regular_ct_coeff_strategy.hpp>
 
 // Source functions
 #include <sgpp/combigrid/functions/source_functions/caching/adaptive_cache_mode.hpp>

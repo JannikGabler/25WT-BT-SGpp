@@ -32,8 +32,6 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -144,19 +142,16 @@ bool bitwiseEqual(const std::span<const double> a, const std::span<const double>
 void checkWeightsOfAllTensorGrids(const SparseGrid& sg) {
   const SGCoreAttributes& coreAttributes = sg.getCoreAttributes();
   const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
-  const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-  misc::QuadratureScratch scratch(sg.nDim());
 
   for (const auto& tgData : sg.domainTensorGrids()) {
     const TensorGridView tg = tgData.tensorGrid;
-    tools::quadrature::getWeights(context, tg, scratch);
 
     for (size_t dim = 0; dim < sg.nDim(); dim++) {
       const GPCntType nNodes = tg.nGPInDim(dim);
       const DataVector expected =
           weight_test_tools::quadWeights(coreAttributes.getNodeFamilyForDim(dim), nNodes,
                                          tgData.mi[dim] >= coreAttributes.getBoundaryLevelOffset());
-      const std::span<const double> used(scratch.rows.weightsOfDim[dim], nNodes);
+      const std::span<const double> used = weightTable.weights(dim, tgData.mi[dim]);
 
       BOOST_CHECK_MESSAGE(bitwiseEqual(used, expected),
                           "dimension " << dim << ", " << nNodes << " nodes");

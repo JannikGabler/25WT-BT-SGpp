@@ -6,8 +6,8 @@
 #include <cassert>
 #include <cstddef>
 #include <sgpp/combigrid/constants.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
-#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/tools/multiindex/backward_box.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>

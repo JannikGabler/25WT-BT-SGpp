@@ -28,8 +28,7 @@
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
+#include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
@@ -1020,8 +1019,7 @@ void checkAgainstNaiveSum(const SGGenInstr& genInstr) {
   const SourceFunc sourceFunc(gaussianFunc);
 
   const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
-  const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-  misc::QuadratureScratch scratch(nDim);
+  misc::WeightedSumScratch scratch(nDim);
 
   double expectedTotal = 0.0;
   double absTotal = 0.0;
@@ -1030,8 +1028,8 @@ void checkAgainstNaiveSum(const SGGenInstr& genInstr) {
     const NaiveTGQuadrature expected = naiveTGQuadrature(sourceFunc, tgData, genInstr);
 
     evaluatedPoints.clear();
-    const double result =
-        tools::quadrature::processTensorGrid(context, recordingFunc, tgData.tensorGrid, scratch);
+    const double result = tools::quadrature::processTensorGrid(recordingFunc, tgData.tensorGrid,
+                                                               weightTable, scratch);
 
     BOOST_CHECK_EQUAL(evaluatedPoints.size(), tgData.tensorGrid.nGP());
     checkSamePoints(evaluatedPoints, expected.points);
@@ -1139,14 +1137,14 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
     return 1.0;
   });
   const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
-  const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-  misc::QuadratureScratch scratch(3);
+  misc::WeightedSumScratch scratch(3);
 
   const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
     const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data(), nullptr);
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);
-    BOOST_CHECK_EQUAL(tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch), 0.0);
+    BOOST_CHECK_EQUAL(tools::quadrature::processTensorGrid(sourceFunc, tg, weightTable, scratch),
+                      0.0);
   }
 
   BOOST_CHECK_EQUAL(nEvaluations, 0u);

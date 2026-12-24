@@ -28,12 +28,12 @@ Follow-ups: 14 as an own small work package; 16 = WP-135 (exists).
 ## State
 - **Group 1**: accepted as checkpoint 0dfaa77f3 (incl. the `power.hpp` patch, rehashed). Debug and normal suite 3x green (786 cases), 195 reference records bitwise equal, Python check
   + 14 examples, micro neutral (`micro-group1-t1*.md`).
-- **Group 2** (items 5, 7, 9, 10, 11): implemented, awaiting the owner's review. Normal suite 3x 155/155, debug suite 154/155, 155/155, 155/155 (the failure: a test that is too strict, see the notes on
+- **Group 2** (items 5, 7, 9, 10, 11): accepted as checkpoint e21a9896e. Normal suite 3x 155/155, debug suite 154/155, 155/155, 155/155 (the failure: a test that is too strict, see the notes on
   group 2), 195 reference records bitwise equal at 1 and 16 threads, refcheck OK, Python check + 14 examples, `micro-group2-*.md` (vs. `WP-139d-before`): generation 1.10-1.17x per grid (d = 100, 16 t),
   2.1x for concurrent d = 100 grids, `complete_closure` 0.96-1.40x, refinement 0.99-1.01x (`refine_steps10` d = 50: 1.15x / 0.985x depending on the allocator setting; instructions + 0.7 %).
-- **Group 3** (6, 8, 12, 13): not started. Then ASan, e2e A/B, summary.
+- **Group 3** (6, 8, 12, 13 + the two decisions below): implemented, awaiting the owner's review; checks and measurements in the summary `summaries/WP-139d-simplification-review.md`.
 
-At the end of group 3: ASan, full e2e A/B (`WP-139d-before` vs. `-after`), operator pin (`results/WP-139c/pin/`), summary `summaries/WP-139d-simplification-review.md`, `perf.py verify`.
+All final checks are done (ASan, e2e A/B, operator pin, refcheck, `perf.py verify`): see the summary.
 The owner wants slow commands kept short (parallel test processes: `JOBS=12 results/WP-139c/ptest.sh 3`; short micro filters), without skipping any check.
 
 ### Notes on group 1
@@ -59,3 +59,16 @@ Details decided while implementing (for the review):
   `thread_local` vector (one entry per dimension per thread).
 - Not caused by this package: `barycentric_formula/trivial_cases` fails for about 3 % of the clock seeds (relative tolerance 1e-14 on a random value that may be close to 0; absolute error 1e-16).
   Replayed with the time shim of WP-35: the same 44 of 1501 seeds fail with the committed state (group 1) and with group 2. Fix: compare relative to the size of the values. Owner decision: in group 3 or later.
+- Owner after the review of group 2: `CTCoeffStrategy` moves into its own directory `ct_coeff_strategies/` (next to `node_families/`) with an own block in `sgpp_combigrid.hpp`; the too strict tolerance of
+  `barycentric_formula/trivial_cases` is fixed. Both done at the start of group 3.
+
+### Notes on group 3
+Details decided while implementing (for the review):
+- 8: `tools::parallel::forEachWithScratch(n, makeScratch, body[, beforeLoop])` replaces `forEachInBatch` (deleted; custom indicators in C++ call the new function) and the loops of the SG / DSG quadrature
+  and both SG interpolations. Also the DSG global interpolation (not on the list): its fill of the basis values is the `beforeLoop`. Only the DSG linear interpolation keeps its own region (it has a serial path).
+- 6: `processTensorGrid(f, tg, weightTable, scratch[, out])` for the operator and the gain indicator. Two of the owner's TODOs in the indicator ("simplify call code") and one in `quad_gain_tools.hpp` are resolved with it.
+- 12: `GlobalInterpContext` = methods + weight table of a grid of either type (no grid reference); member of `DSGGlobalInterpIndex`.
+- 13: `TensorGrid` stores one `std::vector<std::span<const double>>` (owner's TODO). `getGPCntPerDim` returns by value. Comparing tensor grids of different dimensionality gives `false`, as for the views
+  (before: `std::logic_error` of the `MI` comparison).
+- 13: the weights of arbitrary nodes are `BarycentricFormula::genWeights(nodes, out)` (static, public); its test moved next to the other test of the formula and is called `barycentric_weights_test.cpp`.
+- 13: commented-out code in `source_function.cpp` (an earlier version of the end-of-operator hook) removed together with the second constructor.

@@ -23,6 +23,7 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/deltas_sparse_grid_global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <span>
 #include <vector>
@@ -32,6 +33,7 @@ using sgpp::combigrid::misc::DSGGlobalInterpIndex;
 using sgpp::combigrid::misc::FlatNestedVec;
 using sgpp::combigrid::misc::GenericDSGOperatorContext;
 using sgpp::combigrid::tools::dsg_weighted_sum::processDeltaTensorGrid;
+using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -41,33 +43,23 @@ namespace dsg_global_interpolation {
 namespace {
 
 /**
- * The passes of a call in one parallel region: starts the weights of the interpolation methods
- * missing in the index (largest first, no barrier), fills the basis values of the query point into
- * @p weights (all rows, largest first), then, after the barrier of the first loop, calls
- * process(tgIdx, scratch) for every delta tensor grid of
- * @p deltasSparseGrid in the grid's order (largest first; dynamic scheduling as in the deltas
- * sparse grid quadrature: they differ in size by orders of magnitude), with a scratch per thread
- * (m = @p nOutputs, 0 for a scalar source function). The first exception inside the region
- * (interpolation methods, source function, allocations) is rethrown after it; the remaining rows
- * and delta tensor grids are skipped.
- *
- * No work gate: a gate on the number of grid points cannot see the cost of the source function.
+ * The two passes of a call in one parallel region. First, the threads start the weights of the
+ * interpolation methods missing in the index (largest first, no barrier) and fill the basis values
+ * of the query point into @p weights (all rows, largest first). After the barrier of this loop,
+ * they call @p process(tgIdx, scratch) for every delta tensor grid of @p deltasSparseGrid, with a
+ * scratch per thread for m = @p nOutputs (0 for a scalar source function).
  */
 template <typename Process>
 void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltasSparseGrid,
                const base::DataVector& normPoint, FlatNestedVec<double, 3>& weights,
-               const size_t nOutputs, Process&& process) {
+               const size_t nOutputs, const Process& process) {
   const std::span<const size_t> rowsBySize = index.rowsBySize();
-  const size_t nTG = deltasSparseGrid.nTG();
-  tools::parallel::ParallelExceptionCapture exceptions;
   const bool computeRows =
       !index.methodWeightTable().allRowsComputed();  // The same choice in all threads
 
-#pragma omp parallel
-  {
+  const auto fillWeights = [&](ParallelExceptionCapture& exceptions) {
     std::optional<std::vector<double>> regular =
         exceptions.construct<std::vector<double>>(index.maxRowSize());
-
     if (computeRows) index.methodWeightTable().computeAllRows(exceptions);  // Nowait
 
 #pragma omp for schedule(dynamic)
@@ -75,16 +67,15 @@ void runPasses(const DSGGlobalInterpIndex& index, const DeltasSparseGrid& deltas
       exceptions.run(
           [&]() { fillBasisValuesOfRow(index, normPoint, rowsBySize[k], *regular, weights); });
     }
+  };
 
-    std::optional<DeltaWeightedSumScratch> scratch = exceptions.construct<DeltaWeightedSumScratch>(
-        deltasSparseGrid.nDim(), deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
-
-#pragma omp for schedule(dynamic)
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() { process(tgIdx, *scratch); });
-    }
-  }
-  exceptions.rethrowIfFailed();
+  parallel::forEachWithScratch(
+      deltasSparseGrid.nTG(),
+      [&]() {
+        return DeltaWeightedSumScratch(deltasSparseGrid.nDim(),
+                                       deltasSparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
+      },
+      process, fillWeights);
 }
 
 }  // namespace

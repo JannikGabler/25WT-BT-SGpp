@@ -9,8 +9,8 @@
  */
 #pragma once
 
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/miscellaneous/shared_object/shared_object.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 
 namespace sgpp {
 namespace combigrid {

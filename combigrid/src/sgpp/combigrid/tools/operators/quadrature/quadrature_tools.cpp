@@ -4,13 +4,14 @@
 // sgpp.sparsegrids.org
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <memory>
-#include <optional>
+#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
+#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/operators/value_types/scalar_values.hpp>
@@ -22,13 +23,13 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
 
-using sgpp::combigrid::misc::QuadratureContext;
-using sgpp::combigrid::misc::QuadratureScratch;
+using sgpp::combigrid::misc::NodeWeightTable;
 using sgpp::combigrid::misc::WeightedSumScratch;
 using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
@@ -38,88 +39,73 @@ namespace combigrid {
 namespace tools {
 namespace quadrature {
 
-std::vector<double> estimateTensorGrids(const QuadratureContext& context,
+namespace {
+
+/**
+ * Calls @p process(tgIdx, scratch) for every tensor grid of @p sparseGrid in parallel, with a
+ * scratch per thread for m = @p nOutputs (0 for a scalar source function). Before, the threads
+ * start the weights missing in @p weightTable (largest first, no barrier).
+ */
+template <typename Process>
+void forEachTensorGrid(const SparseGrid& sparseGrid, const NodeWeightTable& weightTable,
+                       const size_t nOutputs, const Process& process) {
+  const bool computeRows = !weightTable.allRowsComputed();  // The same choice in all threads
+
+  parallel::forEachWithScratch(
+      sparseGrid.nTG(), [&]() { return WeightedSumScratch(sparseGrid.nDim(), nOutputs); }, process,
+      [&](ParallelExceptionCapture& exceptions) {
+        if (computeRows) weightTable.computeAllRows(exceptions);
+      });
+}
+
+// Prepares the row loop over @p tg with its 1D quadrature weights.
+void prepareTensorGrid(const TensorGridView tg, const NodeWeightTable& weightTable,
+                       WeightedSumScratch& scratch) {
+  const LvlMIView lvls = tg.getLevels();
+  weighted_sum::setUpIterDims(
+      tg, [&](const size_t dim) { return weightTable.weights(dim, lvls[dim]).data(); }, scratch);
+}
+
+}  // namespace
+
+std::vector<double> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                        const NodeWeightTable& weightTable,
                                         const SourceFunc& sourceFunc) {
-  const SparseGrid& sparseGrid = context.sparseGrid;
-  const size_t nTG = sparseGrid.nTG();
-
-  std::vector<double> estimates(nTG);
-  ParallelExceptionCapture exceptions;  // Exceptions must not leave the parallel region
-  const bool computeRows =
-      !context.weightTable.allRowsComputed();  // The same choice in all threads
-
-#pragma omp parallel
-  {
-    std::optional<QuadratureScratch> scratch =
-        exceptions.construct<QuadratureScratch>(sparseGrid.nDim());
-    if (computeRows) context.weightTable.computeAllRows(exceptions);  // Nowait
-
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
-    // first
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() {
-        estimates[tgIdx] = processTensorGrid(
-            context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid, *scratch);
-      });
-    }
-  }
-  exceptions.rethrowIfFailed();
-
+  std::vector<double> estimates(sparseGrid.nTG());
+  forEachTensorGrid(sparseGrid, weightTable, 0,
+                    [&](const size_t tgIdx, WeightedSumScratch& scratch) {
+                      const TensorGridView tg = sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid;
+                      estimates[tgIdx] = processTensorGrid(sourceFunc, tg, weightTable, scratch);
+                    });
   return estimates;
 }
 
-misc::FlatNestedVec<double, 2> estimateTensorGrids(const QuadratureContext& context,
+misc::FlatNestedVec<double, 2> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                                   const NodeWeightTable& weightTable,
                                                    const VectorSourceFunc& sourceFunc) {
-  const SparseGrid& sparseGrid = context.sparseGrid;
-  const size_t nTG = sparseGrid.nTG();
   const size_t nOutputs = sourceFunc.nOutputs();
-
-  misc::FlatNestedVec<double, 2> estimates(nTG, nOutputs);
-  ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
-  const bool computeRows =
-      !context.weightTable.allRowsComputed();  // The same choice in all threads
-
-#pragma omp parallel
-  {
-    std::optional<QuadratureScratch> scratch =
-        exceptions.construct<QuadratureScratch>(sparseGrid.nDim(), nOutputs);
-    if (computeRows) context.weightTable.computeAllRows(exceptions);  // Nowait
-
-    // Tensor grids differ in size by orders of magnitude -> Dynamic scheduling; Stored largest
-    // first
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() {
-        processTensorGrid(context, sourceFunc, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                          *scratch, estimates[tgIdx]);
-      });
-    }
-  }
-  exceptions.rethrowIfFailed();
-
+  misc::FlatNestedVec<double, 2> estimates(sparseGrid.nTG(), nOutputs);
+  forEachTensorGrid(sparseGrid, weightTable, nOutputs,
+                    [&](const size_t tgIdx, WeightedSumScratch& scratch) {
+                      const TensorGridView tg = sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid;
+                      processTensorGrid(sourceFunc, tg, weightTable, scratch, estimates[tgIdx]);
+                    });
   return estimates;
 }
 
-double processTensorGrid(const QuadratureContext& context, const SourceFunc& sourceFunc,
-                         const TensorGridView tg, QuadratureScratch& scratch) {
-  assert(tg.nDim() == context.sparseGrid.nDim());
+double processTensorGrid(const SourceFunc& sourceFunc, const TensorGridView tg,
+                         const NodeWeightTable& weightTable, WeightedSumScratch& scratch) {
+  if (tg.nGP() == 0) return 0.0;
 
-  if (tg.nGP() == 0) {
-    return 0;
-  }
-
-  prepareTensorGrid(context, tg, scratch);
-
-  return weighted_sum::sumOverRows(misc::ScalarValues(sourceFunc), scratch.rows);
+  prepareTensorGrid(tg, weightTable, scratch);
+  return weighted_sum::sumOverRows(misc::ScalarValues(sourceFunc), scratch);
 }
 
-void processTensorGrid(const QuadratureContext& context, const VectorSourceFunc& sourceFunc,
-                       const TensorGridView tg, QuadratureScratch& scratch,
+void processTensorGrid(const VectorSourceFunc& sourceFunc, const TensorGridView tg,
+                       const NodeWeightTable& weightTable, WeightedSumScratch& scratch,
                        const std::span<double> out) {
-  assert(tg.nDim() == context.sparseGrid.nDim());
   assert(out.size() == sourceFunc.nOutputs());
-  assert(scratch.rows.valueBuffer.size() ==
+  assert(scratch.valueBuffer.size() ==
          misc::VectorValues::bufferSize(sourceFunc.nOutputs(), WeightedSumScratch::N_ACCS));
 
   if (tg.nGP() == 0) {
@@ -127,30 +113,9 @@ void processTensorGrid(const QuadratureContext& context, const VectorSourceFunc&
     return;
   }
 
-  prepareTensorGrid(context, tg, scratch);
-
-  const misc::VectorValues values(sourceFunc, scratch.rows.valueBuffer);
-  values.store(weighted_sum::sumOverRows(values, scratch.rows), out.data());
-}
-
-/**
- * Prepares the row loop over @p tg (weighted_sum::sumOverRows): 1D quadrature weights, iterated
- * dimensions.
- */
-void prepareTensorGrid(const QuadratureContext& context, const TensorGridView tg,
-                       QuadratureScratch& scratch) {
-  getWeights(context, tg, scratch);
-  weighted_sum::setUpIterDims(tg, scratch.rows);
-}
-
-void getWeights(const QuadratureContext& context, const TensorGridView tg,
-                QuadratureScratch& scratch) {
-  const LvlMIView lvls = tg.getLevels();
-  const double** const weightsOfDim = scratch.rows.weightsOfDim.data();
-
-  for (size_t dim = 0; dim < tg.nDim(); dim++) {
-    weightsOfDim[dim] = context.weightTable.weights(dim, lvls[dim]).data();
-  }
+  prepareTensorGrid(tg, weightTable, scratch);
+  const misc::VectorValues values(sourceFunc, scratch.valueBuffer);
+  values.store(weighted_sum::sumOverRows(values, scratch), out.data());
 }
 
 void genWeightsOfFamily(const NodeSet& set, const std::span<double> out) {

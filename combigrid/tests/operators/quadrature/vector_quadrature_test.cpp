@@ -39,9 +39,7 @@
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/delta_weighted_sum_scratch.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/quadrature_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data.hpp>
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
@@ -123,9 +121,8 @@ void configure(SGGenInstr& genInstr, const std::string& nodes, const GrowthFunct
  */
 std::vector<double> checkTensorGrids(const SparseGrid& sg, const size_t nOutputs) {
   const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
-  const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-  misc::QuadratureScratch scalarScratch(sg.nDim());
-  misc::QuadratureScratch vectorScratch(sg.nDim(), nOutputs);
+  misc::WeightedSumScratch scalarScratch(sg.nDim());
+  misc::WeightedSumScratch vectorScratch(sg.nDim(), nOutputs);
 
   std::vector<DataVector> vectorPoints, scalarPoints;
   const VectorSourceFunc vectorFunc(
@@ -141,7 +138,7 @@ std::vector<double> checkTensorGrids(const SparseGrid& sg, const size_t nOutputs
   for (const auto& tgData : sg.domainTensorGrids()) {
     std::vector<double> out(nOutputs, std::numeric_limits<double>::quiet_NaN());
     vectorPoints.clear();
-    tools::quadrature::processTensorGrid(context, vectorFunc, tgData.tensorGrid, vectorScratch,
+    tools::quadrature::processTensorGrid(vectorFunc, tgData.tensorGrid, weightTable, vectorScratch,
                                          out);
     BOOST_CHECK_EQUAL(vectorPoints.size(), tgData.tensorGrid.nGP());
 
@@ -151,8 +148,8 @@ std::vector<double> checkTensorGrids(const SparseGrid& sg, const size_t nOutputs
         return component(x, k);
       });
       scalarPoints.clear();
-      const double scalar = tools::quadrature::processTensorGrid(context, scalarFunc,
-                                                                 tgData.tensorGrid, scalarScratch);
+      const double scalar = tools::quadrature::processTensorGrid(scalarFunc, tgData.tensorGrid,
+                                                                 weightTable, scalarScratch);
 
       BOOST_CHECK(scalarPoints == vectorPoints);
       BOOST_CHECK_MESSAGE(
@@ -259,15 +256,14 @@ BOOST_AUTO_TEST_CASE(Zero_Point_Tensor_Grid) {
       },
       3);
   const misc::NodeWeightTable weightTable(sg, &tools::quadrature::genWeightsOfFamily);
-  const misc::QuadratureContext context{.sparseGrid = sg, .weightTable = weightTable};
-  misc::QuadratureScratch scratch(3, 3);
+  misc::WeightedSumScratch scratch(3, 3);
 
   const std::vector<std::span<const double>> slots = slotsWithEmptyLists();
   for (const LvlMI& lvls : {LvlMI{0, 0, 0}, LvlMI{1, 1, 0}, LvlMI{0, 1, 1}}) {
     const TensorGridView tg(lvls, FIRST_SLOT_OF_DIM, slots.data(), nullptr);
     BOOST_REQUIRE_EQUAL(tg.nGP(), 0u);
     std::vector<double> out(3, std::numeric_limits<double>::quiet_NaN());
-    tools::quadrature::processTensorGrid(context, sourceFunc, tg, scratch, out);
+    tools::quadrature::processTensorGrid(sourceFunc, tg, weightTable, scratch, out);
     for (const double value : out) BOOST_CHECK_EQUAL(value, 0.0);
   }
 

@@ -15,12 +15,13 @@
 #include <sgpp/combigrid/functions/norms/default_norms.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
+#include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_gain_scratch.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/quad_gain_tools.hpp>
 #include <sgpp/combigrid/tools/numerics/compensated_sum_tools.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -93,16 +94,13 @@ void DimAdaptRefQuadGainIndicator::computeBatch(const DimAdaptRefContext& contex
   }
 
   const size_t m = nOutputs_;
-  // TODO: Simplify call code for better readability (e.g. define the arguments as variables before
-  // the call)
-  tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
-      batch.mis,
-      [&](const size_t pos, QuadGainScratch& scratch) {
-        const size_t idx = batch.mis[pos];
-        if (unknown(idx)) computeQ(context, idx, scratch);
-        computeErrors(context, idx, scratch, batch.errorContributions.subspan(pos * m, m));
-      },
-      context.closure.nDim(), vectorFunc_ != nullptr ? m : 0);
+  const auto process = [&](const size_t pos, QuadGainScratch& scratch) {
+    const size_t idx = batch.mis[pos];
+    if (unknown(idx)) computeQ(context, idx, scratch);
+    computeErrors(context, idx, scratch, batch.errorContributions.subspan(pos * m, m));
+  };
+  tools::parallel::forEachWithScratch(
+      batch.mis.size(), [&]() { return makeScratch(context); }, process);
 
   for (size_t pos = 0; pos < batch.mis.size(); pos++) {
     batch.rankingValues[pos] = rankingNorm_(batch.errorContributions.subspan(pos * m, m));
@@ -158,26 +156,27 @@ void DimAdaptRefQuadGainIndicator::gatherKnownValues(const DimAdaptRefContext& c
 
 void DimAdaptRefQuadGainIndicator::computeValues(const DimAdaptRefContext& context,
                                                  const std::span<const size_t> mis) {
-  tools::dim_adapt_ref::forEachInBatch<QuadGainScratch>(
-      mis,
-      [&](const size_t pos, QuadGainScratch& scratch) { computeQ(context, mis[pos], scratch); },
-      context.closure.nDim(), vectorFunc_ != nullptr ? nOutputs_ : 0);
+  tools::parallel::forEachWithScratch(
+      mis.size(), [&]() { return makeScratch(context); },
+      [&](const size_t pos, QuadGainScratch& scratch) { computeQ(context, mis[pos], scratch); });
 
   keepValues(context, mis);
+}
+
+QuadGainScratch DimAdaptRefQuadGainIndicator::makeScratch(const DimAdaptRefContext& context) const {
+  return QuadGainScratch(context.closure.nDim(), vectorFunc_ != nullptr ? nOutputs_ : 0);
 }
 
 /// One dispatch per tensor grid; the per-point loops are the scalar / vector kernels.
 void DimAdaptRefQuadGainIndicator::computeQ(const DimAdaptRefContext& context, const size_t idx,
                                             QuadGainScratch& scratch) {
+  const TensorGridView tg = context.getDomainTensorGrid(idx);
+
   if (vectorFunc_ != nullptr) {
-    // TODO: Simplify call code for better readability (e.g. define the arguments as variables
-    // before the call)
-    tools::dim_adapt_ref::tensorGridQuadrature(
-        *vectorFunc_, context.getDomainTensorGrid(idx), weights_, scratch.rows,
-        std::span<double>(qOfIdx_).subspan(idx * nOutputs_, nOutputs_));
+    const auto q = std::span<double>(qOfIdx_).subspan(idx * nOutputs_, nOutputs_);
+    tools::quadrature::processTensorGrid(*vectorFunc_, tg, weights_, scratch.rows, q);
   } else {
-    qOfIdx_[idx] = tools::dim_adapt_ref::tensorGridQuadrature(
-        *scalarFunc_, context.getDomainTensorGrid(idx), weights_, scratch.rows);
+    qOfIdx_[idx] = tools::quadrature::processTensorGrid(*scalarFunc_, tg, weights_, scratch.rows);
   }
 }
 
@@ -199,8 +198,8 @@ void DimAdaptRefQuadGainIndicator::keepValues(const DimAdaptRefContext& context,
 /**
  * The weights of new levels are computed serially, before the parallel loop reads them. Computed by
  * the threads of the loop on their first use, the buffers of long rules stay in the threads' malloc
- * arenas: refining a 2-dimensional grid with a budget of 16 million points took 30 % more memory and
- * 3 % more time (16 threads).
+ * arenas: refining a 2-dimensional grid with a budget of 16 million points took 30 % more memory
+ * and 3 % more time (16 threads).
  */
 void DimAdaptRefQuadGainIndicator::prepare(const DimAdaptRefContext& context) {
   weights_.extend(context.coreAttributes, context.nodeHandler);

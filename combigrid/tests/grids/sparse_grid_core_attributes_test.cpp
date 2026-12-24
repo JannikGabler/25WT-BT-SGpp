@@ -20,6 +20,9 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
@@ -27,11 +30,8 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>

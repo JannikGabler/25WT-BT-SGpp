@@ -25,7 +25,7 @@ namespace misc {
 struct IteratedDim {
   std::size_t dim;        ///< The dimension.
   const double* nodes;    ///< Start of its nodes (in the node lines of the sparse grid).
-  const double* weights;  ///< Start of its 1D weights (@c misc::WeightedSumScratch::weightsOfDim).
+  const double* weights;  ///< Start of its 1D weights.
   GPCntType nNodes;       ///< Number of its nodes.
   GPCntType nodeIdx;      ///< Node index of the current grid point (unused in the row dimension).
 };

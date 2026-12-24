@@ -3,7 +3,7 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 #include <cstddef>
-#include <sgpp/combigrid/grids/sparse_grid.hpp>
+#include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
@@ -14,10 +14,9 @@ namespace combigrid {
 
 namespace misc {
 
-GlobalInterpContext::GlobalInterpContext(const SparseGrid& grid,
+GlobalInterpContext::GlobalInterpContext(const SparseGridBase& grid,
                                          const DimOverrides<InterpolationMethod>& method)
-    : sparseGrid(grid),
-      methodOfDim(method.valuesOr(
+    : methodOfDim(method.valuesOr(
           tools::global_interpolation::methodsOfFamilies(grid.getCoreAttributes()))),
       weightTable(grid, NodeWeightFuncs(&tools::global_interpolation::genWeightsOfFamily, method,
                                         grid.nDim())) {}

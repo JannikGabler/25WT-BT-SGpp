@@ -48,33 +48,37 @@ namespace tools {
 namespace global_interpolation {
 
 /**
- * @brief Computes the interpolant of every tensor grid of the grid of @p context at @p normPoint
- * (without the coefficient) in parallel and stores it at the index of the tensor grid.
+ * @brief Computes the interpolant of every tensor grid of @p sparseGrid at @p normPoint (without
+ * the coefficient) in parallel and stores it at the index of the tensor grid.
  *
  * Every value is computed by one thread with the same operations at every thread count, so the
  * values do not depend on the number of threads or the schedule; combined serially in the order
  * of the tensor grids (@c tools::numerics::compensatedDotProduct), the interpolation results are
  * bitwise independent of both.
  *
- * @param context    The sparse grid, its interpolation methods and their weights.
+ * @param sparseGrid Sparse grid.
+ * @param context    The interpolation methods of the sparse grid and their weights.
  * @param sourceFunc Source function.
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
  * @return The value of tensor grid i at index i (size nTG).
  */
-std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context,
+std::vector<double> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                        const misc::GlobalInterpContext& context,
                                         const SourceFunc& sourceFunc,
                                         const base::DataVector& normPoint);
 
 /**
  * @brief @ref estimateTensorGrids for a vector-valued source function.
  *
- * @param context    The sparse grid, its interpolation methods and their weights.
+ * @param sparseGrid Sparse grid.
+ * @param context    The interpolation methods of the sparse grid and their weights.
  * @param sourceFunc Vector-valued source function (m outputs).
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
  * @return The m values of tensor grid i as sub-vector i (nTG sub-vectors of m values; the
  *         elements are index-major, i.e. the values of tensor grid i at i m, ..., i m + m - 1).
  */
-misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::GlobalInterpContext& context,
+misc::FlatNestedVec<double, 2> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                                   const misc::GlobalInterpContext& context,
                                                    const VectorSourceFunc& sourceFunc,
                                                    const base::DataVector& normPoint);
 
@@ -83,7 +87,7 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::GlobalInterpConte
  *
  * @param sourceFunc Source function to evaluate at the grid points.
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param tg         Tensor grid (of the sparse grid of @p context).
+ * @param tg         Tensor grid (with domain nodes).
  * @param unitTG     The same tensor grid with its nodes on the unit interval.
  * @param context    The interpolation methods of the sparse grid and their weights.
  * @param scratch    Scratch of the calling thread (sized for the sparse grid of @p tg).
@@ -100,7 +104,7 @@ double processTensorGrid(const SourceFunc& sourceFunc, const base::DataVector& n
  *
  * @param sourceFunc Vector-valued source function to evaluate at the grid points.
  * @param normPoint  Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param tg         Tensor grid (of the sparse grid of @p context).
+ * @param tg         Tensor grid (with domain nodes).
  * @param unitTG     The same tensor grid with its nodes on the unit interval.
  * @param context    The interpolation methods of the sparse grid and their weights.
  * @param scratch    Scratch of the calling thread, created with m outputs.
@@ -113,23 +117,8 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
                        std::span<double> out);
 
 /**
- * @brief Prepares the row loop over @p tg: 1D basis values at @p normPoint
- * (@ref fillBasisValues) and iterated dimensions (@c tools::weighted_sum).
- *
- * @param normPoint Query point in normalized @f$[0,1]^d@f$ coordinates.
- * @param tg        Tensor grid (at least one dimension and one grid point).
- * @param unitTG    The same tensor grid with its nodes on the unit interval.
- * @param context   The interpolation methods of the sparse grid and their weights.
- * @param scratch   Scratch of the calling thread.
- */
-void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView& tg,
-                       const TensorGridView& unitTG, const misc::GlobalInterpContext& context,
-                       misc::GlobalInterpScratch& scratch);
-
-/**
  * @brief Writes the 1D basis values of every dimension of @p unitTG at @p normPoint to
- * @c scratch.basisValues (per-dimension blocks back-to-back, in the order of the nodes) and points
- * @c scratch.rows.weightsOfDim to the blocks.
+ * @c scratch.basisValues (per-dimension blocks back-to-back, in the order of the nodes).
  *
  * @param normPoint Query point in normalized @f$[0,1]^d@f$ coordinates.
  * @param unitTG    Tensor grid with its nodes on the unit interval.

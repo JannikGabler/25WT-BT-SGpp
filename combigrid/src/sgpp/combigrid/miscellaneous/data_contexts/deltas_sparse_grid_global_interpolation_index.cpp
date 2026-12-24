@@ -15,9 +15,7 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
-#include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
-#include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -31,11 +29,7 @@ namespace misc {
 DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseGrid,
                                            const DimOverrides<InterpolationMethod>& method)
     : nodes_(deltasSparseGrid.getSGNodeHandler()),
-      methodOfDim_(method.valuesOr(
-          tools::global_interpolation::methodsOfFamilies(deltasSparseGrid.getCoreAttributes()))),
-      methodWeights_(deltasSparseGrid,
-                     NodeWeightFuncs(&tools::global_interpolation::genWeightsOfFamily, method,
-                                     deltasSparseGrid.nDim())),
+      methods_(deltasSparseGrid, method),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
                  deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)),
       deltaOrders_(deltasSparseGrid) {
@@ -54,9 +48,9 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
 
 size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
-  return sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) + vectorBytes(rowsBySize_) +
-         vectorBytes(rowLines_) + vectorBytes(rowNodes_) + vectorBytes(methodOfDim_) +
-         methodWeights_.memoryBytes() + deltaOrders_.heapBytes() + vectorBytes(weightStart_) +
+  return sizeof(*this) - sizeof(methods_) + methods_.memoryBytes() + coeffTrie_.heapBytes() +
+         vectorBytes(rowDim_) + vectorBytes(rowsBySize_) + vectorBytes(rowLines_) +
+         vectorBytes(rowNodes_) + deltaOrders_.heapBytes() + vectorBytes(weightStart_) +
          weightLayout_.heapBytes();
 }
 

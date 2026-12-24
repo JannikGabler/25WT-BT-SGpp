@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/tools/permutation/permute_rows.hpp>
 #include <sgpp/combigrid/tools/sparse_grid/tensor_grid_order.hpp>

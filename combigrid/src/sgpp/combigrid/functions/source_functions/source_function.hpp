@@ -30,16 +30,10 @@ class SourceFunc {
   /// @{
 
   /**
-   * @brief Wraps the provided callable (copy).
+   * @brief Wraps the provided callable.
    * @param func Callable mapping a point in problem coordinates to a scalar.
    */
-  SourceFunc(const std::function<double(const base::DataVector&)>& func);
-
-  /**
-   * @brief Wraps the provided callable (move).
-   * @param func Callable mapping a point in problem coordinates to a scalar.
-   */
-  SourceFunc(std::function<double(const base::DataVector&)>&& func);
+  SourceFunc(std::function<double(const base::DataVector&)> func);
 
   /// @}
 

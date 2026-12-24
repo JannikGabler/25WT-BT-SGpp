@@ -315,7 +315,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-141 | SG global interpolation: fewer allocations per call (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | **accepted** (owner 2026-12-23; optimization; incl. `misc::IteratedDim` and slower tiny `quadrature` calls at 2–4 t) | result: 4 allocations fewer per thread and call, tiny default calls 1.05–1.22x at 2 / 16 t (−0.2…−1.1 µs), suite 1.002x, bitwise, existing files −23 lines |
 | – | WP-142 | `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141) | planned · low priority | unsized; µs per tiny SG `quadrature` call at ≥ 2 t; judged 0 |
 | – | WP-139c | Re-design part 3: nestedness by node positions + `GrowthFunction` (absorbs WP-63) | **accepted** (owner 2026-12-24; feature + clean-up; incl. the micro costs) | result: DSG for every nested family × growth, suite 1.001x, 195 reference cases bitwise |
-| next | WP-139d | Simplification review of the complete module | **in progress** (prompt issued 2026-12-24) · **owner-placed** | less code; neutral; shared-instruction contention (0.68x) possibly gone |
+| – | WP-139d | Simplification review of the complete module | **accepted** (owner 2026-12-24; refactoring / clean-up; three groups) | result: `src` −2,982 lines (8 %), suite 0.998x, all other groups 1.000–1.004x, 195 reference cases bitwise, memory 0.989; d100 generation 1.1–1.2x, shared instruction at 16 t 2.0–2.2x |
+| next | WP-110 | R7: interpolation indicators (from WP-102) | ready · **owner-placed** · D9 in-session | feature |
+| – | WP-143 | `MI` / `MIView` / `MIRef`: one set of comparisons (from WP-139d, item 14) | planned · **unranked** (owner places it) | ≈ −200 lines; neutral |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
@@ -702,6 +704,9 @@ After WP-141 (accepted 2026-12-23; optimization, suite 1.002x, tiny calls 1.05�
 lines, tcache note corrected. Numbered ranks unchanged.
 After WP-139c (accepted 2026-12-24; feature + clean-up, suite 1.001x): WP-139d → ready, next, with the reference-count idea as a candidate; "From WP-139c" in
 WP-139d, 110; hygiene O updated; Documentation backlog AL; LESSONS: 2 dropped lines + 3 measurement notes. Rule-7 counter stays 2. Numbered ranks unchanged.
+After WP-139d (accepted 2026-12-24; refactoring / clean-up, suite 0.998x): WP-110 → ready, next. New **WP-143** (comparisons of `MI` and its views, unranked).
+"From WP-139d" in WP-55, 98, 110, 123, 135 (scope widened: one radix sort for three users), 137, 142; hygiene B4, B5, D4, G, I, O, Z, AA, AD updated;
+Documentation backlog AM, AJ corrected; LESSONS: 3 dropped lines + 4 notes. Rule-7 counter stays 2. Numbered ranks unchanged.
 
 ---
 
@@ -3399,6 +3404,8 @@ WP-139d, 110; hygiene O updated; Documentation backlog AL; LESSONS: 2 dropped li
 - **Rules**: no source change (measurement-only; say so in the summary); WP-43's phase-reference
   scope stays with WP-43 (always last) — list overlaps (phase leftovers) and propose where they go.
 - **Dependencies**: WP-54 (summary written). **Status**: ready (low; after WP-54).
+- **From WP-139d** (accepted 2026-12-24): the complete `src` was reviewed for simplifications; many backlog items are done or decided → start from
+  `results/WP-139d/simplifications.md` (incl. "Recommended against") and verify only the rest.
 
 ## RP-5 — Re-profiling after WP-18 / WP-05
 - **Source**: rule 7: two accepted optimizations since RP-4 (WP-18: memory geomean 0.810, e2e
@@ -5112,6 +5119,8 @@ WP-105 … 110) · WP-71 dropped · WP-69 / 70 / 72 future, unplanned.
   (model for CC). The `NodeFamily` question (A / B) remains the owner's.
 - **From WP-138** (accepted 2026-12-20): stays independent; the virtual would go into `NodeFamilyBase` → decide / implement after WP-139b2.
 - **From WP-139b2** (accepted 2026-12-23): `NodeFamilyBase` exists (`node_families/node_family_base.hpp`) → the virtual of option (A) can go there; decision (A / B) still open.
+- **From WP-139d** (accepted 2026-12-24): `NodeFamilyBase` has 5 instead of 12 generating functions (virtual: `genInnerNodes(out)`, `genDeltaNodes(n, m, out)`); the
+  framing with 0 and 1 lives in `node_cache.cpp`. Option (A) would add a third generating virtual next to them; decision still open.
 
 ## WP-100 — Stable code placement of hot loops under LTO (from WP-99; measurement → owner decision)
 - **Source**: WP-99 summary, follow-up 1; owner 2026-11-29: add it, the session measures every option, the
@@ -5519,7 +5528,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   **Tests**: surplus == difference of library interpolants (`textbookInterpolate` oracle); validation-point errors vs.
   the WP-62 NumPy model. **Benchmarks**: error vs. points at fixed-seed validation points.
 - **Dependencies**: WP-107, WP-94 (before); WP-09 optional. **Risk**: medium (surplus cost; least validated part).
-  **Status**: planned · owner-placed.
+  **Status**: ready · owner-placed (next; prompt waits for the owner's go).
 - **From WP-94** (accepted 2026-12-18): all `InterpolationMethod` parameters are spans → per-TG / per-MI basis values
   or interpolants come straight from the grid's node lines (`getUnitNodes(dim, lvl)`) without scratch vectors; the
   scalar `interpolate` is on no operator path today (only `basisValues`). Generic families (equi / cheb1) recompute
@@ -5545,6 +5554,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   (0.965x, +30 % memory on `refine/sg/cc-cont/b0/d2`).
 - **From WP-139c** (accepted 2026-12-24): `refine` on a DSG checks the nestedness of new levels only (any growth; throws for a level that is not nested); the
   delta orders (`misc::DeltaNodeOrders`) are rebuilt after every `refine` with the other operator data.
+- **From WP-139d** (accepted 2026-12-24): usable as they are: `forEachInBackwardBox` (`tools/multiindex/backward_box.hpp`; at most 62 non-zero components),
+  `NodeWeightTable::extend`, `tools::parallel::forEachWithScratch` (replaces `forEachInBatch`), `GlobalInterpContext` (methods + weight table, both grid types,
+  no grid reference). Afterwards decide: `MIRecordMap` functions used only by tests, and `SharedCache` as a template (one user) if WP-110 / 137 bring no second.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -6360,6 +6372,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From RP-8** (accepted 2026-12-18): still visible after WP-128's team-shrink fix — mivec d15 +70–80 ms in all 10 rp-8
   rounds (d20 in rp-7's; the spike moves with the binary), `OPENBLAS_NUM_THREADS=1` removes it; ±0.08 s on suite sums
   (mivec rp-7 → rp-8 0.925x is this spike; operators 0.99x). RP-8 recommends the exploration (users with Armadillo).
+- **From WP-139d** (accepted 2026-12-24): `mivec/sg/…/d15/S10` generation again bimodal: 7 of 15 processes stalled (≈ 75 ms) before, 8 of 15 after
+  (`results/WP-139d/e2e-repeat-mivec.md`); operator 0.998x.
 
 ## WP-130 — Caching at high d: compact keys / arena for `SourceFuncCache` (from WP-95)
 - **Owner decisions** (archived 2026-12-17): caching design W (bitwise user-domain keys, sharded table, stop inserting
@@ -6529,6 +6543,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Status**: planned · **unranked** (owner places it; 2026-12-18).
 - **From RP-8** (accepted 2026-12-18): `interplin_dsg/build` 5.2 / 1.7 / 0.2 ms (d2 / d10 / d5, 1 t) → ≤ 0.005 s judged;
   clean-up value only.
+- **From WP-139d** (accepted 2026-12-24), item 16: wider option — one radix sort of level rows for the tensor-grid order (owner's TODO in `tensor_grid_order.cpp`),
+  `CTCoeffTrie` and `ClosureTrie`; `tries/` goes away; ≈ −150 lines, effort L, touches judged code (`index_build`, generation). Scope is chosen with the prompt.
 
 ## WP-136 — `SharedCache`: general cache template extracted from `NodeStorage` (from WP-07; owner 2026-12-19)
 - **Source**: WP-07 summary, "Design decisions" and "Proposed WP A". **Type**: refactoring / clean-up — success = nodes
@@ -6587,6 +6603,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   `SharedCache` is still worth a template (the plan keeps it for later weight caches).
 - **From WP-139b1** (accepted 2026-12-21): the barycentric weight cache is gone → one user (node lines); stays low.
 - **From WP-139b2** (accepted 2026-12-23): lookups are linear in the number of cached custom families with equal counts; optional family hash → analysis in WP-139d.
+- **From WP-139d** (accepted 2026-12-24): `SharedCache` stays a template (tested on its own; the difficult part would not shrink; ≈ 150 lines at stake); look again if
+  WP-110 / 137 bring no second user. Family `hash()` not recommended: +0.35 ms for 100 different families in one d100 grid, +0.14 ms per grid after 1,000 families.
 
 ## WP-138 — Node families, interpolation methods, quadrature rules: re-design exploration (owner 2026-12-20)
 - **Type**: exploration (until 2026-12-20: bug fix "custom node families can get wrong nodes from the cache"; now one
@@ -6735,7 +6753,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 
 ### WP-139d — Simplification review of the complete module (owner)
 - **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
-  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **in progress** (prompt issued 2026-12-24).
+  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **accepted** (owner 2026-12-24; groups 1 / 2: 0dfaa77f3, e21a9896e;
+  group 3: commit pending; `summaries/WP-139d-simplification-review.md`).
 - **From WP-139b2** (accepted 2026-12-23), candidates: merge `tools::dim_adapt_ref::tensorGridQuadrature` and `tools::quadrature::processTensorGrid`
   (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes and, since 139c, doubling growth) → remove (= hygiene O).
 - **From WP-141** (accepted 2026-12-23), candidate: drop `weightsOfDim` in favour of `iterDims[dim].weights` (`results/WP-141/proto/variant-v2.patch`; fewer
@@ -6752,6 +6771,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   with 10,000: 79 µs → 66 ns (`results/WP-139b2/family-hash/`). Built-in families: no effect. To answer: gain for realistic numbers of
   families, other users (growth functions of 139c, later weight caches keyed by `NodeSet`, deduplication of `NodeWeightTable` rows, WP-137), cost in
   code and pitfalls (a hash inconsistent with `==` silently breaks sharing). Alternative today: `clearGlobalCaches()` between sweeps (documented).
+- **Result**: items 1–13, F1, F2 of `results/WP-139d/simplifications.md` done; 14 → WP-143, 15 (`FlatNestedVec`) not done (stays a general container, owner),
+  16 → WP-135. `src` −2,982 lines; objects without data members exist once per class and are not counted; `CTCoeffStrategy` is a value; one SG quadrature
+  kernel; `tools::parallel::forEachWithScratch`; `tools/multiindex/backward_box.hpp`. Not proposed again without new reasons: section "Recommended against" of the
+  list. `hash()` for families: not recommended (`results/WP-139d/family-hash.md`). **Costs**: `quad/operator` equi b0 / cc b2 d2 L16 0.982x / 0.989x,
+  `interp/dsg_fresh_index/equi/b0/d2/L1` 0.941x (+3 µs) at 16 t (placement / timing according to the session; instruction counts of the equi and DSG cases unchanged at 1 t).
 
 ## WP-141 — SG global interpolation: allocation-free per-thread scratch (from WP-139b1)
 - **Type**: optimization (removes a regression accepted with WP-139b1). **Effort**: < 1 session. **Owner** 2026-12-21: after WP-139b2, before 139c
@@ -6796,6 +6820,17 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Options**: rows of tables with few nodes computed before the parallel region; or a short spin before sleeping.
 - **Expected gain**: a few µs per tiny call at ≥ 2 t; judged suite ≈ 0 (not tracked). Bar: only with no or minimal added complexity (owner 12-01).
 - **Dependencies**: after WP-139d (may restructure the table's users); RP-9 first (rule 7). **Status**: planned · low priority, unranked.
+- **From WP-139d** (accepted 2026-12-24): the dependency is met; `QuadratureContext` / `QuadratureScratch` are gone, SG quadrature runs one kernel
+  (`processTensorGrid(f, tg, weightTable, scratch)`) in `forEachWithScratch`, whose `beforeLoop` is a possible place for early rows.
+
+## WP-143 — `MI` / `MIView` / `MIRef`: one set of comparisons (from WP-139d)
+- **Type**: refactoring / clean-up. **Source**: WP-139d, item 14 of `results/WP-139d/simplifications.md` (owner 2026-12-24: own small work package later).
+- **Problem**: the same comparison semantics are written twice: 18 friends + 10 helpers in `MI`, 6 templates + 3 helpers for the views.
+- **Change**: one set of comparisons for all three; concepts instead of `enable_if`; no pre-C++20 branches; `static_assert` lists into the tests.
+- **Expected effect**: ≈ −200 lines, performance neutral. **Interface**: comparisons with `std::vector` may change → agree with the owner in the session; Python
+  bindings of the MI types to be checked.
+- **Risk**: low. **Effort**: M (≤ 1 session). **Related**: hygiene Z (`MI<T>` stays a template, WP-139d "Recommended against").
+- **Dependencies**: WP-139d (accepted). **Status**: planned · **unranked** (owner places it).
 
 ## RP-9 — Re-profiling after WP-07 / WP-141 (+ the node-family re-design WP-139a … d)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6903,9 +6938,10 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   3. `TODO: Document` blocks in `tools/operators/quadrature/{quadrature_tools,
      deltas_sparse_grid_quadrature_tools}.hpp` (partly done in WP-52: verify).
   4. Commented-out `SourceFuncHook` lines in `functions/source_functions/source_function.cpp`
-     (owner's code: remove only if dead).
+     (owner's code: remove only if dead). **Done by WP-139d**.
   5. Public `operators/linear_interpolation/linear_interpolation.hpp` includes the internal
-     `linear_interpolation_scratch.hpp` (→ `constants.hpp`) without using it (check Python build).
+     `linear_interpolation_scratch.hpp` (→ `constants.hpp`) without using it (check Python build). **Done by WP-139d**
+     (item 13; verify).
   6. `explicit` converting constructors `SparseGrid(const SGGenInstr&)`,
      `DeltasSparseGrid(const SGGenInstr&)` (owner-agreed C++ API change 2026-11-12; protected
      benchmarks only if they compile unchanged, else BLOCKED; SWIG unaffected).
@@ -6927,7 +6963,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
      delete (public? → owner). **Done by WP-92** (accepted 11-29).
   3. `tools::quadrature::getQuadRulesForAllDims` (both overloads; no caller) → delete.
   4. Public `TensorGrid::getNeighborsForLinInterpolation` (no operator uses it; one test) → delete
-     or keep as stand-alone API (owner).
+     or keep as stand-alone API (owner). **Deleted by WP-139d**.
   5. `DSGGlobalInterpIndex` still generates the regular SG nodes of every level (could read the
      unit table; runtime ≈ 0). **Done by WP-92** (regular lines from the `NodeStorage`), except that it
      still copies them into `std::vector`s for `basisValues` (→ WP-94; **done by WP-94**: the index holds `NodeLine`s).
@@ -6938,7 +6974,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   (cpplint); `miscellaneous/data_contexts/quadrature_context.hpp` file comment "TODO: Document";
   commented-out `operators/quadrature/fast_quadrature.cpp` still references the removed
   `getQuadRulesForTensorGrid` (→ D2). D3 (`getQuadRulesForAllDims`) done by WP-05. CC rule banners
-  added by WP-56 (verify the `.hpp`).
+  added by WP-56 (verify the `.hpp`). `quadrature_context.hpp` is gone since WP-139d (also I).
 - **H. From WP-56**: pinning part **done by WP-35** (no stored bit patterns; no-FFT CC fallback
   rewritten); remaining: naive CC weight path TODOs documented by WP-56 (→ WP-54 inventory; verify
   they survived WP-35's rewrite).
@@ -6967,7 +7003,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   uses `.at`, the other per-dim setters do not (make consistent); `SparseGridBase::nDim_` duplicates
   `coreAttributes_.nDim()` (kept for the inline `noexcept` getter); ~~the three generation-instruction
   headers lack the banner, use `#ifndef` guards and keep `TODO: Document` on the `gen*` methods (= A1 / G)~~ (done by WP-124);
-  commented-out `fast_quadrature.cpp` has no trailing newline (→ D2).
+  commented-out `fast_quadrature.cpp` has no trailing newline (→ D2). WP-139d: `resize` removed, the per-dim setters check the dimension and the list setters
+  the length; `nDim_` stays open.
 - **P. From WP-91**: Python check scripts `results/WP-50`, `WP-79`, `WP-82`, `WP-83` `/python_checks.py` use
   pre-WP-88 names (stale, results only; WP-88 / 89 / 91 scripts pass; WP-84 confirmed WP-83's passes after renaming); pre-existing cpplint warnings in
   `node_families/equidistant_nodes.cpp` (`TODO`, `else [[unlikely]]`) reappear whenever the file is re-linted.
@@ -7016,7 +7053,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   the `TODO: Rename namespace` of `sparse_grid_storage`?); `MIDownwardsClosure(LvlMIVec(0, k))` (zero-dimensional) keeps
   one empty MI (the deleted colex generator returned none; no user, untested → define + test); stale
   `results/WP-121/python_checks.py` (removed `LvlMIVec.paretoMaxima`; results only, as P). WP-122: `RegularCTCoeffStrategy`
-  `final` would remove its `clone` `@warning` (API restriction → owner).
+  `final` would remove its `clone` `@warning` (API restriction → owner). WP-139d: `clone` is gone (strategies are values); de-templating `MI<T>` / `MIVec<T>`
+  recommended against.
 - **AA. From WP-106** (owner 12-13): names of the built-in indicators (`DimAdaptRefQuadGainIndicator`,
   `DimAdaptRefNewPointsIndicator`, `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefCompositeProductIndicator`) are
   provisional — the owner may change them, at the latest before WP-107 freezes the Python names (rejected: `…Product`,
@@ -7024,7 +7062,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `dim_adapt_ref_context.hpp` "Rename to nodeHandler" (field `nodes`; **done by WP-107**, owner approved in-session), `tools/dimension_adaptive_refinement/quad_gain_tools.hpp`
   "Simplify / unify code with the regular quadrature operator code?" (QuadGain's per-TG quadrature reuses the SG
   `weighted_sum` kernel with own weights per (dim, level)). WP-107: Python binds the current names (owner 12-13: a
-  later rename changes C++ and Python together; the `.i` files and the indicator registry name the classes).
+  later rename changes C++ and Python together; the `.i` files and the indicator registry name the classes). WP-139d: the "simplify / unify" TODO is
+  resolved (one SG quadrature kernel).
 - **AB. From WP-107**: per-WP Python check scripts go stale (12 of 23 fail on names removed in WP-88 / WP-126; WP-106 /
   124 only on their "not bound yet" asserts; cf. I, J, P, Z) → a maintained Python test suite run by SCons
   (`RUN_PYTHON_TESTS`) built from the current scripts (WP-85 exceptions, WP-107 refinement / closures) would catch binding
@@ -7035,7 +7074,9 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   A/Bs (keep as history).
 - **AD. From RP-7**: `tools/sparse_grid/tensor_grid_order.cpp:21` `// TODO:` without a user name (cpplint
   `readability/todo` warning in every build; from WP-127). RP-8: same warning in `quadrature_weight_table.hpp:63`,
-  `generic_dsg_operator_context.hpp:22`, `sparse_grid_core_attributes.hpp:184`.
+  `generic_dsg_operator_context.hpp:22`, `sparse_grid_core_attributes.hpp:184` (re-check after WP-139d; the TODO in `tensor_grid_order.cpp` → WP-135).
+- **AF. From WP-139d** (master's check): CLAUDE.md §6 (OpenMP, thread numbers) names `populateMIVec` as its example; the function went away with the rewritten
+  generator → **done** (2026-12-24, master on the owner's request: `genCompleteSGMIs`).
 - **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
   `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
   (owner) — fold into a later API clean-up if the signature is touched again. → gone with WP-139b1 (method `interpolate` removed).
@@ -7340,7 +7381,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
   equal grids, but unequal core attributes, no shared lines, and an indicator drops its data. Lines of distinct custom families stay in the global cache
   until `clearGlobalCaches()` (parameter sweeps). A per-call `rule` / `method` pays for its weights in every call; one rule for all dimensions is
   silently wrong on grids with mixed families → list per dimension. Many threads building grids from one shared instruction contend on its reference
-  counts (d100: 0.72x) → one instruction per thread. (manual: advanced user (custom families, rules), developer; header docs mostly done.)
+  counts (d100: 0.72x) → one instruction per thread (**outdated since WP-139d** for classes without data members, → AM). (manual: advanced user (custom families, rules), developer; header docs mostly done.)
 - **AK. Many calls on tiny grids; many small allocations** [WP-141]: keep the grid and the default options (weights stay with the grid) and use one
   thread: `OMP_NUM_THREADS=1` is the fastest setting there (cc d2 L1 `interpolate` 2.0 µs vs. 5.6 µs at 16 t). Developers: base's 64-byte aligned
   `operator new` gets slow from the 9th (≤ 24 B) / 5th (40–128 B) chunk of a size class held at once (glibc 2.43) → few lists of structs instead of
@@ -7351,3 +7392,10 @@ source in brackets and, where known, the target (manual level: new user / advanc
   family needs nodes, rule and `==` only (positions and delta nodes have defaults). After a refinement stopped by `maxLevel` in every dimension, a call with a
   higher limit may add nothing (a full box has no admissible neighbour). (manual: new user (choice of growth), advanced user (custom growths, DSG,
   refinement); header docs partly done.)
+- **AM. Values without reference counts; strategies as values; custom indicators** [WP-139d]: an object of a class without data members (all built-ins but
+  `LinearGrowth`) exists once per class, is never destroyed and not counted → threads may share one instruction (d100, 16 t: 2.0–2.2x); two such objects are always
+  equal, whatever their `==` does. `CTCoeffStrategy` is a value like `NodeFamily`: custom strategies define `operator==`, no `clone`; Python: compare with `==`, not
+  `isinstance`. Custom indicators (C++) run their batches through `tools::parallel::forEachWithScratch`. `MI::toLinearIndex` is the inverse of
+  `TensorGrid::getGridPoint(idx)`: the first dimension runs fastest. Points and lists of the wrong size throw `std::invalid_argument`. Sweeps over ≥ 1,000 custom
+  families: `clearGlobalCaches()` between grids keeps generation at 25 µs instead of 163 µs (d5 L4). (manual: advanced user (custom classes, sweeps), developer;
+  header docs mostly done.)

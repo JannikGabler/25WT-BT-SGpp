@@ -11,35 +11,25 @@
  * On a tensor grid, both operators compute @f$\sum_p \prod_k w_{k,p_k} f(p)@f$: the quadrature
  * with the 1D quadrature weights as @f$w_{k,i}@f$ (@c tools::quadrature::processTensorGrid), the
  * global interpolation with the 1D basis values at the query point
- * (@c tools::global_interpolation::processTensorGrid). The caller points
- * @c misc::WeightedSumScratch::weightsOfDim to the 1D weights, then prepares the row loop (@ref
- * setUpIterDims) and runs it (@ref sumOverRows). The nodes are read from the domain nodes of the
- * sparse grid (through the view of the tensor grid).
+ * (@c tools::global_interpolation::processTensorGrid). The caller prepares the row loop with the 1D
+ * weights (@ref setUpIterDims) and runs it (@ref sumOverRows). The nodes are read from the domain
+ * nodes of the sparse grid (through the view of the tensor grid).
  */
 #pragma once
 
+#include <cassert>
 #include <cstddef>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/iterated_dimension.hpp>
 #include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
 
 namespace tools {
 namespace weighted_sum {
-
-/**
- * @brief Sets up the iterated dimensions of the row loop (@ref sumOverRows) over @p tg, using
- * its nodes (in domain coordinates, from the node lines of the sparse grid) and the weights that
- * @c scratch.weightsOfDim points to (one per node, per dimension), and moves
- * @c scratch.gp to the first grid point.
- *
- * @param tg      Tensor grid (at least one dimension).
- * @param scratch Scratch space with the weights of @p tg.
- */
-void setUpIterDims(TensorGridView tg, misc::WeightedSumScratch& scratch);
 
 /**
  * @brief Returns the row dimension of the row loop: the first dimension with more than one node
@@ -60,6 +50,49 @@ size_t findRowDim(TensorGridView tg);
  */
 void updateWeightProducts(const misc::IteratedDim* const iterDims, double* const weightProducts,
                           size_t j);
+
+/**
+ * @brief Sets up the row loop (@ref sumOverRows) over @p tg: the iterated dimensions (see
+ * @c misc::WeightedSumScratch) with their nodes and 1D weights, all at node index 0, the first
+ * grid point and its weight products.
+ *
+ * @param tg           Tensor grid with domain nodes (at least one dimension and one grid point).
+ * @param weightsOfDim Callable @c (size_t dim) that returns the start of the 1D weights of a
+ *                     dimension (one per node, in the order of the nodes); called once per
+ *                     dimension, in ascending order. The weights must stay valid during the loop.
+ * @param scratch      Scratch space.
+ */
+template <typename WeightsOfDim>
+void setUpIterDims(const TensorGridView tg, WeightsOfDim&& weightsOfDim,
+                   misc::WeightedSumScratch& scratch) {
+  const size_t rowDim = findRowDim(tg);
+  size_t nIterDims = 1;
+  double constWeight = 1.0;  // Product of the weights of the dimensions that are not iterated
+
+  assert(tg.nDim() >= 1);
+
+  for (size_t dim = 0; dim < tg.nDim(); dim++) {
+    const std::span<const double> nodes = tg.nodesInDim(dim);
+    const double* const weights = weightsOfDim(dim);
+    scratch.gp[dim] = nodes[0];
+
+    if (dim != rowDim && nodes.size() == 1) {
+      constWeight *= weights[0];
+      continue;
+    }
+
+    const size_t j = (dim == rowDim) ? 0 : nIterDims++;
+    scratch.iterDims[j] = {.dim = dim,
+                           .nodes = nodes.data(),
+                           .weights = weights,
+                           .nNodes = static_cast<GPCntType>(nodes.size()),
+                           .nodeIdx = 0};
+  }
+
+  scratch.nIterDims = nIterDims;
+  scratch.weightProducts[nIterDims] = constWeight;
+  updateWeightProducts(scratch.iterDims.data(), scratch.weightProducts.data(), nIterDims - 1);
+}
 
 /**
  * @brief Sums the weight times the source function over all grid points of a tensor grid

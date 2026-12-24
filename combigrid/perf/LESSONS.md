@@ -6,6 +6,13 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Large gains of refinement micro cases at d100 can be allocator state** (WP-139d): a prototype's `closure_insert` 2.06x / `engine` 1.44x were 61k vs. 13k page
+  faults → repeat with a fixed mmap threshold and compare instruction counts before believing them.
+- **Renamed micro cases** (WP-139d): `tg/iterate_mutable` → `tg/iterate`, `sourcefunc/eval_normalized_in_place` → `sourcefunc/evaluate` (they measure something
+  else now) → no A/B of these cases against snapshots older than WP-139d.
+- **Sharing without a counter** (WP-139d): a `shared_ptr` made by the aliasing constructor from an empty owner has no control block, copies count nothing
+  (16 t on one shared d100 instruction 2.0–2.2x); only for objects that are never destroyed.
+- **Keep slow commands short** (owner 12-24, WP-139d): parallel test processes (`JOBS=12 results/WP-139c/ptest.sh 3`), short micro filters; no check is skipped.
 - **Fast test runs** (WP-139c): `results/WP-139c/ptest.sh` runs the suite in parallel processes with a passive wait policy: ≈ 20 s (normal) / 50 s (debug)
   instead of ≈ 6 min.
 - **A `SG_PYTHON=1` build replaces `lib/` by one without FFT** (WP-139c) → rebuild (`perf.py build normal`) before running tests or benchmarks.
@@ -218,7 +225,8 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
-- No known flaky test since WP-35: any failure is real. Former flakes (history): near-zero relative
+- No known flaky test since WP-35: any failure is real. (WP-139d found and fixed one: `barycentric_formula/trivial_cases`,
+  relative tolerance 1e-14 on a value that may be close to 0, 3 % of the clock seeds.) Former flakes (history): near-zero relative
   tolerances of cancelling integrals (`equidistant_nodes/sin_func_random_cube_3D`, `*/linear_func_unit_cube_1D`;
   1.0 % of seeds) → magnitude-scaled checks |Q − I| ≤ relTol · ∫|f|; FMA-dependent cache spill →
   count-based small memory; timing-dependent adaptive cold start → 1-thread first call + probes;
@@ -573,14 +581,23 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-139b2 weights of new levels computed lazily by the gain indicator's parallel loop (`refine/sg/cc-cont/b0/d2`): 0.965x and +30 % memory (38.5 → 50.2 MiB;
   presumably buffers of long rules in the thread arenas) → serially before the loop (0.996x, 38.5 MiB).
 - WP-139b2 one cache key object with its own family handle per (dimension, level) (16 threads building d100 L1 grids from one shared instruction): 0.26x
-  (reference counts) → one key reused (0.72x). Copy-on-write attributes would remove the rest; not worth the complexity (not tried).
+  (reference counts) → one key reused (0.72x). Copy-on-write attributes would remove the rest; not worth the complexity (not tried;
+  solved by WP-139d: objects without data members are not counted).
 - WP-139b2 `boost::container::small_vector` for the function list of `NodeWeightFuncs` (bare construct + destroy, under load: 20 vs. 43 ns `std::vector`): Boost
   is only an optional dependency (owner 12-23: stays so), ≈ 11 ns per call do not matter → plain `std::vector`.
 - WP-141 v2: `weightsOfDim` dropped, callers write `iterDims[dim].weights`, compacted in place (SG `interpolate`, tiny grids;
   `results/WP-141/proto/variant-v2.patch`): mostly another 0.1–0.35 µs (16 t d2 L1 5.64 → 5.32; 2 t d3 L1 not), but an input overwritten in place is a new
-  rule for three callers and `quad cc d3 L1` hit 16 µs (mutex) → not kept, candidate of WP-139d.
+  rule for three callers and `quad cc d3 L1` hit 16 µs (mutex) → not kept; WP-139d dropped `weightsOfDim`
+  another way (the weights reach `setUpIterDims` through a callable, nothing is overwritten).
 - WP-141 v3: no temporary buffer in the weight table's sort (`results/WP-141/proto/variant-v3.patch`): ≤ 0.3 µs on calls with a new table, default calls
   unchanged → not worth a longer sort key.
 - WP-139c nestedness check left to the generation of the delta nodes (DSG generation, long 1D node sets): no cost, but unsafe for custom delta generators that do
   not check → positions check up front (equi d2 L20 1.36 → 1.80 ms). An O(1) virtual next to the positions would remove the cost safely, but adds public API.
 - WP-139c delta orders per dimension without sharing (`dsg/index_build` d100): +2.5 % → shared by consecutive dimensions with equal nodes.
+- WP-139d coefficient strategy as a value with a new scratch vector per insertion (refinement, `dim_adapt_ref/closure_insert`): 0.93–0.96x, engine 0.96–0.98x → one
+  `thread_local` vector (0.99–1.01x).
+- WP-139d `virtual hash()` of `NodeFamilyBase` (lookups with many different custom families of equal counts; analysis, not implemented): gain only from hundreds of
+  families on (100 in one d100 grid +0.35 ms), a hash inconsistent with `==` silently stops sharing → `clearGlobalCaches()` between sweeps. Look again for a second
+  cache keyed by node sets (`results/WP-139d/family-hash.md`).
+- WP-139d simplifications recommended against (one class for both DSG indices, `SharedCache` → plain node cache, `MI<T>` without template, `omp parallel if` in DSG
+  `interpolateLinear`, one options struct for both quadratures, …): reasons in `results/WP-139d/simplifications.md`, section "Recommended against".

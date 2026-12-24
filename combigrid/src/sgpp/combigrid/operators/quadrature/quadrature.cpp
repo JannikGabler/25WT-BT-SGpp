@@ -8,7 +8,6 @@
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/quadrature_context.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
@@ -20,7 +19,6 @@
 #include <vector>
 
 using sgpp::combigrid::misc::NodeWeightTable;
-using sgpp::combigrid::misc::QuadratureContext;
 using sgpp::combigrid::tools::quadrature::estimateTensorGrids;
 using sgpp::combigrid::tools::quadrature::getWeightTable;
 
@@ -31,10 +29,9 @@ double quadrature(const SourceFunc& sourceFunc, const SparseGrid& sparseGrid,
                   const QuadratureOptions& options) {
   const SGCoreAttributes& coreAttributes = sparseGrid.getCoreAttributes();
   const std::shared_ptr<const NodeWeightTable> weightTable = getWeightTable(sparseGrid, options);
-  const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 
   // One estimate per tensor grid, stored at its index
-  const std::vector<double> tgEstimates = estimateTensorGrids(context, sourceFunc);
+  const std::vector<double> tgEstimates = estimateTensorGrids(sparseGrid, *weightTable, sourceFunc);
 
   const double result =
       tools::numerics::compensatedDotProduct<double>(sparseGrid.getCoefficients(), tgEstimates);
@@ -51,10 +48,10 @@ void quadrature(const VectorSourceFunc& sourceFunc, const SparseGrid& sparseGrid
   }
 
   const std::shared_ptr<const NodeWeightTable> weightTable = getWeightTable(sparseGrid, options);
-  const QuadratureContext context{.sparseGrid = sparseGrid, .weightTable = *weightTable};
 
   // One estimate per tensor grid, stored at its index
-  const misc::FlatNestedVec<double, 2> tgEstimates = estimateTensorGrids(context, sourceFunc);
+  const misc::FlatNestedVec<double, 2> tgEstimates =
+      estimateTensorGrids(sparseGrid, *weightTable, sourceFunc);
 
   tools::numerics::compensatedDotProducts<double>(sparseGrid.getCoefficients(), tgEstimates,
                                                   result);

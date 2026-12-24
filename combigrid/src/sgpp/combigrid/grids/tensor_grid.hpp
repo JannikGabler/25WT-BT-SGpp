@@ -73,19 +73,19 @@ class TensorGrid {
 
   /// @brief Returns the number of grid points in dimension @p dim.
   GPCntType nGPInDim(const size_t dim) const noexcept {
-    assert(dim < nGPPerDim_.size());
-    return nGPPerDim_[dim];
+    assert(dim < nodesOfDim_.size());
+    return static_cast<GPCntType>(nodesOfDim_[dim].size());
   }
 
   /// @brief Returns the nodes of dimension @p dim (@ref nGPInDim "nGPInDim(dim)" nodes,
   /// ascending; valid as long as the tensor grid or a copy of it exists).
   std::span<const double> nodesInDim(const size_t dim) const noexcept {
-    assert(dim < nGPPerDim_.size());
-    return {nodesOfDim_[dim], nGPPerDim_[dim]};
+    assert(dim < nodesOfDim_.size());
+    return nodesOfDim_[dim];
   }
 
   /// @brief Returns the per-dimension grid-point counts.
-  const GPMI& getGPCntPerDim() const noexcept;
+  GPMI getGPCntPerDim() const;
 
   /**
    * @brief Returns the node positions concatenated across dimensions: the first
@@ -185,7 +185,7 @@ class TensorGrid {
    * Advancing updates only the entries that change (see @c misc::TensorGridConstIterator).
    */
   misc::TensorGridImmutableRange gridPointsImmutable() const noexcept {
-    return misc::TensorGridImmutableRange(nGPPerDim_, nodesOfDim_.data(), nGP_);
+    return misc::TensorGridImmutableRange(nodesOfDim_, nGP_);
   }
 #endif
 
@@ -208,14 +208,10 @@ class TensorGrid {
   /// @name Attributes
   /// @{
 
-  // TODO: Maybe combine nGPPerDim_ and nodesOfDim_ into one by changing its type to
-  // std::vector<std::span<const double>> (?)
-
   // Not const, so that the implicitly-declared copy assignment operator is not deleted.
-  size_t nGP_;                             ///< Total number of grid points.
-  GPMI nGPPerDim_;                         ///< Per-dimension grid-point counts.
-  std::vector<NodeLine> lines_;            ///< Per dimension: the line of its nodes.
-  std::vector<const double*> nodesOfDim_;  ///< Per dimension: its first node (in lines_).
+  size_t nGP_;                                       ///< Total number of grid points.
+  std::vector<NodeLine> lines_;                      ///< Per dimension: the line of its nodes.
+  std::vector<std::span<const double>> nodesOfDim_;  ///< Per dimension: its nodes (in lines_).
 
   /// @}
 };

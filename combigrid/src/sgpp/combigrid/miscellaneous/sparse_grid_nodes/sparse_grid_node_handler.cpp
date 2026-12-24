@@ -65,23 +65,10 @@ std::vector<NodeLineKey> collectKeys(const SGCoreAttributes& coreAttributes,
   return keys;
 }
 
-std::vector<bool> collectBoundaryChoices(const SGCoreAttributes& coreAttributes,
-                                         const std::span<const LvlType> maxLvls,
-                                         const bool deltaNodes) {
-  std::vector<bool> includeBoundary;
-  for (size_t dim = 0; dim < maxLvls.size(); dim++) {
-    for (LvlType lvl = 0; lvl <= maxLvls[dim]; lvl++) {
-      includeBoundary.push_back(tools::sparse_grid_node_generation::includesBoundary(
-          coreAttributes, dim, lvl, deltaNodes));
-    }
-  }
-  return includeBoundary;
-}
-
 }  // namespace
 
-/// Built aside and moved in: an exception leaves the object unchanged, and the old lines stay held
-/// while the cache is queried (kept pairs get the same lines, so their spans stay valid).
+// Built aside and moved in: an exception leaves the object unchanged, and the old lines stay held
+// while the cache is queried (kept pairs get the same lines, so their spans stay valid).
 void SGNodeHandler::update(const SGCoreAttributes& coreAttributes,
                            const std::span<const LvlType> maxLvls) {
   assert(maxLvls.size() == coreAttributes.nDim());
@@ -92,50 +79,40 @@ void SGNodeHandler::update(const SGCoreAttributes& coreAttributes,
   }
 }
 
-/// The lines are the distinct keys, in the order of their first slot; the cache generates the
-/// missing ones in one batch (in parallel, largest first). The key index of a slot is the index
-/// of its line.
+// The lines are the distinct keys, in the order of their first slot; the cache generates the
+// missing ones in one batch (in parallel, largest first). The key index of a slot is the index
+// of its line.
 void SGNodeHandler::build(const SGCoreAttributes& coreAttributes,
                           const std::span<const LvlType> maxLvls) {
-  const std::vector<NodeLineKey> keys =
-      collectKeys(coreAttributes, maxLvls, deltaNodes_, unitLineOfSlot_, domainLineOfSlot_);
-  const std::vector<bool> includeBoundary =
-      collectBoundaryChoices(coreAttributes, maxLvls, deltaNodes_);
-
-  lines_ = nodeCache_->getLines(keys);
+  lines_ = nodeCache_->getLines(
+      collectKeys(coreAttributes, maxLvls, deltaNodes_, unitLineOfSlot_, domainLineOfSlot_));
   maxLvlOfDim_.assign(maxLvls.begin(), maxLvls.end());
-  setSlots(includeBoundary);
+  setSlots(coreAttributes);
 }
 
-void SGNodeHandler::setSlots(const std::vector<bool>& includeBoundaryOfSlot) {
-  firstSlotOfDim_.resize(maxLvlOfDim_.size());
-  const size_t nSlots = computeFirstSlots();
-  assert(unitLineOfSlot_.size() == nSlots && domainLineOfSlot_.size() == nSlots);
-  assert(includeBoundaryOfSlot.size() == nSlots);
-
+void SGNodeHandler::setSlots(const SGCoreAttributes& coreAttributes) {
+  const size_t nSlots = unitLineOfSlot_.size();
+  firstSlotOfDim_.reserve(maxLvlOfDim_.size());
   unitSlots_.reserve(nSlots);
   domainSlots_.reserve(nSlots);
-  for (size_t slot = 0; slot < nSlots; slot++) {
-    assert(unitLineOfSlot_[slot] < lines_.size() && domainLineOfSlot_[slot] < lines_.size());
-
-    unitSlots_.push_back(lines_[unitLineOfSlot_[slot]].nodes(includeBoundaryOfSlot[slot]));
-    domainSlots_.push_back(lines_[domainLineOfSlot_[slot]].nodes(includeBoundaryOfSlot[slot]));
-
-    assert(unitSlots_[slot].size() == domainSlots_[slot].size());
-    // The operators rely on ascending nodes (documented by NodeFamilyBase and NodeLine)
-    assert(std::ranges::is_sorted(unitSlots_[slot]) && std::ranges::is_sorted(domainSlots_[slot]));
-  }
-}
-
-size_t SGNodeHandler::computeFirstSlots() {
-  size_t nSlots = 0;
 
   for (size_t dim = 0; dim < maxLvlOfDim_.size(); dim++) {
-    firstSlotOfDim_[dim] = nSlots;
-    nSlots += static_cast<size_t>(maxLvlOfDim_[dim]) + 1;
-  }
+    firstSlotOfDim_.push_back(unitSlots_.size());
 
-  return nSlots;
+    for (LvlType lvl = 0; lvl <= maxLvlOfDim_[dim]; lvl++) {
+      const size_t slot = unitSlots_.size();
+      const bool includeBoundary = tools::sparse_grid_node_generation::includesBoundary(
+          coreAttributes, dim, lvl, deltaNodes_);
+      unitSlots_.push_back(lines_[unitLineOfSlot_[slot]].nodes(includeBoundary));
+      domainSlots_.push_back(lines_[domainLineOfSlot_[slot]].nodes(includeBoundary));
+
+      assert(unitSlots_[slot].size() == domainSlots_[slot].size());
+      // The operators rely on ascending nodes (documented by NodeFamilyBase and NodeLine)
+      assert(std::ranges::is_sorted(unitSlots_[slot]) &&
+             std::ranges::is_sorted(domainSlots_[slot]));
+    }
+  }
+  assert(unitSlots_.size() == nSlots);
 }
 
 }  // namespace misc

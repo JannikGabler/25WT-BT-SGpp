@@ -5,8 +5,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <memory>
-#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -28,13 +28,16 @@
 #include <sgpp/combigrid/tools/operators/cross_call/cross_call_operator_data_tools.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/weighted_sum_tools.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <utility>
 #include <vector>
 
 using sgpp::combigrid::misc::GlobalInterpScratch;
 using sgpp::combigrid::misc::WeightedSumScratch;
+using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
 namespace sgpp {
 namespace combigrid {
@@ -45,48 +48,48 @@ namespace global_interpolation {
 namespace {
 
 /**
- * Calls @p process(tgIdx, scratch) for every tensor grid of the grid of @p context in parallel,
- * with a scratch per thread for m = @p nOutputs (0 for a scalar source function). Before, the
- * threads start the weights of the interpolation methods missing in @p context (largest first, no
- * barrier).
- *
- * The cost of a tensor grid is about proportional to its number of grid points, which differ by
- * orders of magnitude: the tensor grids are handed out one at a time, in the grid's order
- * (largest first, see @c SparseGridBase). The first exception inside the region (source
- * function, interpolation methods, allocations) is rethrown after it; the remaining rows and
- * tensor grids are skipped.
+ * Calls @p process(tgIdx, scratch) for every tensor grid of @p sparseGrid in parallel, with a
+ * scratch per thread for m = @p nOutputs (0 for a scalar source function). Before, the threads
+ * start the weights of the interpolation methods missing in @p context (largest first, no barrier).
  */
 template <typename Process>
-void forEachTensorGrid(const misc::GlobalInterpContext& context, const size_t nOutputs,
-                       Process&& process) {
-  const SparseGrid& sparseGrid = context.sparseGrid;
-  const size_t nTG = sparseGrid.nTG();
-  tools::parallel::ParallelExceptionCapture exceptions;
+void forEachTensorGrid(const SparseGrid& sparseGrid, const misc::GlobalInterpContext& context,
+                       const size_t nOutputs, const Process& process) {
   const bool computeRows =
       !context.weightTable.allRowsComputed();  // The same choice in all threads
 
-#pragma omp parallel
-  {
-    std::optional<GlobalInterpScratch> scratch = exceptions.construct<GlobalInterpScratch>(
-        sparseGrid.nDim(), sparseGrid.getMaxTGSumOverGPCntsPerDim(), nOutputs);
-    if (computeRows) context.weightTable.computeAllRows(exceptions);  // Nowait
+  parallel::forEachWithScratch(
+      sparseGrid.nTG(),
+      [&]() {
+        return GlobalInterpScratch(sparseGrid.nDim(), sparseGrid.getMaxTGSumOverGPCntsPerDim(),
+                                   nOutputs);
+      },
+      process,
+      [&](ParallelExceptionCapture& exceptions) {
+        if (computeRows) context.weightTable.computeAllRows(exceptions);
+      });
+}
 
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() { process(tgIdx, *scratch); });
-    }
-  }
-  exceptions.rethrowIfFailed();
+/// Prepares the row loop over @p tg with the 1D basis values at @p normPoint as weights.
+void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView& tg,
+                       const TensorGridView& unitTG, const misc::GlobalInterpContext& context,
+                       GlobalInterpScratch& scratch) {
+  fillBasisValues(normPoint, unitTG, context, scratch);
+
+  const double* next = scratch.basisValues.data();
+  weighted_sum::setUpIterDims(
+      tg, [&](const size_t dim) { return std::exchange(next, next + tg.nGPInDim(dim)); },
+      scratch.rows);
 }
 
 }  // namespace
 
-std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context,
+std::vector<double> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                        const misc::GlobalInterpContext& context,
                                         const SourceFunc& sourceFunc,
                                         const base::DataVector& normPoint) {
-  const SparseGrid& sparseGrid = context.sparseGrid;
   std::vector<double> values(sparseGrid.nTG());
-  forEachTensorGrid(context, 0, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
+  forEachTensorGrid(sparseGrid, context, 0, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
     values[tgIdx] =
         processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
                           sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch);
@@ -94,17 +97,18 @@ std::vector<double> estimateTensorGrids(const misc::GlobalInterpContext& context
   return values;
 }
 
-misc::FlatNestedVec<double, 2> estimateTensorGrids(const misc::GlobalInterpContext& context,
+misc::FlatNestedVec<double, 2> estimateTensorGrids(const SparseGrid& sparseGrid,
+                                                   const misc::GlobalInterpContext& context,
                                                    const VectorSourceFunc& sourceFunc,
                                                    const base::DataVector& normPoint) {
-  const SparseGrid& sparseGrid = context.sparseGrid;
   const size_t nOutputs = sourceFunc.nOutputs();
   misc::FlatNestedVec<double, 2> values(sparseGrid.nTG(), nOutputs);
-  forEachTensorGrid(context, nOutputs, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
-    processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
-                      sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch,
-                      values[tgIdx]);
-  });
+  forEachTensorGrid(
+      sparseGrid, context, nOutputs, [&](const size_t tgIdx, GlobalInterpScratch& scratch) {
+        processTensorGrid(sourceFunc, normPoint, sparseGrid.getDomainTensorGrid(tgIdx).tensorGrid,
+                          sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid, context, scratch,
+                          values[tgIdx]);
+      });
   return values;
 }
 
@@ -139,13 +143,6 @@ void processTensorGrid(const VectorSourceFunc& sourceFunc, const base::DataVecto
   values.store(weighted_sum::sumOverRows(values, scratch.rows), out.data());
 }
 
-void prepareTensorGrid(const base::DataVector& normPoint, const TensorGridView& tg,
-                       const TensorGridView& unitTG, const misc::GlobalInterpContext& context,
-                       GlobalInterpScratch& scratch) {
-  fillBasisValues(normPoint, unitTG, context, scratch);
-  weighted_sum::setUpIterDims(tg, scratch.rows);
-}
-
 void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& unitTG,
                      const misc::GlobalInterpContext& context, GlobalInterpScratch& scratch) {
   assert(normPoint.size() >= unitTG.nDim());
@@ -161,7 +158,6 @@ void fillBasisValues(const base::DataVector& normPoint, const TensorGridView& un
     context.methodOfDim[dim]->basisValues(
         normPoint[dim], nodes, context.weightTable.weights(dim, lvls[dim]),
         std::span<double>(basisValues.data() + offset, nodes.size()));
-    scratch.rows.weightsOfDim[dim] = basisValues.data() + offset;
     offset += nodes.size();
   }
 }

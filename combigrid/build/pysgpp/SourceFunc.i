@@ -294,11 +294,10 @@ bool raisePendingSourceFuncError(const Func* sourceFunc) {
 }
 %enddef
 
-// The std::function constructors cannot be called from Python; they are replaced by the
+// The std::function constructor cannot be called from Python; it is replaced by the
 // PyObject* constructor below. (The parameter name 'pyfunc' activates the callable-checking
 // 'in' typemap defined in base/build/pysgpp/OperationQuadratureMC.i.)
-%ignore sgpp::combigrid::SourceFunc::SourceFunc(const std::function<double(const base::DataVector&)>&);
-%ignore sgpp::combigrid::SourceFunc::SourceFunc(std::function<double(const base::DataVector&)>&&);
+%ignore sgpp::combigrid::SourceFunc::SourceFunc(std::function<double(const base::DataVector&)>);
 
 %extend sgpp::combigrid::SourceFunc {
   SourceFunc(PyObject* pyfunc) {

@@ -323,7 +323,7 @@ inline double pointLoop(const size_t nPoints, const double seed) {
 }
 
 /// A batch of @p nMI tensor grids of @p nPoints points each, serially or in parallel
-/// (the structure of tools::dim_adapt_ref::forEachInBatch).
+/// (the structure of tools::parallel::forEachWithScratch).
 inline void addBatchLoopCases(Suite& suite, const size_t nMI, const size_t nPoints) {
   for (const bool parallel : {false, true}) {
     suite.addMicro("micro/dim_adapt_ref/batch_loop/" +

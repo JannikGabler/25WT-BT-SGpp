@@ -4,11 +4,11 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
-#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>

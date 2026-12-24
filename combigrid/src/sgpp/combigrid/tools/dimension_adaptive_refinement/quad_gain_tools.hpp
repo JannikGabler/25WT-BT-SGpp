@@ -5,56 +5,22 @@
 
 /**
  * @file quad_gain_tools.hpp
- * @brief Kernels of the quadrature indicator of the dimension-adaptive refinement
- * (@c DimAdaptRefQuadGainIndicator): the quadrature on one tensor grid and the alternating sum over
- * the backward box of a multi-index.
+ * @brief The hierarchical increments of the quadrature indicator of the dimension-adaptive
+ * refinement (@c DimAdaptRefQuadGainIndicator): the alternating sum over the backward box of a
+ * multi-index.
  */
 #pragma once
 
 #include <cstddef>
-#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
-#include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
-#include <sgpp/combigrid/grids/tensor_grid_view.hpp>
-#include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
-#include <sgpp/combigrid/miscellaneous/data_scratches/weighted_sum_scratch.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/quad_gain_scratch.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <span>
 
-// TODO: Simplify / unify code with the regular quadrature operator code?
 namespace sgpp {
 namespace combigrid {
 
 namespace tools {
 namespace dim_adapt_ref {
-
-/**
- * @brief Tensor-product quadrature on the tensor grid @p tg, as the quadrature operator on a
- * @c SparseGrid computes it per tensor grid (the same kernel, @c tools::weighted_sum::sumOverRows,
- * and the same 1D weights): on the unit hypercube, without the domain volume.
- *
- * @param sourceFunc Source function (evaluated at the domain nodes of @p tg).
- * @param tg         Tensor grid with domain nodes (at least one grid point).
- * @param weights    1D weights of the levels of @p tg.
- * @param scratch    Per-thread scratch of the row loop.
- */
-double tensorGridQuadrature(const SourceFunc& sourceFunc, TensorGridView tg,
-                            const misc::NodeWeightTable& weights,
-                            misc::WeightedSumScratch& scratch);
-
-/**
- * @brief @ref tensorGridQuadrature of the m outputs of a vector-valued function (the kernel of the
- * vector-valued quadrature operator): writes them to @p out.
- *
- * @param sourceFunc Vector-valued source function (m outputs).
- * @param tg         Tensor grid with domain nodes (at least one grid point).
- * @param weights    1D weights of the levels of @p tg.
- * @param scratch    Per-thread scratch of the row loop, with the value buffer for m outputs.
- * @param out        Output: m values.
- */
-void tensorGridQuadrature(const VectorSourceFunc& sourceFunc, TensorGridView tg,
-                          const misc::NodeWeightTable& weights, misc::WeightedSumScratch& scratch,
-                          std::span<double> out);
 
 /**
  * @brief Computes the alternating sums @f$\sum_{\vec{z} \in \{0,1\}^d, \vec{\ell} - \vec{z}

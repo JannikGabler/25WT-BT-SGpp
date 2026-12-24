@@ -10,27 +10,13 @@
 namespace sgpp {
 namespace combigrid {
 
-SourceFunc::SourceFunc(const std::function<double(const base::DataVector&)>& func) : func(func) {}
-
-SourceFunc::SourceFunc(std::function<double(const base::DataVector&)>&& func)
+SourceFunc::SourceFunc(std::function<double(const base::DataVector&)> func)
     : func(std::move(func)) {}
-
-// SourceFunc::SourceFunc(std::function<double(const base::DataVector&)> func,
-//                        std::shared_ptr<SourceFuncHook> hook)
-//     : func(std::move(func)), hook_(std::move(hook)) {}
 
 double SourceFunc::evaluate(const base::DataVector& point) const { return func(point); }
 
 // Intentionally empty
 void SourceFunc::finishOperatorCall() const {}
-
-// void SourceFunc::finishOperatorCall() const {
-//   if (hook_ != nullptr) {
-//     hook_->finishOperatorCall();
-//   }
-// }
-
-// const std::shared_ptr<SourceFuncHook>& SourceFunc::hook() const { return hook_; }
 
 }  // namespace combigrid
 

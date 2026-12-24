@@ -12,10 +12,6 @@
 namespace sgpp {
 namespace combigrid {
 
-void DimAdaptRefNewPointsIndicator::beginRefinement(const DimAdaptRefContext& context) {
-  counts_.extend(context.nodeHandler, context.closure.maxLvls());
-}
-
 /// O(d) per multi-index (the batches are small next to the work of a gain indicator).
 void DimAdaptRefNewPointsIndicator::computeBatch(const DimAdaptRefContext& context,
                                                  const DimAdaptRefBatch& batch) {

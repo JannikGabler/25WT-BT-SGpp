@@ -212,10 +212,6 @@ namespace constants = sgpp::combigrid::constants;
     return std::vector<sgpp::combigrid::NodeLine>(lines.begin(), lines.end());
   }
 }
-// Returns a const reference into the tensor grid.
-%pythonappend sgpp::combigrid::TensorGrid::getGPCntPerDim %{
-  val._owner = self
-%}
 // getGridPointAndMI(idx) returns std::pair<DataVector, GPMI>; returned as the Python tuple
 // (DataVector, LvlMI) of owned copies, consistent with the pair typemap above.
 %typemap(out) std::pair<sgpp::base::DataVector, sgpp::combigrid::GPMI> {

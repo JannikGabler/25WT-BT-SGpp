@@ -24,11 +24,11 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy_base.hpp>
+#include <sgpp/combigrid/ct_coeff_strategies/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>

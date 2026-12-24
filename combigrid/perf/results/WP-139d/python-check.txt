@@ -1,0 +1,40 @@
+rejected: TypeError in method 'SGCoreAttributes_setGrowthFunctions', argument 2 of type 'std::vector< sgpp::combigrid::GrowthFunction,std::allocator< sgpp::combigrid::GrowthFunction > > const &'
+rejected: TypeError invalid null reference in method 'SGCoreAttributes_setGrowthFunction', argument 2 of type 'sgpp::combigrid::GrowthFunction const &'
+rejected: TypeError Wrong number or type of arguments for overloaded function 'new_GrowthFunction'.
+rejected: TypeError in method 'SGCoreAttributes_setGrowthFunction', argument 2 of type 'sgpp::combigrid::GrowthFunction const &'
+rejected: TypeError in method 'SGCoreAttributes_setGrowthFunction', argument 2 of type 'sgpp::combigrid::GrowthFunction const &'
+rejected: RuntimeError getGrowthFunctionForDim: dim out of range
+rejected: RuntimeError A DeltasSparseGrid needs nested nodes, but in dimension 1 the inner nodes of level 0 (count 1) are not all inner nodes of level 1 (count 2). Use another combination of node family and growth function, or a SparseGrid.
+rejected: TypeError in method 'SGCoreAttributes_setNodeFamilies', argument 2 of type 'std::vector< sgpp::combi
+rejected: TypeError invalid null reference in method 'SGCoreAttributes_setNodeFamily', argument 2 of type 'sgp
+rejected: TypeError Wrong number or type of arguments for overloaded function 'new_NodeFamily'.
+rejected: TypeError Wrong number or type of arguments for overloaded function 'new_NodeFamily'.
+rejected: TypeError in method 'SGCoreAttributes_setNodeFamily', argument 2 of type 'sgpp::combigrid::NodeFamil
+rejected: RuntimeError getNodeFamilyForDim: dim out of range
+rejected: RuntimeError Sizes of MI do not match!
+rejected: RuntimeError The list has 2 entries, but there are 3 dimensions.
+rejected: RuntimeError The list has 4 entries, but there are 3 dimensions.
+rejected: RuntimeError The list has 1 entries, but there are 3 dimensions.
+rejected: RuntimeError vector::_M_range_check: __n (which is 3) >= this->size() (which is 3)
+rejected: RuntimeError vector::_M_range_check: __n (which is 3) >= this->size() (which is 3)
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 2 coordinates, but the domain has 3 dimensions.
+rejected: RuntimeError The point has 4 coordinates, but the domain has 3 dimensions.
+rejected: TypeError invalid null reference in method 'SGCoreAttributes_setCTCoeffStrategy', argument 2 of type 'sgpp::combigrid::CTCoeffStra
+rejected: TypeError in method 'SGCoreAttributes_setCTCoeffStrategy', argument 2 of type 'sgpp::combigrid::CTCoeffStrategy const &'
+rejected: TypeError CTCoeffStrategy.__init__() missing 1 required positional argument: 'strategy'
+rejected: TypeError invalid null reference in method 'new_CTCoeffMIClosure', argument 2 of type 'sgpp::combigrid::CTCoeffStrategy const &'
+OK

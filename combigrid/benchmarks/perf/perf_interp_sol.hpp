@@ -38,10 +38,10 @@
 #include <sgpp/combigrid/miscellaneous/tensor_grid/tensor_grid_combination_technique_data_view.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/node_families/node_set.hpp>
+#include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/tools/comparison/nearly_equal.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
-#include <sgpp/combigrid/tools/operators/global_interpolation/interpolation_methods/default_methods/barycentric_formula.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <utility>
@@ -187,7 +187,7 @@ class CachedWeightsRule {
   explicit CachedWeightsRule(const NodesPerDim& unit) {
     for (const std::vector<double>& x : unit) {
       weights.emplace_back(x.size() >= 3 ? x.size() : 0);
-      if (x.size() >= 3) tools::genBarycentricWeights(x, weights.back());
+      if (x.size() >= 3) global_interpolation::BarycentricFormula::genWeights(x, weights.back());
     }
   }
   double operator()(const size_t k, const double pos, const std::vector<double>& nodes,

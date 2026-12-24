@@ -25,12 +25,12 @@ namespace misc {
  * @brief Pre-allocated workspace of the weighted sum @f$\sum_p \prod_k w_{k,p_k} f(p)@f$ over the
  * grid points p of one tensor grid (see @c tools::weighted_sum::sumOverRows).
  *
- * The 1D weights @f$w_{k,i}@f$ are the quadrature weights for the quadrature (in the weight table
- * of the quadrature call, @c misc::NodeWeightTable) and the 1D basis values at the query point for
- * the global interpolation (in @c misc::GlobalInterpScratch). The scratch points to them
- * (@ref weightsOfDim) and holds the state of the row-wise iteration over the grid points; the
- * nodes are read from the node lines of the sparse grid (in domain coordinates). Its size does
- * not depend on the number of grid points.
+ * The 1D weights @f$w_{k,i}@f$ are the quadrature weights for the quadrature (in a
+ * @c misc::NodeWeightTable) and the 1D basis values at the query point for the global
+ * interpolation (in @c misc::GlobalInterpScratch). The scratch holds the state of the row-wise
+ * iteration over the grid points, which points to the weights and to the nodes (in the node lines
+ * of the sparse grid, in domain coordinates). Its size does not depend on the number of grid
+ * points.
  *
  * The iteration runs over the "iterated dimensions": the row dimension (the first dimension with
  * more than one node, or the last dimension if there is none) followed by the other dimensions
@@ -56,17 +56,11 @@ struct WeightedSumScratch {
    *                 source function (no @ref valueBuffer).
    */
   explicit WeightedSumScratch(const size_t nDim, const size_t nOutputs = 0)
-      : weightsOfDim(nDim),
-        nIterDims(0),
+      : nIterDims(0),
         iterDims(nDim),
         gp(nDim),
         weightProducts(nDim + 1),
         valueBuffer(misc::VectorValues::bufferSize(nOutputs, N_ACCS)) {}
-
-  /// @brief @c weightsOfDim[k]: start of the 1D weights of dimension @c k of the current tensor
-  /// grid, one per node (in the order of the nodes); set by the caller before
-  /// @c tools::weighted_sum::setUpIterDims.
-  std::vector<const double*> weightsOfDim;
 
   /// @brief Number of iterated dimensions (at least 1).
   size_t nIterDims;

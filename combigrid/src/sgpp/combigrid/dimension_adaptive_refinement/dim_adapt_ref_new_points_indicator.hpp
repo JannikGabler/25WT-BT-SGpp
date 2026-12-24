@@ -45,9 +45,6 @@ namespace combigrid {
  */
 class DimAdaptRefNewPointsIndicator : public DimAdaptRefIndicator {
  public:
-  /// @brief Computes the node counts of the levels of the set.
-  void beginRefinement(const DimAdaptRefContext& context) override;
-
   /// @brief Sets the ranking value of every multi-index of @p batch to 1 / its new points.
   void computeBatch(const DimAdaptRefContext& context, const DimAdaptRefBatch& batch) override;
 

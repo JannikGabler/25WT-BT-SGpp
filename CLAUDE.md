@@ -220,14 +220,16 @@ OpenMP:
 - Never map work to `omp_get_thread_num()` assuming the requested team size (`num_threads` /
   `omp_get_max_threads()` are requests; inside a caller's region without nesting the team has one
   thread): distribute partitions with a worksharing loop, store results by partition index (e.g.
-  `populateMIVec` in `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
+  `genCompleteSGMIs` in `tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.cpp`).
 - Never shrink the team (`num_threads(k)` below the default): libgomp ends the surplus pool threads
   and the next full-team region recreates them (≈ +1 ms at 16 t, landing in whatever region follows;
   WP-128). Hand fewer partitions than threads to the full team instead.
 - Work gates (`constants.hpp`) only on passes with a fixed, cheap cost per item (generation,
   closures, nodes); loops that call the source function have none (exception: DSG
   `interpolateLinear`, one sum chunk below its gate).
-- An exception leaving an OpenMP region calls `std::terminate`: run every work item through
+- Loops over tensor grids / multi-indices with a scratch per thread go through `tools::parallel::forEachWithScratch(n, makeScratch, body[,
+  beforeLoop])` (region, scratch, dynamic schedule, exceptions).
+- An exception leaving an OpenMP region calls `std::terminate`: in an own region, run every work item through
   `tools::parallel::ParallelExceptionCapture` — `run(body)` per TG / row / chunk (never per point),
   per-thread scratch via `construct<T>(…)` (empty `optional` if it threw), `rethrowIfFailed()` after
   the region. Every thread must reach every worksharing construct and barrier (no early `return` /
@@ -251,7 +253,7 @@ Caches, dependencies:
 Refinement indicators:
 - Values ≥ 0, not NaN (else `runtime_error`), depending only on the MI and its backward box (the engine re-asks: cache by content,
   `misc::dim_adapt_ref::MIRecordMap`), never keyed by context indices (per call). One virtual call per batch, never per point; run
-  batches through `tools::dim_adapt_ref::forEachInBatch`. A composite forwards every hook and calls its parts' `adoptCoreAttributes` in
+  batches through `tools::parallel::forEachWithScratch`. A composite forwards every hook and calls its parts' `adoptCoreAttributes` in
   `beginRefinement`.
 - `maxBulk` = 0 means 4 × threads: set it for thread-count-independent results. `maxEvaluations` counts requested points; below the best
   MI's candidates nothing is added.

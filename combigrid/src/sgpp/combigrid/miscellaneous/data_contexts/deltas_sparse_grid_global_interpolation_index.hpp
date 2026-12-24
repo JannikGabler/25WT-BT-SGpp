@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/delta_node_orders.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/global_interpolation_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
@@ -95,17 +96,17 @@ class DSGGlobalInterpIndex {
 
   /// @brief Returns the 1D interpolation method of row @p row (the method of its dimension).
   const InterpolationMethodBase& method(const size_t row) const noexcept {
-    return *methodOfDim_[rowDim_[row]];
+    return *methods_.methodOfDim[rowDim_[row]];
   }
 
   /// @brief Returns the weights of the interpolation method of row @p row (computes them on first
   /// use; thread-safe).
   std::span<const double> methodWeights(const size_t row) const {
-    return methodWeights_.weightsOfSlot(row);
+    return methods_.weightTable.weightsOfSlot(row);
   }
 
   /// @brief Returns the table of the weights of the interpolation methods.
-  const NodeWeightTable& methodWeightTable() const noexcept { return methodWeights_; }
+  const NodeWeightTable& methodWeightTable() const noexcept { return methods_.weightTable; }
 
   /// @brief Returns the delta order of row @p row (see the class description).
   std::span<const GPCntType> deltaOrder(const size_t row) const noexcept {
@@ -137,8 +138,7 @@ class DSGGlobalInterpIndex {
   void addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid, size_t dim);
 
   const SGNodeHandler& nodes_;                     ///< Nodes of the grid (rows = its slots).
-  std::vector<InterpolationMethod> methodOfDim_;   ///< Per dimension: its interpolation method.
-  NodeWeightTable methodWeights_;                  ///< Weights of the interpolation methods.
+  GlobalInterpContext methods_;                    ///< Interpolation methods and their weights.
   CTCoeffTrie coeffTrie_;                          ///< See @ref coeffTrie.
   DeltaNodeOrders deltaOrders_;                    ///< See @ref deltaOrder.
   std::vector<size_t> rowDim_;                     ///< Per row: its dimension.

@@ -185,4 +185,12 @@ for bad in (lambda: g.setCTCoeffStrategy(None), lambda: g.setCTCoeffStrategy(cc)
         raise AssertionError("accepted")
 assert not any(hasattr(sg.CompleteSGGenInstr, n) for n in ("getNewCTCoeffStrategyInstance", "getCTCoeffStrategyCopy"))
 assert not any(hasattr(c, n) for c in (sg.NodeFamily, sg.EquidistantNodes) for n in ("genNodesWithBoundary", "genDeltaNodesWithBoundary"))
+
+# WP-139d, group 3: TensorGrid.getGPCntPerDim returns a copy, source functions have one constructor
+g = sg.CompleteSGGenInstr(2, 2)
+counts = sg.SparseGrid(g).getDomainTensorGrid(0).tensorGrid.getGPCntPerDim()
+gc.collect()
+assert isinstance(counts, sg.LvlMI) and [counts[i] for i in range(2)] in ([3, 9], [9, 3], [5, 5])
+assert abs(sg.SourceFunc(lambda x: x[0] + x[1]).evaluate(sg.DataVector([0.25, 0.5])) - 0.75) < 1e-15
+assert values(sg.VectorSourceFunc(lambda x: (x[0], 2.0), 2).evaluate(sg.DataVector([0.25]))) == [0.25, 2.0]
 print("OK")

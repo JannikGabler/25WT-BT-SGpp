@@ -12,8 +12,8 @@
 #pragma once
 
 #include <cstddef>
+#include <sgpp/combigrid/ct_coeff_strategies/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <utility>

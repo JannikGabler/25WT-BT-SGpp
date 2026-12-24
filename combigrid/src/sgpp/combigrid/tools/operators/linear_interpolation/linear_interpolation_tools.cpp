@@ -7,7 +7,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
@@ -20,7 +19,7 @@
 #include <sgpp/combigrid/miscellaneous/operators/value_types/vector_values.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
 #include <sgpp/combigrid/tools/operators/linear_interpolation/linear_interpolation_tools.hpp>
-#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <tuple>
@@ -72,36 +71,11 @@ std::pair<double, double> findNeighbors(const double x, const std::span<const do
   return {*(it - 1), *it};
 }
 
-/**
- * Calls @p process(tgIdx, scratch) for every tensor grid of @p sparseGrid in parallel, with a
- * scratch per thread for m = @p nOutputs (0 for a scalar source function).
- *
- * Dynamic scheduling to balance out source functions with position-dependent cost.
- * Every tensor grid has the same number of corners (2^d), so no largest-first order.
- * The price is cache locality in repeated calls on the same grid. The first exception inside the
- * region (source function, allocations) is rethrown after it; the remaining tensor grids are
- * skipped.
- */
-template <typename Process>
-void forEachTensorGrid(const SparseGrid& sparseGrid, const size_t nOutputs, Process&& process) {
-  const size_t nTG = sparseGrid.nTG();
-  tools::parallel::ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
-
-#pragma omp parallel
-  {
-    std::optional<LinInterpScratch> scratch =
-        exceptions.construct<LinInterpScratch>(sparseGrid.nDim(), nOutputs);
-
-#pragma omp for schedule(dynamic) nowait
-    for (size_t tgIdx = 0; tgIdx < nTG; tgIdx++) {
-      exceptions.run([&]() { process(tgIdx, *scratch); });
-    }
-  }
-  exceptions.rethrowIfFailed();
-}
-
 }  // namespace
 
+// Every tensor grid has the same number of corners (2^d); the dynamic schedule balances source
+// functions whose cost depends on the position. The price is cache locality in repeated calls on
+// the same grid.
 std::vector<double> estimateTensorGrids(const SourceFunc& sourceFunc,
                                         const base::DataVector& normPoint,
                                         const SparseGrid& sparseGrid) {
@@ -109,11 +83,12 @@ std::vector<double> estimateTensorGrids(const SourceFunc& sourceFunc,
 
   std::vector<double> values(sparseGrid.nTG());
 
-  forEachTensorGrid(sparseGrid, 0, [&](const size_t tgIdx, LinInterpScratch& scratch) {
-    values[tgIdx] =
-        processTensorGrid(sourceFunc, normPoint, sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid,
-                          coreAttributes, scratch);
-  });
+  parallel::forEachWithScratch(
+      sparseGrid.nTG(), [&]() { return LinInterpScratch(sparseGrid.nDim()); },
+      [&](const size_t tgIdx, LinInterpScratch& scratch) {
+        const TensorGridView unitTG = sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid;
+        values[tgIdx] = processTensorGrid(sourceFunc, normPoint, unitTG, coreAttributes, scratch);
+      });
 
   return values;
 }
@@ -126,10 +101,12 @@ misc::FlatNestedVec<double, 2> estimateTensorGrids(const VectorSourceFunc& sourc
 
   misc::FlatNestedVec<double, 2> values(sparseGrid.nTG(), nOutputs);
 
-  forEachTensorGrid(sparseGrid, nOutputs, [&](const size_t tgIdx, LinInterpScratch& scratch) {
-    processTensorGrid(sourceFunc, normPoint, sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid,
-                      coreAttributes, scratch, values[tgIdx]);
-  });
+  parallel::forEachWithScratch(
+      sparseGrid.nTG(), [&]() { return LinInterpScratch(sparseGrid.nDim(), nOutputs); },
+      [&](const size_t tgIdx, LinInterpScratch& scratch) {
+        const TensorGridView unitTG = sparseGrid.getUnitTensorGrid(tgIdx).tensorGrid;
+        processTensorGrid(sourceFunc, normPoint, unitTG, coreAttributes, scratch, values[tgIdx]);
+      });
 
   return values;
 }

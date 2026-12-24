@@ -25,7 +25,7 @@ namespace dim_adapt_ref {
 
 /**
  * @brief Workspace of @c DimAdaptRefQuadGainIndicator for one thread: the row loop of the
- * tensor-grid quadrature (@c tools::dim_adapt_ref::tensorGridQuadrature) and the walk over the
+ * tensor-grid quadrature (@c tools::quadrature::processTensorGrid) and the walk over the
  * backward box of a multi-index (@c tools::dim_adapt_ref::backwardBoxDifference). Its size depends
  * only on the dimensionality and the number of outputs.
  */

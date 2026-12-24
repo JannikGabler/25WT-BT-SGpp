@@ -143,11 +143,9 @@ class SGNodeHandler {
   /// @brief Builds the slots of the levels 0, ..., @p maxLvls[k] into this (empty) object.
   void build(const SGCoreAttributes& coreAttributes, std::span<const LvlType> maxLvls);
 
-  /// @brief Sets the slots from @ref lines_ and the per-slot line indices and boundary choices.
-  void setSlots(const std::vector<bool>& includeBoundaryOfSlot);
-
-  /// @brief Sets @ref firstSlotOfDim_ and returns the number of slots.
-  size_t computeFirstSlots();
+  /// @brief Sets the slots from @ref lines_, the line indices of the slots and the boundary choices
+  /// of @p coreAttributes.
+  void setSlots(const SGCoreAttributes& coreAttributes);
 
   NodeCache* nodeCache_;                    ///< See @ref nodeCache (never null; a pointer keeps the
                                             ///< object movable).

@@ -102,7 +102,10 @@ BOOST_AUTO_TEST_CASE(trivial_cases) {
         const std::vector<double> values{randGen.getUniformRN(-1, 1), randGen.getUniformRN(-1, 1)};
         const double expected =
             (values[1] - values[0]) / (nodes[1] - nodes[0]) * (x - nodes[0]) + values[0];
-        BOOST_CHECK_CLOSE(interpolate(c.method, set, x, values), expected, 1e-12);
+        // Round-off relative to the values: the interpolant between them may be close to 0
+        double absSum = 0.0;
+        const double value = interpolate(c.method, set, x, values, &absSum);
+        BOOST_CHECK_SMALL(value - expected, 1e-14 * (1.0 + absSum));
       }
     });
   }

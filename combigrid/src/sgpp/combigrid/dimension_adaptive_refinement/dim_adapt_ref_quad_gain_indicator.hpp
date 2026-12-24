@@ -166,6 +166,9 @@ class DimAdaptRefQuadGainIndicator : public DimAdaptRefIndicator {
   /// @brief Computes the m values @f$Q_{\vec{\ell}}@f$ of multi-index @p idx into @ref qOfIdx_.
   void computeQ(const DimAdaptRefContext& context, size_t idx,
                 misc::dim_adapt_ref::QuadGainScratch& scratch);
+
+  /// @brief Returns the scratch of a thread for the sets of @p context.
+  misc::dim_adapt_ref::QuadGainScratch makeScratch(const DimAdaptRefContext& context) const;
   /// @brief Writes the m error contributions @f$|\Omega| |\Delta_{\vec{\ell}} Q_k|@f$ of
   /// multi-index @p idx to @p errors.
   void computeErrors(const DimAdaptRefContext& context, size_t idx,

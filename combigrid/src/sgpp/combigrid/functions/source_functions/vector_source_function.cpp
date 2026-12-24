@@ -25,12 +25,7 @@ size_t checkedNOutputs(const size_t nOutputs) {
 }  // namespace
 
 VectorSourceFunc::VectorSourceFunc(
-    const std::function<void(const base::DataVector&, std::span<double>)>& func,
-    const size_t nOutputs)
-    : func(func), nOutputs_(checkedNOutputs(nOutputs)) {}
-
-VectorSourceFunc::VectorSourceFunc(
-    std::function<void(const base::DataVector&, std::span<double>)>&& func, const size_t nOutputs)
+    std::function<void(const base::DataVector&, std::span<double>)> func, const size_t nOutputs)
     : func(std::move(func)), nOutputs_(checkedNOutputs(nOutputs)) {}
 
 size_t VectorSourceFunc::nOutputs() const { return nOutputs_; }

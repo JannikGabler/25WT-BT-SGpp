@@ -36,7 +36,7 @@
 #include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/mi_record_map.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
-#include <sgpp/combigrid/tools/dimension_adaptive_refinement/batch_loop.hpp>
+#include <sgpp/combigrid/tools/parallel/for_each_with_scratch.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -160,8 +160,9 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
         fresh.push_back(idx);
       }
     }
-    sgpp::combigrid::tools::dim_adapt_ref::forEachInBatch<int>(
-        fresh, [&](const size_t pos, int&) { checkFailure(context, fresh[pos]); });
+    sgpp::combigrid::tools::parallel::forEachWithScratch(
+        fresh.size(), []() { return 0; },
+        [&](const size_t pos, int&) { checkFailure(context, fresh[pos]); });
     for (const size_t idx : fresh) cache_.insert(context, idx, 0);
     for (size_t pos = 0; pos < batch.mis.size(); pos++) fill(context, batch, pos);
     nComputed += fresh.size();

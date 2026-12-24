@@ -33,23 +33,13 @@ namespace combigrid {
 class VectorSourceFunc {
  public:
   /**
-   * @brief Wraps the provided callable (copy).
+   * @brief Wraps the provided callable.
    * @param func     Callable writing the @p nOutputs values at a point in problem coordinates to
    *                 its second argument (of size @p nOutputs).
    * @param nOutputs Number of outputs @f$m@f$.
    * @throws base::data_exception if @p nOutputs is 0.
    */
-  VectorSourceFunc(const std::function<void(const base::DataVector&, std::span<double>)>& func,
-                   size_t nOutputs);
-
-  /**
-   * @brief Wraps the provided callable (move).
-   * @param func     Callable writing the @p nOutputs values at a point in problem coordinates to
-   *                 its second argument (of size @p nOutputs).
-   * @param nOutputs Number of outputs @f$m@f$.
-   * @throws base::data_exception if @p nOutputs is 0.
-   */
-  VectorSourceFunc(std::function<void(const base::DataVector&, std::span<double>)>&& func,
+  VectorSourceFunc(std::function<void(const base::DataVector&, std::span<double>)> func,
                    size_t nOutputs);
 
   /// @name Copy, move and destruction
