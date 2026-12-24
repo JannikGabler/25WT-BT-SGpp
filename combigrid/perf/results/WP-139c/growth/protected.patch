@@ -1,0 +1,54 @@
+diff --git a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
+index f0bd5b1..ed2eb44 100644
+--- a/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
++++ b/combigrid/benchmarks/multiindex_vector/multiindex_vector_benchmark.cpp
+@@ -28,7 +28,7 @@
+ #include <cstdlib>
+ #include <functional>
+ #include <random>
+-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
++#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
+ #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+ #include <sgpp/combigrid/grids/sparse_grid.hpp>
+ #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
+@@ -183,7 +183,7 @@ int main(int argc, char** argv) {
+     run("SparseGrid(MIVecSGGenInstr) d=4", reps, [&input]() {
+       sgpp::combigrid::MIVecSGGenInstr genInstr(input);
+       genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
+-      genInstr.setLvl2GPCntFunc(sgpp::combigrid::linearLvl2GPCntFunction);
++      genInstr.setGrowthFunction(sgpp::combigrid::LinearGrowth());
+       const sgpp::combigrid::SparseGrid sg(genInstr);
+       return sg.nTG();
+     });
+diff --git a/combigrid/benchmarks/perf/perf_problems.hpp b/combigrid/benchmarks/perf/perf_problems.hpp
+index bc12abc..66b7af5 100644
+--- a/combigrid/benchmarks/perf/perf_problems.hpp
++++ b/combigrid/benchmarks/perf/perf_problems.hpp
+@@ -22,7 +22,8 @@
+ #include <cstdint>
+ #include <numbers>
+ #include <sgpp/base/datatypes/DataVector.hpp>
+-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
++#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
++#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
+ #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
+ #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
+ #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
+@@ -79,15 +80,13 @@ inline NodeFamily nodeFamilyByName(const std::string& name) {
+ inline void configure(SGGenInstr& genInstr, const std::string& nodes,
+                       const LvlType boundaryLvlOffset, const HyperCubeArea& domain) {
+   genInstr.setNodeFamily(nodeFamilyByName(nodes));
+-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
++  genInstr.setGrowthFunction(DoublingGrowth());
+   genInstr.setBoundaryLevelOffset(boundaryLvlOffset);
+   genInstr.setDomain(domain);
+ }
+ 
+ /// @brief Switches a generation instruction to linear growth: l + 1 inner nodes on level l.
+-inline void setLinearGrowth(SGGenInstr& genInstr) {
+-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+-}
++inline void setLinearGrowth(SGGenInstr& genInstr) { genInstr.setGrowthFunction(LinearGrowth()); }
+ 
+ inline HyperCubeArea unitDomain(const size_t nDim) { return HyperCubeArea(nDim, {0.0, 1.0}); }
+ 

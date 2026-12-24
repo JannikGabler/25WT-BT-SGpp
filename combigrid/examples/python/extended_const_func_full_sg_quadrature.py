@@ -23,7 +23,7 @@ sourceFunc = pysgpp.SourceFunc(func)
 genInstr = pysgpp.CompleteSGGenInstr(16, 2)
 genInstr.setDomain((-1, 1))
 genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
-genInstr.setLvl2GPCntFunc(pysgpp.linearLvl2GPCntFunction)
+genInstr.setGrowthFunction(pysgpp.LinearGrowth())
 genInstr.setBoundaryLevelOffset(2)
 
 sg = pysgpp.SparseGrid(genInstr)

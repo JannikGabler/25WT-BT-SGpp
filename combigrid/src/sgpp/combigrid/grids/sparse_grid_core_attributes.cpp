@@ -5,7 +5,8 @@
 
 #include <algorithm>
 #include <memory>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
@@ -35,6 +36,12 @@ const NodeFamily& defaultNodeFamily() {
   return family;
 }
 
+/// The default growth function, one object for all attributes.
+const GrowthFunction& defaultGrowthFunction() {
+  static const GrowthFunction growthFunction = DoublingGrowth();
+  return growthFunction;
+}
+
 }  // namespace
 
 /***********
@@ -45,7 +52,7 @@ SGCoreAttributes::SGCoreAttributes(const size_t nDim)
     : boundaryLevelOffset(0),
       domain(nDim, {0, 1}),
       nodeFamilies(nDim, defaultNodeFamily()),
-      lvl2GPCntFuncs(nDim, doublingLvl2GPCntFunction),
+      growthFunctions(nDim, defaultGrowthFunction()),
       ctCoeffStrategy(regularStrategy()) {}
 
 /******
@@ -68,12 +75,12 @@ const NodeFamily& SGCoreAttributes::getNodeFamilyForDim(const size_t dim) const 
   return nodeFamilies[dim];
 }
 
-const std::vector<Lvl2GPCntFunc>& SGCoreAttributes::getLvl2GPCntFuncs() const {
-  return lvl2GPCntFuncs;
+const std::vector<GrowthFunction>& SGCoreAttributes::getGrowthFunctions() const {
+  return growthFunctions;
 }
 
-Lvl2GPCntFunc SGCoreAttributes::getLvl2GPCntFuncForDim(const size_t dim) const {
-  return lvl2GPCntFuncs[dim];
+const GrowthFunction& SGCoreAttributes::getGrowthFunctionForDim(const size_t dim) const {
+  return growthFunctions[dim];
 }
 
 bool SGCoreAttributes::includesBoundary(const size_t dim, const LvlType lvl) const {
@@ -81,7 +88,7 @@ bool SGCoreAttributes::includesBoundary(const size_t dim, const LvlType lvl) con
 }
 
 size_t SGCoreAttributes::nNodes(const size_t dim, const LvlType lvl) const {
-  return size_t{lvl2GPCntFuncs[dim](lvl)} + (includesBoundary(dim, lvl) ? 2 : 0);
+  return size_t{growthFunctions[dim]->nInnerNodes(lvl)} + (includesBoundary(dim, lvl) ? 2 : 0);
 }
 
 const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return *ctCoeffStrategy; }
@@ -124,17 +131,18 @@ void SGCoreAttributes::setNodeFamilies(const std::vector<NodeFamily>& nodeFamili
   std::copy_n(nodeFamilies.begin(), nElemsToCopy, this->nodeFamilies.begin());
 }
 
-void SGCoreAttributes::setLvl2GPCntFuncForDim(const Lvl2GPCntFunc lvl2GPCntFunc, const size_t dim) {
-  this->lvl2GPCntFuncs.at(dim) = lvl2GPCntFunc;
+void SGCoreAttributes::setGrowthFunctionForDim(const GrowthFunction& growthFunction,
+                                               const size_t dim) {
+  growthFunctions.at(dim) = growthFunction;
 }
 
-void SGCoreAttributes::setLvl2GPCntFunc(const Lvl2GPCntFunc lvl2GPCntFunc) {
-  std::fill(lvl2GPCntFuncs.begin(), lvl2GPCntFuncs.end(), lvl2GPCntFunc);
+void SGCoreAttributes::setGrowthFunction(const GrowthFunction& growthFunction) {
+  std::fill(growthFunctions.begin(), growthFunctions.end(), growthFunction);
 }
 
-void SGCoreAttributes::setLvl2GPCntFuncs(const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs) {
-  const size_t nElemsToCopy = std::min(this->lvl2GPCntFuncs.size(), lvl2GPCntFuncs.size());
-  std::copy_n(lvl2GPCntFuncs.begin(), nElemsToCopy, this->lvl2GPCntFuncs.begin());
+void SGCoreAttributes::setGrowthFunctions(const std::vector<GrowthFunction>& growthFunctions) {
+  const size_t nElemsToCopy = std::min(this->growthFunctions.size(), growthFunctions.size());
+  std::copy_n(growthFunctions.begin(), nElemsToCopy, this->growthFunctions.begin());
 }
 
 void SGCoreAttributes::setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy) {
@@ -150,7 +158,7 @@ Helper operations
 void SGCoreAttributes::resize(const size_t newDimCnt) {
   domain.resize(newDimCnt);
   nodeFamilies.resize(newDimCnt, defaultNodeFamily());
-  lvl2GPCntFuncs.resize(newDimCnt);
+  growthFunctions.resize(newDimCnt, defaultGrowthFunction());
 }
 
 double SGCoreAttributes::getVolumeOfDomain() const {
@@ -178,23 +186,13 @@ std::vector<NodeFamily> SGCoreAttributes::getUniqueNodeFamilies() const {
   return uniqueNodeFamilies;
 }
 
-bool SGCoreAttributes::areNodesOfAllDimsNested() const {
-  for (size_t dim = 0; dim < nDim(); dim++) {
-    if (!nodeFamilies[dim]->isNested(lvl2GPCntFuncs[dim])) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 /********
 Operators
 ********/
 
 bool SGCoreAttributes::operator==(const SGCoreAttributes& other) const {
   return boundaryLevelOffset == other.boundaryLevelOffset && domain == other.domain &&
-         nodeFamilies == other.nodeFamilies && lvl2GPCntFuncs == other.lvl2GPCntFuncs &&
+         nodeFamilies == other.nodeFamilies && growthFunctions == other.growthFunctions &&
          typeid(*ctCoeffStrategy) == typeid(*other.ctCoeffStrategy);
 }
 

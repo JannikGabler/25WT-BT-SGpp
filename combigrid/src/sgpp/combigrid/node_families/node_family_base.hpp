@@ -11,11 +11,13 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -28,8 +30,9 @@ namespace combigrid {
  * @c FirstTypeChebyshevNodes. Families are passed and stored as @c NodeFamily, a handle used like
  * a value: @c genInstr.setNodeFamily(ClenshawCurtisNodes()).
  *
- * - Derive from this class to add a family (C++ only): the inner nodes, the delta nodes (if the
- *   family is used with a @c DeltasSparseGrid), a quadrature rule and the comparison.
+ * - Derive from this class to add a family (C++ only): the inner nodes, a quadrature rule and the
+ *   comparison. A @c DeltasSparseGrid works for every growth function that gives nested node sets;
+ *   by default this is found out by comparing the nodes (@ref positionsInFinerSet).
  * - A family is immutable and its functions may be called concurrently; its nodes depend on the
  *   count only.
  * - There are no lifetime rules: grids, node lines (@c NodeCache) and node sets keep the family
@@ -41,21 +44,21 @@ namespace combigrid {
  * one by one: a program that uses hundreds of them (e.g. a sweep over a parameter) should call
  * @c clearGlobalCaches from time to time.
  *
- * @warning A class derived from a built-in family inherits its delta nodes, rule, method and
- * comparison: override all of them that do not fit the new nodes.
+ * @warning A class derived from a built-in family inherits its positions, delta nodes, rule, method
+ * and comparison: override all of them that do not fit the new nodes.
  *
  * @code
  * class PowerNodes : public NodeFamilyBase {  // the nodes ((i + 1) / (n + 1))^p
  *  public:
  *   explicit PowerNodes(double p) : p_(p) {}
- *   void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override {
- *     for (size_t i = 0; i < nNodes; i++) out[i] = std::pow((i + 1.0) / (nNodes + 1.0), p_);
+ *   void genInnerNodes(std::span<double> out) const override {
+ *     for (size_t i = 0; i < out.size(); i++) out[i] = std::pow((i + 1.0) / (out.size() + 1.0),
+ * p_);
  *   }
  *   QuadRule getQuadRule() const override { return MidpointCells(); }  // see QuadRuleBase
  *   bool operator==(const NodeFamilyBase& other) const override {
  *     return typeid(*this) == typeid(other) && p_ == static_cast<const PowerNodes&>(other).p_;
  *   }
- *   // ... and the functions about nested node sets
  *
  *  private:
  *   double p_;
@@ -76,7 +79,7 @@ class NodeFamilyBase {
    * @brief Generates @p nNodes nodes (with or without boundary nodes) into a span of exactly
    * @p nNodes entries.
    *
-   * Dispatches to @ref genNodesWithBoundary or @ref genNodesWithoutBoundary
+   * Dispatches to @ref genNodesWithBoundary or @ref genInnerNodes
    * depending on @p includeBoundary.
    *
    * @param nNodes          Number of inner (resp. inner+boundary) nodes.
@@ -96,7 +99,7 @@ class NodeFamilyBase {
 
   /**
    * @brief Generates the node sequence with boundary nodes: @c 0, the @p nNodes - 2 nodes of
-   * @ref genNodesWithoutBoundary, @c 1 (@p nNodes = 1: the midpoint @c 0.5; 2: @c 0 and @c 1),
+   * @ref genInnerNodes, @c 1 (@p nNodes = 1: the midpoint @c 0.5; 2: @c 0 and @c 1),
    * into a span of exactly @p nNodes entries.
    * @param nNodes Total number of nodes (including boundaries).
    * @param out    Output, @c out.size() == @p nNodes.
@@ -111,28 +114,80 @@ class NodeFamilyBase {
   base::DataVector genNodesWithBoundary(GPCntType nNodes) const;
 
   /**
-   * @brief Generates the @p nNodes interior nodes (no boundary nodes) in ascending order into
-   * @p out.
+   * @brief Generates the set of @c out.size() inner nodes (without 0 and 1) in ascending order.
    *
-   * Subclasses must provide the actual node distribution here.
+   * The one function that defines the nodes of a family. The set with boundary nodes is always
+   * this one framed by 0 and 1.
    *
-   * @param nNodes Number of interior nodes.
-   * @param out    Output, @c out.size() == @p nNodes.
+   * @param out Output; its size is the number of nodes.
    */
-  virtual void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const = 0;
+  virtual void genInnerNodes(std::span<double> out) const = 0;
 
   /**
-   * @brief Out-of-place variant of @ref genNodesWithoutBoundary.
-   * @param nNodes Number of nodes.
+   * @brief Out-of-place variant of @ref genInnerNodes.
+   * @param nNodes Number of inner nodes.
    * @return Newly allocated node vector.
    */
-  base::DataVector genNodesWithoutBoundary(GPCntType nNodes) const;
+  base::DataVector genInnerNodes(GPCntType nNodes) const;
+
+  /// @}
+
+  /// @name Nested node sets
+  /// @{
+
+  /**
+   * @brief Returns where the nodes of the set of @p nInnerNodes inner nodes are in the set of
+   * @p nInnerNodesOfFinerSet ones; no value if the first set is not a subset of the second.
+   *
+   * Decides which growth functions a family can be used with in a @c DeltasSparseGrid: the sets of
+   * all pairs of consecutive levels have to be nested.
+   *
+   * The default generates both sets and compares the nodes (absolute tolerance 4e-15). Override it
+   * if the counts alone decide (equidistant and second-type Chebyshev nodes do).
+   *
+   * @param nInnerNodes           Number of inner nodes of the coarser set.
+   * @param nInnerNodesOfFinerSet Number of inner nodes of the finer set.
+   * @return Per node of the coarser set its 0-based index in the finer set (ascending), or no
+   * value.
+   */
+  virtual std::optional<std::vector<GPCntType>> positionsInFinerSet(
+      GPCntType nInnerNodes, GPCntType nInnerNodesOfFinerSet) const;
+
+  /**
+   * @brief Generates the delta nodes: the inner nodes of the set of @p nInnerNodes nodes that are
+   * not in the set of @p nInnerNodesOfCoarserSet nodes, in ascending order, bitwise equal to the
+   * corresponding nodes of @ref genInnerNodes.
+   *
+   * E.g. the new nodes of level @f$\ell@f$ for a growth function n: the pair
+   * @f$(n(\ell), n(\ell - 1))@f$. An empty coarser set (0) yields all inner nodes, equal counts
+   * yield no node.
+   *
+   * The default takes the nodes at the positions that @ref positionsInFinerSet leaves out. An
+   * override may generate them directly, but has to agree with these positions.
+   *
+   * @param nInnerNodes             Number of inner nodes of the node set.
+   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
+   * @param out                     Output, @c out.size() == @p nInnerNodes -
+   *                                @p nInnerNodesOfCoarserSet.
+   * @throws std::invalid_argument if the coarser set is not a subset of the set (not nested).
+   */
+  virtual void genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
+                             std::span<double> out) const;
+
+  /**
+   * @brief Out-of-place variant of @ref genDeltaNodes.
+   * @param nInnerNodes             Number of inner nodes of the node set.
+   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
+   * @return Newly allocated node vector.
+   * @throws std::invalid_argument if the coarser set is not a subset of the set.
+   */
+  base::DataVector genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet) const;
 
   /**
    * @brief Generates the delta nodes of the pair of node sets (@p nInnerNodes,
    * @p nInnerNodesOfCoarserSet), with or without the boundary nodes.
    *
-   * Dispatches to @ref genDeltaNodesWithBoundary or @ref genDeltaNodesWithoutBoundary.
+   * Dispatches to @ref genDeltaNodesWithBoundary or the overload without the choice.
    *
    * @param nInnerNodes             Number of inner nodes of the node set.
    * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
@@ -156,7 +211,7 @@ class NodeFamilyBase {
                                  bool includeBoundary) const;
 
   /**
-   * @brief Generates @c 0, the delta nodes of @ref genDeltaNodesWithoutBoundary and @c 1.
+   * @brief Generates @c 0, the delta nodes (@ref genDeltaNodes) and @c 1.
    * @param nInnerNodes             Number of inner nodes of the node set.
    * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
    * @param out                     Output, @c out.size() == @p nInnerNodes -
@@ -175,37 +230,6 @@ class NodeFamilyBase {
    */
   base::DataVector genDeltaNodesWithBoundary(GPCntType nInnerNodes,
                                              GPCntType nInnerNodesOfCoarserSet) const;
-
-  /**
-   * @brief Generates the delta nodes: the inner nodes of the set of @p nInnerNodes nodes
-   * (@ref genNodesWithoutBoundary) that are not in the set of @p nInnerNodesOfCoarserSet nodes,
-   * in ascending order, bitwise equal to the corresponding nodes of
-   * @c genNodesWithoutBoundary(nInnerNodes).
-   *
-   * Node sets are described by their counts only, so any growth of the node counts works
-   * (e.g. a level @f$\ell@f$ with a @c Lvl2GPCntFunc @f$f@f$ is the pair
-   * @f$(f(\ell), f(\ell - 1))@f$, level 0 the pair @f$(f(0), 0)@f$). An empty coarser set
-   * (@p nInnerNodesOfCoarserSet = 0) yields all inner nodes; equal counts yield no node.
-   *
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @param out                     Output, @c out.size() == @p nInnerNodes -
-   *                                @p nInnerNodesOfCoarserSet.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set (not nested).
-   */
-  virtual void genDeltaNodesWithoutBoundary(GPCntType nInnerNodes,
-                                            GPCntType nInnerNodesOfCoarserSet,
-                                            std::span<double> out) const = 0;
-
-  /**
-   * @brief Out-of-place variant of @ref genDeltaNodesWithoutBoundary.
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @return Newly allocated node vector.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
-   */
-  base::DataVector genDeltaNodesWithoutBoundary(GPCntType nInnerNodes,
-                                                GPCntType nInnerNodesOfCoarserSet) const;
 
   /// @}
 
@@ -237,11 +261,6 @@ class NodeFamilyBase {
   virtual InterpolationMethod getInterpolationMethod() const;
 
   /**
-   * TODO: Document
-   */
-  virtual bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const = 0;
-
-  /**
    * @brief Suggested keep threshold @f$S_f@f$ of a @c NodeCache for the lines of this family:
    * the cache retains a unit line of the family with n stored nodes (incl. the boundary nodes)
    * iff n <= min{max{K, S_f}, R} (keep threshold K, release threshold R of the cache).
@@ -254,22 +273,6 @@ class NodeFamilyBase {
    * @return Stored nodes; default 0 (no suggestion: K applies).
    */
   virtual size_t getSuggestedNodeCacheKeepThreshold() const;
-
-  /// @}
-
-  /// @name Utilities
-  /// @{
-
-  /**
-   * TODO: Document
-   */
-  virtual NodeIdxLvlMapFunc getNodeIdxMapBetweenLvls(Lvl2GPCntFunc lvl2GPCntFunc) const = 0;
-
-  /**
-   * TODO: Document
-   */
-  virtual NodeIdxLvlMapFunc getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-      Lvl2GPCntFunc lvl2GPCntFunc) const = 0;
 
   /// @}
 

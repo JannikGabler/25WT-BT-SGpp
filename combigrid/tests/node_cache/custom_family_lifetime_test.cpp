@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
@@ -42,9 +42,10 @@ class PowerNodes : public EquidistantNodes {
                       const size_t keepThreshold = 0)
       : p_(p), token_(std::move(token)), keepThreshold_(keepThreshold) {}
   size_t getSuggestedNodeCacheKeepThreshold() const override { return keepThreshold_; }
-  using EquidistantNodes::genNodesWithoutBoundary;
-  void genNodesWithoutBoundary(const GPCntType nNodes, const std::span<double> out) const override {
-    for (GPCntType i = 0; i < nNodes; i++) out[i] = std::pow((i + 1.0) / (nNodes + 1.0), p_);
+  using EquidistantNodes::genInnerNodes;
+  void genInnerNodes(const std::span<double> out) const override {
+    const auto nNodes = static_cast<double>(out.size());
+    for (size_t i = 0; i < out.size(); i++) out[i] = std::pow((i + 1.0) / (nNodes + 1.0), p_);
   }
 
  private:
@@ -59,7 +60,7 @@ double middleNodeOfAGrid(const double p) {
   const PowerNodes family(p);
   CompleteSGGenInstr genInstr(3, 2);
   genInstr.setNodeFamily(family);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   const SparseGrid grid(genInstr);
   return grid.getUnitNodes(0, 0)[1];
 }
@@ -133,7 +134,7 @@ BOOST_AUTO_TEST_CASE(Grids_And_Kept_Weights_Keep_Their_Family_Alive) {
   {
     std::optional<CompleteSGGenInstr> genInstr(std::in_place, 3, 2);
     genInstr->setNodeFamily(PowerNodes(1.0, token));
-    genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr->setGrowthFunction(DoublingGrowth());
     const SparseGrid grid(*genInstr, cache);
     genInstr.reset();
     cache.clear();

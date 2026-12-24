@@ -27,7 +27,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
@@ -67,7 +67,7 @@ std::vector<CTCoeffType> toVector(const std::span<const CTCoeffType> values) {
 Generated generate(const Config& config) {
   CompleteSGGenInstr genInstr(config.maxLvl, config.nDim);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
 
   const SparseGrid sparseGrid(genInstr);

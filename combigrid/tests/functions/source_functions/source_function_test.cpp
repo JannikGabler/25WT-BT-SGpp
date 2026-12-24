@@ -28,7 +28,7 @@
 #include <mutex>
 #include <set>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -106,7 +106,7 @@ void checkOperatorsEvaluateIdenticalPoints(const NodeFamily& nodes, const LvlTyp
                                            const HyperCubeArea& domain) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodes);
-  genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain(domain);
   const SparseGrid sg(genInstr);

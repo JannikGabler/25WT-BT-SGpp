@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
@@ -71,41 +71,30 @@ class InterpolatoryRule : public QuadRuleBase {
   static inline std::atomic<size_t> nCalls{0};
 };
 
-/// Squared equidistant inner nodes (denser near 0), with nothing but the nodes and a rule; not
-/// nested.
+/// Squared equidistant inner nodes (denser near 0), with nothing but the nodes, a rule and the
+/// comparison.
 class SquaredNodes : public NodeFamilyBase {
  public:
   bool operator==(const NodeFamilyBase& other) const override {
     return dynamic_cast<const SquaredNodes*>(&other) != nullptr;
   }
-  void genNodesWithoutBoundary(const GPCntType nNodes, const std::span<double> out) const override {
-    for (GPCntType i = 0; i < nNodes; i++) {
-      const double t = static_cast<double>(i + 1) / static_cast<double>(nNodes + 1);
+  void genInnerNodes(const std::span<double> out) const override {
+    for (size_t i = 0; i < out.size(); i++) {
+      const double t = static_cast<double>(i + 1) / static_cast<double>(out.size() + 1);
       out[i] = t * t;
     }
   }
-  using NodeFamilyBase::genNodesWithoutBoundary;
-  void genDeltaNodesWithoutBoundary(GPCntType, GPCntType, std::span<double>) const override {
-    throw std::invalid_argument("not nested");
-  }
-  using NodeFamilyBase::genDeltaNodesWithoutBoundary;
+  using NodeFamilyBase::genInnerNodes;
   QuadRule getQuadRule() const override { return InterpolatoryRule(); }
-  bool isNested(Lvl2GPCntFunc) const override { return false; }
-  NodeIdxLvlMapFunc getNodeIdxMapBetweenLvls(Lvl2GPCntFunc) const override {
-    throw sgpp::base::not_implemented_exception("not nested");
-  }
-  NodeIdxLvlMapFunc getNodeIdxMapFromDeltaTGLvlToRegularLvl(Lvl2GPCntFunc) const override {
-    throw sgpp::base::not_implemented_exception("not nested");
-  }
 };
 
 /// Equidistant nodes that count the generations of their nodes.
 class CountingNodes : public EquidistantNodes {
  public:
-  using EquidistantNodes::genNodesWithoutBoundary;
-  void genNodesWithoutBoundary(const GPCntType nNodes, const std::span<double> out) const override {
+  using EquidistantNodes::genInnerNodes;
+  void genInnerNodes(const std::span<double> out) const override {
     nGenerations++;
-    EquidistantNodes::genNodesWithoutBoundary(nNodes, out);
+    EquidistantNodes::genInnerNodes(out);
   }
   static inline std::atomic<size_t> nGenerations{0};
 };
@@ -122,13 +111,13 @@ double cubic(const DataVector& x) {
 BOOST_AUTO_TEST_SUITE(custom_rule_and_family)
 
 BOOST_AUTO_TEST_CASE(Family_With_Nodes_And_Rule_Only) {
-  // Linear growth from 4 inner nodes on (custom growth): every level reproduces cubics, so the
+  // Linear growth from 4 inner nodes on: every level reproduces cubics, so the
   // quadrature and the interpolation (default method) of a cubic are exact
   for (const size_t nDim : {1u, 2u}) {
     for (const LvlType offset : {0u, 1u}) {
       CompleteSGGenInstr genInstr(2, nDim);
       genInstr.setNodeFamily(SquaredNodes());
-      genInstr.setLvl2GPCntFunc([](const LvlType lvl) { return GPCntType{4} + lvl; });
+      genInstr.setGrowthFunction(LinearGrowth(4));
       genInstr.setBoundaryLevelOffset(offset);
       const SparseGrid sg(genInstr);
       const SourceFunc f(cubic);

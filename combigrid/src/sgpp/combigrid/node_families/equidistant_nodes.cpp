@@ -4,22 +4,17 @@
 // sgpp.sparsegrids.org
 
 #include <cassert>
-#include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/base/exception/not_implemented_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <optional>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/equidistant_quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
-#include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
+#include <sgpp/combigrid/tools/node_families/uniform_index_nesting.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
 #include <typeinfo>
-
-using sgpp::combigrid::tools::equidistant_nodes::mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
-using sgpp::combigrid::tools::equidistant_nodes::
-    mapNodeIdxFromDeltaTGLvlToRegularLvlForDoublingLvl2GPCntFunction;
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -28,14 +23,10 @@ namespace combigrid {
 Node generation
 **************/
 
-void EquidistantNodes::genNodesWithoutBoundary(const GPCntType nNodes,
-                                               const std::span<double> out) const {
-  assert(out.size() == nNodes);
-
+void EquidistantNodes::genInnerNodes(const std::span<double> out) const {
+  const GPCntType nNodes = static_cast<GPCntType>(out.size());
   const double factor = 1.0 / static_cast<double>(nNodes + 1);
 
-  // 32-bit node numbers (AVX2 converts them to double in vector registers, 64-bit integers not)
-  // and a 64-bit output index (no zero extension per store)
   size_t k = 0;
   for (GPCntType i = 1; i <= nNodes; i++) {
     out[k++] = static_cast<double>(i) * factor;
@@ -48,13 +39,12 @@ void EquidistantNodes::genNodesWithoutBoundary(const GPCntType nNodes,
  * r - 1 consecutive indices. The outer loop runs over the position within a block, the inner one
  * over the blocks (no division per node; contiguous and vectorizable for r = 2, e.g. the doubling
  * growth).
- * The nodes are computed exactly as in genNodesWithoutBoundary (bitwise the same values).
+ * The nodes are computed exactly as in genInnerNodes (bitwise the same values).
  */
-void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
-                                                    const GPCntType nInnerNodesOfCoarserSet,
-                                                    const std::span<double> out) const {
-  if (nInnerNodesOfCoarserSet > nInnerNodes ||
-      (nInnerNodes + 1) % (nInnerNodesOfCoarserSet + 1) != 0) {
+void EquidistantNodes::genDeltaNodes(const GPCntType nInnerNodes,
+                                     const GPCntType nInnerNodesOfCoarserSet,
+                                     const std::span<double> out) const {
+  if (!tools::uniform_index_nesting::isNested(nInnerNodesOfCoarserSet, nInnerNodes)) {
     throw std::invalid_argument("The node sets are not nested.");
   }
   assert(out.size() == nInnerNodes - nInnerNodesOfCoarserSet);
@@ -63,12 +53,17 @@ void EquidistantNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
   const double factor = 1.0 / static_cast<double>(nInnerNodes + 1);
   const size_t stride = ratio - 1;  // Delta nodes per block
 
-  // 32-bit node numbers, 64-bit output indices (as in genNodesWithoutBoundary)
+  // 32-bit node numbers, 64-bit output indices (as in genInnerNodes)
   for (GPCntType offset = 1; offset < ratio; offset++) {
     for (GPCntType block = 0; block <= nInnerNodesOfCoarserSet; block++) {
       out[block * stride + offset - 1] = static_cast<double>(block * ratio + offset) * factor;
     }
   }
+}
+
+std::optional<std::vector<GPCntType>> EquidistantNodes::positionsInFinerSet(
+    const GPCntType nInnerNodes, const GPCntType nInnerNodesOfFinerSet) const {
+  return tools::uniform_index_nesting::positionsInFinerSet(nInnerNodes, nInnerNodesOfFinerSet);
 }
 
 /******
@@ -78,50 +73,6 @@ Getters
 QuadRule EquidistantNodes::getQuadRule() const {
   static const QuadRule rule = quadrature_rules::EquidistantQuadRule();
   return rule;
-}
-
-bool EquidistantNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == linearLvl2GPCntFunction) {
-    return false;
-  } else if (lvl2GPCntFunc == doublingLvl2GPCntFunction) {
-    return true;
-  } else {
-    throw base::not_implemented_exception("Unknown Lvl2GPCntFunc function.");
-  }
-}
-
-/********
-Utilities
-********/
-
-NodeIdxLvlMapFunc EquidistantNodes::getNodeIdxMapBetweenLvls(
-    const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == doublingLvl2GPCntFunction) [[likely]] {
-    return mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
-  } else {
-    if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception("Unknown level-to-grid-point-count function.");
-    } else {
-      throw std::invalid_argument(
-          "Equidistant nodes are not nested w.r.t. the provided level-to-grid-point-count "
-          "function.");
-    }
-  }
-}
-
-NodeIdxLvlMapFunc EquidistantNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-    const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == doublingLvl2GPCntFunction) [[likely]] {
-    return mapNodeIdxFromDeltaTGLvlToRegularLvlForDoublingLvl2GPCntFunction;
-  } else {
-    if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception("Unknown level-to-grid-point-count function.");
-    } else {
-      throw std::invalid_argument(
-          "Equidistant nodes are not nested w.r.t. the provided level-to-grid-point-count "
-          "function.");
-    }
-  }
 }
 
 /********

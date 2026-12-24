@@ -80,7 +80,7 @@ class DimAdaptRefIndicator;
  *
  * <b>Contents.</b> The grid stores, as a struct of arrays:
  * - a copy of the core attributes of the generation instruction it was built from
- *   (@ref getCoreAttributes: domain, node families, level-to-grid-point-count functions, boundary
+ *   (@ref getCoreAttributes: domain, node families, growth functions, boundary
  *   level offset), not the instruction itself: after its construction the grid depends neither on
  *   the instruction nor, for an @c MIVecSGGenInstr, on its @c LvlMIVec;
  * - the downwards closure of the tensor grids (@ref getCTCoeffMIClosure): the level multi-indices
@@ -178,7 +178,7 @@ class SparseGridBase {
 
   /**
    * @brief Returns the grid-defining core attributes (domain, node families,
-   * level-to-grid-point-count functions, boundary level offset): a copy of those of the
+   * growth functions, boundary level offset): a copy of those of the
    * generation instruction the grid was built from.
    */
   const SGCoreAttributes& getCoreAttributes() const noexcept { return coreAttributes_; }
@@ -490,7 +490,7 @@ class SparseGridBase {
    * Invalidates views (see the class documentation). Not thread-safe: no operator may run on the
    * grid meanwhile.
    *
-   * @warning If it throws (node generation, a level-to-grid-point-count function, allocation),
+   * @warning If it throws (node generation, a growth function, allocation),
    * the grid may only be destroyed or updated again.
    */
   virtual void updateClosureDependentData();

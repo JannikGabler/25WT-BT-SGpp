@@ -43,9 +43,10 @@ namespace {
 class PowerNodes : public EquidistantNodes {
  public:
   explicit PowerNodes(const double p) : p_(p) {}
-  using EquidistantNodes::genNodesWithoutBoundary;
-  void genNodesWithoutBoundary(const GPCntType nNodes, const std::span<double> out) const override {
-    for (GPCntType i = 0; i < nNodes; i++) out[i] = std::pow((i + 1.0) / (nNodes + 1.0), p_);
+  using EquidistantNodes::genInnerNodes;
+  void genInnerNodes(const std::span<double> out) const override {
+    const auto nNodes = static_cast<double>(out.size());
+    for (size_t i = 0; i < out.size(); i++) out[i] = std::pow((i + 1.0) / (nNodes + 1.0), p_);
   }
   double p() const { return p_; }
 
@@ -127,14 +128,8 @@ BOOST_AUTO_TEST_CASE(a_family_has_to_define_its_comparison) {
   // Everything but the comparison
   class Incomplete : public NodeFamilyBase {
    public:
-    void genNodesWithoutBoundary(GPCntType, std::span<double>) const override {}
-    void genDeltaNodesWithoutBoundary(GPCntType, GPCntType, std::span<double>) const override {}
+    void genInnerNodes(std::span<double>) const override {}
     QuadRule getQuadRule() const override { return EquidistantNodes().getQuadRule(); }
-    bool isNested(Lvl2GPCntFunc) const override { return false; }
-    NodeIdxLvlMapFunc getNodeIdxMapBetweenLvls(Lvl2GPCntFunc) const override { return {}; }
-    NodeIdxLvlMapFunc getNodeIdxMapFromDeltaTGLvlToRegularLvl(Lvl2GPCntFunc) const override {
-      return {};
-    }
   };
   class Complete : public Incomplete {
    public:

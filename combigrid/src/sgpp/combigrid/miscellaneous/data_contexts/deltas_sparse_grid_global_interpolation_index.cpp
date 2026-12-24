@@ -18,7 +18,6 @@
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/collections/vector_bytes.hpp>
 #include <sgpp/combigrid/tools/operators/global_interpolation/global_interpolation_tools.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -38,7 +37,8 @@ DSGGlobalInterpIndex::DSGGlobalInterpIndex(const DeltasSparseGrid& deltasSparseG
                      NodeWeightFuncs(&tools::global_interpolation::genWeightsOfFamily, method,
                                      deltasSparseGrid.nDim())),
       coeffTrie_(deltasSparseGrid.getTensorGridMIs(TGSelection::NonZeroCoeff),
-                 deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)) {
+                 deltasSparseGrid.getCoefficients(TGSelection::NonZeroCoeff)),
+      deltaOrders_(deltasSparseGrid) {
   rowLines_ = getRegularLines(deltasSparseGrid);
   weightLayout_.reserveSubVecs(1, nDim());
   for (size_t dim = 0; dim < nDim(); dim++) {
@@ -56,7 +56,7 @@ size_t DSGGlobalInterpIndex::memoryBytes() const noexcept {
   using tools::vectorBytes;
   return sizeof(*this) + coeffTrie_.heapBytes() + vectorBytes(rowDim_) + vectorBytes(rowsBySize_) +
          vectorBytes(rowLines_) + vectorBytes(rowNodes_) + vectorBytes(methodOfDim_) +
-         methodWeights_.memoryBytes() + vectorBytes(deltaOrder_) + vectorBytes(weightStart_) +
+         methodWeights_.memoryBytes() + deltaOrders_.heapBytes() + vectorBytes(weightStart_) +
          weightLayout_.heapBytes();
 }
 
@@ -81,41 +81,22 @@ std::vector<NodeLine> DSGGlobalInterpIndex::getRegularLines(
 void DSGGlobalInterpIndex::addRowsOfDim(const DeltasSparseGrid& deltasSparseGrid,
                                         const size_t dim) {
   const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
-  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
-  const NodeIdxLvlMapFunc nodeIdxLvlMapFunc =
-      coreAttributes.getNodeFamilyForDim(dim)->getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-          lvl2GPCntFunc);
-
   weightLayout_.appendSubVec(1);  // weights[dim]
 
   for (LvlType lvl = 0; lvl <= maxLvl(dim); lvl++) {
     // The nodes of the tensor grids of level lvl in the SparseGrid operator
     const bool withBoundary = coreAttributes.includesBoundary(dim, lvl);
-    const auto nNodes = static_cast<GPCntType>(coreAttributes.nNodes(dim, lvl));
     const std::span<const double> nodes = rowLines_[row(dim, lvl)].nodes(withBoundary);
-    assert(nodes.size() == nNodes);
+    const size_t nNodes = nodes.size();
+    assert(nNodes == coreAttributes.nNodes(dim, lvl));
 
     rowNodes_.push_back(nodes);
     rowDim_.push_back(dim);
-    weightStart_.push_back(deltaOrder_.size());
+    weightStart_.push_back(weightLayout_.size());
 
-    for (LvlType deltaLvl = 0; deltaLvl <= lvl; deltaLvl++) {
-      const bool deltaWithBoundary = tools::sparse_grid_node_generation::includesBoundary(
-          coreAttributes, dim, deltaLvl, /*deltaNodes=*/true);
-      const GPCntType nDeltaNodes =
-          tools::getDeltaNodeCnt(deltaLvl, lvl2GPCntFunc, deltaWithBoundary);
-
-      for (GPCntType deltaNodeIdx = 0; deltaNodeIdx < nDeltaNodes; deltaNodeIdx++) {
-        deltaOrder_.push_back(tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular(
-            nDeltaNodes, nNodes, deltaLvl, lvl, deltaNodeIdx, nodeIdxLvlMapFunc, deltaWithBoundary,
-            withBoundary));
-        assert(deltaOrder_.back() < nNodes);
-      }
-    }
-
-    assert(deltaOrder_.size() - weightStart_.back() == nNodes);
+    assert(deltaOrder(rowDim_.size() - 1).size() == nNodes);
     weightLayout_.appendSubVec(2, nNodes);  // weights[dim][lvl]
-    maxRowSize_ = std::max<size_t>(maxRowSize_, nNodes);
+    maxRowSize_ = std::max(maxRowSize_, nNodes);
   }
 }
 

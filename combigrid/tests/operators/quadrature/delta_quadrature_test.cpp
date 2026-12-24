@@ -15,7 +15,7 @@
  * one of @c quadrature up to round-off, for every source function.
  *
  * The internal helpers are tested in isolation, with delta tensor grids assembled by hand from
- * @c NodeFamilyBase::genNodesWithoutBoundary (independently of the deltas sparse grid generation).
+ * @c NodeFamilyBase::genInnerNodes (independently of the deltas sparse grid generation).
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -35,7 +35,8 @@
 #include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -58,7 +59,6 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/operators/quadrature/deltas_sparse_grid_quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
@@ -220,8 +220,8 @@ Hand-made delta tensor grids
 /// Regular 1D nodes of level @p lvl in dimension @p dim (boundary iff lvl >= offset).
 DataVector regularNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
                         const LvlType lvl) {
-  const DataVector innerNodes = coreAttributes.getNodeFamilyForDim(dim)->genNodesWithoutBoundary(
-      coreAttributes.getLvl2GPCntFuncForDim(dim)(lvl));
+  const DataVector innerNodes = coreAttributes.getNodeFamilyForDim(dim)->genInnerNodes(
+      coreAttributes.getGrowthFunctionForDim(dim)->nInnerNodes(lvl));
 
   if (lvl < coreAttributes.getBoundaryLevelOffset()) {
     return innerNodes;
@@ -711,8 +711,9 @@ size_t expectedNumberOfUniqueGridPoints(const SGGenInstr& genInstr,
     size_t nGP = 1;
 
     for (size_t dim = 0; dim < mi.size(); dim++) {
-      const Lvl2GPCntFunc f = genInstr.getLvl2GPCntFuncForDim(dim);
-      const size_t nInnerNodes = f(mi[dim]) - (mi[dim] == 0 ? 0 : f(mi[dim] - 1));
+      const GrowthFunction& f = genInstr.getGrowthFunctionForDim(dim);
+      const size_t nInnerNodes =
+          f->nInnerNodes(mi[dim]) - (mi[dim] == 0 ? 0 : f->nInnerNodes(mi[dim] - 1));
       nGP *= nInnerNodes + (mi[dim] == genInstr.getBoundaryLevelOffset() ? 2 : 0);
     }
 
@@ -1012,7 +1013,7 @@ BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       CompleteSGGenInstr genInstr(2, 2);
       genInstr.setNodeFamily(nodeFamily);
-      genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+      genInstr.setGrowthFunction(LinearGrowth());
 
       BOOST_CHECK_THROW(runQuadratureDelta(genProductFunc(), genInstr), std::invalid_argument);
     }
@@ -1309,63 +1310,6 @@ BOOST_AUTO_TEST_CASE(Sub_Trie_Of_Delta_Tensor_Grids_High_Dimensions) {
         genInstr.setBoundaryLevelOffset(static_cast<LvlType>(randGen.getUniformIndexRN(3)));
 
         checkSubTries(DeltasSparseGrid(genInstr));
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Node_Index_Map_Functions) {
-  CompleteSGGenInstr genInstr(2, 3);
-  genInstr.setNodeFamilies({equidistantNodes, clenshawCurtisNodes, equidistantNodes});
-  const DeltasSparseGrid deltasSG(genInstr);
-
-  const std::vector<NodeIdxLvlMapFunc> maps =
-      tools::deltas_sparse_grid_generation::compNodeIdxLvlMapFuncs(deltasSG);
-
-  BOOST_REQUIRE_EQUAL(maps.size(), size_t{3});
-  for (size_t dim = 0; dim < 3; dim++) {
-    const NodeFamily nodeFamily = genInstr.getNodeFamilyForDim(dim);
-
-    BOOST_CHECK(maps[dim] ==
-                nodeFamily->getNodeIdxMapFromDeltaTGLvlToRegularLvl(doublingLvl2GPCntFunction));
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Map_Node_Idx_Preserves_The_Node) {
-  // Maps the index of a delta node (with the boundary nodes on the boundary level offset) to the
-  // index of the same node in a regular tensor grid of a higher or equal level
-  for (const NodeFamily& nodeFamily : {equidistantNodes, clenshawCurtisNodes}) {
-    for (const LvlType boundaryLvlOffset : {0u, 1u, 2u, 5u, 1000u}) {
-      CompleteSGGenInstr genInstr(0, 1);
-      genInstr.setNodeFamily(nodeFamily);
-      genInstr.setBoundaryLevelOffset(boundaryLvlOffset);
-
-      const NodeIdxLvlMapFunc map =
-          nodeFamily->getNodeIdxMapFromDeltaTGLvlToRegularLvl(doublingLvl2GPCntFunction);
-
-      for (LvlType deltaLvl = 0; deltaLvl <= 5; deltaLvl++) {
-        const DataVector deltaNodes = expectedDeltaNodes(genInstr, 0, deltaLvl);
-
-        for (LvlType targetLvl = deltaLvl; targetLvl <= 6; targetLvl++) {
-          BOOST_TEST_CONTEXT(nameOf(nodeFamily)
-                             << " nodes, boundary level offset " << boundaryLvlOffset
-                             << ", delta level " << deltaLvl << " -> level " << targetLvl) {
-            const DataVector targetNodes = regularNodes(genInstr, 0, targetLvl);
-
-            for (GPCntType i = 0; i < deltaNodes.size(); i++) {
-              const GPCntType mappedIdx =
-                  tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular(
-                      static_cast<GPCntType>(deltaNodes.size()),
-                      static_cast<GPCntType>(targetNodes.size()), deltaLvl, targetLvl, i, map,
-                      deltaLvl == boundaryLvlOffset, targetLvl >= boundaryLvlOffset);
-
-              BOOST_TEST_CONTEXT("Delta node index " << i << " -> " << mappedIdx) {
-                BOOST_REQUIRE_LT(mappedIdx, targetNodes.size());
-                BOOST_CHECK_SMALL(targetNodes[mappedIdx] - deltaNodes[i], EPS);
-              }
-            }
-          }
-        }
       }
     }
   }

@@ -36,7 +36,8 @@
 #include <random>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -139,7 +140,7 @@ struct Settings {
 
 void configure(SGCoreAttributes& attributes, const Settings& settings) {
   attributes.setNodeFamily(settings.nodeFamily);
-  attributes.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  attributes.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   attributes.setBoundaryLevelOffset(settings.boundaryLvlOffset);
   attributes.setDomain(settings.unitDomain ? std::pair{0.0, 1.0} : std::pair{-0.5, 1.5});
 }
@@ -331,7 +332,7 @@ void checkGridOfInstr(const SGGenInstr& genInstr) {
 /// Both grid types (deltas sparse grids only for nested nodes).
 void checkBothGridTypes(const SGGenInstr& genInstr) {
   checkGridOfInstr<AssignableSG, SparseGrid>(genInstr);
-  if (genInstr.getNodeFamilyForDim(0)->isNested(sgpp::combigrid::doublingLvl2GPCntFunction)) {
+  if (genInstr.getNodeFamilyForDim(0) != NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes())) {
     checkGridOfInstr<AssignableDSG, DeltasSparseGrid>(genInstr);
   }
 }
@@ -481,7 +482,7 @@ BOOST_AUTO_TEST_CASE(Equal_Sizes_In_Sum_Lex_Order) {
   // One inner node per level and the boundary on every level: every tensor grid has 3^d points
   CompleteSGGenInstr genInstr(3, 3);
   configure(genInstr, {sgpp::combigrid::EquidistantNodes(), 0, true});
-  genInstr.setLvl2GPCntFunc(oneNodePerLvl);
+  genInstr.setGrowthFunction(sgpp::combigrid::LinearGrowth(1, 0));
   const SparseGrid grid(genInstr);
   const std::vector<size_t> nGP = pointCounts(grid);
   BOOST_REQUIRE(std::ranges::all_of(nGP, [&](size_t n) { return n == 27; }));

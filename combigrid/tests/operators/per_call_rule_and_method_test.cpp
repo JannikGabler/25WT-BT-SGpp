@@ -24,7 +24,7 @@
 #include <limits>
 #include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -120,7 +120,7 @@ CompleteSGGenInstr makeGenInstr(const NodeFamily& family, const size_t nDim, con
                                 const LvlType boundary) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(family);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain({-0.5, 1.25});
   return genInstr;

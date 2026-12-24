@@ -34,7 +34,7 @@
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/file_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/adaptive_cache_mode.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
@@ -125,7 +125,7 @@ struct Problem {
           const HyperCubeArea& domain, const bool withQuadrature)
       : genInstr(maxLvl, nDim), quadrature(withQuadrature) {
     genInstr.setNodeFamily(nodes);
-    genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     genInstr.setDomain(domain);
     sg = std::make_unique<SparseGrid>(genInstr);
@@ -207,7 +207,8 @@ BOOST_AUTO_TEST_CASE(adaptive_equals_uncached_bitwise) {
     for (const auto& [nodes, withQuadrature] :
          {std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()), true},
           std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes()), true},
-          std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes()), false}}) {
+          std::pair{sgpp::combigrid::NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes()),
+                    false}}) {
       for (const LvlType boundary : {0u, 1u}) {
         for (const size_t nDim : {1, 2, 3}) {
           for (const bool shifted : {false, true}) {

@@ -32,7 +32,7 @@
 #include <memory>
 #include <numeric>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -126,7 +126,7 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config, LvlMIVec& miVec) 
   }
   genInstr->setNodeFamily(config.nodes == "cc" ? NodeFamily(ClenshawCurtisNodes())
                                                : EquidistantNodes());
-  genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(DoublingGrowth());
   genInstr->setBoundaryLevelOffset(config.boundary);
   genInstr->setDomain(config.unitDomain ? HyperCubeArea(config.nDim, {0.0, 1.0})
                                         : shiftedDomain(config.nDim));
@@ -386,7 +386,7 @@ BOOST_AUTO_TEST_CASE(Small_Grids_Are_Thread_Count_Independent) {
 BOOST_AUTO_TEST_CASE(Wrong_Result_Size_Is_Rejected) {
   CompleteSGGenInstr genInstr(2, 2);
   genInstr.setNodeFamily(EquidistantNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   const DeltasSparseGrid dsg(genInstr);
   const VectorSourceFunc vecFunc(testFuncVec, 3);
   const DataVector point(2, 0.3);
@@ -462,7 +462,7 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
   for (const LvlType boundary : {0u, 1u, 2u}) {
     MIVecSGGenInstr genInstr(mis);
     genInstr.setNodeFamily(ClenshawCurtisNodes());
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);
     const misc::DSGGlobalInterpIndex& index = *tools::dsg_global_interpolation::getIndex(dsg, {});
@@ -479,7 +479,7 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
           BOOST_CHECK_EQUAL(index.rowDim(r), dim);
           // The regular nodes of the level: as many as the sparse grid of the level has
           BOOST_CHECK_EQUAL(index.nodes(r).size(),
-                            doublingLvl2GPCntFunction(lvl) + (lvl >= boundary ? 2u : 0u));
+                            DoublingGrowth().nInnerNodes(lvl) + (lvl >= boundary ? 2u : 0u));
         }
       }
     }
@@ -493,7 +493,7 @@ BOOST_AUTO_TEST_CASE(Kept_Index_Survives_Clearing_The_Node_Cache) {
     NodeCache cache;
     CompleteSGGenInstr genInstr(5, 2);
     genInstr.setNodeFamily(ClenshawCurtisNodes());
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     genInstr.setDomain({-1.0, 2.5});
     const DeltasSparseGrid dsg(genInstr, cache);
@@ -521,7 +521,7 @@ BOOST_AUTO_TEST_CASE(Index_Memory_Holds_No_Node_Copies) {
   for (const LvlType boundary : {0u, 1u}) {
     CompleteSGGenInstr genInstr(12, 1);
     genInstr.setNodeFamily(ClenshawCurtisNodes());
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);
     const misc::DSGGlobalInterpIndex index(dsg);
@@ -539,7 +539,7 @@ BOOST_AUTO_TEST_CASE(Single_Point_Grid) {
   // Level 0, boundary level offset 1: one grid point; the interpolant is constant
   CompleteSGGenInstr genInstr(0, 2);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
   const DeltasSparseGrid dsg(genInstr);
   const DataVector point(2, 0.9);

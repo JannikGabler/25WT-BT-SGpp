@@ -22,10 +22,10 @@ namespace combigrid {
  * interval. The key knows no levels or dimensions.
  *
  * - **Regular line** (@c nInnerNodesOfCoarserSet = 0): the @c nInnerNodes inner nodes of the
- *   family (@c NodeFamilyBase::genNodesWithoutBoundary) framed by the boundary nodes 0 and 1.
+ *   family (@c NodeFamilyBase::genInnerNodes) framed by the boundary nodes 0 and 1.
  * - **Delta line** (@c nInnerNodesOfCoarserSet > 0): the inner nodes of the set of
  *   @c nInnerNodes nodes that are not in the set of @c nInnerNodesOfCoarserSet nodes
- *   (@c NodeFamilyBase::genDeltaNodesWithoutBoundary), framed by 0 and 1. A delta line with an
+ *   (@c NodeFamilyBase::genDeltaNodes), framed by 0 and 1. A delta line with an
  *   empty coarser set is the regular line (same key).
  * - **Interval**: [0, 1] (compared bitwise) is the unit line; any other interval is a domain line,
  *   the unit line mapped onto the interval with @c tools::mapToDomain.

@@ -3,59 +3,68 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-#include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <algorithm>
+#include <cstddef>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <vector>
+#include <span>
+#include <stdexcept>
+#include <string>
 
 namespace sgpp {
 namespace combigrid {
 
 namespace tools {
-
-GPCntType getDeltaNodeCnt(LvlType lvl, Lvl2GPCntFunc lvl2GPCntFunc, bool includeNodesOnBoundary) {
-  return lvl2GPCntFunc(lvl) - (lvl > 0 ? lvl2GPCntFunc(lvl - 1) : 0) +
-         (includeNodesOnBoundary ? 2 : 0);
-}
-
-/// @brief Internal implementation details of the deltas-sparse-grid generation.
 namespace deltas_sparse_grid_generation {
 
-std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& deltasSparseGrid) {
-  const size_t nDim = deltasSparseGrid.nDim();
-  const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
-  const std::vector<NodeFamily>& nodeFamilies = coreAttributes.getNodeFamilies();
-  const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs = coreAttributes.getLvl2GPCntFuncs();
+namespace {
 
-  std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs(nDim);
+// Checks that the inner nodes of level @p lvl are inner nodes of level @p lvl + 1.
+void checkNestedLvls(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl) {
+  const GrowthFunction& growth = coreAttributes.getGrowthFunctionForDim(dim);
+  const GPCntType nInner = growth->nInnerNodes(lvl);
+  const GPCntType nInnerFiner = growth->nInnerNodes(lvl + 1);
+  if (coreAttributes.getNodeFamilyForDim(dim)->positionsInFinerSet(nInner, nInnerFiner)) return;
 
-  for (size_t dim = 0; dim < nDim; dim++) {
-    nodeIdxLvlMapFuncs[dim] =
-        nodeFamilies[dim]->getNodeIdxMapFromDeltaTGLvlToRegularLvl(lvl2GPCntFuncs[dim]);
-  }
-
-  return nodeIdxLvlMapFuncs;
+  throw std::invalid_argument(
+      "A DeltasSparseGrid needs nested nodes, but in dimension " + std::to_string(dim) +
+      " the inner nodes of level " + std::to_string(lvl) + " (count " + std::to_string(nInner) +
+      ") are not all inner nodes of level " + std::to_string(lvl + 1) + " (count " +
+      std::to_string(nInnerFiner) +
+      (nInner > nInnerFiner ? "; the growth function decreases" : "") +
+      "). Use another combination of node family and growth function, or a SparseGrid.");
 }
 
-GPCntType mapDeltaNodeIdxToRegular(const GPCntType nNodesInDeltaTG,
-                                   const GPCntType nNodesInTargetTG, const LvlType deltaTGLvl,
-                                   const LvlType targetTGLvl, const GPCntType gpIdxInDeltaTG,
-                                   const NodeIdxLvlMapFunc nodeIdxLvlMapFunc,
-                                   const bool boundaryInDeltaTG, const bool boundaryInTargetTG) {
-  if (boundaryInDeltaTG && gpIdxInDeltaTG == 0) {  // Left boundary node
-    return 0;
-  } else if (boundaryInDeltaTG && gpIdxInDeltaTG == nNodesInDeltaTG - 1) {  // Right boundary node
-    return nNodesInTargetTG - 1;
-  }
+}  // namespace
 
-  const GPCntType innerIdx = gpIdxInDeltaTG - (boundaryInDeltaTG ? 1 : 0);
-  return nodeIdxLvlMapFunc(innerIdx, deltaTGLvl, targetTGLvl) + (boundaryInTargetTG ? 1 : 0);
+// Consecutive dimensions often have the same nodes: each pair of levels is checked once for them.
+void checkNestedNodes(const SGCoreAttributes& coreAttributes,
+                      const misc::SGNodeHandler& checkedNodes,
+                      const std::span<const LvlType> maxLvls) {
+  LvlType checkedLvl = 0;  // The levels 0, ..., checkedLvl of the dimension are nested
+
+  for (size_t dim = 0; dim < maxLvls.size(); dim++) {
+    const LvlType heldLvl = checkedNodes.nDim() > 0 ? checkedNodes.maxLvl(dim) : 0;
+    const bool asPreviousDim = dim > 0 && haveSameNodes(coreAttributes, dim - 1, dim);
+    checkedLvl = asPreviousDim ? std::max(checkedLvl, heldLvl) : heldLvl;
+
+    for (; checkedLvl < maxLvls[dim]; checkedLvl++) {
+      checkNestedLvls(coreAttributes, dim, checkedLvl);
+    }
+  }
+}
+
+bool haveSameNodes(const SGCoreAttributes& coreAttributes, const size_t dim1, const size_t dim2) {
+  return coreAttributes.getNodeFamilyForDim(dim1) == coreAttributes.getNodeFamilyForDim(dim2) &&
+         coreAttributes.getGrowthFunctionForDim(dim1) ==
+             coreAttributes.getGrowthFunctionForDim(dim2);
 }
 
 }  // namespace deltas_sparse_grid_generation
-
 }  // namespace tools
 
 }  // namespace combigrid

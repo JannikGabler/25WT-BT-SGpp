@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <cstddef>
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/barycentric_formula.hpp>
@@ -12,11 +13,17 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
 
 namespace {
+
+/// Nodes of two sets closer than this are the same node: far above the round-off of nodes in [0, 1]
+/// (a few 1e-16), far below the distance of neighbours (second-type Chebyshev nodes: 1.7e-12 for
+/// 2^21 - 1 inner nodes).
+constexpr double SAME_NODE_TOLERANCE = 4e-15;
 
 /// Number of delta nodes of the pair (@p nInnerNodes, @p nInnerNodesOfCoarserSet).
 GPCntType nDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet) {
@@ -34,10 +41,12 @@ Regular nodes
 
 void NodeFamilyBase::genNodes(const GPCntType nNodes, const std::span<double> out,
                               const bool includeBoundary) const {
+  assert(out.size() == nNodes);
+
   if (includeBoundary) {
     genNodesWithBoundary(nNodes, out);
   } else {
-    genNodesWithoutBoundary(nNodes, out);
+    genInnerNodes(out);
   }
 }
 
@@ -55,7 +64,7 @@ void NodeFamilyBase::genNodesWithBoundary(const GPCntType nNodes,
   if (nNodes == 1) {
     out[0] = 0.5;
   } else if (nNodes >= 2) {
-    genNodesWithoutBoundary(nNodes - 2, out.subspan(1, nNodes - 2));
+    genInnerNodes(out.subspan(1, nNodes - 2));
     out[0] = 0.0;
     out[nNodes - 1] = 1.0;
   }
@@ -67,15 +76,60 @@ base::DataVector NodeFamilyBase::genNodesWithBoundary(const GPCntType nNodes) co
   return result;
 }
 
-base::DataVector NodeFamilyBase::genNodesWithoutBoundary(const GPCntType nNodes) const {
+base::DataVector NodeFamilyBase::genInnerNodes(const GPCntType nNodes) const {
   base::DataVector result(nNodes);
-  genNodesWithoutBoundary(nNodes, std::span<double>(result));
+  genInnerNodes(std::span<double>(result));
   return result;
 }
 
 /**************
-Delta nodes
+Nested node sets
 **************/
+
+/// Both sets are ascending: one pass over the finer set.
+std::optional<std::vector<GPCntType>> NodeFamilyBase::positionsInFinerSet(
+    const GPCntType nInnerNodes, const GPCntType nInnerNodesOfFinerSet) const {
+  if (nInnerNodes > nInnerNodesOfFinerSet) return std::nullopt;
+
+  const base::DataVector nodes = genInnerNodes(nInnerNodes);
+  const base::DataVector finerNodes = genInnerNodes(nInnerNodesOfFinerSet);
+  std::vector<GPCntType> positions;
+  positions.reserve(nInnerNodes);
+
+  GPCntType k = 0;
+  for (const double node : nodes) {
+    while (k < nInnerNodesOfFinerSet && finerNodes[k] < node - SAME_NODE_TOLERANCE) k++;
+    if (k == nInnerNodesOfFinerSet || !(finerNodes[k] <= node + SAME_NODE_TOLERANCE)) {
+      return std::nullopt;
+    }
+    positions.push_back(k++);
+  }
+  return positions;
+}
+
+/// The positions are ascending, so the delta nodes are the gaps between them.
+void NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
+                                   const GPCntType nInnerNodesOfCoarserSet,
+                                   const std::span<double> out) const {
+  const std::optional<std::vector<GPCntType>> positions =
+      positionsInFinerSet(nInnerNodesOfCoarserSet, nInnerNodes);
+  if (!positions) {
+    throw std::invalid_argument("The node sets are not nested.");
+  }
+  assert(out.size() == nInnerNodes - nInnerNodesOfCoarserSet);
+
+  const base::DataVector nodes = genInnerNodes(nInnerNodes);
+  size_t writeIdx = 0;
+  auto nextCoarser = positions->begin();
+  for (GPCntType i = 0; i < nInnerNodes; i++) {
+    if (nextCoarser != positions->end() && *nextCoarser == i) {
+      ++nextCoarser;
+    } else {
+      out[writeIdx++] = nodes[i];
+    }
+  }
+  assert(writeIdx == out.size());
+}
 
 void NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
                                    const GPCntType nInnerNodesOfCoarserSet,
@@ -84,7 +138,7 @@ void NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
     genDeltaNodesWithBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out);
   } else {
     assert(out.size() == nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet));
-    genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out);
+    genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, out);
   }
 }
 
@@ -103,7 +157,7 @@ void NodeFamilyBase::genDeltaNodesWithBoundary(const GPCntType nInnerNodes,
   const GPCntType nDelta = nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet);
   assert(out.size() == static_cast<size_t>(nDelta) + 2);
 
-  genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out.subspan(1, nDelta));
+  genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, out.subspan(1, nDelta));
   out[0] = 0.0;
   out[nDelta + 1] = 1.0;
 }
@@ -116,10 +170,10 @@ base::DataVector NodeFamilyBase::genDeltaNodesWithBoundary(
   return result;
 }
 
-base::DataVector NodeFamilyBase::genDeltaNodesWithoutBoundary(
-    const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet) const {
+base::DataVector NodeFamilyBase::genDeltaNodes(const GPCntType nInnerNodes,
+                                               const GPCntType nInnerNodesOfCoarserSet) const {
   base::DataVector result(nDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet));
-  genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, std::span<double>(result));
+  genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, std::span<double>(result));
   return result;
 }
 

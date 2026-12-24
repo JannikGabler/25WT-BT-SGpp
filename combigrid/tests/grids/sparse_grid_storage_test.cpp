@@ -31,7 +31,8 @@
 #include <set>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -51,7 +52,6 @@
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/data_vector/normalization.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <span>
 #include <string>
 #include <utility>
@@ -72,13 +72,14 @@ bool bitwiseEqual(const double a, const double b) {
 DataVector expectedNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
                          const LvlType lvl, const bool deltaNodes, const bool onDomain) {
   const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
-  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+  const GrowthFunction& growthFunction = coreAttributes.getGrowthFunctionForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
   DataVector nodes =
-      deltaNodes
-          ? nodeFamily->genDeltaNodes(lvl2GPCntFunc(lvl), lvl > 0 ? lvl2GPCntFunc(lvl - 1) : 0,
-                                      lvl == offset)
-          : nodeFamily->genNodes(lvl2GPCntFunc(lvl) + (lvl >= offset ? 2 : 0), lvl >= offset);
+      deltaNodes ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
+                                             lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0,
+                                             lvl == offset)
+                 : nodeFamily->genNodes(growthFunction->nInnerNodes(lvl) + (lvl >= offset ? 2 : 0),
+                                        lvl >= offset);
   if (onDomain) {
     const auto [lower, upper] = coreAttributes.getDomainForDim(dim);
     for (double& node : nodes) node = tools::mapToDomain(node, lower, upper - lower);
@@ -208,7 +209,7 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
                                                         : FirstTypeChebyshevNodes(),
                                  dim);
   }
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setDomain(domain);
   genInstr.setBoundaryLevelOffset(boundary);
   return genInstr;
@@ -268,14 +269,14 @@ BOOST_AUTO_TEST_CASE(One_Dimension_And_Empty_Multi_Index_Set) {
       const LvlMIVec empty(2, 0);
       MIVecSGGenInstr emptyInstr(empty);
       emptyInstr.setNodeFamily(EquidistantNodes());
-      emptyInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+      emptyInstr.setGrowthFunction(DoublingGrowth());
       emptyInstr.setBoundaryLevelOffset(boundary);
       const SparseGrid sg(emptyInstr);
       BOOST_CHECK_EQUAL(sg.nTG(), 0u);
       for (size_t dim = 0; dim < 2; dim++) {
         BOOST_CHECK_EQUAL(sg.maxLvl(dim), 0u);
         BOOST_CHECK_EQUAL(sg.nNodes(dim, 0),
-                          doublingLvl2GPCntFunction(0) + (boundary == 0 ? 2 : 0));
+                          DoublingGrowth().nInnerNodes(0) + (boundary == 0 ? 2 : 0));
       }
       checkNodes(sg, false);
     }
@@ -310,7 +311,7 @@ BOOST_AUTO_TEST_CASE(Dimensions_Have_Their_Own_Maximum_Levels) {
   const LvlMIVec mis{{1, 0, 0}, {0, 4, 0}, {0, 0, 3}};
   MIVecSGGenInstr genInstr(mis);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setDomain({{0.0, 1.0}, {-1.0, 1.0}, {0.0, 1.0}});
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);
@@ -522,7 +523,7 @@ BOOST_AUTO_TEST_CASE(Equality) {
   for (size_t i = miVec.size(); i-- > 0;) reversed.push_back(miVec[i]);
   MIVecSGGenInstr reversedInstr(reversed);
   reversedInstr.setNodeFamilies(genInstr.getNodeFamilies());
-  reversedInstr.setLvl2GPCntFuncs(genInstr.getLvl2GPCntFuncs());
+  reversedInstr.setGrowthFunctions(genInstr.getGrowthFunctions());
   reversedInstr.setBoundaryLevelOffset(1);
   BOOST_CHECK(sg == SparseGrid(reversedInstr));
 }
@@ -536,12 +537,11 @@ BOOST_AUTO_TEST_CASE(Delta_Node_Counts) {
     const DeltasSparseGrid dsg(genInstr);
     size_t nNodes = 0;
     for (LvlType lvl = 0; lvl <= 4; lvl++) {
-      BOOST_CHECK_EQUAL(dsg.nNodes(0, lvl),
-                        tools::getDeltaNodeCnt(lvl, doublingLvl2GPCntFunction, lvl == boundary));
+      BOOST_CHECK_EQUAL(dsg.nNodes(0, lvl), (size_t{1} << lvl) + (lvl == boundary ? 2 : 0));
       nNodes += dsg.nNodes(0, lvl);
     }
     // Nested nodes: the delta nodes of all levels are the nodes of the finest level
-    BOOST_CHECK_EQUAL(nNodes, doublingLvl2GPCntFunction(4) + (boundary <= 4 ? 2 : 0));
+    BOOST_CHECK_EQUAL(nNodes, DoublingGrowth().nInnerNodes(4) + (boundary <= 4 ? 2 : 0));
   }
 }
 
@@ -564,7 +564,7 @@ BOOST_AUTO_TEST_CASE(Handler_Slots_And_Line_Indices) {
     const LvlMIVec empty(2, 0);
     MIVecSGGenInstr emptyInstr(empty);
     emptyInstr.setNodeFamily(ClenshawCurtisNodes());
-    emptyInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    emptyInstr.setGrowthFunction(DoublingGrowth());
     emptyInstr.setBoundaryLevelOffset(boundary);
     checkHandlerSlots(SparseGrid(emptyInstr), false);
   }

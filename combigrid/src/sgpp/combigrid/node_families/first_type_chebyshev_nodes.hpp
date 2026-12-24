@@ -21,28 +21,19 @@ namespace combigrid {
  * The @f$n@f$ inner nodes are
  * @f$x_i = \tfrac12(1 - \cos(\tfrac{(2i+1)\pi}{2n}))@f$, the roots of the
  * @f$n@f$-th Chebyshev polynomial of the first kind shifted onto the
- * unit interval. These nodes are not nested across different @c nNodes.
+ * unit interval. The set of m nodes is a subset of the set of n iff n / m is an odd integer (e.g.
+ * for the counts 1, 3, 9, 27, ...); so the nodes are not nested for the built-in growths.
  */
 class FirstTypeChebyshevNodes : public NodeFamilyBase {
  public:
-  // The overloads of the base class (DataVector / out-of-place variants)
-  using NodeFamilyBase::genDeltaNodesWithoutBoundary;
-  using NodeFamilyBase::genNodesWithoutBoundary;
+  // The overload of the base class (out-of-place variant)
+  using NodeFamilyBase::genInnerNodes;
 
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamilyBase::genNodesWithoutBoundary(GPCntType, std::span<double>) const
-  void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
-
-  /**
-   * @brief Delta nodes (@ref NodeFamilyBase::genDeltaNodesWithoutBoundary) of the trivially nested
-   * pairs only: all nodes for an empty coarser set (m = 0), none for m = n.
-   * @throws std::invalid_argument for every other pair (the nested pairs n = (2k + 1) m, e.g.
-   * a tripling growth, are not supported).
-   */
-  void genDeltaNodesWithoutBoundary(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
-                                    std::span<double> out) const override;
+  /// @copydoc NodeFamilyBase::genInnerNodes(std::span<double>) const
+  void genInnerNodes(std::span<double> out) const override;
 
   /******
   Getters
@@ -57,23 +48,6 @@ class FirstTypeChebyshevNodes : public NodeFamilyBase {
   /// @brief Returns the barycentric formula with closed-form weights
   /// (@c global_interpolation::FirstTypeChebyshevBarycentricFormula).
   InterpolationMethod getInterpolationMethod() const override;
-
-  /// @copydoc NodeFamilyBase::isNested
-  bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;
-
-  /********
-  Utilities
-  ********/
-  /**
-   * TODO: Document
-   */
-  NodeIdxLvlMapFunc getNodeIdxMapBetweenLvls(Lvl2GPCntFunc lvl2GPCntFunc) const override;
-
-  /**
-   * TODO: Document
-   */
-  NodeIdxLvlMapFunc getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-      Lvl2GPCntFunc lvl2GPCntFunc) const override;
 
   /********
   Operators

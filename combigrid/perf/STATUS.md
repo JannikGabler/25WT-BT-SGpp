@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-141 (2026-12-23; accepted, commit pending) · Next free WP number: 143 ·
+Last processed: WP-139c (2026-12-24; accepted, commit pending) · Next free WP number: 143 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -54,7 +54,7 @@ Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
     RP-7 placements; ranking + feedback rules (now in the skill `perf-master` and the prompt template).
 - **Tests** (WP-35, owner 11-25): no known flaky test (any failure is real); tests pin golden values
   with tolerances, no bit patterns → "bitwise unchanged" is shown by a `perf_reference` snapshot diff.
-- **Refcheck** (since WP-139b2): 188 cases, expected **188 OK / 0 WARN / 0 FAIL** — any WARN is new (the amplified equi L5 / L6 cases were replaced
+- **Refcheck** (since WP-139c): 195 cases, expected **195 OK / 0 WARN / 0 FAIL** — any WARN is new (the amplified equi L5 / L6 cases were replaced
   by L3 versions; tolerances unchanged, owner 10-25 / 12-22).
 - **Optional dependencies** (owner 12-23): Boost stays optional → no `boost::container::small_vector` in code that must work without it.
 - **Commits**: the owner commits after every session ("Accept/Reject WP-NN: …": code, summary,
@@ -66,8 +66,7 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-139c | Nestedness by node positions (any nested growth) + `GrowthFunction` instead of `Lvl2GPCntFunc` (protected patches) | **ready** (prompt waits for the owner's go) · owner-placed |
-| then | WP-139d | Simplification review of the complete module (list for the owner first) + analysis of an optional `NodeFamilyBase::hash()` (owner 12-23) | planned · owner-placed |
+| next | WP-139d | Simplification review of the complete module (list for the owner first) + analysis of an optional `NodeFamilyBase::hash()` (owner 12-23) + handles without reference counting for built-in objects (from WP-139c) | **ready** (prompt waits for the owner's go) · owner-placed |
 | then | WP-110 | R7: interpolation indicators (D9 in-session; prompt against 139b / c) | planned · owner-placed |
 | then | WP-129 | Vector refinement: outputs of very different magnitudes (propose, discuss with the owner, implement) | planned · owner-placed (12-14) |
 | then | RP-9 | Re-profiling (rule 7: due before the next optimization WP) | planned · placed by the master |
@@ -100,12 +99,12 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 ## Next action
 
-**WP-139c** (ready; prompt waits for the owner's go) → 139d (plan: `results/WP-138/plan.md`) → WP-110 → WP-129 → RP-9 → WP-111. Everything else waits for
+**WP-139d** (ready; prompt waits for the owner's go) (plan: `results/WP-138/plan.md`) → WP-110 → WP-129 → RP-9 → WP-111. Everything else waits for
 the owner's placement or its rank. Backlogs at the end of PLAN.md: code hygiene (→ WP-54 → WP-55), numerics, documentation (owner 12-05).
 
 ## Open decisions for the owner
 
-**Needs an answer** (nothing below blocks WP-139c / WP-139d)
+**Needs an answer** (nothing below blocks WP-139d)
 - **Placement**: WP-78 + WP-130 as one caching session (master: size it soon); WP-123 (RP-8 recommends it); WP-34 (+ mechanism, e.g. serial operator or
   `OMP_NUM_THREADS=1` hint); WPs 37, 39, 80, 81, 112, 132, 133, 134, 135; WP-54 / 55 may move up.
 - **WP-98**: (A) `NodeFamily` sub-range virtual with serial default (master) or (B) OpenMP per family.
@@ -121,8 +120,7 @@ the owner's placement or its rank. Backlogs at the end of PLAN.md: code hygiene 
 - **Case realism** (WP-48): tiny SG interpolation grids (nTG = 1; µs calls) are not in the suite (WP-86 closed): add a case, or leave it?
 - **Outdated files**: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 
-**Decided in their WP**: WP-110 D9 · WP-111 needs a 256-core machine · WP-09 (adopt the proposed interface or not) · WP-139c's protected
-patches (`perf_problems.hpp`, `multiindex_vector_benchmark.cpp`, a reference case with even counts; the owner applies and rehashes).
+**Decided in their WP**: WP-110 D9 · WP-111 needs a 256-core machine · WP-09 (adopt the proposed interface or not).
 
 **Only if the owner wants it** (not planned)
 - CC weights with `-ffp-contract=off` (build-independent bits, ≤ 6.7e-16/m): **not now** (11-15); new evidence and options: Numerics backlog B. Revisit?
@@ -136,15 +134,14 @@ patches (`perf_problems.hpp`, `multiindex_vector_benchmark.cpp`, a reference cas
 ## Re-profiling
 
 Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **2** (WP-07 0.998x, WP-141 1.002x). Not counted: WP-139a (bug fix),
-WP-139b1 / b2 (refactorings, 0.997x / 1.000x), WP-140 (tests). → **RP-9 is due before the next optimization WP** (planned before WP-111; 139c … WP-129 are features / clean-ups).
+WP-139b1 / b2 (refactorings, 0.997x / 1.000x), WP-139c (feature, 1.001x), WP-140 (tests). → **RP-9 is due before the next optimization WP** (planned before WP-111; 139d … WP-129 are features / clean-ups).
 Rule: non-optimization WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`,
 `expensive/`, `refine/`, `refine/ expensive` have no baseline values (`expensive/` history: `results/WP-76/history/`,
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-23 WP-141 **accepted** (owner; commit pending; optimization): one list of `misc::IteratedDim` instead of five lists in the row-loop scratch; tiny
-  SG `interpolate` 1.05–1.22x at 2 / 16 t, affected suite cases 1.002x, memory 0.998, 188 cases bitwise. Accepted costs: the small struct, tiny SG `quadrature` at 2–4 t
-  partly slower (mutex sleeps). PLAN: 139c → ready, new WP-142 (low) and RP-9, "From WP-141" in 33 / 139d, Docs AK; LESSONS: 2 dropped lines, tcache
-  note corrected, 1 new note. Rule-7 counter 2. Next: WP-139c, prompt waits for the owner's go.
-- 2026-12-23 WP-139b2 committed 6843b55a4 (hash recorded). Owner's request: CLAUDE.md (§2, §6, §7) and STATUS.md shortened by the master; facts that were
-  only in CLAUDE.md → module-reference.md; settled decisions → HISTORY.md archive. **WP-141** prompt issued, status in progress.
+- 2026-12-24 WP-139c **accepted** (owner; commit pending; feature + clean-up; part A 2064fe69c): DSG for every nested family × growth (positions of the nodes),
+  `GrowthFunction` (`DoublingGrowth`, `LinearGrowth`) instead of `Lvl2GPCntFunc`, one shared delta order; suite 1.001x, memory 1.000 (2 `MEM+`: d100
+  refinement, glibc mmap threshold; 1 `MEM-`), 195 cases bitwise. Costs accepted: one shared d100 instruction at 16 t 0.68x / 0.71x, DSG generation equi d2 L20
+  1.36 → 1.80 ms, ≈ +1.5 µs per d100 grid. PLAN: 139d → ready, "From WP-139c" in 139d, 110; hygiene O, Docs AL; LESSONS: 2 dropped lines + 3 notes.
+  Rule-7 counter stays 2. Next: WP-139d, prompt waits for the owner's go.

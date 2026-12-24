@@ -22,7 +22,7 @@
 #include <sgpp/base/datatypes/DataMatrix.hpp>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
@@ -237,7 +237,7 @@ BOOST_AUTO_TEST_CASE(Empty_Grids) {
 BOOST_AUTO_TEST_CASE(Tensor_Grids_Of_A_Sparse_Grid) {
   CompleteSGGenInstr genInstr(4, 3);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);
   BOOST_REQUIRE_GT(sg.nTG(), 0u);

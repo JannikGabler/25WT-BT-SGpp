@@ -34,7 +34,7 @@
 #include <new>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
@@ -217,7 +217,7 @@ void withThreads(const int nThreads, const Body& body) {
 template <typename GenInstr>
 GenInstr& configure(GenInstr& genInstr, const cg::NodeFamily& nodes, const LvlType boundary) {
   genInstr.setNodeFamily(nodes);
-  genInstr.setLvl2GPCntFunc(cg::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(cg::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   return genInstr;
 }

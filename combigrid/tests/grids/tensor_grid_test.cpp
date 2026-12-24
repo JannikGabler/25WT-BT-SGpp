@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
@@ -58,7 +58,7 @@ CompleteSGGenInstr equiGenInstr(const LvlType maxLvl, const HyperCubeArea& domai
   CompleteSGGenInstr genInstr(maxLvl, domain.size());
   genInstr.setDomain(domain);
   genInstr.setNodeFamily(EquidistantNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundaryLevelOffset);
   return genInstr;
 }
@@ -233,7 +233,7 @@ BOOST_AUTO_TEST_CASE(Copies_Match_Views) {
         CompleteSGGenInstr genInstr(3, domain.size());
         genInstr.setDomain(domain);
         genInstr.setNodeFamily(family);
-        genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+        genInstr.setGrowthFunction(DoublingGrowth());
         genInstr.setBoundaryLevelOffset(offset);
         BOOST_TEST_CONTEXT("Offset " << offset << ", domain lower " << domain[0].first) {
           checkCopiesMatchViews(SparseGrid(genInstr));
@@ -278,7 +278,7 @@ BOOST_AUTO_TEST_CASE(Copy_Outlives_The_Grid_And_Its_Storage) {
     CompleteSGGenInstr genInstr(4, 2);
     genInstr.setDomain({{-1.0, 3.0}, {0.0, 1.0}});
     genInstr.setNodeFamily(ClenshawCurtisNodes());
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setBoundaryLevelOffset(1);
     const auto sg = std::make_unique<SparseGrid>(genInstr, *cache);
     for (const bool onDomain : {true, false}) {

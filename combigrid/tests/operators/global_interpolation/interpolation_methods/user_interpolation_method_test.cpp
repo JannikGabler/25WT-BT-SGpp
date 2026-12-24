@@ -23,7 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -129,7 +129,7 @@ CompleteSGGenInstr makeGenInstr(const NodeFamily& nodeFamily, const LvlType maxL
                                 const size_t nDim, const LvlType boundary, const bool unit) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodeFamily);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   if (!unit) genInstr.setDomain({-1.0, 2.5});
   return genInstr;
@@ -205,7 +205,7 @@ BOOST_AUTO_TEST_CASE(Piecewise_Linear_Method_Gives_The_Multilinear_Interpolant) 
     for (const bool unit : {true, false}) {
       CompleteSGGenInstr genInstr(nDim == 1 ? 5 : 3, nDim);
       genInstr.setNodeFamily(PiecewiseLinearFamily());
-      genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+      genInstr.setGrowthFunction(DoublingGrowth());
       genInstr.setBoundaryLevelOffset(0);
       if (!unit) genInstr.setDomain({-1.0, 2.5});
       const SparseGrid sg(genInstr);

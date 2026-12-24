@@ -70,7 +70,7 @@ CompleteSGGenInstr rootInstr() {
   CompleteSGGenInstr instr(0, N_DIM);
   instr.setDomain({0.0, 1.0});
   instr.setNodeFamily(ClenshawCurtisNodes());
-  instr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  instr.setGrowthFunction(DoublingGrowth());
   instr.setBoundaryLevelOffset(1);
   return instr;
 }

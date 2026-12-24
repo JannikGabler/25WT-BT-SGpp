@@ -24,7 +24,7 @@
 #include <cstdint>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
@@ -113,7 +113,7 @@ inline std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config) {
     genInstr = std::make_unique<sgpp::combigrid::CompleteSGGenInstr>(config.level, config.nDim);
   }
   genInstr->setNodeFamily(config.nodes);
-  genInstr->setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr->setBoundaryLevelOffset(config.boundary);
   sgpp::combigrid::HyperCubeArea domain(config.nDim, {0.0, 1.0});
   if (config.shifted) {

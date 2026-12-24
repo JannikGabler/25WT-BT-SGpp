@@ -22,7 +22,8 @@
 #include <cstddef>
 #include <limits>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -39,7 +40,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../functions/growth_functions/growth_test_tools.hpp"
+
 using namespace sgpp::combigrid;
+using growth_test_tools::FuncGrowth;
 using DataVector = sgpp::base::DataVector;
 
 namespace {
@@ -104,8 +108,8 @@ std::string boundaryName(const LvlType boundary) {
 }
 
 /// Number of nodes of level @p lvl (with the boundary nodes from level @p boundary on).
-size_t nNodes(const Lvl2GPCntFunc growth, const LvlType lvl, const LvlType boundary) {
-  return growth(lvl) + (lvl >= boundary ? 2 : 0);
+size_t nNodes(const GrowthFunction& growth, const LvlType lvl, const LvlType boundary) {
+  return growth->nInnerNodes(lvl) + (lvl >= boundary ? 2 : 0);
 }
 
 // Growths (strictly increasing or not) that give equal node counts with and without boundary
@@ -128,9 +132,9 @@ BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Levels_Reproduce_Polynomials) {
     for (LvlType lvl = 0; lvl <= 6; lvl++) {
       MIVecSGGenInstr genInstr(LvlMIVec{{lvl}});
       genInstr.setNodeFamily(ClenshawCurtisNodes());
-      genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+      genInstr.setGrowthFunction(DoublingGrowth());
       genInstr.setBoundaryLevelOffset(boundary);
-      const std::vector<size_t> degrees = {nNodes(doublingLvl2GPCntFunction, lvl, boundary) - 1};
+      const std::vector<size_t> degrees = {nNodes(DoublingGrowth(), lvl, boundary) - 1};
       const std::string what = "L" + std::to_string(lvl) + boundaryName(boundary);
       checkExactness(SparseGrid(genInstr), degrees, "SG " + what);
       checkExactness(DeltasSparseGrid(genInstr), degrees, "DSG " + what);
@@ -144,11 +148,11 @@ BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Tensor_Grids_Reproduce_Polynomials) {
     for (const LvlMI& mi : {LvlMI{2, 3}, LvlMI{3, 2, 1}, LvlMI{2, 0, 2, 3}}) {
       MIVecSGGenInstr genInstr(LvlMIVec(std::vector<LvlMI>{mi}));
       genInstr.setNodeFamily(ClenshawCurtisNodes());
-      genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+      genInstr.setGrowthFunction(DoublingGrowth());
       genInstr.setBoundaryLevelOffset(boundary);
       std::vector<size_t> degrees;
       for (size_t k = 0; k < mi.size(); k++) {
-        degrees.push_back(nNodes(doublingLvl2GPCntFunction, mi[k], boundary) - 1);
+        degrees.push_back(nNodes(DoublingGrowth(), mi[k], boundary) - 1);
       }
       const std::string what = "d" + std::to_string(mi.size()) + boundaryName(boundary);
       checkExactness(SparseGrid(genInstr), degrees, "SG " + what);
@@ -159,17 +163,17 @@ BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Tensor_Grids_Reproduce_Polynomials) {
 
 BOOST_AUTO_TEST_CASE(Equal_Node_Counts_With_And_Without_Boundary_Nodes) {
   // The same family and number of nodes in both dimensions, boundary nodes in one of them only.
-  // Custom growths: SparseGrid only (nestedness is unknown)
+  // The growths are not nested: SparseGrid only
   constexpr LvlType BOUNDARY = 2;
-  const std::vector<std::vector<Lvl2GPCntFunc>> growthPairs = {
-      {nineInnerNodesOnLevelOne, sevenInnerNodesOnLevelTwo},
-      {fewerInnerNodesOnLevelTwo, fewerInnerNodesOnLevelTwo}};
+  const std::vector<std::vector<GrowthFunction>> growthPairs = {
+      {FuncGrowth(nineInnerNodesOnLevelOne), FuncGrowth(sevenInnerNodesOnLevelTwo)},
+      {FuncGrowth(fewerInnerNodesOnLevelTwo), FuncGrowth(fewerInnerNodesOnLevelTwo)}};
   const std::vector<std::pair<std::string, NodeFamily>> families = {
       {"cc", ClenshawCurtisNodes()},
       {"equi", EquidistantNodes()},
       {"cheb1", FirstTypeChebyshevNodes()}};
   for (const auto& [name, family] : families) {
-    for (const std::vector<Lvl2GPCntFunc>& growths : growthPairs) {
+    for (const std::vector<GrowthFunction>& growths : growthPairs) {
       for (const bool swapped : {false, true}) {
         const size_t inner = swapped ? 1 : 0, closed = 1 - inner;
         LvlMI mi(2);
@@ -177,8 +181,8 @@ BOOST_AUTO_TEST_CASE(Equal_Node_Counts_With_And_Without_Boundary_Nodes) {
         mi[closed] = BOUNDARY;
         MIVecSGGenInstr genInstr(LvlMIVec(std::vector<LvlMI>{mi}));
         genInstr.setNodeFamily(family);
-        genInstr.setLvl2GPCntFuncForDim(growths[0], inner);
-        genInstr.setLvl2GPCntFuncForDim(growths[1], closed);
+        genInstr.setGrowthFunctionForDim(growths[0], inner);
+        genInstr.setGrowthFunctionForDim(growths[1], closed);
         genInstr.setBoundaryLevelOffset(BOUNDARY);
         const size_t n = nNodes(growths[0], mi[inner], BOUNDARY);
         BOOST_REQUIRE_EQUAL(nNodes(growths[1], mi[closed], BOUNDARY), n);

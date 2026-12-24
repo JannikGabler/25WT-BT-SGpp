@@ -6,13 +6,14 @@
 /**
  * @file sparse_grid_core_attributes.hpp
  * @brief The grid-defining attributes of a combination-technique sparse grid besides its level
- * multi-indices: domain, node families, level-to-grid-point-count functions, boundary level
+ * multi-indices: domain, node families, growth functions, boundary level
  * offset and the strategy of the combination coefficients.
  */
 #pragma once
 
 #include <cstddef>
 #include <memory>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
@@ -26,7 +27,7 @@ namespace combigrid {
  * @brief Grid-defining attributes of a sparse grid besides its level multi-indices.
  *
  * Together they define the tensor grid of every level multi-index @f$\vec{\ell}@f$: per dimension
- * @f$k@f$ the domain interval, the node family, the level-to-grid-point-count function (number of
+ * @f$k@f$ the domain interval, the node family, the growth function (number of inner
  * nodes of level @f$\ell_k@f$) and whether level @f$\ell_k@f$ uses the boundary nodes (boundary
  * level offset). The strategy of the combination coefficients (@c CTCoeffStrategy, default
  * @c RegularCTCoeffStrategy) is part of it too: it decides the coefficients of the closure of
@@ -47,7 +48,7 @@ class SGCoreAttributes {
    * @brief Constructs the attributes of an @p nDim -dimensional sparse grid.
    *
    * Default state: domain @f$[0,1]^{\mathrm{nDim}}@f$, equidistant nodes and the doubling
-   * level-to-grid-point-count function in every dimension, boundary level offset @c 0.
+   * growth in every dimension, boundary level offset @c 0.
    *
    * @param nDim Spatial dimensionality.
    */
@@ -90,11 +91,11 @@ class SGCoreAttributes {
   /// @brief Returns the node family for dimension @p dim.
   const NodeFamily& getNodeFamilyForDim(size_t dim) const;
 
-  /// @brief Returns the per-dimension level-to-grid-point-count growth functions.
-  const std::vector<Lvl2GPCntFunc>& getLvl2GPCntFuncs() const;
+  /// @brief Returns the per-dimension growth functions (numbers of inner nodes per level).
+  const std::vector<GrowthFunction>& getGrowthFunctions() const;
 
-  /// @brief Returns the level-to-count growth function for dimension @p dim.
-  Lvl2GPCntFunc getLvl2GPCntFuncForDim(size_t dim) const;
+  /// @brief Returns the growth function for dimension @p dim.
+  const GrowthFunction& getGrowthFunctionForDim(size_t dim) const;
 
   /**
    * @brief Returns whether the regular nodes of level @p lvl in dimension @p dim include the
@@ -104,7 +105,7 @@ class SGCoreAttributes {
 
   /**
    * @brief Returns the number of regular nodes of level @p lvl in dimension @p dim: the inner nodes
-   * (@ref getLvl2GPCntFuncForDim) plus the two boundary nodes if the level includes them.
+   * (@ref getGrowthFunctionForDim) plus the two boundary nodes if the level includes them.
    */
   size_t nNodes(size_t dim, LvlType lvl) const;
 
@@ -138,12 +139,12 @@ class SGCoreAttributes {
   /// @brief Replaces the per-dimension node families.
   void setNodeFamilies(const std::vector<NodeFamily>& nodeFamilies);
 
-  /// @brief Sets the level-to-count growth function for dimension @p dim.
-  void setLvl2GPCntFuncForDim(Lvl2GPCntFunc lvl2GPCntFunc, size_t dim);
+  /// @brief Sets the growth function for dimension @p dim.
+  void setGrowthFunctionForDim(const GrowthFunction& growthFunction, size_t dim);
   /// @brief Uses the same growth function for every dimension.
-  void setLvl2GPCntFunc(Lvl2GPCntFunc lvl2GPCntFunc);
+  void setGrowthFunction(const GrowthFunction& growthFunction);
   /// @brief Replaces the per-dimension growth functions.
-  void setLvl2GPCntFuncs(const std::vector<Lvl2GPCntFunc>& lvl2GPCntFuncs);
+  void setGrowthFunctions(const std::vector<GrowthFunction>& growthFunctions);
 
   /**
    * @brief Sets the strategy of the combination coefficients (default: @c RegularCTCoeffStrategy).
@@ -167,7 +168,7 @@ class SGCoreAttributes {
    *
    * Per-dimension settings (domain / node families / growth functions) are truncated to the new
    * length, or extended by entries that have to be set before the attributes are used (domain
-   * interval @c (0, 0), equidistant nodes, no growth function).
+   * interval @c (0, 0), equidistant nodes, doubling growth).
    *
    * @param newDimCnt New dimensionality.
    */
@@ -179,15 +180,6 @@ class SGCoreAttributes {
   /// @brief Returns the unique node families used across all dimensions.
   std::vector<NodeFamily> getUniqueNodeFamilies() const;
 
-  /**
-   * @brief Returns whether the nodes are nested (see @c NodeFamilyBase::isNested) in every
-   * dimension w.r.t. that dimension's level-to-grid-point-count function.
-   *
-   * @throws sgpp::base::not_implemented_exception if the nestedness of some node family
-   * is unknown for its level-to-grid-point-count function.
-   */
-  bool areNodesOfAllDimsNested() const;
-
   /// @}
 
   /// @name Operators
@@ -197,14 +189,15 @@ class SGCoreAttributes {
   /**
    * @brief Returns whether both describe the same discretization: the same dimensionality,
    * boundary level offset, domain intervals (compared with @c ==), node families and
-   * level-to-grid-point-count functions in every dimension, and strategies of the same type.
+   * growth functions in every dimension, and strategies of the same type.
    *
    * Strategies are compared by their dynamic type (<tt>typeid</tt>): every strategy so far has
    * no parameters.
    *
    * Node families are compared by @c NodeFamilyBase::operator==: built-in families are equal if
    * they have the same class (Clenshaw-Curtis and second-type Chebyshev nodes are the same class),
-   * custom ones as they define it.
+   * custom ones as they define it. Growth functions likewise (@c GrowthFunctionBase::operator==):
+   * the built-in ones are equal if they have the same class and parameters.
    *
    * @note Generation instructions (@c SGGenInstr) hide this operator with their own, which also
    * compares the multi-index recipe; to compare only the core attributes of instructions, compare
@@ -221,9 +214,9 @@ class SGCoreAttributes {
  private:
   LvlType boundaryLevelOffset;  ///< See @ref getBoundaryLevelOffset.
 
-  HyperCubeArea domain;                       ///< Per-dimension @c (min, max) intervals.
-  std::vector<NodeFamily> nodeFamilies;       ///< Per-dimension node families.
-  std::vector<Lvl2GPCntFunc> lvl2GPCntFuncs;  ///< Per-dimension growth functions.
+  HyperCubeArea domain;                         ///< Per-dimension @c (min, max) intervals.
+  std::vector<NodeFamily> nodeFamilies;         ///< Per-dimension node families.
+  std::vector<GrowthFunction> growthFunctions;  ///< Per-dimension growth functions.
   std::shared_ptr<const CTCoeffStrategy> ctCoeffStrategy;  ///< Prototype (shared by copies).
 };
 

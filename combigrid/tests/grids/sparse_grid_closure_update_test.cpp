@@ -34,7 +34,7 @@
 #include <cstdint>
 #include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -61,6 +61,8 @@
 #include <typeinfo>
 #include <utility>
 #include <vector>
+
+#include "../functions/growth_functions/growth_test_tools.hpp"
 
 using sgpp::base::DataVector;
 using sgpp::combigrid::CompleteSGGenInstr;
@@ -168,19 +170,18 @@ std::vector<size_t> pointCountsOf(const SparseGridBase& grid) {
 /// nodes (0: never).
 class ThrowingEquidistantNodes : public sgpp::combigrid::EquidistantNodes {
  public:
-  using EquidistantNodes::genDeltaNodesWithoutBoundary;
-  using EquidistantNodes::genNodesWithoutBoundary;
+  using EquidistantNodes::genDeltaNodes;
+  using EquidistantNodes::genInnerNodes;
 
-  void genNodesWithoutBoundary(const GPCntType nNodes, std::span<double> out) const override {
-    throwIfAbove(nNodes);
-    EquidistantNodes::genNodesWithoutBoundary(nNodes, out);
+  void genInnerNodes(const std::span<double> out) const override {
+    throwIfAbove(static_cast<GPCntType>(out.size()));
+    EquidistantNodes::genInnerNodes(out);
   }
 
-  void genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
-                                    const GPCntType nInnerNodesOfCoarserSet,
-                                    std::span<double> out) const override {
+  void genDeltaNodes(const GPCntType nInnerNodes, const GPCntType nInnerNodesOfCoarserSet,
+                     std::span<double> out) const override {
     throwIfAbove(nInnerNodes);
-    EquidistantNodes::genDeltaNodesWithoutBoundary(nInnerNodes, nInnerNodesOfCoarserSet, out);
+    EquidistantNodes::genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, out);
   }
 
   /// Inner node count above which generation throws (all objects).
@@ -193,10 +194,10 @@ class ThrowingEquidistantNodes : public sgpp::combigrid::EquidistantNodes {
   }
 };
 
-/// The doubling count function, throwing above level 2.
+/// The doubling growth, throwing above level 2.
 GPCntType throwingAboveLvl2(const LvlType lvl) {
-  if (lvl > 2) throw std::runtime_error("level-to-grid-point-count failed");
-  return sgpp::combigrid::doublingLvl2GPCntFunction(lvl);
+  if (lvl > 2) throw std::runtime_error("growth function failed");
+  return sgpp::combigrid::DoublingGrowth().nInnerNodes(lvl);
 }
 
 /// Sets the number of OpenMP threads for its lifetime.
@@ -222,7 +223,7 @@ struct Settings {
 
 void configure(SGCoreAttributes& attributes, const Settings& settings) {
   attributes.setNodeFamily(settings.nodeFamily);
-  attributes.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  attributes.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   attributes.setBoundaryLevelOffset(settings.boundaryLvlOffset);
   attributes.setDomain(settings.unitDomain ? std::pair{0.0, 1.0} : std::pair{-0.5, 1.5});
 }
@@ -417,7 +418,7 @@ BOOST_AUTO_TEST_SUITE(SparseGridBase_updateClosureDependentData)
 
 BOOST_AUTO_TEST_CASE(Update_Equals_Fresh_Grid) {
   for (const NodeFamily& family : allFamilies()) {
-    const bool nested = family->isNested(sgpp::combigrid::doublingLvl2GPCntFunction);
+    const bool nested = family != NodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes());
     for (LvlType offset = 0; offset <= 2; offset++) {
       for (const bool unitDomain : {true, false}) {
         for (size_t nDim = 1; nDim <= 3; nDim++) {
@@ -550,8 +551,8 @@ BOOST_AUTO_TEST_CASE(Failed_Level_To_Grid_Point_Count_Keeps_Nodes_And_Allows_Upd
   const Settings settings{sgpp::combigrid::ClenshawCurtisNodes(), 0, true};
   CompleteSGGenInstr oldInstr = completeInstr(2, 2, settings);
   CompleteSGGenInstr newInstr = completeInstr(3, 2, settings);
-  oldInstr.setLvl2GPCntFunc(throwingAboveLvl2);
-  newInstr.setLvl2GPCntFunc(throwingAboveLvl2);
+  oldInstr.setGrowthFunction(growth_test_tools::FuncGrowth(throwingAboveLvl2));
+  newInstr.setGrowthFunction(growth_test_tools::FuncGrowth(throwingAboveLvl2));
   AssignableSG grid(oldInstr);
   const GridState before = stateOf(grid);
   BOOST_CHECK_THROW(grid.assign(newInstr), std::runtime_error);

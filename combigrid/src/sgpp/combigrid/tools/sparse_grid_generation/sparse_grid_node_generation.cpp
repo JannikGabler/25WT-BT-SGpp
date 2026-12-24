@@ -4,6 +4,7 @@
 // sgpp.sparsegrids.org
 
 #include <cstddef>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_line_key.hpp>
@@ -26,11 +27,11 @@ NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim
 void setUnitLineKey(const SGCoreAttributes& coreAttributes, const size_t dim, const LvlType lvl,
                     const bool deltaNodes, NodeLineKey& key) {
   const NodeFamily& nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
-  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+  const GrowthFunction& growthFunction = coreAttributes.getGrowthFunctionForDim(dim);
 
   if (!(key.nodeFamily == nodeFamily)) key.nodeFamily = nodeFamily;
-  key.nInnerNodes = lvl2GPCntFunc(lvl);
-  key.nInnerNodesOfCoarserSet = (deltaNodes && lvl > 0) ? lvl2GPCntFunc(lvl - 1) : 0;
+  key.nInnerNodes = growthFunction->nInnerNodes(lvl);
+  key.nInnerNodesOfCoarserSet = (deltaNodes && lvl > 0) ? growthFunction->nInnerNodes(lvl - 1) : 0;
   key.interval = {0.0, 1.0};
 }
 
@@ -43,7 +44,7 @@ bool includesBoundary(const SGCoreAttributes& coreAttributes, const size_t dim, 
 NodeSet regularNodeSet(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache,
                        const size_t dim, const LvlType lvl) {
   return NodeSet(coreAttributes.getNodeFamilyForDim(dim),
-                 coreAttributes.getLvl2GPCntFuncForDim(dim)(lvl),
+                 coreAttributes.getGrowthFunctionForDim(dim)->nInnerNodes(lvl),
                  coreAttributes.includesBoundary(dim, lvl), nodeCache);
 }
 

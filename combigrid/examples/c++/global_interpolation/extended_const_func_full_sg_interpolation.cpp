@@ -1,7 +1,7 @@
 #include <iostream>
 #include <ostream>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
@@ -19,7 +19,7 @@ int main() {
   CompleteSGGenInstr genInstr(16, 2);
   genInstr.setDomain({-1, 1});
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+  genInstr.setGrowthFunction(LinearGrowth());
   genInstr.setBoundaryLevelOffset(2);
 
   const SparseGrid sg(genInstr);

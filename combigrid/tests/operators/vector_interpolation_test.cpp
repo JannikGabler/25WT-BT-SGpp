@@ -28,7 +28,7 @@
 #include <limits>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -114,7 +114,7 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const std::string& nodes, const LvlType
     genInstr = std::make_unique<CompleteSGGenInstr>(3, nDim);
   }
   genInstr->setNodeFamily(nodeFamilyByName(nodes));
-  genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(DoublingGrowth());
   genInstr->setBoundaryLevelOffset(boundary);
   genInstr->setDomain(unitDomain ? HyperCubeArea(nDim, {0.0, 1.0}) : shiftedDomain(nDim));
   return genInstr;

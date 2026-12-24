@@ -1395,19 +1395,21 @@ void addGridConstruction(Suite& suite, const std::string& gridName, const std::s
 /// instruction and on one shared node cache (its lines are held): the contention on the data the
 /// grids share (reference counts of the node families and lines, lock of the cache). To be run with
 /// 16 threads. Items: grids.
-void addConcurrentGridConstruction(Suite& suite, const std::string& nodes, const LvlType boundary,
+template <typename Grid>
+void addConcurrentGridConstruction(Suite& suite, const std::string& gridName,
+                                   const std::string& nodes, const LvlType boundary,
                                    const size_t nDim, const LvlType maxLvl) {
-  suite.addMicro("micro/gen/sg_concurrent/" + cfg(nodes, boundary, nDim, maxLvl),
+  suite.addMicro("micro/gen/" + gridName + "_concurrent/" + cfg(nodes, boundary, nDim, maxLvl),
                  [=](MicroRun& run) {
                    constexpr size_t GRIDS_PER_THREAD = 32;
                    CompleteSGGenInstr genInstr(maxLvl, nDim);
                    perf::configure(genInstr, nodes, boundary, perf::unitDomain(nDim));
-                   const SparseGrid holder(genInstr);  // Keeps the node lines alive
+                   const Grid holder(genInstr);  // Keeps the node lines alive
                    run.setItems(static_cast<double>(GRIDS_PER_THREAD) * omp_get_max_threads());
                    run.measure([&]() {
 #pragma omp parallel
                      for (size_t i = 0; i < GRIDS_PER_THREAD; i++) {
-                       const SparseGrid grid(genInstr);
+                       const Grid grid(genInstr);
                        doNotOptimize(grid.nTG());
                      }
                    });
@@ -1489,11 +1491,11 @@ std::vector<NodeLineKey> regularLineKeys(const NodeFamily& nodeFamily, const Lvl
                                          const bool alsoShifted) {
   std::vector<NodeLineKey> keys;
   for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
-    keys.push_back({nodeFamily, cg::doublingLvl2GPCntFunction(lvl), 0, {0.0, 1.0}});
+    keys.push_back({nodeFamily, cg::DoublingGrowth().nInnerNodes(lvl), 0, {0.0, 1.0}});
   }
   if (alsoShifted) {
     for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
-      keys.push_back({nodeFamily, cg::doublingLvl2GPCntFunction(lvl), 0, {-0.5, 1.25}});
+      keys.push_back({nodeFamily, cg::DoublingGrowth().nInnerNodes(lvl), 0, {-0.5, 1.25}});
     }
   }
   return keys;
@@ -2025,8 +2027,16 @@ int main(int argc, char** argv) {
   addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 2);
   addGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 2, true);
   addGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 100, 2);
-  addConcurrentGridConstruction(suite, "cc", 1, 100, 1);
-  addConcurrentGridConstruction(suite, "cc", 1, 5, 1);
+  addConcurrentGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 100, 1);
+  addConcurrentGridConstruction<SparseGrid>(suite, "sg", "cc", 1, 5, 1);
+  addConcurrentGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 100, 1);
+  addGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 100, 0);
+  addGridConstruction<DeltasSparseGrid>(suite, "dsg", "cc", 1, 100, 1);
+  // Long 1D node sets: check of the nestedness and delta order next to the node generation
+  for (const std::string nodes : {"equi", "cc"}) {
+    addGridConstruction<DeltasSparseGrid>(suite, "dsg", nodes, 0, 2, 20);
+    addDeltaPrep(suite, nodes, 0, 2, 20);
+  }
   // WP-77: the grid also computes the largest-first tensor-grid order (19448 tensor grids)
   addGridConstruction<SparseGrid>(suite, "sg", "equi", 1, 10, 7);
   // WP-92: grids on the node cache ([0, 1]: the domain nodes are the unit lines; shifted: domain

@@ -2,7 +2,7 @@
 #include <iostream>
 #include <ostream>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
@@ -32,7 +32,7 @@ int main() {
   MIVecSGGenInstr genInstr(mis);
   genInstr.setDomain({0, 1});
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(0);
 
   const SparseGrid sg(genInstr);

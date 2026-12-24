@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/delta_node_orders.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/dimension_overrides/dimension_overrides.hpp>
 #include <sgpp/combigrid/miscellaneous/flat_nested_vector/flat_nested_vector.hpp>
@@ -45,9 +46,7 @@ namespace misc {
  * handle the index holds, so the nodes stay valid while the index lives, also after
  * @c NodeCache::clear()), the weights of their 1D interpolation method (a row of a
  * @c NodeWeightTable, shared by the rows with the same nodes and computed on first use), and the
- * delta order: entry k is the
- * index (in the regular nodes) of the k-th node in delta order, i.e. the delta nodes of the
- * levels 0, 1, ..., l, each in the order of the deltas sparse grid's tensor grids (as
+ * delta order of the nodes (@c DeltaNodeOrders; as
  * @c tools::dsg_quadrature::comp1DWeights lists the quadrature weights).
  *
  * <b>Weight layout.</b> @ref weightLayout is a @c FlatNestedVec with the shape of
@@ -110,8 +109,8 @@ class DSGGlobalInterpIndex {
 
   /// @brief Returns the delta order of row @p row (see the class description).
   std::span<const GPCntType> deltaOrder(const size_t row) const noexcept {
-    return std::span<const GPCntType>(deltaOrder_)
-        .subspan(weightStart_[row], rowNodes_[row].size());
+    const size_t dim = rowDim_[row];
+    return deltaOrders_.order(dim, static_cast<LvlType>(row - nodes_.slotIdx(dim, 0)));
   }
 
   /// @brief Returns the shape of the per-call 1D weights (see the class description).
@@ -141,11 +140,11 @@ class DSGGlobalInterpIndex {
   std::vector<InterpolationMethod> methodOfDim_;   ///< Per dimension: its interpolation method.
   NodeWeightTable methodWeights_;                  ///< Weights of the interpolation methods.
   CTCoeffTrie coeffTrie_;                          ///< See @ref coeffTrie.
+  DeltaNodeOrders deltaOrders_;                    ///< See @ref deltaOrder.
   std::vector<size_t> rowDim_;                     ///< Per row: its dimension.
   std::vector<size_t> rowsBySize_;                 ///< See @ref rowsBySize.
   std::vector<NodeLine> rowLines_;                 ///< Per row: its regular unit line.
   std::vector<std::span<const double>> rowNodes_;  ///< Per row: its nodes in that line.
-  std::vector<GPCntType> deltaOrder_;              ///< Delta orders of the rows, back to back.
   std::vector<size_t> weightStart_;                ///< Per row: start in the flat weights.
   FlatNestedVec<double, 3> weightLayout_;          ///< See @ref weightLayout.
   size_t maxRowSize_ = 0;                          ///< See @ref maxRowSize.

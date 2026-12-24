@@ -28,7 +28,7 @@
 #include <cstdlib>
 #include <functional>
 #include <random>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
@@ -183,7 +183,7 @@ int main(int argc, char** argv) {
     run("SparseGrid(MIVecSGGenInstr) d=4", reps, [&input]() {
       sgpp::combigrid::MIVecSGGenInstr genInstr(input);
       genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
-      genInstr.setLvl2GPCntFunc(sgpp::combigrid::linearLvl2GPCntFunction);
+      genInstr.setGrowthFunction(sgpp::combigrid::LinearGrowth());
       const sgpp::combigrid::SparseGrid sg(genInstr);
       return sg.nTG();
     });

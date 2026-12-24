@@ -1,0 +1,2 @@
+12860 lines bitwise equal before / after at 1 threads
+12860 lines bitwise equal before / after at 16 threads

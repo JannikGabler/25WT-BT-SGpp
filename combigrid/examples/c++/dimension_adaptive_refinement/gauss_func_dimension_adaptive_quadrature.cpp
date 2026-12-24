@@ -65,7 +65,7 @@ CompleteSGGenInstr genInstr(const LvlType maxLvl) {
   CompleteSGGenInstr instr(maxLvl, N_DIM);
   instr.setDomain({0.0, 1.0});
   instr.setNodeFamily(ClenshawCurtisNodes());
-  instr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  instr.setGrowthFunction(DoublingGrowth());
   instr.setBoundaryLevelOffset(1);
   return instr;
 }

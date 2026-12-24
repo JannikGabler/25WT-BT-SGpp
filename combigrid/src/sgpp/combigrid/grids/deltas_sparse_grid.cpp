@@ -15,30 +15,13 @@
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
+#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <stdexcept>
 
 using sgpp::combigrid::tools::dim_adapt_ref::DimAdaptRefEngine;
 
 namespace sgpp {
 namespace combigrid {
-
-namespace {
-
-/**
- * Returns @p coreAttributes after checking that their nodes are nested. Checked up front for all
- * dimensions and levels at once: the delta node generation of the node cache would report
- * only the first non-nested pair of node counts it generates.
- */
-void checkedNested(const SGCoreAttributes& coreAttributes) {
-  if (!coreAttributes.areNodesOfAllDimsNested()) {
-    throw std::invalid_argument(
-        "The nodes have to be nested in every dimension w.r.t. the level-to-grid-point-count "
-        "function of that dimension.");
-  }
-}
-
-}  // namespace
 
 DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeCache& nodeCache)
     : DeltasSparseGrid(static_cast<const SGCoreAttributes&>(genInstr), nodeCache) {
@@ -48,9 +31,7 @@ DeltasSparseGrid::DeltasSparseGrid(const SGGenInstr& genInstr, NodeCache& nodeCa
 
 DeltasSparseGrid::DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache)
     : SparseGridBase(coreAttributes, misc::SGNodeHandler(nodeCache, /*deltaNodes=*/true),
-                     TGSelection::All) {
-  checkedNested(coreAttributes);
-}
+                     TGSelection::All) {}
 
 /// @name Dimension-adaptive refinement
 /// @{
@@ -74,6 +55,14 @@ DimAdaptRefStatistics DeltasSparseGrid::refine(DimAdaptRefIndicator& indicator,
 }
 
 /// @}
+
+/// Checked before the delta nodes are generated: an own generator of a node family need not notice
+/// that two sets are not nested.
+void DeltasSparseGrid::updateClosureDependentData() {
+  tools::deltas_sparse_grid_generation::checkNestedNodes(getCoreAttributes(), getSGNodeHandler(),
+                                                         getClosure().maxLvls());
+  SparseGridBase::updateClosureDependentData();
+}
 
 }  // namespace combigrid
 }  // namespace sgpp

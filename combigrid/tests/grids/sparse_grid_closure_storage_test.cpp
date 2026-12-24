@@ -24,7 +24,7 @@
 #include <cstddef>
 #include <iterator>
 #include <set>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
@@ -97,7 +97,7 @@ LvlMIVec anisotropic(const size_t nDim) {
 
 void configure(SGGenInstr& genInstr, const LvlType offset) {
   genInstr.setNodeFamily(sgpp::combigrid::ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(offset);
 }
 

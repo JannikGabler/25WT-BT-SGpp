@@ -19,7 +19,9 @@
 #include <functional>
 #include <limits>
 #include <memory>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -101,15 +103,14 @@ void checkEqual(const SGCoreAttributes& result, const SGCoreAttributes& expected
   BOOST_CHECK_EQUAL(result.getBoundaryLevelOffset(), expected.getBoundaryLevelOffset());
   BOOST_CHECK(result.getDomain() == expected.getDomain());
   BOOST_CHECK(result.getNodeFamilies() == expected.getNodeFamilies());
-  BOOST_CHECK(result.getLvl2GPCntFuncs() == expected.getLvl2GPCntFuncs());
+  BOOST_CHECK(result.getGrowthFunctions() == expected.getGrowthFunctions());
 }
 
 /// Non-default attributes in 3 dimensions (nested nodes in every dimension).
 SGCoreAttributes customAttributes() {
   SGCoreAttributes attributes(3);
   attributes.setNodeFamilies({clenshawCurtisNodes, equidistantNodes, clenshawCurtisNodes});
-  attributes.setLvl2GPCntFuncs(
-      {doublingLvl2GPCntFunction, doublingLvl2GPCntFunction, doublingLvl2GPCntFunction});
+  attributes.setGrowthFunctions({DoublingGrowth(), DoublingGrowth(), DoublingGrowth()});
   attributes.setBoundaryLevelOffset(1);
   attributes.setDomain(HyperCubeArea{{0.0, 1.0}, {-1.0, 1.0}, {2.0, 5.0}});
   return attributes;
@@ -132,8 +133,8 @@ BOOST_AUTO_TEST_CASE(Default_State) {
       BOOST_CHECK_EQUAL(attributes.getBoundaryLevelOffset(), 0u);
       BOOST_CHECK(attributes.getDomain() == HyperCubeArea(nDim, {0.0, 1.0}));
       BOOST_CHECK(attributes.getNodeFamilies() == std::vector<NodeFamily>(nDim, equidistantNodes));
-      BOOST_CHECK(attributes.getLvl2GPCntFuncs() ==
-                  std::vector<Lvl2GPCntFunc>(nDim, doublingLvl2GPCntFunction));
+      BOOST_CHECK(attributes.getGrowthFunctions() ==
+                  std::vector<GrowthFunction>(nDim, DoublingGrowth()));
     }
   }
 }
@@ -144,16 +145,16 @@ BOOST_AUTO_TEST_CASE(Per_Dimension_And_Uniform_Setters) {
   attributes.setDomainForDim({4.0, 6.0}, 1);
   attributes.setNodeFamily(clenshawCurtisNodes);
   attributes.setNodeFamilyForDim(firstTypeChebyshevNodes, 2);
-  attributes.setLvl2GPCntFunc(linearLvl2GPCntFunction);
-  attributes.setLvl2GPCntFuncForDim(doublingLvl2GPCntFunction, 0);
+  attributes.setGrowthFunction(LinearGrowth());
+  attributes.setGrowthFunctionForDim(DoublingGrowth(), 0);
   attributes.setBoundaryLevelOffset(7);
 
   BOOST_CHECK(attributes.getDomain() == HyperCubeArea({{-2.0, 3.0}, {4.0, 6.0}, {-2.0, 3.0}}));
   BOOST_CHECK(attributes.getDomainForDim(1) == std::make_pair(4.0, 6.0));
   BOOST_CHECK(attributes.getNodeFamilyForDim(0) == clenshawCurtisNodes);
   BOOST_CHECK(attributes.getNodeFamilyForDim(2) == firstTypeChebyshevNodes);
-  BOOST_CHECK(attributes.getLvl2GPCntFuncForDim(0) == doublingLvl2GPCntFunction);
-  BOOST_CHECK(attributes.getLvl2GPCntFuncForDim(1) == linearLvl2GPCntFunction);
+  BOOST_CHECK(attributes.getGrowthFunctionForDim(0) == DoublingGrowth());
+  BOOST_CHECK(attributes.getGrowthFunctionForDim(1) == LinearGrowth());
   BOOST_CHECK_EQUAL(attributes.getBoundaryLevelOffset(), 7u);
   BOOST_CHECK_CLOSE_FRACTION(attributes.getVolumeOfDomain(), 5.0 * 2.0 * 5.0, 1e-15);
 }
@@ -164,15 +165,14 @@ BOOST_AUTO_TEST_CASE(Vector_Setters_Copy_Leading_Entries) {
   attributes.setDomain(HyperCubeArea{{1.0, 2.0}});
   attributes.setNodeFamilies(
       {clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes, clenshawCurtisNodes});
-  attributes.setLvl2GPCntFuncs({linearLvl2GPCntFunction});
+  attributes.setGrowthFunctions({LinearGrowth()});
 
   BOOST_CHECK(attributes.getDomain() == HyperCubeArea({{1.0, 2.0}, {0.0, 1.0}, {0.0, 1.0}}));
   BOOST_CHECK(
       attributes.getNodeFamilies() ==
       std::vector<NodeFamily>({clenshawCurtisNodes, firstTypeChebyshevNodes, equidistantNodes}));
-  BOOST_CHECK(attributes.getLvl2GPCntFuncs() ==
-              std::vector<Lvl2GPCntFunc>(
-                  {linearLvl2GPCntFunction, doublingLvl2GPCntFunction, doublingLvl2GPCntFunction}));
+  BOOST_CHECK(attributes.getGrowthFunctions() ==
+              std::vector<GrowthFunction>({LinearGrowth(), DoublingGrowth(), DoublingGrowth()}));
 }
 
 BOOST_AUTO_TEST_CASE(Helper_Operations) {
@@ -184,10 +184,8 @@ BOOST_AUTO_TEST_CASE(Helper_Operations) {
       {clenshawCurtisNodes, equidistantNodes, SecondTypeChebyshevNodes(), equidistantNodes});
   BOOST_CHECK(attributes.getUniqueNodeFamilies() ==
               std::vector<NodeFamily>({clenshawCurtisNodes, equidistantNodes}));
-  BOOST_CHECK(attributes.areNodesOfAllDimsNested());
 
   attributes.setNodeFamilyForDim(firstTypeChebyshevNodes, 3);
-  BOOST_CHECK(!attributes.areNodesOfAllDimsNested());
 
   attributes.resize(2);
   BOOST_CHECK_EQUAL(attributes.nDim(), 2u);
@@ -196,25 +194,26 @@ BOOST_AUTO_TEST_CASE(Helper_Operations) {
   attributes.resize(3);
   BOOST_CHECK(attributes.getDomainForDim(2) == std::make_pair(0.0, 0.0));
   BOOST_CHECK(attributes.getNodeFamilyForDim(2) == equidistantNodes);
-  BOOST_CHECK(attributes.getLvl2GPCntFuncForDim(2) == nullptr);
+  BOOST_CHECK(attributes.getGrowthFunctionForDim(2) == GrowthFunction(DoublingGrowth()));
 }
 
 BOOST_AUTO_TEST_CASE(Boundary_And_Node_Counts_Per_Level) {
   SGCoreAttributes attributes(2);
-  attributes.setLvl2GPCntFuncForDim(linearLvl2GPCntFunction, 1);
+  attributes.setGrowthFunctionForDim(LinearGrowth(), 1);
   for (const LvlType offset : {LvlType{0}, LvlType{2}, std::numeric_limits<LvlType>::max()}) {
     attributes.setBoundaryLevelOffset(offset);
     for (size_t dim = 0; dim < 2; dim++) {
       for (LvlType lvl = 0; lvl <= 4; lvl++) {
         BOOST_CHECK_EQUAL(attributes.includesBoundary(dim, lvl), lvl >= offset);
-        BOOST_CHECK_EQUAL(attributes.nNodes(dim, lvl),
-                          attributes.getLvl2GPCntFuncForDim(dim)(lvl) + (lvl >= offset ? 2U : 0U));
+        BOOST_CHECK_EQUAL(
+            attributes.nNodes(dim, lvl),
+            attributes.getGrowthFunctionForDim(dim)->nInnerNodes(lvl) + (lvl >= offset ? 2U : 0U));
       }
     }
   }
   // No overflow of GPCntType by the boundary nodes
   attributes.setBoundaryLevelOffset(0);
-  attributes.setLvl2GPCntFunc([](LvlType) { return std::numeric_limits<GPCntType>::max(); });
+  attributes.setGrowthFunction(LinearGrowth(std::numeric_limits<GPCntType>::max(), 0));
   BOOST_CHECK_EQUAL(attributes.nNodes(0, 0),
                     size_t{std::numeric_limits<GPCntType>::max()} + size_t{2});
 }
@@ -274,7 +273,7 @@ BOOST_AUTO_TEST_CASE(Equality) {
       [](SGCoreAttributes& a) { a.setBoundaryLevelOffset(0); },
       [](SGCoreAttributes& a) { a.setDomainForDim({0.0, 1.0 + 1e-15}, 0); },
       [](SGCoreAttributes& a) { a.setNodeFamilyForDim(firstTypeChebyshevNodes, 1); },
-      [](SGCoreAttributes& a) { a.setLvl2GPCntFuncForDim(linearLvl2GPCntFunction, 2); },
+      [](SGCoreAttributes& a) { a.setGrowthFunctionForDim(LinearGrowth(), 2); },
       [](SGCoreAttributes& a) { a.resize(2); }};
   for (size_t i = 0; i < changes.size(); i++) {
     BOOST_TEST_CONTEXT("change " << i) {

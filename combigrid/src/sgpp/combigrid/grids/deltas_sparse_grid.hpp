@@ -29,6 +29,14 @@ class DimAdaptRefIndicator;
 /**
  * @brief Sparse grid stored as the disjoint union of its delta tensor grids, for nested nodes.
  *
+ * Every combination of node family and growth function works whose nodes are nested: in every
+ * dimension, the nodes of each level up to the maximum level of the grid have to be nodes of the
+ * next one (decided by @c NodeFamilyBase::positionsInFinerSet). Equidistant and Clenshaw-Curtis
+ * nodes with n inner nodes are nested in those with n' iff n + 1 divides n' + 1, first-type
+ * Chebyshev nodes iff n' / n is an odd integer. Levels may add no nodes. The check covers the
+ * levels the grid has: the constructor or a refinement throws at the first level that is not
+ * nested.
+ *
  * Describes the same combination @f$\sum_{\vec{\ell} \in I} c_{\vec{\ell}}\,
  * f_{\vec{\ell}}@f$ as the @c SparseGrid of the same generation instruction, but stores for every
  * level multi-index @f$\vec{\ell}@f$ of the downwards closure of @f$I@f$ only the grid points that
@@ -61,11 +69,11 @@ class DeltasSparseGrid : public SparseGridBase {
    *
    * @param genInstruction Generation instruction, only used during the construction (the grid
    *                       copies its core attributes); its nodes must be nested in every
-   *                       dimension.
+   *                       dimension (see the class documentation).
    * @param nodeCache    Cache of the node lines (see @c SparseGridBase::getNodeCache);
    *                       must outlive the grid.
-   * @throws std::invalid_argument if the nodes are not nested in some dimension (see
-   * @c SGCoreAttributes::areNodesOfAllDimsNested).
+   * @throws std::invalid_argument if the nodes of two consecutive levels are not nested (names the
+   *         dimension, the levels and their numbers of inner nodes).
    */
   DeltasSparseGrid(const SGGenInstr& genInstruction, NodeCache& nodeCache = getGlobalNodeCache());
 
@@ -92,7 +100,9 @@ class DeltasSparseGrid : public SparseGridBase {
    * @param indicator Ranks the candidates (see @c SparseGrid::refine).
    * @param criteria  Stopping criteria and bulk parameters.
    * @return Statistics of the call.
-   * @throws Those of @c SparseGrid::refine.
+   * @throws std::invalid_argument if the refinement reaches a level whose nodes are not nested
+   *         (then the grid may only be destroyed or assigned again), and those of
+   *         @c SparseGrid::refine.
    */
   DimAdaptRefStatistics refine(
       DimAdaptRefIndicator& indicator,
@@ -104,12 +114,19 @@ class DeltasSparseGrid : public SparseGridBase {
   /**
    * @brief Constructs a deltas sparse grid without tensor grids (delta nodes; see
    * @c SparseGridBase, <b>Implementing a grid type</b>).
-   * @param coreAttributes Grid-defining attributes (copied); the nodes must be nested in every
-   *                       dimension.
+   * @param coreAttributes Grid-defining attributes (copied); @ref updateClosureDependentData checks
+   *                       whether the nodes are nested.
    * @param nodeCache    Cache of the node lines; must outlive the grid.
-   * @throws std::invalid_argument if the nodes are not nested in some dimension.
    */
   DeltasSparseGrid(const SGCoreAttributes& coreAttributes, NodeCache& nodeCache);
+
+  /**
+   * @brief Checks that the levels added since the last call are nested, then as
+   * @c SparseGridBase::updateClosureDependentData.
+   * @throws std::invalid_argument if they are not (see the constructor), and what the parent
+   * throws.
+   */
+  void updateClosureDependentData() override;
 };
 
 }  // namespace combigrid

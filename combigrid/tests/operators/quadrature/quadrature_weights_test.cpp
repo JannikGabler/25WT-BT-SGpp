@@ -26,7 +26,9 @@
 #include <cstdint>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_view.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_table.hpp>
@@ -120,8 +122,8 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const WeightConfig& config, const LvlMI
     }
   }
   genInstr->setDomain(domain);
-  genInstr->setLvl2GPCntFunc(config.linearGrowth ? linearLvl2GPCntFunction
-                                                 : doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(config.linearGrowth ? GrowthFunction(LinearGrowth())
+                                                  : GrowthFunction(DoublingGrowth()));
   genInstr->setBoundaryLevelOffset(config.boundaryLvlOffset);
   return genInstr;
 }

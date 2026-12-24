@@ -29,7 +29,7 @@
 #include <random>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/node_cache/node_cache.hpp>
 #include <sgpp/combigrid/node_cache/node_cache_getter.hpp>
 #include <sgpp/combigrid/node_cache/node_line.hpp>
@@ -79,8 +79,8 @@ std::string nameOf(const NodeFamily& family) {
 /// Key of level @p lvl with the doubling growth (delta: the nodes level @p lvl adds).
 NodeLineKey keyOf(const NodeFamily& family, const LvlType lvl, const bool delta,
                   const std::pair<double, double>& interval = UNIT) {
-  const GPCntType n = doublingLvl2GPCntFunction(lvl);
-  const GPCntType m = (delta && lvl > 0) ? doublingLvl2GPCntFunction(lvl - 1) : 0;
+  const GPCntType n = DoublingGrowth().nInnerNodes(lvl);
+  const GPCntType m = (delta && lvl > 0) ? DoublingGrowth().nInnerNodes(lvl - 1) : 0;
   return {family, n, m, interval};
 }
 
@@ -211,7 +211,7 @@ BOOST_AUTO_TEST_CASE(Level_Zero_Delta_Line_Is_The_Regular_Line) {
     const NodeLine regular = cache.getLine(keyOf(family, 0, false));
     const NodeLine delta = cache.getLine(keyOf(family, 0, true));
     BOOST_CHECK_EQUAL(dataOf(regular), dataOf(delta));
-    BOOST_CHECK(bitwiseEqual(delta.nodes(false), family->genDeltaNodesWithoutBoundary(1, 0)));
+    BOOST_CHECK(bitwiseEqual(delta.nodes(false), family->genDeltaNodes(1, 0)));
   }
 }
 

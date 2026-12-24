@@ -31,7 +31,7 @@
 #include <map>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -120,7 +120,7 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config, LvlMIVec& miVec) 
   }
   genInstr->setNodeFamily(config.nodes == "cc" ? NodeFamily(ClenshawCurtisNodes())
                                                : EquidistantNodes());
-  genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(DoublingGrowth());
   genInstr->setBoundaryLevelOffset(config.boundary);
   genInstr->setDomain(config.unitDomain ? HyperCubeArea(config.nDim, {0.0, 1.0})
                                         : shiftedDomain(config.nDim));
@@ -354,7 +354,7 @@ BOOST_AUTO_TEST_CASE(Results_Independent_Of_Thread_Count) {
 BOOST_AUTO_TEST_CASE(Wrong_Result_Size_Is_Rejected) {
   CompleteSGGenInstr genInstr(2, 2);
   genInstr.setNodeFamily(EquidistantNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   const DeltasSparseGrid dsg(genInstr);
   const VectorSourceFunc vecFunc(testFuncVec, 3);
   const DataVector point(2, 0.3);
@@ -424,7 +424,7 @@ BOOST_AUTO_TEST_CASE(Index_Slots_Of_Doubling_Growth) {
   for (const LvlType boundary : {0u, 1u, 2u}) {
     CompleteSGGenInstr genInstr(4, 3);
     genInstr.setNodeFamily(ClenshawCurtisNodes());
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);
     const misc::DSGLinInterpIndex& index = *tools::dsg_lin_interpolation::getIndex(dsg, true);
@@ -455,7 +455,7 @@ BOOST_AUTO_TEST_CASE(Index_Rows_Are_The_Grid_Slots) {
     MIVecSGGenInstr genInstr(mis);
     genInstr.setNodeFamily(EquidistantNodes());
     genInstr.setNodeFamilyForDim(ClenshawCurtisNodes(), 1);
-    genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(DoublingGrowth());
     genInstr.setDomain({{-1.0, 2.0}, {0.0, 1.0}, {0.25, 0.5}});
     genInstr.setBoundaryLevelOffset(boundary);
     const DeltasSparseGrid dsg(genInstr);

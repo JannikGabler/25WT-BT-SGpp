@@ -31,7 +31,7 @@ mis = pysgpp.LvlMIVec([[0, 5, 0], [0, 4, 1], [0, 3, 2], [0, 2, 3], [0, 1, 4], [0
 genInstr = pysgpp.MIVecSGGenInstr(mis)
 genInstr.setDomain((0, 1))
 genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
-genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
+genInstr.setGrowthFunction(pysgpp.DoublingGrowth())
 genInstr.setBoundaryLevelOffset(0)
 
 sg = pysgpp.SparseGrid(genInstr)

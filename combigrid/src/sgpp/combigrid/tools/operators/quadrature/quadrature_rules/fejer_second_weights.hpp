@@ -19,7 +19,7 @@ namespace quadrature {
 /**
  * @brief Writes the weights of Fejér's second rule to @p out: the interpolatory quadrature on the
  * Chebyshev nodes of the second type without the boundary nodes (@c SecondTypeChebyshevNodes,
- * @c NodeFamilyBase::genNodesWithoutBoundary), on @f$[0,1]@f$.
+ * @c NodeFamilyBase::genInnerNodes), on @f$[0,1]@f$.
  *
  * The @f$n = m - 1@f$ nodes are @f$x_k = \tfrac12(1 - \cos(k\pi/m))@f$, @f$k = 1, \ldots, m - 1@f$
  * (the inner nodes of the Clenshaw-Curtis rule of @f$m + 1@f$ nodes); the rule is the integral of

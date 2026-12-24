@@ -22,7 +22,8 @@
 #include <cstdint>
 #include <numbers>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/node_families/clenshaw_curtis_nodes.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/first_type_chebyshev_nodes.hpp>
@@ -79,15 +80,13 @@ inline NodeFamily nodeFamilyByName(const std::string& name) {
 inline void configure(SGGenInstr& genInstr, const std::string& nodes,
                       const LvlType boundaryLvlOffset, const HyperCubeArea& domain) {
   genInstr.setNodeFamily(nodeFamilyByName(nodes));
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundaryLvlOffset);
   genInstr.setDomain(domain);
 }
 
 /// @brief Switches a generation instruction to linear growth: l + 1 inner nodes on level l.
-inline void setLinearGrowth(SGGenInstr& genInstr) {
-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
-}
+inline void setLinearGrowth(SGGenInstr& genInstr) { genInstr.setGrowthFunction(LinearGrowth()); }
 
 inline HyperCubeArea unitDomain(const size_t nDim) { return HyperCubeArea(nDim, {0.0, 1.0}); }
 

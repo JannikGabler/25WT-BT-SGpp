@@ -28,7 +28,8 @@
 #include <cstdint>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
@@ -71,7 +72,7 @@ CompleteSGGenInstr makeGenInstr(const LvlType maxLvl, const std::string& familie
                                                         : FirstTypeChebyshevNodes(),
                                  dim);
   }
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setDomain(domain);
   genInstr.setBoundaryLevelOffset(boundary);
   return genInstr;
@@ -93,12 +94,14 @@ HyperCubeArea makeDomain(const size_t nDim, const bool unit) {
 DataVector expectedUnitNodes(const SGCoreAttributes& coreAttributes, const size_t dim,
                              const LvlType lvl, const bool deltaNodes) {
   const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
-  const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+  const GrowthFunction& growthFunction = coreAttributes.getGrowthFunctionForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
   return deltaNodes
-             ? nodeFamily->genDeltaNodes(lvl2GPCntFunc(lvl), lvl > 0 ? lvl2GPCntFunc(lvl - 1) : 0,
+             ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
+                                         lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0,
                                          lvl == offset)
-             : nodeFamily->genNodes(lvl2GPCntFunc(lvl) + (lvl >= offset ? 2 : 0), lvl >= offset);
+             : nodeFamily->genNodes(growthFunction->nInnerNodes(lvl) + (lvl >= offset ? 2 : 0),
+                                    lvl >= offset);
 }
 
 /// Checks that every tensor grid of @p grid has the expected nodes in both coordinates, bitwise.
@@ -149,6 +152,12 @@ std::vector<uint64_t> nodeBits(const SparseGridBase& grid) {
   return result;
 }
 
+/// Whether a deltas sparse grid is possible (doubling growth).
+bool nestedNodes(const SGGenInstr& genInstr) {
+  return std::ranges::find(genInstr.getNodeFamilies(), NodeFamily(FirstTypeChebyshevNodes())) ==
+         genInstr.getNodeFamilies().end();
+}
+
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(grid_nodes_pinning)
@@ -181,7 +190,7 @@ BOOST_AUTO_TEST_CASE(Quad_Weight_Table_Rows_Are_The_Weights_Of_The_Rules) {
         for (size_t dim = 0; dim < sg.nDim(); dim++) {
           for (LvlType lvl = 0; lvl <= maxLvlOfDim(sg, dim); lvl++) {
             const bool includeBoundary = lvl >= boundary;
-            const GPCntType nNodes = doublingLvl2GPCntFunction(lvl) + (includeBoundary ? 2 : 0);
+            const GPCntType nNodes = DoublingGrowth().nInnerNodes(lvl) + (includeBoundary ? 2 : 0);
             const DataVector expected = weight_test_tools::quadWeights(
                 genInstr.getNodeFamilyForDim(dim), nNodes, includeBoundary);
             const double* const weights = table.weights(dim, lvl).data();
@@ -212,7 +221,8 @@ BOOST_AUTO_TEST_CASE(DSG_Global_Interp_Index_Has_The_Regular_Nodes) {
             for (LvlType lvl = 0; lvl <= index.maxLvl(dim); lvl++) {
               const size_t row = index.row(dim, lvl);
               const bool includeBoundary = lvl >= boundary;
-              const GPCntType nNodes = doublingLvl2GPCntFunction(lvl) + (includeBoundary ? 2 : 0);
+              const GPCntType nNodes =
+                  DoublingGrowth().nInnerNodes(lvl) + (includeBoundary ? 2 : 0);
               const NodeFamily family = genInstr.getNodeFamilyForDim(dim);
               const DataVector expected = family->genNodes(nNodes, includeBoundary);
               BOOST_CHECK_EQUAL(index.rowDim(row), dim);
@@ -249,7 +259,7 @@ BOOST_AUTO_TEST_CASE(Concurrent_Construction_Gives_The_Serial_Grids) {
   std::vector<std::vector<uint64_t>> expected;
   for (const CompleteSGGenInstr& genInstr : genInstrs) {
     expected.push_back(nodeBits(SparseGrid(genInstr)));
-    const bool nested = genInstr.areNodesOfAllDimsNested();
+    const bool nested = nestedNodes(genInstr);
     expected.push_back(nested ? nodeBits(DeltasSparseGrid(genInstr)) : std::vector<uint64_t>{});
   }
 
@@ -262,7 +272,7 @@ BOOST_AUTO_TEST_CASE(Concurrent_Construction_Gives_The_Serial_Grids) {
         for (size_t k = 0; k < genInstrs.size(); k++) {
           const size_t i = (k + t + round) % genInstrs.size();
           if (nodeBits(SparseGrid(genInstrs[i])) != expected[2 * i]) nMismatches++;
-          if (genInstrs[i].areNodesOfAllDimsNested() &&
+          if (nestedNodes(genInstrs[i]) &&
               nodeBits(DeltasSparseGrid(genInstrs[i])) != expected[2 * i + 1]) {
             nMismatches++;
           }

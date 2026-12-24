@@ -20,7 +20,9 @@
 #include <cmath>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid.hpp>
@@ -1059,8 +1061,8 @@ BOOST_AUTO_TEST_CASE(Process_Tensor_Grid_Matches_Naive_Sum) {
   randGen.setSeed();
   BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
     for (const std::string nodes : {"equidistant", "Clenshaw-Curtis", "mixed"}) {
-      for (const Lvl2GPCntFunc lvl2GPCntFunc :
-           {&doublingLvl2GPCntFunction, &linearLvl2GPCntFunction}) {
+      for (const GrowthFunction& growthFunction :
+           {GrowthFunction(DoublingGrowth()), GrowthFunction(LinearGrowth())}) {
         for (const LvlType boundaryLvlOffset : {0u, 1u, 2u}) {
           for (size_t nDim = 1; nDim <= 4; nDim++) {
             for (const bool unitDomain : {true, false}) {
@@ -1085,14 +1087,15 @@ BOOST_AUTO_TEST_CASE(Process_Tensor_Grid_Matches_Naive_Sum) {
                           : clenshawCurtisNodes;
                   genInstr->setNodeFamilyForDim(nodeFamily, dim);
                 }
-                genInstr->setLvl2GPCntFunc(lvl2GPCntFunc);
+                genInstr->setGrowthFunction(growthFunction);
                 genInstr->setBoundaryLevelOffset(boundaryLvlOffset);
                 genInstr->setDomain(unitDomain ? HyperCubeArea(nDim, {0.0, 1.0})
                                                : randomDomain(nDim));
 
                 BOOST_TEST_CONTEXT(
                     nodes << " nodes, "
-                          << (lvl2GPCntFunc == &doublingLvl2GPCntFunction ? "doubling" : "linear")
+                          << (growthFunction == GrowthFunction(DoublingGrowth()) ? "doubling"
+                                                                                 : "linear")
                           << " growth, boundary level offset " << boundaryLvlOffset << ", nDim "
                           << nDim << (unitDomain ? ", unit domain" : ", random domain")
                           << (genInstr == &completeGenInstr ? ", complete" : ", MIVec")) {

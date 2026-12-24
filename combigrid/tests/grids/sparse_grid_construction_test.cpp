@@ -12,7 +12,7 @@
  *
  * The expected grids are assembled by hand in @c ExpectedSG, a list of owning
  * @c TensorGridCTData. Their multi-indices and coefficients are computed by closed formulas or
- * brute force, and their node lists only from @c NodeFamily::genNodesWithoutBoundary (mapped
+ * brute force, and their node lists only from @c NodeFamily::genInnerNodes (mapped
  * onto the domain with @c tools::mapToDomain), independently of the library's sparse grid
  * generation code.
  */
@@ -28,7 +28,9 @@
 #include <functional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/tools/RandomNumberGenerator.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -117,7 +119,7 @@ std::string toString(const LvlMI& mi) {
 /// The @p nInnerNodes inner nodes of @p nodeFamily, framed by 0 and 1 if @p withBoundary.
 sgpp::base::DataVector expectedNodes(const NodeFamily& nodeFamily, const GPCntType nInnerNodes,
                                      const bool withBoundary) {
-  const sgpp::base::DataVector innerNodes = nodeFamily->genNodesWithoutBoundary(nInnerNodes);
+  const sgpp::base::DataVector innerNodes = nodeFamily->genInnerNodes(nInnerNodes);
 
   if (!withBoundary) {
     return innerNodes;
@@ -136,7 +138,7 @@ ExpectedTG makeTG(const std::vector<sgpp::base::DataVector>& nodesPerDim) { retu
 
 /**
  * Tensor grid of level @p mi as it should be generated from @p genInstr: in dimension k,
- * Lvl2GPCntFunc_k(l_k) inner nodes of NodeFamily_k, plus the boundary nodes 0 and 1 iff
+ * n_k(l_k) inner nodes of NodeFamily_k, plus the boundary nodes 0 and 1 iff
  * l_k >= boundary level offset, mapped onto the domain with tools::mapToDomain.
  */
 ExpectedTG expectedTG(const LvlMI& mi, const SGGenInstr& genInstr) {
@@ -144,7 +146,7 @@ ExpectedTG expectedTG(const LvlMI& mi, const SGGenInstr& genInstr) {
 
   for (size_t dim = 0; dim < genInstr.nDim(); dim++) {
     nodesPerDim.push_back(expectedNodes(genInstr.getNodeFamilyForDim(dim),
-                                        genInstr.getLvl2GPCntFuncForDim(dim)(mi[dim]),
+                                        genInstr.getGrowthFunctionForDim(dim)->nInnerNodes(mi[dim]),
                                         mi[dim] >= genInstr.getBoundaryLevelOffset()));
     const auto [lower, upper] = genInstr.getDomainForDim(dim);
     for (double& node : nodesPerDim.back()) node = tools::mapToDomain(node, lower, upper - lower);
@@ -307,11 +309,11 @@ CTCoeffType sumOfCoeffs(const SparseGridBase& sg) {
 void setRandomSettings(SGGenInstr& genInstr) {
   const NodeFamily nodeFamilies[] = {equidistantNodes, clenshawCurtisNodes,
                                      firstTypeChebyshevNodes};
-  const Lvl2GPCntFunc lvl2GPCntFuncs[] = {linearLvl2GPCntFunction, doublingLvl2GPCntFunction};
+  const GrowthFunction growthFunctions[] = {LinearGrowth(), DoublingGrowth()};
 
   for (size_t dim = 0; dim < genInstr.nDim(); dim++) {
     genInstr.setNodeFamilyForDim(nodeFamilies[randGen.getUniformIndexRN(3)], dim);
-    genInstr.setLvl2GPCntFuncForDim(lvl2GPCntFuncs[randGen.getUniformIndexRN(2)], dim);
+    genInstr.setGrowthFunctionForDim(growthFunctions[randGen.getUniformIndexRN(2)], dim);
   }
 
   genInstr.setBoundaryLevelOffset(static_cast<LvlType>(randGen.getUniformIndexRN(3)));
@@ -321,7 +323,7 @@ void setRandomSettings(SGGenInstr& genInstr) {
 void copySettings(const SGGenInstr& from, SGGenInstr& to) {
   to.setDomain(from.getDomain());
   to.setNodeFamilies(from.getNodeFamilies());
-  to.setLvl2GPCntFuncs(from.getLvl2GPCntFuncs());
+  to.setGrowthFunctions(from.getGrowthFunctions());
   to.setBoundaryLevelOffset(from.getBoundaryLevelOffset());
 }
 
@@ -331,7 +333,7 @@ void checkSameSettings(const SGCoreAttributes& result, const SGCoreAttributes& e
   BOOST_CHECK_EQUAL(result.getBoundaryLevelOffset(), expected.getBoundaryLevelOffset());
   BOOST_CHECK(result.getDomain() == expected.getDomain());
   BOOST_CHECK(result.getNodeFamilies() == expected.getNodeFamilies());
-  BOOST_CHECK(result.getLvl2GPCntFuncs() == expected.getLvl2GPCntFuncs());
+  BOOST_CHECK(result.getGrowthFunctions() == expected.getGrowthFunctions());
 }
 
 /// Random multi-index with components in [0, @p maxComp].
@@ -370,7 +372,7 @@ BOOST_AUTO_TEST_CASE(Random_1D) {
 
     CompleteSGGenInstr genInstr(maxLvl, 1);
     genInstr.setNodeFamily(equidistantNodes);
-    genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+    genInstr.setGrowthFunction(LinearGrowth());
     genInstr.setBoundaryLevelOffset(0);
 
     // A single full grid of level maxLvl: maxLvl + 1 inner nodes and the boundary
@@ -390,7 +392,7 @@ BOOST_AUTO_TEST_CASE(Random_1D) {
 BOOST_AUTO_TEST_CASE(Complex_2D) {
   CompleteSGGenInstr genInstr(2, 2);
   genInstr.setNodeFamilies({equidistantNodes, clenshawCurtisNodes});
-  genInstr.setLvl2GPCntFuncs({doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({DoublingGrowth(), LinearGrowth()});
   genInstr.setBoundaryLevelOffset(1);
 
   // Dimension 0: 2^(l+1) - 1 equidistant inner nodes, dimension 1: l + 1 Clenshaw-Curtis inner
@@ -421,7 +423,7 @@ BOOST_AUTO_TEST_CASE(Complex_2D) {
 BOOST_AUTO_TEST_CASE(Level0_3D) {
   CompleteSGGenInstr genInstr(0, 3);
   genInstr.setNodeFamily(equidistantNodes);
-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+  genInstr.setGrowthFunction(LinearGrowth());
   genInstr.setBoundaryLevelOffset(1);
 
   // A single tensor grid consisting of the midpoint of the unit cube
@@ -436,8 +438,7 @@ BOOST_AUTO_TEST_CASE(Mixed_Settings_3D) {
 
   CompleteSGGenInstr genInstr(maxLvl, 3);
   genInstr.setNodeFamilies({equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes});
-  genInstr.setLvl2GPCntFuncs(
-      {doublingLvl2GPCntFunction, linearLvl2GPCntFunction, doublingLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({DoublingGrowth(), LinearGrowth(), DoublingGrowth()});
   genInstr.setBoundaryLevelOffset(1);
 
   const SparseGrid result(genInstr);
@@ -472,7 +473,7 @@ BOOST_AUTO_TEST_CASE(Omits_Zero_Coefficients) {
 
   CompleteSGGenInstr genInstr(maxLvl, 3);
   genInstr.setNodeFamily(equidistantNodes);
-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+  genInstr.setGrowthFunction(LinearGrowth());
 
   const SparseGrid result(genInstr);
 
@@ -501,8 +502,7 @@ BOOST_AUTO_TEST_CASE(Boundary_Level_Offset) {
     BOOST_TEST_CONTEXT("Boundary level offset: " << boundaryLevelOffset) {
       CompleteSGGenInstr genInstr(maxLvl, 3);
       genInstr.setNodeFamilies({equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes});
-      genInstr.setLvl2GPCntFuncs(
-          {linearLvl2GPCntFunction, doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+      genInstr.setGrowthFunctions({LinearGrowth(), DoublingGrowth(), LinearGrowth()});
       genInstr.setBoundaryLevelOffset(boundaryLevelOffset);
 
       const SparseGrid result(genInstr);
@@ -519,7 +519,8 @@ BOOST_AUTO_TEST_CASE(Boundary_Level_Offset) {
         for (size_t dim = 0; dim < 3; dim++) {
           BOOST_TEST_CONTEXT("Tensor grid " << toString(tg.mi) << ", dimension " << dim) {
             const bool withBoundary = tg.mi[dim] >= boundaryLevelOffset;
-            const GPCntType nInnerNodes = genInstr.getLvl2GPCntFuncForDim(dim)(tg.mi[dim]);
+            const GPCntType nInnerNodes =
+                genInstr.getGrowthFunctionForDim(dim)->nInnerNodes(tg.mi[dim]);
             const size_t lastNodeIdx = firstNodeIdx + gpCntPerDim[dim] - 1;
 
             BOOST_CHECK_EQUAL(gpCntPerDim[dim], withBoundary ? nInnerNodes + 2 : nInnerNodes);
@@ -539,7 +540,7 @@ BOOST_AUTO_TEST_CASE(Nodes_Mapped_Onto_Domain) {
   // tools::mapToDomain (bitwise); multi-indices and coefficients do not depend on the domain
   CompleteSGGenInstr unitGenInstr(3, 2);
   unitGenInstr.setNodeFamilies({clenshawCurtisNodes, equidistantNodes});
-  unitGenInstr.setLvl2GPCntFuncs({doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+  unitGenInstr.setGrowthFunctions({DoublingGrowth(), LinearGrowth()});
   unitGenInstr.setBoundaryLevelOffset(1);
 
   CompleteSGGenInstr scaledGenInstr = unitGenInstr;
@@ -579,7 +580,7 @@ BOOST_AUTO_TEST_CASE(Coefficients_Sum_To_One) {
       BOOST_TEST_CONTEXT("Run: " << run << ", nDim: " << nDim << ", maxLvl: " << maxLvl) {
         CompleteSGGenInstr genInstr(maxLvl, nDim);
         genInstr.setNodeFamily(equidistantNodes);
-        genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+        genInstr.setGrowthFunction(LinearGrowth());
 
         BOOST_CHECK_EQUAL(sumOfCoeffs(SparseGrid(genInstr)), 1);
       }
@@ -596,7 +597,7 @@ BOOST_AUTO_TEST_CASE(Downwards_Closed_2D) {
 
   MIVecSGGenInstr genInstr(mis);
   genInstr.setNodeFamilies({clenshawCurtisNodes, equidistantNodes});
-  genInstr.setLvl2GPCntFuncs({doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({DoublingGrowth(), LinearGrowth()});
   genInstr.setBoundaryLevelOffset(1);
 
   // Inclusion-exclusion yields c(2, 0) = c(1, 1) = 1, c(1, 0) = -1 and c(0, 0) = c(0, 1) = 0
@@ -646,8 +647,7 @@ BOOST_AUTO_TEST_CASE(Single_MI_Gives_Full_Grid) {
 
   MIVecSGGenInstr genInstr(mis);
   genInstr.setNodeFamilies({clenshawCurtisNodes, equidistantNodes, firstTypeChebyshevNodes});
-  genInstr.setLvl2GPCntFuncs(
-      {linearLvl2GPCntFunction, doublingLvl2GPCntFunction, doublingLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({LinearGrowth(), DoublingGrowth(), DoublingGrowth()});
   genInstr.setBoundaryLevelOffset(1);
 
   ExpectedSG expected(3);
@@ -770,8 +770,7 @@ BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_Complete_SG_Gen_Instr) {
 
   CompleteSGGenInstr genInstr(maxLvl, 3);
   genInstr.setNodeFamilies({equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes});
-  genInstr.setLvl2GPCntFuncs(
-      {linearLvl2GPCntFunction, doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({LinearGrowth(), DoublingGrowth(), LinearGrowth()});
   genInstr.setBoundaryLevelOffset(1);
   genInstr.setDomain(HyperCubeArea{{0.0, 1.0}, {-1.0, 1.0}, {2.0, 5.0}});
 
@@ -785,7 +784,7 @@ BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_Complete_SG_Gen_Instr) {
   // Later changes of the original instruction affect neither the stored attributes nor the grid
   genInstr.setMaxLvl(4);
   genInstr.setNodeFamily(clenshawCurtisNodes);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(0);
   genInstr.setDomain({-5.0, 5.0});
 
@@ -802,7 +801,7 @@ BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_MIVec_SG_Gen_Instr) {
 
   MIVecSGGenInstr genInstr(mis);
   genInstr.setNodeFamilies({clenshawCurtisNodes, firstTypeChebyshevNodes});
-  genInstr.setLvl2GPCntFuncs({doublingLvl2GPCntFunction, linearLvl2GPCntFunction});
+  genInstr.setGrowthFunctions({DoublingGrowth(), LinearGrowth()});
   genInstr.setBoundaryLevelOffset(2);
 
   const MIVecSGGenInstr originalGenInstr = genInstr;
@@ -814,7 +813,7 @@ BOOST_AUTO_TEST_CASE(Stores_Core_Attributes_Of_MIVec_SG_Gen_Instr) {
 
   // Later changes of the original instruction affect neither the stored attributes nor the grid
   genInstr.setNodeFamily(equidistantNodes);
-  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+  genInstr.setGrowthFunction(LinearGrowth());
   genInstr.setBoundaryLevelOffset(0);
 
   checkSameSettings(storedAttributes, originalGenInstr);

@@ -3,54 +3,63 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
-// Python bindings for the level-to-grid-point-count (growth) functions and the node families
-// of the combigrid module.
+// Python bindings for the growth functions and the node families of the combigrid module.
+
+// SharedObject: only what Python needs is declared (the C++ constructor is a constrained template).
+namespace sgpp {
+namespace combigrid {
+template <typename Base>
+class SharedObject {
+ public:
+  const Base* operator->() const;
+};
+}  // namespace combigrid
+}  // namespace sgpp
 
 // ---------------------------------------------------------------------------
-// Lvl2GPCntFunc = GPCntType (*)(LvlType)
+// GrowthFunction
 // ---------------------------------------------------------------------------
 
-// Lvl2GPCntFunc is a plain C function pointer. %callback("%s") exposes the two predefined growth
-// functions as function pointer constants under their C++ names, so that
-//     genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
-// reads exactly like the C++ code. Pointers returned by the getters compare equal (==) to these
-// constants.
-// Limitations (inherent to a context-free C function pointer):
-//  - The constants are not callable from Python.
-//  - Custom growth functions written in Python cannot be passed.
-%callback("%s") sgpp::combigrid::linearLvl2GPCntFunction;
-%callback("%s") sgpp::combigrid::doublingLvl2GPCntFunction;
-%include "combigrid/src/sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp"
-%nocallback;
+// GrowthFunction is a value, as in C++ (SharedObject<GrowthFunctionBase>), bound like NodeFamily
+// below: functions with a GrowthFunction parameter also take an object of a built-in growth directly
+// (genInstr.setGrowthFunction(pysgpp.DoublingGrowth())), the elements of a sequence need the handle
+// (setGrowthFunctions([GrowthFunction(LinearGrowth(1, 2)), ...])). nInnerNodes(lvl) can be called on
+// both. No director: custom growths are C++ only.
+%ignore sgpp::combigrid::GrowthFunctionBase::operator==;
+%include "combigrid/src/sgpp/combigrid/functions/growth_functions/growth_function_base.hpp"
+%include "combigrid/src/sgpp/combigrid/functions/growth_functions/growth_function.hpp"
 
-// std_vector.i cannot instantiate std::vector for function pointer element types (the generated
-// traits do not compile), so SGGenInstr::setLvl2GPCntFuncs / getLvl2GPCntFuncs get hand-written
-// typemaps: a Python sequence of function pointer constants in, a tuple of them out.
-%typemap(in) const std::vector<sgpp::combigrid::Lvl2GPCntFunc>& (std::vector<sgpp::combigrid::Lvl2GPCntFunc> temp) {
-  if (!PySequence_Check($input)) {
-    SWIG_exception_fail(SWIG_TypeError, "expected a sequence of Lvl2GPCntFunc function pointers");
+// The declarations leave out the overrides of the pure virtual functions (notabstract: SWIG would
+// not wrap the constructors else).
+%feature("notabstract") sgpp::combigrid::DoublingGrowth;
+%feature("notabstract") sgpp::combigrid::LinearGrowth;
+namespace sgpp {
+namespace combigrid {
+class DoublingGrowth : public GrowthFunctionBase {};
+class LinearGrowth : public GrowthFunctionBase {
+ public:
+  explicit LinearGrowth(GPCntType first = 1, GPCntType step = 1);
+};
+}  // namespace combigrid
+}  // namespace sgpp
+
+%implicitconv sgpp::combigrid::SharedObject<sgpp::combigrid::GrowthFunctionBase>;
+%extend sgpp::combigrid::SharedObject<sgpp::combigrid::GrowthFunctionBase> {
+  SharedObject(const sgpp::combigrid::DoublingGrowth& growth) {
+    return new sgpp::combigrid::GrowthFunction(growth);
   }
-  const Py_ssize_t n = PySequence_Size($input);
-  for (Py_ssize_t i = 0; i < n; i++) {
-    PyObject* item = PySequence_GetItem($input, i);
-    void* ptr = nullptr;
-    const int res = SWIG_ConvertFunctionPtr(item, &ptr, $descriptor(sgpp::combigrid::Lvl2GPCntFunc));
-    Py_XDECREF(item);
-    if (!SWIG_IsOK(res)) {
-      SWIG_exception_fail(SWIG_TypeError, "sequence element is not a Lvl2GPCntFunc function pointer");
-    }
-    temp.push_back(reinterpret_cast<sgpp::combigrid::Lvl2GPCntFunc>(ptr));
+  SharedObject(const sgpp::combigrid::LinearGrowth& growth) {
+    return new sgpp::combigrid::GrowthFunction(growth);
   }
-  $1 = &temp;
+  bool __eq__(const sgpp::combigrid::GrowthFunction& other) const { return *$self == other; }
 }
+%template(GrowthFunction) sgpp::combigrid::SharedObject<sgpp::combigrid::GrowthFunctionBase>;
 
-%typemap(out) const std::vector<sgpp::combigrid::Lvl2GPCntFunc>& {
-  $result = PyTuple_New(static_cast<Py_ssize_t>($1->size()));
-  for (size_t i = 0; i < $1->size(); i++) {
-    PyTuple_SET_ITEM($result, static_cast<Py_ssize_t>(i),
-                     SWIG_NewFunctionPtrObj(reinterpret_cast<void*>((*$1)[i]),
-                                            $descriptor(sgpp::combigrid::Lvl2GPCntFunc)));
-  }
+// SGGenInstr::getGrowthFunctions / setGrowthFunctions (elements: copies). A GrowthFunction has no
+// default constructor.
+%std_nodefconst_type(sgpp::combigrid::SharedObject<sgpp::combigrid::GrowthFunctionBase>);
+namespace std {
+  %template(GrowthFunctionVector) vector<sgpp::combigrid::SharedObject<sgpp::combigrid::GrowthFunctionBase>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -63,7 +72,7 @@
 // are not converted: setNodeFamilies([NodeFamily(ClenshawCurtisNodes()), ...]).
 //
 // SWIG forwards the methods of NodeFamilyBase through operator->, so a NodeFamily offers genNodes,
-// isNested, ... itself. NodeFamilyBase has no director: custom families are C++ only. Its quadrature
+// ... itself. NodeFamilyBase has no director: custom families are C++ only. Its quadrature
 // rule / interpolation method accessors are extension machinery (their return types are not
 // wrapped); its operator== is replaced by == of NodeFamily.
 %ignore sgpp::combigrid::NodeFamilyBase::getQuadRule;
@@ -72,24 +81,27 @@
 // The in-place overloads writing to a std::span (no typemap) are hidden; Python uses the
 // overloads returning a DataVector (there are no in-place DataVector overloads). The delta
 // generators take the node counts of the pair of node sets:
-// genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet, ...).
+// genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet[, includeBoundary]).
 %ignore sgpp::combigrid::NodeFamilyBase::genNodes(GPCntType, std::span<double>, bool) const;
 %ignore sgpp::combigrid::NodeFamilyBase::genNodesWithBoundary(GPCntType, std::span<double>) const;
-%ignore sgpp::combigrid::NodeFamilyBase::genNodesWithoutBoundary(GPCntType, std::span<double>) const;
+%ignore sgpp::combigrid::NodeFamilyBase::genInnerNodes(std::span<double>) const;
 %ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodes(GPCntType, GPCntType, std::span<double>, bool) const;
 %ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodesWithBoundary(GPCntType, GPCntType, std::span<double>) const;
-%ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodesWithoutBoundary(GPCntType, GPCntType, std::span<double>) const;
+%ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodes(GPCntType, GPCntType, std::span<double>) const;
 
-// SharedObject: only what Python needs is declared (the C++ constructor is a constrained template).
-namespace sgpp {
-namespace combigrid {
-template <typename Base>
-class SharedObject {
- public:
-  const Base* operator->() const;
-};
-}  // namespace combigrid
-}  // namespace sgpp
+// positionsInFinerSet: a tuple of positions, or None if the node sets are not nested.
+%typemap(out) std::optional<std::vector<sgpp::combigrid::GPCntType>> {
+  const std::optional<std::vector<sgpp::combigrid::GPCntType>>& positions = $1;
+  if (positions.has_value()) {
+    $result = PyTuple_New(static_cast<Py_ssize_t>(positions->size()));
+    for (size_t i = 0; i < positions->size(); i++) {
+      PyTuple_SET_ITEM($result, static_cast<Py_ssize_t>(i),
+                       PyLong_FromUnsignedLong((*positions)[i]));
+    }
+  } else {
+    $result = SWIG_Py_Void();
+  }
+}
 %include "combigrid/src/sgpp/combigrid/node_families/node_family_base.hpp"
 %include "combigrid/src/sgpp/combigrid/node_families/node_family.hpp"
 

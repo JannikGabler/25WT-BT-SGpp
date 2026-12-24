@@ -25,8 +25,8 @@ namespace sparse_grid_node_generation {
 /**
  * @brief Returns the key of the unit line of (dimension @p dim, level @p lvl): regular nodes
  * @f$(f, n(\ell), 0)@f$, delta nodes @f$(f, n(\ell), n(\ell - 1))@f$ (@f$n(-1) = 0@f$: the
- * regular nodes of level 0), with the node family @f$f@f$ and the level-to-grid-point-count
- * function @f$n@f$ of the dimension.
+ * regular nodes of level 0), with the node family @f$f@f$ and the growth function
+ * @f$n@f$ of the dimension.
  */
 NodeLineKey unitLineKey(const SGCoreAttributes& coreAttributes, size_t dim, LvlType lvl,
                         bool deltaNodes);

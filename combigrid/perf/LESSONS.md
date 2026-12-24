@@ -6,6 +6,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Fast test runs** (WP-139c): `results/WP-139c/ptest.sh` runs the suite in parallel processes with a passive wait policy: ≈ 20 s (normal) / 50 s (debug)
+  instead of ≈ 6 min.
+- **A `SG_PYTHON=1` build replaces `lib/` by one without FFT** (WP-139c) → rebuild (`perf.py build normal`) before running tests or benchmarks.
+- **Snapshots older than 2064fe69c lack the 7 even-count reference cases** (WP-139c; 195 cases since) → `refcheck --snapshot` needs `--filter`.
 - **`LD_LIBRARY_PATH=<repo>/lib` from the shell profile overrides a binary's run path** (WP-140): a snapshot binary run by hand silently tests the
   in-tree libraries → set it to the snapshot's `lib/` (`perf.py` does).
 - **Snapshots older than WP-140 lack its 20 reference cases**: `refcheck --snapshot` reports them as FAIL "case missing" → use `--filter`. The same
@@ -577,3 +581,6 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   rule for three callers and `quad cc d3 L1` hit 16 µs (mutex) → not kept, candidate of WP-139d.
 - WP-141 v3: no temporary buffer in the weight table's sort (`results/WP-141/proto/variant-v3.patch`): ≤ 0.3 µs on calls with a new table, default calls
   unchanged → not worth a longer sort key.
+- WP-139c nestedness check left to the generation of the delta nodes (DSG generation, long 1D node sets): no cost, but unsafe for custom delta generators that do
+  not check → positions check up front (equi d2 L20 1.36 → 1.80 ms). An O(1) virtual next to the positions would remove the cost safely, but adds public API.
+- WP-139c delta orders per dimension without sharing (`dsg/index_build` d100): +2.5 % → shared by consecutive dimensions with equal nodes.

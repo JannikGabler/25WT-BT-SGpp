@@ -22,8 +22,8 @@ SG++ is a C++ HPC framework for **sparse grids** ([README.md](README.md)). This 
 (anisotropic) full tensor grid of level multi-index `ℓ`, CT coefficient `c_ℓ ∈ ℤ`. Only [base/](base/)
 is a dependency (`DataVector`, `DataMatrix`, exceptions).
 
-- Level multi-indices `ℓ ∈ ℕ^d` are **0-based**; nodes per dimension from `Lvl2GPCntFunc`
-  (`doublingLvl2GPCntFunction`: 2^{ℓ+1}−1 inner nodes).
+- Level multi-indices `ℓ ∈ ℕ^d` are **0-based**; nodes per dimension from the
+  `GrowthFunction` (`DoublingGrowth`: 2^{ℓ+1}−1 inner nodes).
 - **Complete sparse grid** (max level L): ℓ kept iff `L−(d−1) ≤ |ℓ|₁ ≤ L`, coefficient
   `(−1)^{L−|ℓ|₁} · C(d−1, L−|ℓ|₁)`.
 - **Downwards-closed** MI set: every component-wise predecessor of a member is a member.
@@ -38,9 +38,10 @@ Pipeline: generation instruction (`CompleteSGGenInstr(maxLvl, nDim)`, or `MIVecS
 custom / adaptive MI sets; always closed) → grid → operators `interpolate`, `interpolateLinear`,
 `quadrature`. Everything public is also in Python (§7).
 
-- **Grids** (`SparseGridBase`): `SparseGrid` = standard CT; `DeltasSparseGrid` (nested nodes only) has own operator overloads that
+- **Grids** (`SparseGridBase`): `SparseGrid` = standard CT; `DeltasSparseGrid` (nested nodes only; any family × growth that is nested
+  on the used levels, else `std::invalid_argument` naming the levels) has own operator overloads that
   evaluate every grid point / distinct corner once per call. Both store the whole downwards closure with coefficients
-  (`getCTCoeffMIClosure()`) and a copy of the instruction's `SGCoreAttributes` (domain, node families, count functions, boundary
+  (`getCTCoeffMIClosure()`) and a copy of the instruction's `SGCoreAttributes` (domain, node families, growth functions, boundary
   offset, coefficient strategy). Accessors and ranges take an optional `TGSelection {NonZeroCoeff, All}` (default SG `NonZeroCoeff`,
   DSG `All`). Tensor grids are views, always with named coordinates: `getDomainTensorGrid(i)` / `getUnitTensorGrid(i)`, ranges
   `domainTensorGrids()` / `unitTensorGrids()`.
@@ -52,6 +53,8 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
   `FirstTypeChebyshevNodes`, `SecondTypeChebyshevNodes` (alias `ClenshawCurtisNodes`). A family names its rule and method; both compute
   `genWeights(const NodeSet&, out)` and store nothing. Per call the options' `rule` / `method` override them (`DimOverrides`: one for
   all dimensions or a list per dimension). Custom rules / methods and overrides: C++ only.
+- **Growth functions**: `GrowthFunction` = `SharedObject<GrowthFunctionBase>` (`nInnerNodes(lvl)`: without 0 and 1); built-in
+  `DoublingGrowth()` (default), `LinearGrowth(first = 1, step = 1)`. No lambdas; custom ones C++ only.
 - **Textbook operators** `textbookQuadrature` / `textbookInterpolate` / `textbookInterpolateLinear` (`SparseGrid` only): naive serial
   reference versions and test oracles; not for production.
 - **Source functions**: `SourceFunc`, `VectorSourceFunc` (f: Ω → ℝ^m); caching: `CachedSourceFunc` / `CachedVectorSourceFunc` on a shared
@@ -70,7 +73,7 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
 genInstr.setDomain({0, 1});
 genInstr.setNodeFamily(ClenshawCurtisNodes());
-genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+genInstr.setGrowthFunction(DoublingGrowth());
 genInstr.setBoundaryLevelOffset(0);
 const SparseGrid sg(genInstr);
 const double val = interpolate(SourceFunc(myFunc), point, sg);
@@ -198,11 +201,13 @@ Lifetimes:
 Node families, rules, methods:
 - `NodeFamilyBase::operator==` of a custom family must compare its class and every parameter: equal families share lines and
   weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). A class derived from a built-in family equals
-  only itself unless it overrides the operator, and inherits delta nodes, rule and method.
+  only itself unless it overrides the operator, and inherits positions, delta nodes, rule and method.
+- Nestedness: `NodeFamilyBase::positionsInFinerSet` / `genDeltaNodes` compare the nodes by default; an override of one has to agree
+  with the other (the grid checks the positions only, not the generated delta nodes).
 - A rule / method that derives its weights from the counts (all built-ins except the generic barycentric formula) gives silently
   wrong results for other nodes; one override for all dimensions likewise on grids with mixed families.
-- Copying a handle counts references on a counter shared by all grids with the family: no copies per (dim, level) pair or in
-  parallel loops (pass `const NodeFamily&`). Fetch rule / method handles once per call.
+- Copying a handle counts references on a counter shared by all grids with the family / growth: no copies per (dim, level) pair or
+  in parallel loops (pass `const NodeFamily&`, `const GrowthFunction&`). Fetch rule / method handles once per call.
 - Cache lookups are linear in the number of cached custom families with the same counts (sweeps over hundreds of parameters:
   `clearGlobalCaches()` now and then).
 
@@ -272,8 +277,8 @@ bindings or a bound C++ API. Essentials:
   `%extend` forwarders. Rebuild with `SG_PYTHON=1` after such changes.
 - **Never run clang-format on `.i` files** (also not format-on-save): SWIG then fails with
   `Unknown SWIG preprocessor directive`.
-- Node families (`Functions.i`): `pysgpp.ClenshawCurtisNodes()`; converted implicitly as a single argument, but lists need
-  `NodeFamily(…)` elements (`setNodeFamilies([NodeFamily(EquidistantNodes()), …])`).
+- Node families and growths (`Functions.i`): `pysgpp.ClenshawCurtisNodes()`, `pysgpp.DoublingGrowth()`; converted implicitly as a
+  single argument, but lists need `NodeFamily(…)` / `GrowthFunction(…)` elements (`setNodeFamilies([NodeFamily(EquidistantNodes()), …])`).
 - Refinement: `refine` on both grids with the four built-in indicators and built-in norms (no Python subclasses, no norms from
   Python callables); closure types return copies instead of views. A function evaluating a source function held by another object
   (`refine` via the indicator) needs a handler that finds it (indicator registry).

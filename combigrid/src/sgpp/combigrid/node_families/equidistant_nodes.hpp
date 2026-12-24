@@ -9,11 +9,13 @@
  */
 #pragma once
 
+#include <optional>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -33,23 +35,32 @@ namespace combigrid {
 class EquidistantNodes : public NodeFamilyBase {
  public:
   // The overloads of the base class (DataVector / out-of-place variants)
-  using NodeFamilyBase::genDeltaNodesWithoutBoundary;
-  using NodeFamilyBase::genNodesWithoutBoundary;
+  using NodeFamilyBase::genDeltaNodes;
+  using NodeFamilyBase::genInnerNodes;
 
   /**************
   Node generation
   **************/
-  /// @copydoc NodeFamilyBase::genNodesWithoutBoundary(GPCntType, std::span<double>) const
-  void genNodesWithoutBoundary(GPCntType nNodes, std::span<double> out) const override;
+  /// @copydoc NodeFamilyBase::genInnerNodes(std::span<double>) const
+  void genInnerNodes(std::span<double> out) const override;
 
   /**
-   * @brief Delta nodes (@ref NodeFamilyBase::genDeltaNodesWithoutBoundary): the set of m inner
+   * @brief Delta nodes (@ref NodeFamilyBase::genDeltaNodes): the set of m inner
    * nodes is a subset of the set of n iff (m + 1) divides (n + 1); the delta nodes are the
    * @f$j/(n+1)@f$ whose index j is no multiple of (n + 1) / (m + 1).
    * @throws std::invalid_argument if the sets are not nested.
    */
-  void genDeltaNodesWithoutBoundary(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
-                                    std::span<double> out) const override;
+  void genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
+                     std::span<double> out) const override;
+
+  /**
+   * @brief Positions of the coarser nodes in the finer set
+   * (@ref NodeFamilyBase::positionsInFinerSet), from the counts only: nested iff (m + 1) divides
+   * (n + 1), m = @p nInnerNodes, n = @p nInnerNodesOfFinerSet; the node with the 0-based index i
+   * is at position (i + 1) (n + 1) / (m + 1) - 1.
+   */
+  std::optional<std::vector<GPCntType>> positionsInFinerSet(
+      GPCntType nInnerNodes, GPCntType nInnerNodesOfFinerSet) const override;
 
   /******
   Getters
@@ -57,23 +68,6 @@ class EquidistantNodes : public NodeFamilyBase {
   /// @brief Returns the composite Simpson / trapezoidal rule
   /// (@c quadrature_rules::EquidistantQuadRule).
   QuadRule getQuadRule() const override;
-
-  /// @copydoc NodeFamilyBase::isNested
-  bool isNested(Lvl2GPCntFunc lvl2GPCntFunc) const override;
-
-  /********
-  Utilities
-  ********/
-  /**
-   * TODO: Document
-   */
-  NodeIdxLvlMapFunc getNodeIdxMapBetweenLvls(Lvl2GPCntFunc lvl2GPCntFunc) const override;
-
-  /**
-   * TODO: Document
-   */
-  NodeIdxLvlMapFunc getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-      Lvl2GPCntFunc lvl2GPCntFunc) const override;
 
   /********
   Operators

@@ -1,0 +1,2 @@
+records 195 bitwise equal at 1 threads
+records 195 bitwise equal at 16 threads

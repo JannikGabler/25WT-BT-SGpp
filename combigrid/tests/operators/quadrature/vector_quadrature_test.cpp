@@ -27,7 +27,9 @@
 #include <cmath>
 #include <limits>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -100,7 +102,7 @@ LvlMIVec anisotropicMIs(const size_t nDim) {
   return LvlMIVec(std::vector<LvlMI>{first, ones, last});
 }
 
-void configure(SGGenInstr& genInstr, const std::string& nodes, const Lvl2GPCntFunc lvl2GPCntFunc,
+void configure(SGGenInstr& genInstr, const std::string& nodes, const GrowthFunction& growthFunction,
                const LvlType boundary, const bool unitDomain) {
   const size_t nDim = genInstr.nDim();
   for (size_t dim = 0; dim < nDim; dim++) {
@@ -108,7 +110,7 @@ void configure(SGGenInstr& genInstr, const std::string& nodes, const Lvl2GPCntFu
     genInstr.setNodeFamilyForDim(equi ? NodeFamily(EquidistantNodes()) : ClenshawCurtisNodes(),
                                  dim);
   }
-  genInstr.setLvl2GPCntFunc(lvl2GPCntFunc);
+  genInstr.setGrowthFunction(growthFunction);
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain(unitDomain ? HyperCubeArea(nDim, {0.0, 1.0}) : shiftedDomain(nDim));
 }
@@ -210,8 +212,8 @@ BOOST_AUTO_TEST_CASE(Outputs_Equal_Scalar_Quadrature) {
   // functions, boundary level offsets 0 / 1, d = 1, ..., 4, unit and shifted domains, complete
   // (levels 0 and 3: single-point grids at b1 / level 0) and MI-vector grids, m = 1 / 3
   for (const std::string nodes : {"equidistant", "Clenshaw-Curtis", "mixed"}) {
-    for (const Lvl2GPCntFunc lvl2GPCntFunc :
-         {&doublingLvl2GPCntFunction, &linearLvl2GPCntFunction}) {
+    for (const GrowthFunction& growthFunction :
+         {GrowthFunction(DoublingGrowth()), GrowthFunction(LinearGrowth())}) {
       for (const LvlType boundary : {0u, 1u}) {
         for (size_t nDim = 1; nDim <= 4; nDim++) {
           for (const bool unitDomain : {true, false}) {
@@ -224,10 +226,11 @@ BOOST_AUTO_TEST_CASE(Outputs_Equal_Scalar_Quadrature) {
               for (SGGenInstr* const genInstr :
                    {static_cast<SGGenInstr*>(&level0), static_cast<SGGenInstr*>(&level3),
                     static_cast<SGGenInstr*>(&miVec)}) {
-                configure(*genInstr, nodes, lvl2GPCntFunc, boundary, unitDomain);
+                configure(*genInstr, nodes, growthFunction, boundary, unitDomain);
                 BOOST_TEST_CONTEXT(
                     nodes << " nodes, "
-                          << (lvl2GPCntFunc == &doublingLvl2GPCntFunction ? "doubling" : "linear")
+                          << (growthFunction == GrowthFunction(DoublingGrowth()) ? "doubling"
+                                                                                 : "linear")
                           << " growth, boundary level offset " << boundary << ", nDim " << nDim
                           << (unitDomain ? ", unit" : ", shifted") << " domain, "
                           << (genInstr == &miVec ? "MIVec" : "complete") << ", m = " << nOutputs) {
@@ -436,7 +439,7 @@ BOOST_AUTO_TEST_CASE(Outputs_Equal_Scalar_Quadrature) {
             for (SGGenInstr* const genInstr :
                  {static_cast<SGGenInstr*>(&level0), static_cast<SGGenInstr*>(&level3),
                   static_cast<SGGenInstr*>(&miVec)}) {
-              configure(*genInstr, nodes, &doublingLvl2GPCntFunction, boundary, unitDomain);
+              configure(*genInstr, nodes, DoublingGrowth(), boundary, unitDomain);
               BOOST_TEST_CONTEXT(nodes << " nodes, boundary level offset " << boundary << ", nDim "
                                        << nDim << (unitDomain ? ", unit" : ", shifted")
                                        << " domain, "
@@ -468,7 +471,7 @@ BOOST_AUTO_TEST_CASE(Outputs_Equal_Scalar_Quadrature_High_Dimensions) {
 
           for (SGGenInstr* const genInstr :
                {static_cast<SGGenInstr*>(&complete), static_cast<SGGenInstr*>(&miVec)}) {
-            configure(*genInstr, nodes, &doublingLvl2GPCntFunction, boundary, false);
+            configure(*genInstr, nodes, DoublingGrowth(), boundary, false);
             checkVectorDeltaQuadrature(*genInstr, 3);
           }
         }
@@ -489,7 +492,7 @@ BOOST_AUTO_TEST_CASE(Outputs_Equal_Scalar_Quadrature_Boundary_Offset_0) {
 
         for (SGGenInstr* const genInstr :
              {static_cast<SGGenInstr*>(&complete), static_cast<SGGenInstr*>(&miVec)}) {
-          configure(*genInstr, nodes, &doublingLvl2GPCntFunction, 0, false);
+          configure(*genInstr, nodes, DoublingGrowth(), 0, false);
           checkVectorDeltaQuadrature(*genInstr, 3);
         }
       }

@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -86,7 +86,7 @@ CompleteSGGenInstr makeGenInstr(const RepeatConfig& config) {
     genInstr.setDomain({0.0, 1.0});
   }
   genInstr.setNodeFamily(nodeFamily(config.nodes));
-  genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(config.boundaryOffset);
   return genInstr;
 }

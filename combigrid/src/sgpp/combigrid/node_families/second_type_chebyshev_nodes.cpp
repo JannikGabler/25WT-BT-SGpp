@@ -5,23 +5,19 @@
 
 #include <cassert>
 #include <cmath>
-#include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <optional>
 #include <sgpp/combigrid/node_families/node_family_base.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/default_methods/second_type_chebyshev_barycentric_formula.hpp>
 #include <sgpp/combigrid/operators/global_interpolation/methods/interpolation_method.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/default_rules/second_type_chebyshev_quadrature_rule.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_rules/quadrature_rule.hpp>
-#include <sgpp/combigrid/tools/node_families/equidistant_nodes_utilities.hpp>
+#include <sgpp/combigrid/tools/node_families/uniform_index_nesting.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <stdexcept>
 #include <typeinfo>
-
-using sgpp::combigrid::tools::equidistant_nodes::mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
-using sgpp::combigrid::tools::equidistant_nodes::
-    mapNodeIdxFromDeltaTGLvlToRegularLvlForDoublingLvl2GPCntFunction;
+#include <vector>
 
 namespace sgpp {
 namespace combigrid {
@@ -30,10 +26,8 @@ namespace combigrid {
 Node generation
 **************/
 
-void SecondTypeChebyshevNodes::genNodesWithoutBoundary(const GPCntType nNodes,
-                                                       const std::span<double> out) const {
-  assert(out.size() == nNodes);
-
+void SecondTypeChebyshevNodes::genInnerNodes(const std::span<double> out) const {
+  const size_t nNodes = out.size();
   const double f1 = M_PI / static_cast<double>(nNodes + 1);
 
   for (size_t i = 1; i <= nNodes; i++) {  // 64-bit indices: no zero extension per store
@@ -47,16 +41,14 @@ void SecondTypeChebyshevNodes::genNodesWithoutBoundary(const GPCntType nNodes,
  * The i-th inner node (1-based) of the set of n is (cos(pi (n + 1 - i) / (n + 1)) + 1) / 2; it is
  * a node of the coarser set iff n + 1 - i, equivalently i, is a multiple of
  * r = (n + 1) / (m + 1): m + 1 blocks of r - 1 delta nodes, visited position by position as in
- * EquidistantNodes::genDeltaNodesWithoutBoundary; the nodes are computed exactly as in
- * genNodesWithoutBoundary (bitwise the same values).
+ * EquidistantNodes::genDeltaNodes; the nodes are computed exactly as in
+ * genInnerNodes (bitwise the same values).
  */
-void SecondTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInnerNodes,
-                                                            const GPCntType nInnerNodesOfCoarserSet,
-                                                            const std::span<double> out) const {
-  if (nInnerNodesOfCoarserSet > nInnerNodes ||
-      (nInnerNodes + 1) % (nInnerNodesOfCoarserSet + 1) != 0) {
-    throw std::invalid_argument(
-        "SecondTypeChebyshevNodes::genDeltaNodesWithoutBoundary: the node sets are not nested.");
+void SecondTypeChebyshevNodes::genDeltaNodes(const GPCntType nInnerNodes,
+                                             const GPCntType nInnerNodesOfCoarserSet,
+                                             const std::span<double> out) const {
+  if (!tools::uniform_index_nesting::isNested(nInnerNodesOfCoarserSet, nInnerNodes)) {
+    throw std::invalid_argument("The node sets are not nested.");
   }
   assert(out.size() == nInnerNodes - nInnerNodesOfCoarserSet);
 
@@ -74,6 +66,11 @@ void SecondTypeChebyshevNodes::genDeltaNodesWithoutBoundary(const GPCntType nInn
   }
 }
 
+std::optional<std::vector<GPCntType>> SecondTypeChebyshevNodes::positionsInFinerSet(
+    const GPCntType nInnerNodes, const GPCntType nInnerNodesOfFinerSet) const {
+  return tools::uniform_index_nesting::positionsInFinerSet(nInnerNodes, nInnerNodesOfFinerSet);
+}
+
 /******
 Getters
 ******/
@@ -87,58 +84,6 @@ InterpolationMethod SecondTypeChebyshevNodes::getInterpolationMethod() const {
   static const InterpolationMethod method =
       global_interpolation::SecondTypeChebyshevBarycentricFormula();
   return method;
-}
-
-bool SecondTypeChebyshevNodes::isNested(const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == linearLvl2GPCntFunction) {
-    return false;
-  } else if (lvl2GPCntFunc == doublingLvl2GPCntFunction) {
-    return true;
-  } else {
-    throw base::not_implemented_exception(
-        "SecondTypeChebyshevNodes::isNested: Unknown level-to-grid-point-count function.");
-  }
-}
-
-/********
-Utilities
-********/
-
-NodeIdxLvlMapFunc SecondTypeChebyshevNodes::getNodeIdxMapBetweenLvls(
-    const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == doublingLvl2GPCntFunction) [[likely]] {
-    // Intentionally returns the same as EquidistantNodes
-    return mapNodeIdxBetweenLvlsForDoublingLvl2GPCntFunction;
-  } else {
-    if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception(
-          "SecondTypeChebyshevNodes::getNodeIdxMapBetweenLvls: Unknown "
-          "level-to-grid-point-count function.");
-    } else {
-      throw std::invalid_argument(
-          "SecondTypeChebyshevNodes::getNodeIdxMapBetweenLvls: Chebyshev nodes of the second "
-          "type are not nested w.r.t. the provided level-to-grid-point-count function.");
-    }
-  }
-}
-
-NodeIdxLvlMapFunc SecondTypeChebyshevNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl(
-    const Lvl2GPCntFunc lvl2GPCntFunc) const {
-  if (lvl2GPCntFunc == doublingLvl2GPCntFunction) [[likely]] {
-    // Intentionally returns the same as EquidistantNodes
-    return mapNodeIdxFromDeltaTGLvlToRegularLvlForDoublingLvl2GPCntFunction;
-  } else {
-    if (isNested(lvl2GPCntFunc)) {
-      throw base::not_implemented_exception(
-          "SecondTypeChebyshevNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl: Unknown "
-          "level-to-grid-point-count function.");
-    } else {
-      throw std::invalid_argument(
-          "SecondTypeChebyshevNodes::getNodeIdxMapFromDeltaTGLvlToRegularLvl: Chebyshev "
-          "nodes of the second type are not nested w.r.t. the provided level-to-grid-point-count "
-          "function.");
-    }
-  }
 }
 
 /********

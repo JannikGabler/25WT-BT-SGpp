@@ -5,67 +5,43 @@
 
 /**
  * @file deltas_sparse_grid_generation.hpp
- * @brief Delta nodes of a @c DeltasSparseGrid: their number per level and the mapping of delta
- * node indices to regular node indices.
+ * @brief Check of the nestedness of the nodes of a @c DeltasSparseGrid.
  */
 #pragma once
 
-#include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
+#include <cstddef>
+#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <vector>
+#include <span>
 
 namespace sgpp {
 namespace combigrid {
 namespace tools {
 
-/**
- * @brief Returns the number of delta nodes of level @p lvl: the nodes of level @p lvl that are not
- * nodes of level @p lvl - 1 (nested nodes), plus the two boundary nodes if
- * @p includeNodesOnBoundary (the level is the first one with them).
- *
- * @param lvl                    Level.
- * @param lvl2GPCntFunc          Level-to-grid-point-count function (number of inner nodes).
- * @param includeNodesOnBoundary Whether the boundary nodes belong to the level.
- */
-GPCntType getDeltaNodeCnt(LvlType lvl, Lvl2GPCntFunc lvl2GPCntFunc, bool includeNodesOnBoundary);
-
-/******************
-Internal operations
-******************/
-
-/**
- * @brief Implementation details of the deltas sparse grid: mapping of delta node indices.
- */
+/// @brief Implementation details of the deltas sparse grid.
 namespace deltas_sparse_grid_generation {
 
 /**
- * @brief Returns, per dimension, the function that maps the index of a delta node to the index
- * of the same node in the (inner) nodes of a higher or equal level.
+ * @brief Checks that the nodes of every level 0, ..., @p maxLvls[k] - 1 of every dimension k are
+ * nodes of the next level (@c NodeFamilyBase::positionsInFinerSet of the inner nodes; 0 and 1 stay
+ * nodes once a level includes them). Consecutive levels suffice, as being a subset is transitive.
  *
- * @param deltasSparseGrid Deltas sparse grid (its core attributes provide the node families
- *                         and level-to-grid-point-count functions).
+ * The levels @p checkedNodes holds are taken as checked before: a refinement checks the new levels
+ * only.
+ *
+ * @param coreAttributes Core attributes of the grid.
+ * @param checkedNodes   Nodes of the grid before its update (without dimensions: nothing checked).
+ * @param maxLvls        Per dimension the new maximum level.
+ * @throws std::invalid_argument if two levels are not nested; names the dimension, the levels and
+ *         their numbers of inner nodes.
  */
-std::vector<NodeIdxLvlMapFunc> compNodeIdxLvlMapFuncs(const DeltasSparseGrid& deltasSparseGrid);
+void checkNestedNodes(const SGCoreAttributes& coreAttributes,
+                      const misc::SGNodeHandler& checkedNodes, std::span<const LvlType> maxLvls);
 
-/**
- * @brief Maps the index of a node in a delta tensor grid to the index of the same node in a
- * regular tensor grid of a higher or equal level (in one dimension), taking the boundary nodes
- * into account.
- *
- * @param nNodesInDeltaTG   Number of delta nodes (including boundary nodes) of @p deltaTGLvl.
- * @param nNodesInTargetTG  Number of regular nodes (including boundary nodes) of @p targetTGLvl.
- * @param deltaTGLvl        Level of the delta tensor grid.
- * @param targetTGLvl       Level of the regular tensor grid, at least @p deltaTGLvl.
- * @param gpIdxInDeltaTG    Index of the delta node.
- * @param nodeIdxLvlMapFunc Index map of the inner nodes (see @ref compNodeIdxLvlMapFuncs).
- * @param boundaryInDeltaTG  Whether the delta nodes include the boundary nodes.
- * @param boundaryInTargetTG Whether the regular nodes include the boundary nodes.
- * @return Index of the node in the regular nodes of @p targetTGLvl.
- */
-GPCntType mapDeltaNodeIdxToRegular(GPCntType nNodesInDeltaTG, GPCntType nNodesInTargetTG,
-                                   LvlType deltaTGLvl, LvlType targetTGLvl,
-                                   GPCntType gpIdxInDeltaTG, NodeIdxLvlMapFunc nodeIdxLvlMapFunc,
-                                   bool boundaryInDeltaTG, bool boundaryInTargetTG);
+/// @brief Whether two dimensions have the same nodes on every level: equal node families and growth
+/// functions.
+bool haveSameNodes(const SGCoreAttributes& coreAttributes, size_t dim1, size_t dim2);
 
 }  // namespace deltas_sparse_grid_generation
 

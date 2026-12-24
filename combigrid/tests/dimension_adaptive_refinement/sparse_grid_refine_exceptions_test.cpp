@@ -26,7 +26,6 @@
 #include <limits>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/node_families/equidistant_nodes.hpp>
 #include <sgpp/combigrid/node_families/second_type_chebyshev_nodes.hpp>
@@ -51,12 +50,12 @@ namespace {
 /// Equidistant nodes whose generation throws for more than @c throwAbove inner nodes (0: never).
 class ThrowingEquidistantNodes : public sgpp::combigrid::EquidistantNodes {
  public:
-  using EquidistantNodes::genNodesWithoutBoundary;
+  using EquidistantNodes::genInnerNodes;
 
-  void genNodesWithoutBoundary(const GPCntType nNodes, std::span<double> out) const override {
+  void genInnerNodes(const std::span<double> out) const override {
     const GPCntType limit = throwAbove.load();
-    if (limit != 0 && nNodes > limit) throw std::runtime_error("node generation failed");
-    EquidistantNodes::genNodesWithoutBoundary(nNodes, out);
+    if (limit != 0 && out.size() > limit) throw std::runtime_error("node generation failed");
+    EquidistantNodes::genInnerNodes(out);
   }
 
   /// Inner node count above which generation throws (all objects).

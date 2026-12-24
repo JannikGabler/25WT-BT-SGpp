@@ -314,8 +314,8 @@ lower ranks are low / unsized (see their entries).
 | – | WP-139b2 | Re-design part 2: reference-case patch, families as values, per-call rule / method, indicator on the weight table, Python, docs | **accepted** (owner 2026-12-23; refactoring; incl. the micro costs) | result: custom-family cache bugs gone, suite 1.000x, 188 reference cases bitwise, 0 WARN |
 | – | WP-141 | SG global interpolation: fewer allocations per call (tiny-grid slow mode at ≥ 2 t) (from WP-139b1) | **accepted** (owner 2026-12-23; optimization; incl. `misc::IteratedDim` and slower tiny `quadrature` calls at 2–4 t) | result: 4 allocations fewer per thread and call, tiny default calls 1.05–1.22x at 2 / 16 t (−0.2…−1.1 µs), suite 1.002x, bitwise, existing files −23 lines |
 | – | WP-142 | `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141) | planned · low priority | unsized; µs per tiny SG `quadrature` call at ≥ 2 t; judged 0 |
-| next | WP-139c | Nestedness by node positions + `GrowthFunction` | **ready** (prompt waits for the owner's go) · **owner-placed** | DSG for any nested growth; neutral |
-| then | WP-139d | Simplification review of the complete module | planned · after 139c · **owner-placed** | less code; neutral |
+| – | WP-139c | Re-design part 3: nestedness by node positions + `GrowthFunction` (absorbs WP-63) | **accepted** (owner 2026-12-24; feature + clean-up; incl. the micro costs) | result: DSG for every nested family × growth, suite 1.001x, 195 reference cases bitwise |
+| next | WP-139d | Simplification review of the complete module | **ready** (prompt waits for the owner's go) · **owner-placed** | less code; neutral; shared-instruction contention (0.68x) possibly gone |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
 | – | WP-86 | SG interpolations: per-call overhead of tiny grids — run nTG = 1 calls on the calling thread (interplin), thread-local per-thread scratch (`GlobalInterpScratch` / `LinInterpScratch`) (from WP-48) | **dropped** (owner 2026-12-16 in WP-128 D7: closed; on hold since 12-01) | judged 0; interplin/sg d1 L10 4.7 → ≈ 0.4 µs per call (WP-48 gate measurement); scratch reuse unsized (WP-48: a few-KiB malloc is negligible) |
@@ -700,6 +700,8 @@ After WP-141 (accepted 2026-12-23; optimization, suite 1.002x, tiny calls 1.05�
 (master: after WP-129, before WP-111; the WPs before it are features / clean-ups). WP-139c → ready, next. New **WP-142** (row-mutex sleeps of
 `NodeWeightTable` on tiny grids, low). "From WP-141" in WP-33 (stays on hold) and WP-139d; Documentation backlog AK, AH corrected; LESSONS: 2 dropped
 lines, tcache note corrected. Numbered ranks unchanged.
+After WP-139c (accepted 2026-12-24; feature + clean-up, suite 1.001x): WP-139d → ready, next, with the reference-count idea as a candidate; "From WP-139c" in
+WP-139d, 110; hygiene O updated; Documentation backlog AL; LESSONS: 2 dropped lines + 3 measurement notes. Rule-7 counter stays 2. Numbered ranks unchanged.
 
 ---
 
@@ -5541,6 +5543,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-139b2** (accepted 2026-12-23): reuse the quadrature indicator's pattern: a `misc::NodeWeightTable` kept across calls, `extend` (computed rows are
   taken over, not moved) + `computeAllRowsSerially` before the batch loop, with the method's weight function. Not lazily inside the parallel loop
   (0.965x, +30 % memory on `refine/sg/cc-cont/b0/d2`).
+- **From WP-139c** (accepted 2026-12-24): `refine` on a DSG checks the nestedness of new levels only (any growth; throws for a level that is not nested); the
+  delta orders (`misc::DeltaNodeOrders`) are rebuilt after every `refine` with the other operator data.
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -6717,7 +6721,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   consecutive levels (construction + `refine`), one shared delta order; then `GrowthFunction` (`DoublingGrowth`, `LinearGrowth(first, step)`)
   instead of `Lvl2GPCntFunc` (≈ 400 mechanical places), Python, examples, docs. Protected patches: `perf_problems.hpp`, `multiindex_vector_benchmark.cpp`.
 - **Tests**: the 43 combinations of `results/WP-138/proto/unusual_growths.cpp`; non-nested growths throw; DSG `refine` with a custom growth.
-- **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: planned.
+- **Judge**: refcheck bitwise; `ab e2e '^(expensive/)?(quad|interp|interplin)/dsg/'`, `'^refine/dsg'`; micro `gen/`. **Status**: **accepted** (owner 2026-12-24; part A 2064fe69c, rest: commit
+  pending; `summaries/WP-139c-nestedness-growth-functions.md`). **Result**: as planned; part A has 7 cases (equi, cc, cheb1; even counts). Suite 1.001x, memory 1.000,
+  195 reference cases bitwise. A DSG checks only the levels it has (cheb1 + doubling growth: accepted up to level 1, throws from level 2). Costs (micro): 16 t
+  building d100 L1 grids from one shared instruction 0.68x SG / 0.71x DSG (on top of 139b2's 0.72x), DSG generation equi d2 L20 1.36 → 1.80 ms (positions
+  check on long node sets), ≈ +1.5 µs per d100 grid. The final version (check up front) was re-measured on 8 DSG cases only (SG code unchanged).
 - **From WP-140** (accepted 2026-12-22): the equidistant trapezoidal rule (even counts) is never reached by refcheck, as the doubling growth gives odd
   counts → with free growths add a reference case with even counts (protected patch; `results/WP-140/ct_oracle.py` as the oracle).
 - **From WP-139b2** (accepted 2026-12-23): `GrowthFunctionBase` gets a pure virtual `operator==` like `NodeFamilyBase` (instead of the plan's `equals`; owner:
@@ -6727,11 +6735,17 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 
 ### WP-139d — Simplification review of the complete module (owner)
 - **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
-  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: planned.
+  Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **ready** (prompt waits for the owner's go).
 - **From WP-139b2** (accepted 2026-12-23), candidates: merge `tools::dim_adapt_ref::tensorGridQuadrature` and `tools::quadrature::processTensorGrid`
-  (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes) → remove (= hygiene O).
+  (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes and, since 139c, doubling growth) → remove (= hygiene O).
 - **From WP-141** (accepted 2026-12-23), candidate: drop `weightsOfDim` in favour of `iterDims[dim].weights` (`results/WP-141/proto/variant-v2.patch`; fewer
   members and allocations, but the input is compacted in place = a rule for three callers).
+- **From WP-139c** (accepted 2026-12-24), candidates: (1) **reference counts**: the family and growth handles per dimension cost ≈ half of the throughput when 16
+  threads build d100 grids from one shared instruction (139b2 0.72x, then 139c 0.68x SG / 0.71x DSG). Idea, not tried: handles of built-in objects without a
+  control block (a `shared_ptr` to a static object counts nothing) → could remove both costs; prototype and measure (`gen/{sg,dsg}_concurrent/cc/b1/d100/L1`,
+  `gen/sg/cc/b1/d100/L0`) and check that `==` and the lifetime of static objects stay correct. (2) `tools/math/power.hpp` has no user left in the library (one
+  include in a protected benchmark → patch for the owner). (3) Convenience overloads of `NodeFamilyBase` (`genNodes…`, `genDeltaNodes…WithBoundary`,
+  `DataVector` versions) are used by tests and Python only (the library uses the two in-place `…WithBoundary` ones).
 - **Analysis: optional `virtual size_t hash() const` of `NodeFamilyBase`** (owner 2026-12-23: worth analyzing incl. other use cases, but most likely
   not significant enough to justify the code; no implementation without the owner's decision). Today the cache hash ignores the family → lookups are
   linear in the number of cached custom families with equal counts: d5 L4 grid 29 → 147 µs → 1.7 ms after 1 / 1,000 / 10,000 families; bare hash map
@@ -6756,7 +6770,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   tcache overflow is the new evidence). Tiny SG grids are not in the suite (WP-48 case-realism note).
 - **Tests**: thread-count-independent / exception tests of `interpolate` (scratch reuse after a throwing call), vector overloads.
 - **Judge**: micro `interp/sg/*` d1 / d2 small levels at 1 / 2 / 16 t (`OPENBLAS_NUM_THREADS=1`; allocation count per call), `ab e2e '^interp/sg/|^refine/'`;
-  bitwise. **Dependencies**: WP-139b2 (accepted). **Status**: **accepted** (owner 2026-12-23; commit pending;
+  bitwise. **Dependencies**: WP-139b2 (accepted). **Status**: **accepted** (owner 2026-12-23; 748f6cb2e;
   `summaries/WP-141-interpolation-allocations.md`).
 - **Owner's bound** (2026-12-23): only a fix that does **not increase code complexity** (ideally reduces it). Otherwise, if performance is not badly
   impacted, accept today's cost and close the WP (`NO-GAIN` with the numbers). **No `boost::container::small_vector`** (WP-139b2's idea): Boost stays
@@ -6948,7 +6962,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   "node getters"; only the two rewritten barycentric getters got it); `NodeFamily` keeps `TODO: Document`
   blocks; `NodeFamily` is copyable since `const id_` is gone (delete its copy operations?); stale
   git-ignored `*.os` / `*.lint` under `node_families/`. → covered by WP-139b2 (WP-138 plan §5).
-- **O. From WP-89**: `SGCoreAttributes::resize()` is unused, leaves null node families / count functions
+- **O. From WP-89**: `SGCoreAttributes::resize()` is unused, leaves null node families / count functions (no longer null since WP-139c; → WP-139d)
   and can desynchronize `MIVecSGGenInstr::nDim()` from its `LvlMIVec` → remove?; `setLvl2GPCntFuncForDim`
   uses `.at`, the other per-dim setters do not (make consistent); `SparseGridBase::nDim_` duplicates
   `coreAttributes_.nDim()` (kept for the inline `noexcept` getter); ~~the three generation-instruction
@@ -7331,3 +7345,9 @@ source in brackets and, where known, the target (manual level: new user / advanc
   thread: `OMP_NUM_THREADS=1` is the fastest setting there (cc d2 L1 `interpolate` 2.0 µs vs. 5.6 µs at 16 t). Developers: base's 64-byte aligned
   `operator new` gets slow from the 9th (≤ 24 B) / 5th (40–128 B) chunk of a size class held at once (glibc 2.43) → few lists of structs instead of
   many parallel lists in per-call scratch. (manual: advanced user (performance), developer (allocation).)
+- **AL. Nested growths; growth functions as values** [WP-139c]: which growths are nested: equidistant / Clenshaw–Curtis if n + 1 divides n' + 1, first-type
+  Chebyshev if n' / n is odd (n = inner nodes; e.g. 1, 3, 9, 27). The DSG checks only the levels it has, so a grid may be valid until a refinement reaches a
+  level that is not nested. The standard CC growth (1, 3, 5, 9 points) is a small custom class with offset 1 (example in `growth_function_base.hpp`). A custom
+  family needs nodes, rule and `==` only (positions and delta nodes have defaults). After a refinement stopped by `maxLevel` in every dimension, a call with a
+  higher limit may add nothing (a full box has no admissible neighbour). (manual: new user (choice of growth), advanced user (custom growths, DSG,
+  refinement); header docs partly done.)

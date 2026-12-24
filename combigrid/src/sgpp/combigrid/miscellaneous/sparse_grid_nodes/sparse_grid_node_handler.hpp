@@ -73,7 +73,7 @@ class SGNodeHandler {
    * @param coreAttributes Core attributes (nodes, counts, domain, boundary level offset; the same
    *                       in every call).
    * @param maxLvls        Per dimension the maximum level (@c coreAttributes.nDim() entries).
-   * @throws whatever the node generation or a level-to-grid-point-count function throws; the
+   * @throws whatever the node generation or a growth function throws; the
    *         object is unchanged then.
    */
   void update(const SGCoreAttributes& coreAttributes, std::span<const LvlType> maxLvls);

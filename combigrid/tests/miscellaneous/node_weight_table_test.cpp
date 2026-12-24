@@ -21,7 +21,7 @@
 #include <chrono>
 #include <cstddef>
 #include <optional>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
@@ -71,7 +71,7 @@ CompleteSGGenInstr makeGenInstr(const size_t nDim, const LvlType maxLvl, const b
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
   if (mixed) genInstr.setNodeFamilyForDim(EquidistantNodes(), nDim - 1);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
   return genInstr;
 }
@@ -90,7 +90,7 @@ BOOST_AUTO_TEST_CASE(One_Row_Per_Distinct_Node_Set) {
       Recorder recorder;
       const NodeWeightTable table(*grid, recorder.func());
       for (LvlType lvl = 0; lvl <= 4; lvl++) {
-        const GPCntType nInner = doublingLvl2GPCntFunction(lvl);
+        const GPCntType nInner = DoublingGrowth().nInnerNodes(lvl);
         const bool boundary = lvl >= 1;
         BOOST_TEST_CONTEXT("mixed " << mixed << " level " << lvl) {
           BOOST_REQUIRE_EQUAL(table.weights(0, lvl).size(), nInner + (boundary ? 2 : 0));
@@ -213,7 +213,8 @@ BOOST_AUTO_TEST_CASE(Extending_Takes_Over_The_Computed_Rows) {
       const std::span<const double> weights = table.weights(dim, lvl);
       if (lvl <= 2) BOOST_CHECK_EQUAL(weights.data(), before[lvl]);  // not moved
       BOOST_CHECK_EQUAL(weights.size(), fine.nNodes(dim, lvl));
-      BOOST_CHECK_EQUAL(weights[0], 1000.0 * doublingLvl2GPCntFunction(lvl) + (lvl >= 1) * 100.0);
+      BOOST_CHECK_EQUAL(weights[0],
+                        1000.0 * DoublingGrowth().nInnerNodes(lvl) + (lvl >= 1) * 100.0);
     }
   }
   BOOST_CHECK_EQUAL(recorder.nCalls.load(), 6u);  // only the new rows

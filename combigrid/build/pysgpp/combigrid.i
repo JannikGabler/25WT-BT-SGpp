@@ -31,8 +31,8 @@
 
 %include "MultiIndex.i"
 
-// Only needed so that SWIG resolves LvlType, GPCntType, CTCoeffType, LvlMI, GPMI, LvlMIVec,
-// HyperCubeArea and Lvl2GPCntFunc in the signatures below; the aliases are not wrapped themselves.
+// Only needed so that SWIG resolves LvlType, GPCntType, CTCoeffType, LvlMI, GPMI, LvlMIVec
+// and HyperCubeArea in the signatures below; the aliases are not wrapped themselves.
 %include "combigrid/src/sgpp/combigrid/type_defs.hpp"
 
 // Multi-index sets and the strategies of the combination coefficients (MIDownwardsClosure,
@@ -167,13 +167,19 @@ namespace constants = sgpp::combigrid::constants;
         $self->getNewCTCoeffStrategyInstance());
   }
 }
-// getNodeFamilyForDim returns a copy (C++: a reference into the attributes).
+// getNodeFamilyForDim / getGrowthFunctionForDim return copies (C++: references into the attributes).
 %ignore sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDim;
 %rename(getNodeFamilyForDim) sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDimCopy;
+%ignore sgpp::combigrid::SGCoreAttributes::getGrowthFunctionForDim;
+%rename(getGrowthFunctionForDim) sgpp::combigrid::SGCoreAttributes::getGrowthFunctionForDimCopy;
 %extend sgpp::combigrid::SGCoreAttributes {
   sgpp::combigrid::NodeFamily getNodeFamilyForDimCopy(size_t dim) const {
     if (dim >= $self->nDim()) throw std::out_of_range("getNodeFamilyForDim: dim out of range");
     return $self->getNodeFamilyForDim(dim);
+  }
+  sgpp::combigrid::GrowthFunction getGrowthFunctionForDimCopy(size_t dim) const {
+    if (dim >= $self->nDim()) throw std::out_of_range("getGrowthFunctionForDim: dim out of range");
+    return $self->getGrowthFunctionForDim(dim);
   }
 }
 %include "combigrid/src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp"

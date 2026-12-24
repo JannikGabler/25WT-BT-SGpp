@@ -44,7 +44,7 @@ def func(point):
 genInstr = pysgpp.CompleteSGGenInstr(5, 4)
 genInstr.setDomain((-1, 1))
 genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
-genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
+genInstr.setGrowthFunction(pysgpp.DoublingGrowth())
 genInstr.setBoundaryLevelOffset(0)
 sg = pysgpp.SparseGrid(genInstr)
 

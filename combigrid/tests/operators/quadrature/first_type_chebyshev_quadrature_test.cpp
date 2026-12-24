@@ -21,7 +21,7 @@
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/not_implemented_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -96,7 +96,7 @@ void checkExact(SGGenInstr& genInstr, const LvlMI& ell, const LvlType boundary,
                 const bool shifted) {
   const size_t nDim = ell.size();
   genInstr.setNodeFamily(sgpp::combigrid::FirstTypeChebyshevNodes());
-  genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   const HyperCubeArea domain = shifted ? shiftedDomain(nDim) : HyperCubeArea(nDim, {0.0, 1.0});
   genInstr.setDomain(domain);
@@ -193,7 +193,7 @@ BOOST_AUTO_TEST_CASE(anisotropic_grids_are_exact_on_their_polynomial_spaces) {
 BOOST_AUTO_TEST_CASE(missing_rule_throws_catchable_exception_at_any_thread_count) {
   CompleteSGGenInstr genInstr(4, 3);
   genInstr.setNodeFamily(NoRuleNodeFamily());
-  genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
   const SparseGrid sg(genInstr);
   const SourceFunc f([](const DataVector& x) { return x[0]; });

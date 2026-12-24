@@ -21,7 +21,9 @@
 #include <cmath>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -41,8 +43,8 @@
 using sgpp::base::DataVector;
 using sgpp::combigrid::CompleteSGGenInstr;
 using sgpp::combigrid::DeltasSparseGrid;
+using sgpp::combigrid::GrowthFunction;
 using sgpp::combigrid::HyperCubeArea;
-using sgpp::combigrid::Lvl2GPCntFunc;
 using sgpp::combigrid::LvlMI;
 using sgpp::combigrid::LvlMIVec;
 using sgpp::combigrid::LvlType;
@@ -102,20 +104,20 @@ double Factor::mean() const {
  * level 1 with the boundary nodes and from level 2 without them (panels [2ih, 2(i+1)h]; without
  * boundary nodes 1/2 must lie outside the end panels [0, 2h], [1 - 2h, 1]).
  */
-Factor factorOfLevel(const bool cc, const Lvl2GPCntFunc growth, const LvlType lvl,
+Factor factorOfLevel(const bool cc, const GrowthFunction& growth, const LvlType lvl,
                      const LvlType boundary) {
-  const size_t nInner = growth(lvl);
+  const size_t nInner = growth->nInnerNodes(lvl);
   const bool withBoundary = lvl >= boundary;
   if (cc) return {true, withBoundary ? nInner + 1 : nInner - 1, false};
   if (!withBoundary && nInner == 1) return {false, 0, false};
   return {false, 3, withBoundary ? lvl >= 1 : lvl >= 2};
 }
 
-void configure(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth,
+void configure(SGGenInstr& genInstr, const bool cc, const GrowthFunction& growth,
                const LvlType boundary, const HyperCubeArea& domain) {
   genInstr.setNodeFamily(cc ? sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())
                             : sgpp::combigrid::EquidistantNodes());
-  genInstr.setLvl2GPCntFunc(growth);
+  genInstr.setGrowthFunction(growth);
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain(domain);
 }
@@ -123,7 +125,7 @@ void configure(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth,
 /// Checks the SG (scalar, vector-valued, textbook) and, for nested nodes, the DSG quadrature of
 /// the product of the factors of the levels @p ell (a member of @p genInstr's set) against its
 /// exact integral.
-void checkExact(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth, const LvlMI& ell,
+void checkExact(SGGenInstr& genInstr, const bool cc, const GrowthFunction& growth, const LvlMI& ell,
                 const LvlType boundary, const bool shifted) {
   const size_t nDim = ell.size();
   const HyperCubeArea domain = shifted ? shiftedDomain(nDim) : HyperCubeArea(nDim, {0.0, 1.0});
@@ -157,7 +159,7 @@ void checkExact(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth,
   const DataVector vectorResult = sgpp::combigrid::quadrature(vectorFunc, sg);
   BOOST_CHECK_SMALL(vectorResult[0] - exact, tol);
   BOOST_CHECK_SMALL(vectorResult[1] + 3.0 * exact, 3.0 * tol);
-  if (growth == sgpp::combigrid::doublingLvl2GPCntFunction) {  // Nested: deltas sparse grid
+  if (growth == sgpp::combigrid::DoublingGrowth()) {  // Nested: deltas sparse grid
     const DeltasSparseGrid dsg(genInstr);
     BOOST_CHECK_SMALL(sgpp::combigrid::quadrature(sourceFunc, dsg) - exact, tol);
     const DataVector dsgVector = sgpp::combigrid::quadrature(vectorFunc, dsg);
@@ -167,7 +169,7 @@ void checkExact(SGGenInstr& genInstr, const bool cc, const Lvl2GPCntFunc growth,
 
 /// Runs checkExact for every tensor grid of the largest level sum of complete grids (all mass in
 /// one dimension, or split between two) up to the given maximum level per dimension count.
-void checkCompleteGrids(const bool cc, const Lvl2GPCntFunc growth,
+void checkCompleteGrids(const bool cc, const GrowthFunction& growth,
                         const std::vector<LvlType>& maxLevel) {
   for (size_t nDim = 1; nDim <= maxLevel.size(); nDim++) {
     for (LvlType level = 0; level <= maxLevel[nDim - 1]; level++) {
@@ -204,10 +206,10 @@ BOOST_AUTO_TEST_CASE(complete_grids_are_exact_on_the_spaces_of_their_rules) {
   // d 1-4, boundary level offsets 0-3 (2 / 3: levels with inner nodes only), unit and shifted
   // domains, SG (scalar, vector, textbook) and DSG
   for (const bool cc : {true, false}) {
-    checkCompleteGrids(cc, sgpp::combigrid::doublingLvl2GPCntFunction, {6, 5, 4, 3});
+    checkCompleteGrids(cc, sgpp::combigrid::DoublingGrowth(), {6, 5, 4, 3});
   }
   // Linear growth (Clenshaw-Curtis: the degrees grow with the level; SG only, not nested)
-  checkCompleteGrids(true, sgpp::combigrid::linearLvl2GPCntFunction, {8, 6, 4});
+  checkCompleteGrids(true, sgpp::combigrid::LinearGrowth(), {8, 6, 4});
 }
 
 BOOST_AUTO_TEST_CASE(anisotropic_grids_are_exact_on_the_spaces_of_their_rules) {
@@ -217,7 +219,7 @@ BOOST_AUTO_TEST_CASE(anisotropic_grids_are_exact_on_the_spaces_of_their_rules) {
       for (const LvlMI& ell : {LvlMI{4, 0, 1}, LvlMI{1, 3, 0}, LvlMI{0, 1, 3}, LvlMI{1, 1, 0}}) {
         BOOST_TEST_CONTEXT((cc ? "cc" : "equi") << " b" << boundary) {
           MIVecSGGenInstr genInstr(miVec);
-          checkExact(genInstr, cc, sgpp::combigrid::doublingLvl2GPCntFunction, ell, boundary, true);
+          checkExact(genInstr, cc, sgpp::combigrid::DoublingGrowth(), ell, boundary, true);
         }
       }
     }
@@ -236,8 +238,7 @@ BOOST_AUTO_TEST_CASE(operators_agree_at_offsets_2_and_3) {
       for (size_t nDim = 1; nDim <= 5; nDim++) {
         BOOST_TEST_CONTEXT((cc ? "cc" : "equi") << " b" << boundary << " d" << nDim) {
           CompleteSGGenInstr genInstr(static_cast<LvlType>(7 - nDim), nDim);
-          configure(genInstr, cc, sgpp::combigrid::doublingLvl2GPCntFunction, boundary,
-                    shiftedDomain(nDim));
+          configure(genInstr, cc, sgpp::combigrid::DoublingGrowth(), boundary, shiftedDomain(nDim));
           const SparseGrid sg(genInstr);
           const DeltasSparseGrid dsg(genInstr);
           const double result = sgpp::combigrid::quadrature(f, sg);

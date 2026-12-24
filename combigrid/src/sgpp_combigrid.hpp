@@ -44,8 +44,11 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 
-// Level-to-grid-point-count (growth) functions
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+// Growth functions
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
+#include <sgpp/combigrid/functions/growth_functions/growth_function_base.hpp>
+#include <sgpp/combigrid/functions/growth_functions/linear_growth.hpp>
 
 // Vector norms
 #include <sgpp/combigrid/functions/norms/default_norms.hpp>

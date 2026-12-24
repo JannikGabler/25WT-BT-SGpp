@@ -94,17 +94,6 @@ using HyperCubeArea = std::vector<std::pair<double, double>>;
 // std::function<double(const base::DataVector&)>;  // double (*)(const sgpp::base::DataVector&);
 
 /**
- * @brief Function pointer mapping a refinement level to the number of grid
- * points generated at that level (e.g. linear or doubling growth).
- */
-using Lvl2GPCntFunc = GPCntType (*)(LvlType);
-
-/**
- * TODO: Document
- */
-using NodeIdxLvlMapFunc = GPCntType (*)(GPCntType, LvlType, LvlType);
-
-/**
  * @brief A norm on vectors of values: maps a vector (e.g. the m per-output values of a
  * vector-valued function) to one value @f$\geq 0@f$.
  *

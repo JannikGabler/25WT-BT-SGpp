@@ -24,7 +24,7 @@
 #include <limits>
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
@@ -47,6 +47,8 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "../../functions/growth_functions/growth_test_tools.hpp"
 
 using namespace sgpp::combigrid;
 using DataVector = sgpp::base::DataVector;
@@ -117,7 +119,7 @@ CompleteSGGenInstr makeGenInstr(const NodeFamily& nodeFamily, const LvlType maxL
                                 const size_t nDim, const LvlType boundary) {
   CompleteSGGenInstr genInstr(maxLvl, nDim);
   genInstr.setNodeFamily(nodeFamily);
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(boundary);
   genInstr.setDomain({-1.0, 2.5});
   return genInstr;
@@ -157,7 +159,7 @@ void checkBitwise(const std::vector<double>& actual, const std::vector<double>& 
 }
 
 /// Growth function whose level 0 has the inner nodes of level 1 of the doubling growth.
-GPCntType shiftedDoubling(const LvlType lvl) { return doublingLvl2GPCntFunction(lvl + 1); }
+GPCntType shiftedDoubling(const LvlType lvl) { return DoublingGrowth().nInnerNodes(lvl + 1); }
 
 constexpr GlobalInterpolationOptions FRESH_INDEX{.useCrossCallOperatorDataCache = false};
 
@@ -221,7 +223,7 @@ BOOST_AUTO_TEST_CASE(Families_And_Counts_Mixed_Over_The_Dimensions) {
     CompleteSGGenInstr genInstr = makeGenInstr(pairs[0].builtIn, 3, 4, boundary);
     CompleteSGGenInstr reference = makeGenInstr(pairs[0].forwarding, 3, 4, boundary);
     for (CompleteSGGenInstr* const instr : {&genInstr, &reference}) {
-      instr->setLvl2GPCntFuncForDim(shiftedDoubling, 1);
+      instr->setGrowthFunctionForDim(growth_test_tools::FuncGrowth(shiftedDoubling), 1);
       instr->setNodeFamilyForDim(ClenshawCurtisNodes(), 3);
     }
     genInstr.setNodeFamilyForDim(pairs[1].builtIn, 2);

@@ -18,8 +18,9 @@
 ## DeltasSparseGrid operators evaluate the function once per grid point (or once per distinct
 ## corner for the linear interpolation) instead of once per tensor grid the point belongs to,
 ## which matters most for expensive functions and for Python callables (every call takes the
-## GIL). A DeltasSparseGrid requires nested nodes (equidistant or Clenshaw-Curtis nodes with the
-## doubling growth): first-type Chebyshev nodes make its constructor raise RuntimeError.
+## GIL). A DeltasSparseGrid requires nested nodes, e.g. equidistant or Clenshaw-Curtis nodes with
+## the doubling growth: other combinations (first-type Chebyshev nodes with this growth, linear
+## growth) make its constructor raise an exception that names the levels.
 ## Port of examples/c++/deltas_sparse_grid/sin_func_deltas_sg_quadrature_interpolation.cpp.
 
 import itertools
@@ -58,7 +59,7 @@ sourceFunc = pysgpp.SourceFunc(func)
 genInstr = pysgpp.CompleteSGGenInstr(6, 3)
 genInstr.setDomain((0, 1))
 genInstr.setNodeFamily(pysgpp.ClenshawCurtisNodes())
-genInstr.setLvl2GPCntFunc(pysgpp.doublingLvl2GPCntFunction)
+genInstr.setGrowthFunction(pysgpp.DoublingGrowth())
 genInstr.setBoundaryLevelOffset(0)
 
 ## Both grids are built from the same generation instruction; the operators select the grid type

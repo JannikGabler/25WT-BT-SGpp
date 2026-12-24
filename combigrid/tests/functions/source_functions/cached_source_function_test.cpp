@@ -45,7 +45,7 @@
 #include <sgpp/base/datatypes/DataVector.hpp>
 #include <sgpp/base/exception/dependency_exception.hpp>
 #include <sgpp/base/exception/file_exception.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/cached_vector_source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/caching/source_function_cache.hpp>
@@ -189,7 +189,7 @@ struct Problem {
           const HyperCubeArea& domain, const bool withQuadrature)
       : genInstr(maxLvl, nDim), quadrature(withQuadrature) {
     genInstr.setNodeFamily(nodes);
-    genInstr.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+    genInstr.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
     genInstr.setBoundaryLevelOffset(boundary);
     genInstr.setDomain(domain);
     sg = std::make_unique<SparseGrid>(genInstr);
@@ -349,7 +349,8 @@ BOOST_AUTO_TEST_CASE(values_are_reused_across_operators) {
   // quadrature every point of global interpolation (grid points) is a hit, also on a shifted
   // domain; SG and DSG quadrature evaluate the same points.
   for (const NodeFamily& nodes :
-       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()), sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())}) {
+       {sgpp::combigrid::NodeFamily(sgpp::combigrid::EquidistantNodes()),
+        sgpp::combigrid::NodeFamily(sgpp::combigrid::ClenshawCurtisNodes())}) {
     for (const LvlType boundary : {0u, 1u}) {
       const Problem problem(nodes, boundary, 3, 4, shiftedDomain(3), true);
       Counted counted(scalarFunc);
@@ -670,8 +671,7 @@ SourceFuncCacheConfig persistent(const std::string& file,
 }
 
 SourceFuncCacheConfig temporary(const size_t memoryLimit = SourceFuncCacheConfig().memoryLimit) {
-  return SourceFuncCacheConfig{.memoryLimit = memoryLimit,
-                               .policy = CachePolicy::TemporaryStorage};
+  return SourceFuncCacheConfig{.memoryLimit = memoryLimit, .policy = CachePolicy::TemporaryStorage};
 }
 
 /// Runs @p child in a forked process that ends with SIGKILL and checks that it was killed. The

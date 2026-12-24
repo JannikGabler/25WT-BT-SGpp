@@ -27,7 +27,7 @@
 #include <memory>
 #include <mutex>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -142,7 +142,7 @@ std::unique_ptr<SGGenInstr> makeGenInstr(const Config& config) {
   for (size_t dim = 0; dim < config.nDim; dim++) {
     genInstr->setNodeFamilyForDim(nodeFamilyByName(config.nodes[dim % config.nodes.size()]), dim);
   }
-  genInstr->setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr->setGrowthFunction(DoublingGrowth());
   genInstr->setBoundaryLevelOffset(config.boundary);
   genInstr->setDomain(config.unitDomain ? HyperCubeArea(config.nDim, {0.0, 1.0})
                                         : shiftedDomain(config.nDim));

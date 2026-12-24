@@ -27,7 +27,8 @@ dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndic
                        the umbrella header since WP-107 (owner), reached through
                        dim_adapt_ref_indicator.hpp; everything else is Python-bound (WP-107)
 functions/
-  level_to_grid_point_count_functions/  linear / doubling growth (level → #inner nodes)
+  growth_functions/                     GrowthFunctionBase, handle GrowthFunction, built-in DoublingGrowth,
+                                        LinearGrowth(first, step) (level → #inner nodes; WP-139c)
   norms/                                default_norms: the built-in VectorNorms maxNorm, sumNorm,
                                         euclideanNorm, weightedMaxNorm(w) (WP-108; owner: general
                                         concept, not refinement-specific; of absolute values,
@@ -61,7 +62,7 @@ grids/
   cross_call_operator_data_info  CrossCallOperatorDataInfo {operatorName, description, key, bytes}:
                          read-only description of one cache entry (WP-73)
   sparse_grid            CT sparse grid
-  sparse_grid_core_attributes  SGCoreAttributes: domain, node families, Lvl2GPCntFuncs, boundary
+  sparse_grid_core_attributes  SGCoreAttributes: domain, node families, growth functions, boundary
                          level offset, CT-coefficient strategy (WP-124) (base class of SGGenInstr; copy stored in SparseGridBase, WP-89)
   deltas_sparse_grid     delta representation for the DSG quadrature, global and linear interpolation
                          (every grid point in exactly one delta tensor grid; public, Python-bound
@@ -356,8 +357,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   Grid-type structure (WP-104; WP-125 unified update, owner 2026-12-11): `SparseGridBase` knows
   nothing about node kinds or MI-set structure. Every type has a protected
   `(const SGCoreAttributes&, NodeCache&)` constructor without tensor grids that passes a
-  `misc::SGNodeHandler(nodeCache, deltaNodes)` of its kind (SG regular, DSG delta; nested check in
-  the DSG constructor) and its default `TGSelection` to the base. Every change of the tensor grids
+  `misc::SGNodeHandler(nodeCache, deltaNodes)` of its kind (SG regular, DSG delta; nestedness: see
+  "Nestedness of a `DeltasSparseGrid`") and its default `TGSelection` to the base. Every change of the tensor grids
   (public constructors: `getClosure() = genInstr.genCTCoeffMIClosure()`; `refine` of SG / DSG: the
   engine on the closure in place) ends with the protected virtual `updateClosureDependentData()` (cache
   clear → `nodeHandler_.update(attributes, closure maxima)` → `computeMetaValues()` incl. the sort;
@@ -413,7 +414,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   bits depend on the storage order; compensation planned with WP-09) (bitwise independent of the thread count — matters for
   high-Lebesgue rules, e.g. equidistant d2 L5); always parallel (WP-128 dropped the 128-point gate
   and the serial path: expensive functions on tiny grids up to 4.7x faster, cheap ones +3–6 µs).
-  Nested nodes only (the DSG constructor throws otherwise; cheb1 is not nested). Per-TG sums are
+  Nested nodes only (the DSG constructor throws otherwise). Per-TG sums are
   not formed (refinement indicators would need the `SparseGrid` operator).
   The grid keeps the tensor grids of the whole downwards closure, including those with
   coefficient 0 (unlike `SparseGrid`). The class and all its operators (scalar and
@@ -470,10 +471,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `{LvlMI mi, CTCoeffType coefficient, TensorGrid tensorGrid}`.
 - `SGCoreAttributes`
   ([grids/sparse_grid_core_attributes.hpp](../src/sgpp/combigrid/grids/sparse_grid_core_attributes.hpp),
-  WP-89): domain, per-dim `NodeFamily`, per-dim `Lvl2GPCntFunc`, boundary level offset with their
+  WP-89): domain, per-dim `NodeFamily`, per-dim `GrowthFunction`, boundary level offset with their
   getters / setters, `includesBoundary(dim, lvl)` / `nNodes(dim, lvl)` (regular nodes incl. boundary, `size_t`;
   the one place that knows the offset, WP-139b2), `resize`, `getVolumeOfDomain`, `getUniqueNodeFamilies`,
-  `areNodesOfAllDimsNested`, `operator==` (node families by `NodeFamilyBase::operator==`, domains with `==`,
+  `operator==` (node families and growths by the `operator==` of their base classes, domains with `==`,
   strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
   `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
   `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `clone()`
@@ -634,15 +635,18 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   and never kept, nor is the kept data of the families used; a list of another length: `std::invalid_argument`, checked by the `getIndex` / `getContext`
   / `getWeightTable` tools). `misc::NodeWeightFuncs` turns them into numbered weight functions (equal handles share one); a
   `NodeWeightTable` row belongs to (node set, function number).
-  Node generators take node counts only (WP-91): `genNodes*(n, …)` (in-place `std::span` and
-  out-of-place `DataVector` overloads; the in-place `DataVector&` ones were removed in WP-92; the
-  virtual one is `genNodesWithoutBoundary(n, std::span<double>)`, the families keep `using
-  NodeFamilyBase::gen…` lines so the base overloads stay visible through the concrete type) and the delta generators
-  `genDeltaNodes*(nInnerNodes, nInnerNodesOfCoarserSet, …)` = the inner nodes of the set of n not
-  in the set of m, bitwise the regular nodes of n at their positions; level ℓ of a growth f is the
-  pair (f(ℓ), f(ℓ−1)), level 0 (f(0), 0) = the regular nodes. Equi / CC: nested iff (m+1) | (n+1)
-  (any ratio, not only doubling); cheb1: only (n, 0) and (n, n); a non-nested pair throws
-  `std::invalid_argument`. `getSuggestedNodeCacheKeepThreshold()` (virtual, default 0) is the family's S_f
+  Node generators take node counts only (WP-91). The one mandatory virtual is `genInnerNodes(std::span<double>)` (count = size of
+  the span, ascending; WP-139c); non-virtual around it: `genNodes(n, includeBoundary)`, `genNodesWithBoundary(n)` (in place or as
+  `DataVector`). A family keeps `using NodeFamilyBase::gen…` lines so the base overloads stay visible through the concrete type.
+  **Nested node sets** (WP-139c; before: `isNested(growth)`, a list of known growths, + index maps for the doubling growth):
+  `positionsInFinerSet(n, nFiner)` → `std::optional` of the positions of the n nodes in the finer set (no value = not nested),
+  `genDeltaNodes(n, m, out)` = the nodes of the set of n not in the set of m, bitwise the regular nodes of n at their positions
+  (throws `std::invalid_argument` if not nested); level ℓ of a growth is the pair (n(ℓ), n(ℓ−1)), level 0 (n(0), 0). Both are
+  virtual with defaults that compare the nodes (absolute tolerance 4e-15; matched nodes differ by ≤ 2.2e-16, the smallest gap of cc nodes at
+  level 20 is 1.7e-12), so a custom family needs neither. Equi / CC override both: nested iff (m+1) | (n+1), position (i+1)·r − 1
+  (`tools::uniform_index_nesting`), direct delta generators (no second generation of the nodes). cheb1 uses the defaults: nested iff
+  n/m is an odd integer (1, 3, 9, 27; also the first step 1 → 3 of the doubling growth). An override of `genDeltaNodes` must agree with
+  the positions and throw for the same pairs. `getSuggestedNodeCacheKeepThreshold()` (virtual, default 0) is the family's S_f
   for the `NodeCache` retention rule (kept by the owner 2026-12-23 against the WP-138 plan: safe with owning keys; for
   expensive custom families, e.g. Leja; called under the cache's lock). Node families, interpolation methods and quadrature rules carry no
   ids (removed in WP-88 with their FNV-1a hashing).
@@ -682,9 +686,23 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `valueBytes`, `MIN_COST_FOR_CONCURRENCY`; `isRetained`. Not used by `SourceFuncCache` (millions of tiny entries) and
   `CrossCallOperatorDataCache` (few objects of different types per grid). Tests:
   `tests/miscellaneous/shared_cache_test.cpp`.
-- `Lvl2GPCntFunc`: function pointer; `linearLvl2GPCntFunction` (ℓ+1),
-  `doublingLvl2GPCntFunction` (2^{ℓ+1}−1 inner nodes, CC-compatible; the Doxygen comment has a typo,
-  the code is `tools::pow(2, lvl+1) - 1`).
+- Growth functions ([functions/growth_functions/](../src/sgpp/combigrid/functions/growth_functions/), WP-139c; before: function
+  pointers `Lvl2GPCntFunc`): `GrowthFunction` = `SharedObject<GrowthFunctionBase>` with `nInnerNodes(lvl)` (inner nodes, without 0
+  and 1) and a pure virtual `operator==` (class and parameters, as for `NodeFamilyBase`). Built-in (`final`): `DoublingGrowth`
+  (2^{ℓ+1}−1, default), `LinearGrowth(first = 1, step = 1)` (first + step·ℓ; step 0 = constant). No lambdas (owner: accepted
+  price); custom ones are small classes, C++ only. Copying a handle counts references as for `NodeFamily` (no copies per
+  (dim, level) pair or in parallel loops).
+- **Nestedness of a `DeltasSparseGrid`** (WP-139c): every pair of consecutive levels up to the maximum level of each dimension
+  must be nested, for any family and growth; levels without new nodes, or with new boundary nodes only, are fine. Checked up
+  front by `DeltasSparseGrid::updateClosureDependentData` through `positionsInFinerSet`
+  (`tools::deltas_sparse_grid_generation::checkNestedNodes`): the levels added since the last update, once for consecutive
+  dimensions with equal family and growth; the error names dimension, levels and counts. Not left to the exception of
+  `genDeltaNodes`: a custom generator that forgets the check gave a silently wrong `interpolateLinear`. Cost: visible only in the
+  generation of long equidistant lines (d2 L20 ≈ +0.4 ms). After an exception in `refine` the grid may only
+  be destroyed or assigned. `misc::DeltaNodeOrders` (`miscellaneous/data_contexts/`) = per (dim, level) the regular nodes in the
+  order of the delta tensor grids, from the positions level by level; consecutive dimensions with equal family and growth share
+  them. Users: `comp1DWeights` (quadrature), `DSGGlobalInterpIndex`; `interpolateLinear` merges the delta lines by value. Tests:
+  `tests/grids/nested_growths_test.cpp` (DSG = SG for 16 combinations), `tests/miscellaneous/data_contexts/delta_node_orders_test.cpp`.
 - Operators: `interpolate(sourceFunc, point, sg)`, `interpolateLinear(sourceFunc, point, sg)`,
   `quadrature(sourceFunc, sg)` (SparseGrid or DeltasSparseGrid); vector-valued (all operators):
   `interpolate(vectorSourceFunc, point, sg, out)`, `interpolateLinear(…, out)`,
@@ -879,7 +897,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   - `DimAdaptRefNewPointsIndicator`: ranking = 1 / Π_k m_k(ℓ_k) (+inf if 0), m_k(l) = domain nodes of (k, l) not
     bitwise present at a lower level of k (`NewNodeCounts`, recomputed per dimension when a level
     is added; kept across calls). Owner decision (12-13): this generic count instead of
-    `isNested`-based n(ℓ) − n(ℓ−1) with a fallback / throw for non-nested families: equal for
+    a nestedness-based n(ℓ) − n(ℓ−1) with a fallback / throw for non-nested families: equal for
     nested families (equi / CC with doubling: their lines are bitwise nested at offsets 0 / 1 / 2,
     unit and shifted domains), exact cache misses for every family / growth (cheb1 doubling shares
     the middle node, the boundary nodes and the nodes of levels whose counts divide, e.g. 3 | 15).
@@ -937,7 +955,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
 - **Node generation**: a node family receives the number of *inner* nodes (delta nodes: the counts
   of the pair of node sets, WP-91); the node-table generation
   (from the `SGCoreAttributes`) appends
-  boundary nodes per `boundaryLevelOffset`. Level → count (`Lvl2GPCntFunc`) and node positions are
+  boundary nodes per `boundaryLevelOffset`. Level → count (`GrowthFunction`) and node positions are
   independent abstractions.
 - **On-demand assembly**: tensor grids store only 1D node lists (O(d·n) instead of O(n^d); since
   WP-18 shared by all tensor grids of a sparse grid); d-dim

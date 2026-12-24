@@ -10,7 +10,7 @@
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/functions/source_functions/vector_source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
-#include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
+#include <sgpp/combigrid/miscellaneous/data_contexts/delta_node_orders.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/generic_dsg_operator_context.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/node_weight_funcs.hpp>
@@ -26,8 +26,6 @@
 #include <sgpp/combigrid/tools/operators/quadrature/quadrature_tools.hpp>
 #include <sgpp/combigrid/tools/operators/weighted_sum/deltas_sparse_grid_weighted_sum_tools.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/deltas_sparse_grid_generation.hpp>
-#include <sgpp/combigrid/tools/sparse_grid_generation/sparse_grid_node_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
 #include <vector>
@@ -35,8 +33,6 @@
 using sgpp::combigrid::misc::DeltaWeightedSumScratch;
 using sgpp::combigrid::misc::FlatNestedVec;
 using sgpp::combigrid::misc::GenericDSGOperatorContext;
-using sgpp::combigrid::tools::deltas_sparse_grid_generation::compNodeIdxLvlMapFuncs;
-using sgpp::combigrid::tools::deltas_sparse_grid_generation::mapDeltaNodeIdxToRegular;
 using sgpp::combigrid::tools::dsg_weighted_sum::processDeltaTensorGrid;
 using sgpp::combigrid::tools::parallel::ParallelExceptionCapture;
 
@@ -103,13 +99,9 @@ FlatNestedVec<double, 2> estimateDeltaTensorGrids(const GenericDSGOperatorContex
   return values;
 }
 
-// TODO: Functionaly decompose this function if feasible regarding runtime (?)
 FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid,
                                        const DimOverrides<QuadRule>& rule) {
   const size_t nDim = deltasSparseGrid.nDim();
-  const SGCoreAttributes& coreAttributes = deltasSparseGrid.getCoreAttributes();
-  const std::vector<NodeIdxLvlMapFunc> nodeIdxLvlMapFuncs =
-      compNodeIdxLvlMapFuncs(deltasSparseGrid);
 
   FlatNestedVec<double, 3> weights;
   weights.reserveSubVecs(1, nDim);
@@ -118,36 +110,31 @@ FlatNestedVec<double, 3> comp1DWeights(const DeltasSparseGrid& deltasSparseGrid,
   const misc::NodeWeightTable sortedWeights(
       deltasSparseGrid, misc::NodeWeightFuncs(&quadrature::genWeightsOfFamily, rule, nDim));
 
+  const misc::DeltaNodeOrders deltaOrders(deltasSparseGrid);
+
+  size_t nWeights = 0;
   for (size_t dim = 0; dim < nDim; dim++) {
-    const Lvl2GPCntFunc lvl2GPCntFunc = coreAttributes.getLvl2GPCntFuncForDim(dim);
+    for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
+      nWeights += deltaOrders.order(dim, lvl).size();
+    }
+  }
+  weights.reserve(nWeights);
+
+  for (size_t dim = 0; dim < nDim; dim++) {
     weights.appendSubVec(1);  // weights[dim]
 
     for (LvlType lvl = 0; lvl <= deltasSparseGrid.maxLvl(dim); lvl++) {
-      const bool withBoundary = coreAttributes.includesBoundary(dim, lvl);
       const std::span<const double> sortedWeightsOfLvl = sortedWeights.weights(dim, lvl);
-      const auto nNodes = static_cast<GPCntType>(sortedWeightsOfLvl.size());
+      const size_t nNodes = sortedWeightsOfLvl.size();
       weights.appendSubVec(2, nNodes);  // weights[dim][lvl]
       // The sub-vector just appended consists of the last nNodes elements.
       const std::span<double> weightsOfLvl = weights.flat().last(nNodes);
-      size_t writeIdx = 0;
 
-      for (LvlType deltaLvl = 0; deltaLvl <= lvl; deltaLvl++) {
-        const bool deltaWithBoundary = sparse_grid_node_generation::includesBoundary(
-            coreAttributes, dim, deltaLvl, /*deltaNodes=*/true);
-        const GPCntType nDeltaNodes =
-            tools::getDeltaNodeCnt(deltaLvl, lvl2GPCntFunc, deltaWithBoundary);
-
-        for (GPCntType deltaNodeIdx = 0; deltaNodeIdx < nDeltaNodes; deltaNodeIdx++) {
-          const GPCntType nodeIdx =
-              mapDeltaNodeIdxToRegular(nDeltaNodes, nNodes, deltaLvl, lvl, deltaNodeIdx,
-                                       nodeIdxLvlMapFuncs[dim], deltaWithBoundary, withBoundary);
-
-          assert(nodeIdx < nNodes);
-          weightsOfLvl[writeIdx++] = sortedWeightsOfLvl[nodeIdx];
-        }
+      const std::span<const GPCntType> deltaOrder = deltaOrders.order(dim, lvl);
+      assert(deltaOrder.size() == nNodes);
+      for (size_t k = 0; k < nNodes; k++) {
+        weightsOfLvl[k] = sortedWeightsOfLvl[deltaOrder[k]];
       }
-
-      assert(writeIdx == nNodes);
     }
   }
 

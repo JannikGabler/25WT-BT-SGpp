@@ -14,7 +14,7 @@
 #include <boost/test/unit_test.hpp>
 #include <cstddef>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/global_caches/clear_global_caches.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
@@ -57,7 +57,7 @@ BOOST_AUTO_TEST_CASE(Keeps_Caches_Owned_By_Objects) {
 
   CompleteSGGenInstr genInstr(3, 2);
   genInstr.setNodeFamily(ClenshawCurtisNodes());
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   const DeltasSparseGrid grid(genInstr);
   const SourceFunc f([](const auto& x) { return x[0] + 2.0 * x[1]; });
   const double integral = quadrature(f, grid);

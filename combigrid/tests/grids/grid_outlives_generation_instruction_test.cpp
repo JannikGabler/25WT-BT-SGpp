@@ -22,7 +22,7 @@
 
 #include <memory>
 #include <sgpp/base/datatypes/DataVector.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
@@ -51,7 +51,7 @@ const HyperCubeArea TEST_DOMAIN{{-1.0, 2.0}, {0.5, 1.5}};
 /// Sets the grid-defining attributes of the instructions of this file (nested nodes).
 void configure(MIVecSGGenInstr& genInstr) {
   genInstr.setNodeFamilies({ClenshawCurtisNodes(), EquidistantNodes()});
-  genInstr.setLvl2GPCntFunc(doublingLvl2GPCntFunction);
+  genInstr.setGrowthFunction(DoublingGrowth());
   genInstr.setBoundaryLevelOffset(1);
   genInstr.setDomain(TEST_DOMAIN);
 }
@@ -83,7 +83,7 @@ void checkSameAsReference(const Grid& grid, const Grid& reference) {
   BOOST_CHECK_EQUAL(attributes.getBoundaryLevelOffset(), expected.getBoundaryLevelOffset());
   BOOST_CHECK(attributes.getDomain() == TEST_DOMAIN);
   BOOST_CHECK(attributes.getNodeFamilies() == expected.getNodeFamilies());
-  BOOST_CHECK(attributes.getLvl2GPCntFuncs() == expected.getLvl2GPCntFuncs());
+  BOOST_CHECK(attributes.getGrowthFunctions() == expected.getGrowthFunctions());
 
   BOOST_CHECK_EQUAL(grid.nTG(), reference.nTG());
   BOOST_CHECK(grid == reference);  // levels, coefficients and domain nodes

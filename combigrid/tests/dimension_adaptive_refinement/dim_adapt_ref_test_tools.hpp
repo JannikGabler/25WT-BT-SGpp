@@ -29,7 +29,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_stop_reason.hpp>
-#include <sgpp/combigrid/functions/level_to_grid_point_count_functions/level_to_grid_point_count_functions.hpp>
+#include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_base.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -86,7 +86,7 @@ struct Settings {
 
 inline void configure(SGCoreAttributes& attributes, const Settings& settings) {
   attributes.setNodeFamily(settings.nodeFamily);
-  attributes.setLvl2GPCntFunc(sgpp::combigrid::doublingLvl2GPCntFunction);
+  attributes.setGrowthFunction(sgpp::combigrid::DoublingGrowth());
   attributes.setBoundaryLevelOffset(settings.boundaryLvlOffset);
   attributes.setDomain(settings.unitDomain ? std::pair{0.0, 1.0} : std::pair{-0.5, 1.5});
 }
@@ -95,7 +95,7 @@ inline void configure(SGCoreAttributes& attributes, const Settings& settings) {
 inline size_t pointCount(const MI& mi, const LvlType offset) {
   size_t product = 1;
   for (const LvlType lvl : mi) {
-    product *= sgpp::combigrid::doublingLvl2GPCntFunction(lvl) + (lvl >= offset ? 2 : 0);
+    product *= sgpp::combigrid::DoublingGrowth().nInnerNodes(lvl) + (lvl >= offset ? 2 : 0);
   }
   return product;
 }

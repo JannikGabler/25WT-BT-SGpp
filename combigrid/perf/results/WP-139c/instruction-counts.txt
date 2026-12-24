@@ -1,0 +1,13 @@
+Executed user instructions and cycles, perf_e2e, 1 thread, no warm-up, 1 sample; A = WP-139c-before, B = WP-139c-after
+interp/sg/cc/b0/d7/L4/p16    before instructions 5.7833e+10 cycles 2.1946e+10
+interp/sg/cc/b0/d7/L4/p16    after  instructions 5.7833e+10 cycles 2.3319e+10
+interp/sg/cc/b0/d7/L4/p16    before instructions 5.7833e+10 cycles 2.1809e+10
+interp/sg/cc/b0/d7/L4/p16    after  instructions 5.7833e+10 cycles 2.1957e+10
+interp/sg/cc/b0/d10/L2/p8    before instructions 8.3891e+10 cycles 3.4131e+10
+interp/sg/cc/b0/d10/L2/p8    after  instructions 8.3891e+10 cycles 3.4139e+10
+interp/sg/cc/b0/d10/L2/p8    before instructions 8.3891e+10 cycles 3.4279e+10
+interp/sg/cc/b0/d10/L2/p8    after  instructions 8.3891e+10 cycles 3.3960e+10
+interp/sg/cc/b0/d5/L6/p64    before instructions 6.9972e+10 cycles 2.4372e+10
+interp/sg/cc/b0/d5/L6/p64    after  instructions 6.9972e+10 cycles 2.4464e+10
+interp/sg/cc/b0/d5/L6/p64    before instructions 6.9972e+10 cycles 2.4357e+10
+interp/sg/cc/b0/d5/L6/p64    after  instructions 6.9972e+10 cycles 2.4579e+10
