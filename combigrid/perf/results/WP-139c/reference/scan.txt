@@ -1,0 +1,75 @@
+quad/sg/equi-linear/b0/d2/L3/exp-shifted     err 1e-02 (9.9e+11 units) | 2n+2 1e-01/2e-01  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b0/d2/L4/exp-shifted     err 9e-05 (4.9e+09 units) | 2n+2 1e-03/2e-02  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b0/d2/L5/exp-shifted     err 7e-03 (3.3e+11 units) | 2n+2 -/-  4n+2 6e-01/1e+00  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b0/d3/L4/exp-shifted     err 6e-04 (4.2e+09 units) | 2n+2 1e-03/2e-02  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b0/d3/L5/exp-shifted     err 3e-02 (1.2e+11 units) | 2n+2 2e-01/3e-01  4n+2 3e-01/6e-01  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b1/d2/L3/exp-shifted     err 1e-02 (1.1e+12 units) | 2n+2 1e-01/2e-01  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b1/d2/L4/exp-shifted     err 4e-04 (2.7e+10 units) | 2n+2 3e-03/1e-01  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b1/d2/L5/exp-shifted     err 7e-03 (3.4e+11 units) | 2n+2 -/-  4n+2 6e-01/1e+00  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b1/d3/L4/exp-shifted     err 3e-03 (2.6e+10 units) | 2n+2 6e-03/1e-01  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b1/d3/L5/exp-shifted     err 2e-02 (1.3e+11 units) | 2n+2 2e-01/3e-01  4n+2 3e-01/6e-01  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: -  closed: -  last_cosine: -
+quad/sg/equi-linear/b3/d2/L3/exp-shifted     err 1e-02 (1.3e+12 units) | 2n 2e-01/2e-01  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: -  last_cosine: -
+quad/sg/equi-linear/b3/d2/L4/exp-shifted     err 1e-04 (8.3e+09 units) | 2n 1e-03/2e-02  4n+2 3e-04/6e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/b3/d2/L5/exp-shifted     err 7e-03 (4.2e+11 units) | 2n -/-  4n+2 1e-02/2e-01  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: WARN  closed: -  last_cosine: -
+quad/sg/equi-linear/b3/d3/L4/exp-shifted     err 7e-04 (7.0e+09 units) | 2n 1e-03/2e-02  4n+2 2e-04/6e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/b3/d3/L5/exp-shifted     err 3e-02 (1.8e+11 units) | 2n 2e-01/3e-01  4n+2 6e-03/1e-01  6n+2 2e-04/3e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: -  last_cosine: -
+quad/sg/equi-linear/b5/d2/L3/exp-shifted     err 2e-02 (2.1e+12 units) | 2n 6e-02/2e-01  4n 1e-02/2e-02 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/b5/d2/L4/exp-shifted     err 5e-04 (3.7e+10 units) | 2n 3e-03/6e-02  4n 2e-02/6e-02 | equal_ends: WARN  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/b5/d2/L5/exp-shifted     err 7e-03 (4.1e+11 units) | 2n 6e-02/1e+00  4n 1e-02/2e-01  6n+2 1e-04/3e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: -  last_cosine: -
+quad/sg/equi-linear/b5/d3/L4/exp-shifted     err 3e-03 (2.6e+10 units) | 2n 3e-03/6e-02  4n 2e-02/3e-02 | equal_ends: WARN  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/b5/d3/L5/exp-shifted     err 2e-02 (1.5e+11 units) | 2n 2e-02/2e-01  4n 3e-03/6e-02  6n+2 1e-04/3e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: -  last_cosine: -
+quad/sg/equi-linear/bnone/d2/L3/exp-shifted  err 2e-02 (2.1e+12 units) | 2n 6e-02/2e-01  4n 1e-02/2e-02 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/bnone/d2/L4/exp-shifted  err 5e-04 (3.7e+10 units) | 2n 3e-03/6e-02  4n 2e-02/6e-02 | equal_ends: WARN  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/bnone/d2/L5/exp-shifted  err 5e-03 (3.4e+11 units) | 2n 1e+00/-  4n 2e-01/3e-01  6n 2e-03/6e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/bnone/d3/L4/exp-shifted  err 3e-03 (2.6e+10 units) | 2n 3e-03/6e-02  4n 2e-02/3e-02 | equal_ends: WARN  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/equi-linear/bnone/d3/L5/exp-shifted  err 2e-02 (1.4e+11 units) | 2n 2e-01/3e-01  4n 6e-02/2e-01  6n 3e-03/6e-03 | equal_ends: FAIL  plain_inner: FAIL  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b0/d2/L3/exp-shifted       err 4e-08 (3.0e+06 units) | 2n+2 1e-04/3e-04  4n+2 2e-08/3e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b0/d2/L4/exp-shifted       err 4e-11 (2.2e+03 units) | 2n+2 3e-04/1e-03  4n+2 6e-09/1e-07 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b0/d2/L5/exp-shifted       err 1e-11 (4.7e+02 units) | 2n+2 6e-04/2e-03  4n+2 1e-07/3e-07  6n+2 3e-12/1e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b0/d3/L4/exp-shifted       err 2e-10 (1.3e+03 units) | 2n+2 2e-04/1e-03  4n+2 3e-09/6e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b0/d3/L5/exp-shifted       err 5e-11 (2.5e+02 units) | 2n+2 3e-04/3e-04  4n+2 1e-07/2e-07  6n+2 6e-12/1e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b1/d2/L3/exp-shifted       err 5e-08 (4.0e+06 units) | 2n+2 1e-04/3e-04  4n+2 2e-08/3e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b1/d2/L4/exp-shifted       err 1e-09 (6.2e+04 units) | 2n+2 1e-02/2e-02  4n+2 2e-08/3e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b1/d2/L5/exp-shifted       err 1e-11 (5.3e+02 units) | 2n+2 1e-03/2e-03  4n+2 2e-07/3e-07  6n+2 6e-12/1e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b1/d3/L4/exp-shifted       err 1e-08 (8.4e+04 units) | 2n+2 1e-04/3e-04  4n+2 2e-08/6e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b1/d3/L5/exp-shifted       err 2e-10 (9.5e+02 units) | 2n+2 6e-04/6e-04  4n+2 3e-08/6e-08  6n+2 2e-11/3e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: FAIL
+quad/sg/cc-linear/b3/d2/L3/exp-shifted       err 1e-04 (1.4e+10 units) | 2n 2e-02/2e-02  4n+2 6e-05/1e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b3/d2/L4/exp-shifted       err 1e-06 (9.9e+07 units) | 2n 2e-02/3e-02  4n+2 3e-05/6e-05 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b3/d2/L5/exp-shifted       err 4e-09 (2.1e+05 units) | 2n 3e-01/6e-01  4n+2 2e-07/6e-07  6n+2 2e-09/3e-09 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: FAIL
+quad/sg/cc-linear/b3/d3/L4/exp-shifted       err 3e-05 (3.4e+08 units) | 2n 2e-02/3e-02  4n+2 1e-04/2e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b3/d3/L5/exp-shifted       err 3e-06 (1.7e+07 units) | 2n 2e-02/2e-02  4n+2 2e-05/6e-05  6n+2 3e-07/6e-07 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b5/d2/L3/exp-shifted       err 2e-04 (2.3e+10 units) | 2n 2e-02/3e-02  4n 1e-04/2e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b5/d2/L4/exp-shifted       err 3e-06 (2.3e+08 units) | 2n 6e-02/1e-01  4n 6e-05/1e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b5/d2/L5/exp-shifted       err 5e-07 (3.1e+07 units) | 2n 2e-02/3e-02  4n 3e-05/6e-05  6n+2 2e-07/3e-07 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b5/d3/L4/exp-shifted       err 5e-05 (4.8e+08 units) | 2n 2e-02/3e-02  4n 2e-04/3e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/b5/d3/L5/exp-shifted       err 7e-06 (4.7e+07 units) | 2n 2e-02/3e-02  4n 6e-05/1e-04  6n+2 1e-06/2e-06 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/bnone/d2/L3/exp-shifted    err 2e-04 (2.3e+10 units) | 2n 2e-02/3e-02  4n 1e-04/2e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/bnone/d2/L4/exp-shifted    err 3e-06 (2.3e+08 units) | 2n 6e-02/1e-01  4n 6e-05/1e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/bnone/d2/L5/exp-shifted    err 6e-07 (3.6e+07 units) | 2n 2e-02/3e-02  4n 3e-05/6e-05  6n 3e-07/6e-07 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/bnone/d3/L4/exp-shifted    err 5e-05 (4.8e+08 units) | 2n 2e-02/3e-02  4n 2e-04/3e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cc-linear/bnone/d3/L5/exp-shifted    err 7e-06 (4.9e+07 units) | 2n 2e-02/3e-02  4n 6e-05/1e-04  6n 1e-06/2e-06 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b0/d2/L3/exp-shifted    err 1e-07 (8.2e+06 units) | 2n+2 1e-05/1e-03  4n+2 2e-09/6e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b0/d2/L4/exp-shifted    err 1e-10 (8.4e+03 units) | 2n+2 3e-04/6e-04  4n+2 1e-08/2e-07 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b0/d2/L5/exp-shifted    err 6e-11 (2.8e+03 units) | 2n+2 6e-04/2e-03  4n+2 6e-09/1e-07  6n+2 1e-12/2e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b0/d3/L4/exp-shifted    err 2e-09 (1.3e+04 units) | 2n+2 6e-04/2e-03  4n+2 2e-08/3e-07 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b0/d3/L5/exp-shifted    err 4e-10 (1.9e+03 units) | 2n+2 1e-03/1e-03  4n+2 6e-09/1e-07  6n+2 2e-12/6e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b1/d2/L3/exp-shifted    err 7e-08 (6.1e+06 units) | 2n+2 1e-05/6e-04  4n+2 2e-09/3e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b1/d2/L4/exp-shifted    err 6e-09 (3.4e+05 units) | 2n+2 6e-04/1e-02  4n+2 6e-09/1e-07 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b1/d2/L5/exp-shifted    err 6e-11 (3.2e+03 units) | 2n+2 1e-03/2e-03  4n+2 6e-09/1e-07  6n+2 1e-12/3e-11 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b1/d3/L4/exp-shifted    err 2e-08 (1.4e+05 units) | 2n+2 1e-05/1e-03  4n+2 2e-09/3e-08 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b1/d3/L5/exp-shifted    err 1e-09 (5.7e+03 units) | 2n+2 1e-03/1e-03  4n+2 6e-09/1e-07  6n+2 6e-12/1e-10 | equal_ends: -  plain_inner: -  closed: -  last_cosine: -
+quad/sg/cheb1-linear/b3/d2/L3/exp-shifted    err 5e-04 (5.1e+10 units) | 2n 1e-03/1e-02  4n+2 2e-04/3e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b3/d2/L4/exp-shifted    err 4e-06 (2.9e+08 units) | 2n 2e-03/3e-02  4n+2 6e-05/1e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b3/d2/L5/exp-shifted    err 1e-08 (5.9e+05 units) | 2n 6e-03/1e-01  4n+2 2e-08/3e-07  6n+2 3e-09/1e-08 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b3/d3/L4/exp-shifted    err 2e-04 (1.7e+09 units) | 2n 1e-03/1e-02  4n+2 3e-04/6e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b3/d3/L5/exp-shifted    err 2e-05 (1.1e+08 units) | 2n 6e-04/6e-03  4n+2 1e-04/2e-04  6n+2 1e-07/2e-06 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b5/d2/L3/exp-shifted    err 5e-04 (4.7e+10 units) | 2n 6e-04/1e-02  4n 2e-04/3e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b5/d2/L4/exp-shifted    err 2e-06 (1.4e+08 units) | 2n 1e-03/2e-02  4n 2e-05/3e-05 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b5/d2/L5/exp-shifted    err 7e-07 (4.1e+07 units) | 2n 2e-03/3e-02  4n 1e-06/2e-05  6n+2 3e-07/6e-07 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b5/d3/L4/exp-shifted    err 2e-04 (1.6e+09 units) | 2n 6e-04/1e-02  4n 2e-04/6e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/b5/d3/L5/exp-shifted    err 1e-05 (7.7e+07 units) | 2n 3e-04/6e-03  4n 6e-05/1e-04  6n+2 6e-08/1e-06 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/bnone/d2/L3/exp-shifted err 5e-04 (4.7e+10 units) | 2n 6e-04/1e-02  4n 2e-04/3e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/bnone/d2/L4/exp-shifted err 2e-06 (1.4e+08 units) | 2n 1e-03/2e-02  4n 2e-05/3e-05 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/bnone/d2/L5/exp-shifted err 6e-07 (4.0e+07 units) | 2n 2e-03/3e-02  4n 1e-06/2e-05  6n 3e-07/6e-07 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/bnone/d3/L4/exp-shifted err 2e-04 (1.6e+09 units) | 2n 6e-04/1e-02  4n 2e-04/6e-04 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -
+quad/sg/cheb1-linear/bnone/d3/L5/exp-shifted err 1e-05 (7.8e+07 units) | 2n 3e-04/6e-03  4n 6e-05/1e-04  6n 6e-08/1e-06 | equal_ends: -  plain_inner: -  closed: FAIL  last_cosine: -

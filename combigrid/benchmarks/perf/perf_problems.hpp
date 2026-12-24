@@ -84,6 +84,11 @@ inline void configure(SGGenInstr& genInstr, const std::string& nodes,
   genInstr.setDomain(domain);
 }
 
+/// @brief Switches a generation instruction to linear growth: l + 1 inner nodes on level l.
+inline void setLinearGrowth(SGGenInstr& genInstr) {
+  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
+}
+
 inline HyperCubeArea unitDomain(const size_t nDim) { return HyperCubeArea(nDim, {0.0, 1.0}); }
 
 /// @brief Fixed non-unit box: dimension k is [-0.5 + 0.1 k, 1.0 + 0.2 k].

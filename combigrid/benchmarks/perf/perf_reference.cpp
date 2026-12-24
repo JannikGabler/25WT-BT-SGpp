@@ -241,12 +241,14 @@ const Integrand UQ_UNIT{"uq-unit", perf::uqIntegrand, uqExact, false};
 
 template <typename Grid>
 CaseFunc quadCase(const std::string& name, const std::string& nodes, const LvlType boundary,
-                  const size_t nDim, const LvlType maxLvl, const Integrand& integrand) {
+                  const size_t nDim, const LvlType maxLvl, const Integrand& integrand,
+                  const bool linearGrowth = false) {
   return [=]() {
     const HyperCubeArea domain =
         integrand.shifted ? perf::shiftedDomain(nDim) : perf::unitDomain(nDim);
     CompleteSGGenInstr genInstr(maxLvl, nDim);
     perf::configure(genInstr, nodes, boundary, domain);
+    if (linearGrowth) perf::setLinearGrowth(genInstr);
     const Grid grid(genInstr);
     const CountingFunc counting{integrand.func};
 
@@ -682,6 +684,27 @@ void addInterpBoundaryOffsetCases(std::vector<std::pair<std::string, CaseFunc>>&
   }
 }
 
+/// Quadrature with linear growth (l + 1 inner nodes on level l; "-linear" after the node family):
+/// node sets with even counts, which the doubling growth never has. They select the trapezoidal
+/// rule of the equidistant nodes (with boundary nodes, and without them: other end weights) and
+/// the other parity in the weight formulas of the Chebyshev nodes. Small levels: at higher ones
+/// the combination hides the error of the coarse rules.
+void addLinearGrowthCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
+  auto add = [&](const std::string& nodes, const LvlType boundary, const LvlType maxLvl) {
+    const std::string name =
+        "quad/sg/" + cfg(nodes + "-linear", boundary, 2, maxLvl) + "/" + EXP_SHIFTED.name;
+    cases.emplace_back(name, quadCase<SparseGrid>(name, nodes, boundary, 2, maxLvl, EXP_SHIFTED,
+                                                  /*linearGrowth=*/true));
+  };
+  add("equi", 0, 4);
+  add("equi", 3, 4);
+  add("equi", NO_BOUNDARY, 3);
+  for (const std::string nodes : {"cc", "cheb1"}) {
+    add(nodes, 0, 4);
+    add(nodes, NO_BOUNDARY, 4);
+  }
+}
+
 std::vector<std::pair<std::string, CaseFunc>> allCases() {
   std::vector<std::pair<std::string, CaseFunc>> cases;
   auto add = [&](const std::string& name, CaseFunc func) { cases.emplace_back(name, func); };
@@ -752,6 +775,7 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
   addRefineCases(cases);
   addBoundaryOffsetCases(cases);
   addInterpBoundaryOffsetCases(cases);
+  addLinearGrowthCases(cases);
   return cases;
 }
 

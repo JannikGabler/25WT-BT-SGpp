@@ -1,0 +1,8 @@
+case                                       CT error     unit | |v - CT_60|  units | |v - textb.|  units | |exact - exact_60|
+quad/sg/equi-linear/b0/d2/L4/exp-shifted    8.6e-05  1.8e-14 |     9.8e-16   0.06 |      4.0e-15   0.23 |            2.0e-16
+quad/sg/equi-linear/b3/d2/L4/exp-shifted    1.1e-04  1.4e-14 |     5.3e-16   0.04 |      4.4e-16   0.03 |            2.0e-16
+quad/sg/equi-linear/bnone/d2/L3/exp-shifted  2.0e-02  9.7e-15 |     7.1e-16   0.07 |      8.9e-16   0.09 |            2.0e-16
+quad/sg/cc-linear/b0/d2/L4/exp-shifted      3.9e-11  1.8e-14 |     4.3e-16   0.02 |      1.3e-15   0.08 |            2.0e-16
+quad/sg/cc-linear/bnone/d2/L4/exp-shifted   3.0e-06  1.3e-14 |     6.5e-16   0.05 |      4.4e-16   0.03 |            2.0e-16
+quad/sg/cheb1-linear/b0/d2/L4/exp-shifted   1.5e-10  1.8e-14 |     9.1e-16   0.05 |      2.7e-15   0.15 |            2.0e-16
+quad/sg/cheb1-linear/bnone/d2/L4/exp-shifted  1.8e-06  1.3e-14 |     3.1e-16   0.02 |      4.4e-16   0.03 |            2.0e-16

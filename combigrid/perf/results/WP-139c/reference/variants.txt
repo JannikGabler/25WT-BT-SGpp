@@ -1,0 +1,16 @@
+variant A
+  OK   quad/sg/equi-linear/b0/d2/L4/exp-shifted   error 8.6e-05  deviation 4.4e-16 =   0.03 units  
+  OK   quad/sg/equi-linear/b3/d2/L4/exp-shifted   error 1.1e-04  deviation 4.4e-16 =   0.03 units  
+  OK   quad/sg/equi-linear/bnone/d2/L3/exp-shifted error 2.0e-02  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/cc-linear/b0/d2/L4/exp-shifted     error 3.9e-11  deviation 8.9e-16 =   0.05 units  
+  OK   quad/sg/cc-linear/bnone/d2/L4/exp-shifted  error 3.0e-06  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/cheb1-linear/b0/d2/L4/exp-shifted  error 1.5e-10  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/cheb1-linear/bnone/d2/L4/exp-shifted error 1.8e-06  deviation 1.3e-15 =   0.10 units  
+variant B
+  OK   quad/sg/equi-linear/b0/d2/L4/exp-shifted   error 8.6e-05  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/equi-linear/b3/d2/L4/exp-shifted   error 1.1e-04  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/equi-linear/bnone/d2/L3/exp-shifted error 2.0e-02  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/cc-linear/b0/d2/L4/exp-shifted     error 3.9e-11  deviation 1.3e-15 =   0.08 units  
+  OK   quad/sg/cc-linear/bnone/d2/L4/exp-shifted  error 3.0e-06  deviation 4.4e-16 =   0.03 units  
+  OK   quad/sg/cheb1-linear/b0/d2/L4/exp-shifted  error 1.5e-10  deviation 0.0e+00 =   0.00 units  
+  OK   quad/sg/cheb1-linear/bnone/d2/L4/exp-shifted error 1.8e-06  deviation 4.4e-16 =   0.03 units  

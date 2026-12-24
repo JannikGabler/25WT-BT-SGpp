@@ -297,7 +297,7 @@ waited-for grandchildren).
 
 ## Reference check
 
-`perf_reference` computes 188 cases with exact solutions:
+`perf_reference` computes 195 cases with exact solutions:
 - coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
   d = 1–20; complete, deltas and MIVec grids;
 - 104 since the setup;
@@ -319,7 +319,12 @@ waited-for grandchildren).
 - 10 interpolation cases for the same node sets (WP-139b2; oracle for all interpolation cases, sensitivity:
   `results/WP-139b2/reference/`):
   - multilinear, offsets b2 / b3, equi / cc, SG / DSG (d2 L3): the outer cells end at 0 and 1 without nodes there;
-  - global, `interp/sg/cheb1/{b1,b3}/d2/L4`.
+  - global, `interp/sg/cheb1/{b1,b3}/d2/L4`;
+- 7 quadrature cases with linear growth, i.e. l + 1 inner nodes on level l (WP-139c; `-linear` after the node family;
+  oracle, sensitivity: `results/WP-139c/reference/`):
+  - `quad/sg/equi-linear/{b0,b3}/d2/L4`, `.../bnone/d2/L3`: even node counts, the trapezoidal rule of equidistant nodes
+    (the doubling growth has odd counts only);
+  - `quad/sg/{cc,cheb1}-linear/{b0,bnone}/d2/L4`: the other parity in the weight formulas of the Chebyshev nodes.
 
 Global interpolation with equidistant nodes: d1 and d2 use L3 since WP-139b2. The former d1 L6 and d2 L5 values
 consisted of amplified round-off (up to 1.0 away from the true value), which gave WARNs for harmless changes.

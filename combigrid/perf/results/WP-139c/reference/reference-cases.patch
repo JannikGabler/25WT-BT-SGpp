@@ -1,0 +1,99 @@
+diff --git a/combigrid/benchmarks/perf/perf_problems.hpp b/combigrid/benchmarks/perf/perf_problems.hpp
+index 143c10c..bc12abc 100644
+--- a/combigrid/benchmarks/perf/perf_problems.hpp
++++ b/combigrid/benchmarks/perf/perf_problems.hpp
+@@ -84,6 +84,11 @@ inline void configure(SGGenInstr& genInstr, const std::string& nodes,
+   genInstr.setDomain(domain);
+ }
+ 
++/// @brief Switches a generation instruction to linear growth: l + 1 inner nodes on level l.
++inline void setLinearGrowth(SGGenInstr& genInstr) {
++  genInstr.setLvl2GPCntFunc(linearLvl2GPCntFunction);
++}
++
+ inline HyperCubeArea unitDomain(const size_t nDim) { return HyperCubeArea(nDim, {0.0, 1.0}); }
+ 
+ /// @brief Fixed non-unit box: dimension k is [-0.5 + 0.1 k, 1.0 + 0.2 k].
+diff --git a/combigrid/benchmarks/perf/perf_reference.cpp b/combigrid/benchmarks/perf/perf_reference.cpp
+index e6dd692..9942300 100644
+--- a/combigrid/benchmarks/perf/perf_reference.cpp
++++ b/combigrid/benchmarks/perf/perf_reference.cpp
+@@ -241,12 +241,14 @@ const Integrand UQ_UNIT{"uq-unit", perf::uqIntegrand, uqExact, false};
+ 
+ template <typename Grid>
+ CaseFunc quadCase(const std::string& name, const std::string& nodes, const LvlType boundary,
+-                  const size_t nDim, const LvlType maxLvl, const Integrand& integrand) {
++                  const size_t nDim, const LvlType maxLvl, const Integrand& integrand,
++                  const bool linearGrowth = false) {
+   return [=]() {
+     const HyperCubeArea domain =
+         integrand.shifted ? perf::shiftedDomain(nDim) : perf::unitDomain(nDim);
+     CompleteSGGenInstr genInstr(maxLvl, nDim);
+     perf::configure(genInstr, nodes, boundary, domain);
++    if (linearGrowth) perf::setLinearGrowth(genInstr);
+     const Grid grid(genInstr);
+     const CountingFunc counting{integrand.func};
+ 
+@@ -682,6 +684,27 @@ void addInterpBoundaryOffsetCases(std::vector<std::pair<std::string, CaseFunc>>&
+   }
+ }
+ 
++/// Quadrature with linear growth (l + 1 inner nodes on level l; "-linear" after the node family):
++/// node sets with even counts, which the doubling growth never has. They select the trapezoidal
++/// rule of the equidistant nodes (with boundary nodes, and without them: other end weights) and
++/// the other parity in the weight formulas of the Chebyshev nodes. Small levels: at higher ones
++/// the combination hides the error of the coarse rules.
++void addLinearGrowthCases(std::vector<std::pair<std::string, CaseFunc>>& cases) {
++  auto add = [&](const std::string& nodes, const LvlType boundary, const LvlType maxLvl) {
++    const std::string name =
++        "quad/sg/" + cfg(nodes + "-linear", boundary, 2, maxLvl) + "/" + EXP_SHIFTED.name;
++    cases.emplace_back(name, quadCase<SparseGrid>(name, nodes, boundary, 2, maxLvl, EXP_SHIFTED,
++                                                  /*linearGrowth=*/true));
++  };
++  add("equi", 0, 4);
++  add("equi", 3, 4);
++  add("equi", NO_BOUNDARY, 3);
++  for (const std::string nodes : {"cc", "cheb1"}) {
++    add(nodes, 0, 4);
++    add(nodes, NO_BOUNDARY, 4);
++  }
++}
++
+ std::vector<std::pair<std::string, CaseFunc>> allCases() {
+   std::vector<std::pair<std::string, CaseFunc>> cases;
+   auto add = [&](const std::string& name, CaseFunc func) { cases.emplace_back(name, func); };
+@@ -752,6 +775,7 @@ std::vector<std::pair<std::string, CaseFunc>> allCases() {
+   addRefineCases(cases);
+   addBoundaryOffsetCases(cases);
+   addInterpBoundaryOffsetCases(cases);
++  addLinearGrowthCases(cases);
+   return cases;
+ }
+ 
+diff --git a/combigrid/perf/README.md b/combigrid/perf/README.md
+index 50b2e65..06c1ed4 100644
+--- a/combigrid/perf/README.md
++++ b/combigrid/perf/README.md
+@@ -297,7 +297,7 @@ waited-for grandchildren).
+ 
+ ## Reference check
+ 
+-`perf_reference` computes 188 cases with exact solutions:
++`perf_reference` computes 195 cases with exact solutions:
+ - coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
+   d = 1–20; complete, deltas and MIVec grids;
+ - 104 since the setup;
+@@ -319,7 +319,12 @@ waited-for grandchildren).
+ - 10 interpolation cases for the same node sets (WP-139b2; oracle for all interpolation cases, sensitivity:
+   `results/WP-139b2/reference/`):
+   - multilinear, offsets b2 / b3, equi / cc, SG / DSG (d2 L3): the outer cells end at 0 and 1 without nodes there;
+-  - global, `interp/sg/cheb1/{b1,b3}/d2/L4`.
++  - global, `interp/sg/cheb1/{b1,b3}/d2/L4`;
++- 7 quadrature cases with linear growth, i.e. l + 1 inner nodes on level l (WP-139c; `-linear` after the node family;
++  oracle, sensitivity: `results/WP-139c/reference/`):
++  - `quad/sg/equi-linear/{b0,b3}/d2/L4`, `.../bnone/d2/L3`: even node counts, the trapezoidal rule of equidistant nodes
++    (the doubling growth has odd counts only);
++  - `quad/sg/{cc,cheb1}-linear/{b0,bnone}/d2/L4`: the other parity in the weight formulas of the Chebyshev nodes.
+ 
+ Global interpolation with equidistant nodes: d1 and d2 use L3 since WP-139b2. The former d1 L6 and d2 L5 values
+ consisted of amplified round-off (up to 1.0 away from the true value), which gave WARNs for harmless changes.
