@@ -84,11 +84,16 @@ NodeLineKey keyOf(const NodeFamily& family, const LvlType lvl, const bool delta,
   return {family, n, m, interval};
 }
 
-/// The nodes of @p key as the node-family generators and tools::mapToDomain produce them.
+/// The nodes of @p key as the node-family generators and tools::mapToDomain produce them, framed
+/// by the boundary nodes.
 DataVector referenceNodes(const NodeLineKey& key) {
-  DataVector nodes = key.isDeltaLine() ? key.nodeFamily->genDeltaNodesWithBoundary(
-                                             key.nInnerNodes, key.nInnerNodesOfCoarserSet)
-                                       : key.nodeFamily->genNodesWithBoundary(key.nInnerNodes + 2);
+  const DataVector generated = key.isDeltaLine() ? key.nodeFamily->genDeltaNodes(
+                                                       key.nInnerNodes, key.nInnerNodesOfCoarserSet)
+                                                 : key.nodeFamily->genInnerNodes(key.nInnerNodes);
+  DataVector nodes(generated.size() + 2);
+  std::ranges::copy(generated, nodes.begin() + 1);
+  nodes.front() = 0.0;
+  nodes.back() = 1.0;
   const double width = key.interval.second - key.interval.first;
   for (double& x : nodes) x = tools::mapToDomain(x, key.interval.first, width);
   return nodes;

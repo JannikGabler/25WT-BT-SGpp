@@ -18,7 +18,8 @@ assert not hasattr(sg, "getClenshawCurtisNodes")
 # methods on the family object and on the value
 assert values(equi.genNodes(3, False)) == [0.25, 0.5, 0.75] == values(sg.NodeFamily(equi).genNodes(3, False))
 assert values(sg.NodeFamily(equi).genDeltaNodes(3, 1)) == [0.25, 0.75]
-assert values(cheb1.genDeltaNodes(3, 1, True))[0] == 0.0 and values(equi.genInnerNodes(1)) == [0.5]
+assert len(cheb1.genDeltaNodes(3, 1)) == 2 and values(equi.genInnerNodes(1)) == [0.5]
+assert values(equi.genNodes(3, True)) == [0.0, 0.5, 1.0] and values(equi.genNodes(2, True)) == [0.0, 1.0]
 assert sg.NodeFamily(cc).positionsInFinerSet(3, 7) == (1, 3, 5) and cheb1.positionsInFinerSet(3, 9) == (1, 4, 7)
 assert cheb1.positionsInFinerSet(3, 7) is None and equi.positionsInFinerSet(0, 3) == ()
 
@@ -155,4 +156,33 @@ for grid in (sg.SparseGrid(g), sg.DeltasSparseGrid(g)):
 assert not any(hasattr(sg.SourceFunc, n) for n in ("evaluateNormalizedInPlace", "evaluateNormalizedOutOfPlace"))
 assert not any(hasattr(sg.CompleteSGGenInstr, n) for n in ("resize", "getUniqueNodeFamilies"))
 assert not hasattr(sg.TensorGrid, "getNeighborsForLinInterpolation")
+
+# WP-139d, group 2: the coefficient strategy is a value, functions removed from the node families
+regular = sg.CTCoeffStrategy(sg.RegularCTCoeffStrategy())
+g = sg.CompleteSGGenInstr(3, 2)
+assert g.getCTCoeffStrategy() == regular and isinstance(g.getCTCoeffStrategy(), sg.CTCoeffStrategy)
+g.setCTCoeffStrategy(sg.RegularCTCoeffStrategy())  # implicit conversion
+g.setCTCoeffStrategy(regular)
+strategy = sg.CompleteSGGenInstr(1, 2).getCTCoeffStrategy()
+gc.collect()
+assert strategy == regular and sg.SparseGrid(g).getCoreAttributes().getCTCoeffStrategy() == strategy
+mis = sg.LvlMIVec(((2, 0), (1, 1)))
+expected = sg.CTCoeffMIClosure(mis)
+for argument in (sg.RegularCTCoeffStrategy(), regular):
+    assert sg.CTCoeffMIClosure(mis, argument) == expected
+    assert sg.CTCoeffMIClosure(sg.MIDownwardsClosure(mis), argument) == expected
+    growing = sg.CTCoeffMIClosure(2, argument)
+    for mi in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 0)):
+        growing.insert(mi)
+    assert growing.getCoefficients() == (0, -1, 0, 1, 1)
+for bad in (lambda: g.setCTCoeffStrategy(None), lambda: g.setCTCoeffStrategy(cc), lambda: sg.CTCoeffStrategy(),
+            lambda: sg.CTCoeffMIClosure(2, None)):
+    try:
+        bad()
+    except (TypeError, ValueError, RuntimeError, AttributeError) as e:
+        print("rejected:", type(e).__name__, str(e).splitlines()[0][:120])
+    else:
+        raise AssertionError("accepted")
+assert not any(hasattr(sg.CompleteSGGenInstr, n) for n in ("getNewCTCoeffStrategyInstance", "getCTCoeffStrategyCopy"))
+assert not any(hasattr(c, n) for c in (sg.NodeFamily, sg.EquidistantNodes) for n in ("genNodesWithBoundary", "genDeltaNodesWithBoundary"))
 print("OK")

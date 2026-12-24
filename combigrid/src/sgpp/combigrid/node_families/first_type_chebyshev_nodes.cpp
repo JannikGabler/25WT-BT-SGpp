@@ -37,14 +37,11 @@ Getters
 ******/
 
 QuadRule FirstTypeChebyshevNodes::getQuadRule() const {
-  static const QuadRule rule = quadrature_rules::FirstTypeChebyshevQuadRule();
-  return rule;
+  return quadrature_rules::FirstTypeChebyshevQuadRule();
 }
 
 InterpolationMethod FirstTypeChebyshevNodes::getInterpolationMethod() const {
-  static const InterpolationMethod method =
-      global_interpolation::FirstTypeChebyshevBarycentricFormula();
-  return method;
+  return global_interpolation::FirstTypeChebyshevBarycentricFormula();
 }
 
 /********

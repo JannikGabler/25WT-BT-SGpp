@@ -15,6 +15,7 @@
 #include <boost/test/tools/context.hpp>
 #include <boost/test/unit_test.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -27,6 +28,7 @@
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
@@ -50,33 +52,31 @@ using namespace sgpp::combigrid;
 namespace {
 
 /// Test strategy: every multi-index gets the coefficient 1.
-class AllOnesStrategy : public CTCoeffStrategy {
+class AllOnesStrategy : public CTCoeffStrategyBase {
  public:
-  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override {
+  void compute(const MIDownwardsClosure& closure,
+               std::vector<CTCoeffType>& coefficients) const override {
     coefficients.assign(closure.size(), 1);
   }
   bool inserted(const MIDownwardsClosure&, size_t idx,
-                std::span<CTCoeffType> coefficients) override {
+                std::span<CTCoeffType> coefficients) const override {
     coefficients[idx] = 1;
     return true;
   }
-  size_t memoryBytes() const noexcept override { return 0; }
-  std::unique_ptr<CTCoeffStrategy> clone() const override {
-    return std::make_unique<AllOnesStrategy>();
+  bool operator==(const CTCoeffStrategyBase& other) const override {
+    return typeid(*this) == typeid(other);
   }
 };
 
-/// The regular strategy, counting its batch computations (shared counter, also of clones).
+/// The regular strategy, counting its batch computations (shared counter).
 class CountingRegularStrategy : public RegularCTCoeffStrategy {
  public:
   explicit CountingRegularStrategy(std::shared_ptr<size_t> nComputations)
       : nComputations_(std::move(nComputations)) {}
-  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override {
+  void compute(const MIDownwardsClosure& closure,
+               std::vector<CTCoeffType>& coefficients) const override {
     ++*nComputations_;
     RegularCTCoeffStrategy::compute(closure, coefficients);
-  }
-  std::unique_ptr<CTCoeffStrategy> clone() const override {
-    return std::make_unique<CountingRegularStrategy>(nComputations_);
   }
 
  private:
@@ -287,24 +287,30 @@ BOOST_AUTO_TEST_CASE(Equality) {
 
 BOOST_AUTO_TEST_CASE(Coefficient_Strategy_Default_And_Setter) {
   const SGCoreAttributes attributes(2);
-  BOOST_CHECK(typeid(attributes.getCTCoeffStrategy()) == typeid(RegularCTCoeffStrategy));
-  const std::unique_ptr<CTCoeffStrategy> a = attributes.getNewCTCoeffStrategyInstance();
-  const std::unique_ptr<CTCoeffStrategy> b = attributes.getNewCTCoeffStrategyInstance();
-  BOOST_CHECK(a.get() != b.get() && a.get() != &attributes.getCTCoeffStrategy());  // clones
-  BOOST_CHECK(typeid(*a) == typeid(RegularCTCoeffStrategy));
+  BOOST_CHECK(attributes.getCTCoeffStrategy() == RegularCTCoeffStrategy());
 
   SGCoreAttributes custom(2);
-  BOOST_CHECK_THROW(custom.setCTCoeffStrategy(nullptr), std::invalid_argument);
   BOOST_CHECK(custom == attributes);
-  custom.setCTCoeffStrategy(std::make_shared<AllOnesStrategy>());
-  BOOST_CHECK(typeid(custom.getCTCoeffStrategy()) == typeid(AllOnesStrategy));
-  BOOST_CHECK(!(custom == attributes));  // other strategy type
-  const SGCoreAttributes copy = custom;  // copies share the prototype
-  BOOST_CHECK(&copy.getCTCoeffStrategy() == &custom.getCTCoeffStrategy());
+  custom.setCTCoeffStrategy(AllOnesStrategy());
+  BOOST_CHECK(custom.getCTCoeffStrategy() == AllOnesStrategy());
+  BOOST_CHECK(!(custom.getCTCoeffStrategy() == RegularCTCoeffStrategy()));
+  BOOST_CHECK(!(custom == attributes));  // other strategy
+  const SGCoreAttributes copy = custom;
   BOOST_CHECK(copy == custom);
   SGCoreAttributes other(2);
-  other.setCTCoeffStrategy(std::make_shared<AllOnesStrategy>());
-  BOOST_CHECK(other == custom);  // same type
+  other.setCTCoeffStrategy(AllOnesStrategy());
+  BOOST_CHECK(other == custom);  // equal strategies
+}
+
+BOOST_AUTO_TEST_CASE(Subclasses_Of_The_Regular_Strategy_Equal_Only_Themselves) {
+  // Unless they override the operator: they may compute other coefficients
+  const auto counter = std::make_shared<size_t>(0);
+  const CTCoeffStrategy regular = RegularCTCoeffStrategy();
+  const CTCoeffStrategy counting = CountingRegularStrategy(counter);
+  const CTCoeffStrategy copy = counting;
+  BOOST_CHECK(copy == counting);
+  BOOST_CHECK(!(counting == CountingRegularStrategy(counter)));
+  BOOST_CHECK(!(counting == regular) && !(regular == counting));
 }
 
 BOOST_AUTO_TEST_CASE(Generation_And_Grids_Use_The_Coefficient_Strategy) {
@@ -314,13 +320,13 @@ BOOST_AUTO_TEST_CASE(Generation_And_Grids_Use_The_Coefficient_Strategy) {
   for (SGGenInstr* const genInstr :
        {static_cast<SGGenInstr*>(&complete), static_cast<SGGenInstr*>(&miVec)}) {
     BOOST_TEST_CONTEXT((genInstr == &complete ? "complete" : "MIVec")) {
-      genInstr->setCTCoeffStrategy(std::make_shared<AllOnesStrategy>());
-      // The closure computes with a clone (a complete grid hands over no closed forms to it)
+      genInstr->setCTCoeffStrategy(AllOnesStrategy());
+      // The closure computes with it (a complete grid hands over no closed forms)
       const CTCoeffMIClosure closure = genInstr->genCTCoeffMIClosure();
       checkAllOnes(closure);
       // Grids keep the strategy in their core attributes and their closure
       const SparseGrid sg(*genInstr);
-      BOOST_CHECK(typeid(sg.getCoreAttributes().getCTCoeffStrategy()) == typeid(AllOnesStrategy));
+      BOOST_CHECK(sg.getCoreAttributes().getCTCoeffStrategy() == AllOnesStrategy());
       checkAllOnes(sg.getCTCoeffMIClosure());
       BOOST_CHECK_EQUAL(sg.nTG(), closure.size());  // every multi-index has c = 1
       const DeltasSparseGrid dsg(*genInstr);
@@ -329,36 +335,25 @@ BOOST_AUTO_TEST_CASE(Generation_And_Grids_Use_The_Coefficient_Strategy) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(New_Strategies_Have_No_State_Of_The_Prototype) {
-  // A prototype that has computed the coefficients of another set
-  auto used = std::make_shared<RegularCTCoeffStrategy>();
-  const MIDownwardsClosure other(LvlMIVec{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {2, 0}});
-  std::vector<CTCoeffType> otherCoefficients;
-  used->compute(other, otherCoefficients);
-  BOOST_REQUIRE_EQUAL(otherCoefficients.size(), 5U);
+BOOST_AUTO_TEST_CASE(One_Strategy_Serves_Several_Closures) {
+  // Closures share the strategy object, their coefficients are independent of each other
   SGCoreAttributes attributes(2);
-  attributes.setCTCoeffStrategy(used);
-  // An empty closure with a new strategy grows with the right coefficients
-  CTCoeffMIClosure closure(2, attributes.getNewCTCoeffStrategyInstance());
-  BOOST_CHECK(closure.getCoefficients().empty());
-  closure.insert(LvlMIVec{{0, 0}}[0]);
-  closure.insertNeighbour(0, 0, 1);
-  BOOST_CHECK(std::ranges::equal(closure.getCoefficients(), std::vector<CTCoeffType>{0, 1}));
-  // Generated closures and grids are unaffected
-  CompleteSGGenInstr genInstr(3, 2);
-  const CTCoeffMIClosure expected = genInstr.genCTCoeffMIClosure();
-  static_cast<SGCoreAttributes&>(genInstr) = attributes;
-  BOOST_CHECK(genInstr.genCTCoeffMIClosure() == expected);
-  BOOST_CHECK(SparseGrid(genInstr).getCTCoeffMIClosure().getCoefficients().size() ==
-              expected.size());
+  CTCoeffMIClosure a(2, attributes.getCTCoeffStrategy());
+  const CTCoeffMIClosure b(LvlMIVec{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {2, 0}},
+                           /*assumeDownwardsClosed=*/false, attributes.getCTCoeffStrategy());
+  BOOST_CHECK(a.getCoefficients().empty());
+  a.insert(LvlMIVec{{0, 0}}[0]);
+  a.insertNeighbour(0, 0, 1);
+  BOOST_CHECK(std::ranges::equal(a.getCoefficients(), std::vector<CTCoeffType>{0, 1}));
+  BOOST_CHECK(std::ranges::equal(b.getCoefficients(), std::vector<CTCoeffType>{0, -1, 0, 1, 1}));
 }
 
 BOOST_AUTO_TEST_CASE(Complete_Grids_Hand_Closed_Forms_Only_To_The_Regular_Strategy) {
   CompleteSGGenInstr genInstr(4, 3);
   const CTCoeffMIClosure expected = genInstr.genCTCoeffMIClosure();  // closed forms
-  // Another type (here a subclass of the regular strategy) computes the same coefficients itself
+  // Another strategy (here a subclass of the regular one) computes the same coefficients itself
   const auto nComputations = std::make_shared<size_t>(0);
-  genInstr.setCTCoeffStrategy(std::make_shared<CountingRegularStrategy>(nComputations));
+  genInstr.setCTCoeffStrategy(CountingRegularStrategy(nComputations));
   BOOST_CHECK(genInstr.genCTCoeffMIClosure() == expected);
   BOOST_CHECK_EQUAL(*nComputations, 1U);
 }

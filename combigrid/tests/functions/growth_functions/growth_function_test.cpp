@@ -91,9 +91,18 @@ BOOST_AUTO_TEST_CASE(A_Growth_Has_To_Define_Its_Comparison) {
   };
   static_assert(std::is_abstract_v<Incomplete>);
   static_assert(!std::is_abstract_v<Complete>);
+  // All handles of a class without data members share one object
   const GrowthFunction growth = Complete();
   checkEqual(growth, GrowthFunction(growth), true);
-  checkEqual(growth, Complete(), false);
+  checkEqual(growth, Complete(), true);
+  // With data members, comparing the addresses makes only copies of one handle equal
+  class WithData : public Complete {
+   public:
+    GPCntType n = 1;
+  };
+  const GrowthFunction withData = WithData();
+  checkEqual(withData, GrowthFunction(withData), true);
+  checkEqual(withData, WithData(), false);
 }
 
 BOOST_AUTO_TEST_CASE(Core_Attributes_Setters_And_Getters) {

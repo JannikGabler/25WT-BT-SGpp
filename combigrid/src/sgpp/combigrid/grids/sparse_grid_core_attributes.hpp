@@ -12,7 +12,6 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 #include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/node_families/node_family.hpp>
@@ -109,13 +108,8 @@ class SGCoreAttributes {
    */
   size_t nNodes(size_t dim, LvlType lvl) const;
 
-  /// @brief Returns the strategy of the combination coefficients (a prototype: never used to
-  /// compute, closures get clones of it, see @ref getNewCTCoeffStrategyInstance).
+  /// @brief Returns the strategy of the combination coefficients.
   const CTCoeffStrategy& getCTCoeffStrategy() const;
-
-  /// @brief Returns a new strategy of the combination coefficients for a closure (a clone of
-  /// @ref getCTCoeffStrategy, @c CTCoeffStrategy::clone).
-  std::unique_ptr<CTCoeffStrategy> getNewCTCoeffStrategyInstance() const;
 
   /// @}
 
@@ -150,17 +144,9 @@ class SGCoreAttributes {
   /// @c std::invalid_argument).
   void setGrowthFunctions(const std::vector<GrowthFunction>& growthFunctions);
 
-  /**
-   * @brief Sets the strategy of the combination coefficients (default: @c RegularCTCoeffStrategy).
-   *
-   * The strategy is a prototype: it is never used to compute; every closure generated with these
-   * attributes gets a clone (@c CTCoeffStrategy::clone; strategies hold no data of a closure).
-   * Copies of the attributes (e.g. a grid's) share it: do not change it while they are in use.
-   *
-   * @param strategy The strategy (not null).
-   * @throws std::invalid_argument if @p strategy is null.
-   */
-  void setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy);
+  /// @brief Sets the strategy of the combination coefficients that every closure generated with
+  /// these attributes uses (default: @c RegularCTCoeffStrategy).
+  void setCTCoeffStrategy(const CTCoeffStrategy& strategy);
 
   /// @}
 
@@ -175,19 +161,16 @@ class SGCoreAttributes {
   /// @name Operators
   /// @{
 
-  // TODO: Change strategy comparison to use CTCoeffStrategy::operator==
   /**
    * @brief Returns whether both describe the same discretization: the same dimensionality,
    * boundary level offset, domain intervals (compared with @c ==), node families and
-   * growth functions in every dimension, and strategies of the same type.
-   *
-   * Strategies are compared by their dynamic type (<tt>typeid</tt>): every strategy so far has
-   * no parameters.
+   * growth functions in every dimension, and equal strategies of the combination coefficients.
    *
    * Node families are compared by @c NodeFamilyBase::operator==: built-in families are equal if
    * they have the same class (Clenshaw-Curtis and second-type Chebyshev nodes are the same class),
    * custom ones as they define it. Growth functions likewise (@c GrowthFunctionBase::operator==):
-   * the built-in ones are equal if they have the same class and parameters.
+   * the built-in ones are equal if they have the same class and parameters, and strategies
+   * (@c CTCoeffStrategyBase::operator==).
    *
    * @note Generation instructions (@c SGGenInstr) hide this operator with their own, which also
    * compares the multi-index recipe; to compare only the core attributes of instructions, compare
@@ -207,7 +190,7 @@ class SGCoreAttributes {
   HyperCubeArea domain;                         ///< Per-dimension @c (min, max) intervals.
   std::vector<NodeFamily> nodeFamilies;         ///< Per-dimension node families.
   std::vector<GrowthFunction> growthFunctions;  ///< Per-dimension growth functions.
-  std::shared_ptr<const CTCoeffStrategy> ctCoeffStrategy;  ///< Prototype (shared by copies).
+  CTCoeffStrategy ctCoeffStrategy;              ///< See @ref getCTCoeffStrategy.
 };
 
 }  // namespace combigrid

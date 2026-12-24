@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <sgpp/combigrid/miscellaneous/concurrency/copyable_once_flag.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
@@ -50,7 +49,7 @@ namespace combigrid {
  * strategy for a multi-index with 63 or more non-zero components) the object may only be
  * destroyed or re-assigned.
  *
- * Copies are deep (the coefficients are copied, the strategy is cloned).
+ * Copies are deep, except that they share the (immutable) strategy.
  *
  * @code
  * CTCoeffMIClosure closure(LvlMIVec{{2, 0}, {0, 1}});        // closure of a set: 5 MIs
@@ -61,20 +60,19 @@ namespace combigrid {
 class CTCoeffMIClosure : public MIDownwardsClosure {
  public:
   /// @brief Constructs an empty set of @p nDim -dimensional multi-indices.
-  explicit CTCoeffMIClosure(size_t nDim,
-                            std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+  explicit CTCoeffMIClosure(size_t nDim, CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 
   /**
    * @brief Constructs the downwards closure of @p mis (see
    * @c MIDownwardsClosure::MIDownwardsClosure(LvlMIVec, bool)) and computes all coefficients
-   * (@c CTCoeffStrategy::compute).
+   * (@c CTCoeffStrategyBase::compute).
    * @param mis                   Any multi-index set (its storage is taken; duplicates are dropped
    *                              unless @p assumeDownwardsClosed).
    * @param assumeDownwardsClosed Whether @p mis is downwards closed already (asserted).
    * @param strategy              The strategy.
    */
   explicit CTCoeffMIClosure(LvlMIVec mis, bool assumeDownwardsClosed = false,
-                            std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+                            CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 
   /**
    * @brief Takes over the downwards-closed set @p closedMIs with known coefficients of all its
@@ -86,34 +84,26 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
    * @param strategy     The strategy (for later insertions).
    */
   CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
-                   std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+                   CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 
   /**
    * @brief Takes over the set @p closure (its storage and, if built, its index: no rehash) and
-   * computes all coefficients (@c CTCoeffStrategy::compute).
+   * computes all coefficients (@c CTCoeffStrategyBase::compute).
    * @param closure  The set (moved in; pass an rvalue to avoid a copy).
    * @param strategy The strategy.
    */
   explicit CTCoeffMIClosure(MIDownwardsClosure closure,
-                            std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+                            CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 
   /**
    * @brief Takes over the set @p closure with known coefficients of all its multi-indices (see
-   * @ref CTCoeffMIClosure(LvlMIVec, std::vector<CTCoeffType>, std::unique_ptr<CTCoeffStrategy>)).
+   * @ref CTCoeffMIClosure(LvlMIVec, std::vector<CTCoeffType>, CTCoeffStrategy)).
    * @param closure      The set (moved in).
    * @param coefficients One coefficient per multi-index of @p closure, by index (taken as given).
    * @param strategy     The strategy (for later insertions).
    */
   CTCoeffMIClosure(MIDownwardsClosure closure, std::vector<CTCoeffType> coefficients,
-                   std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
-
-  /// @brief Copies the set, the coefficients and a clone of the strategy.
-  CTCoeffMIClosure(const CTCoeffMIClosure& other);
-  CTCoeffMIClosure(CTCoeffMIClosure&&) noexcept = default;
-  /// @brief Copies the set, the coefficients and a clone of the strategy.
-  CTCoeffMIClosure& operator=(const CTCoeffMIClosure& other);
-  CTCoeffMIClosure& operator=(CTCoeffMIClosure&&) noexcept = default;
-  ~CTCoeffMIClosure() override = default;
+                   CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 
   /// @name Elements and coefficients
   /// @{
@@ -193,13 +183,8 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   /// @c MIDownwardsClosure::operator==).
   bool operator==(const CTCoeffMIClosure& other) const;
 
-  /// @brief Returns the memory held in bytes (incl. the coefficients and the strategy's).
+  /// @brief Returns the memory held in bytes (incl. the coefficients).
   size_t memoryBytes() const noexcept override;
-
-  /// @brief Returns a new @c RegularCTCoeffStrategy (the default strategy).
-  static std::unique_ptr<CTCoeffStrategy> defaultStrategy() {
-    return std::make_unique<RegularCTCoeffStrategy>();
-  }
 
  private:
   /// Value of @ref nNonZeroPrefix_ while the order is not that of @ref sortLargestFirst.
@@ -217,7 +202,7 @@ class CTCoeffMIClosure : public MIDownwardsClosure {
   /// non-zero coefficients); returns the number of heads of each part.
   std::array<size_t, 2> permuteLargestFirst(std::span<const size_t> nGP, size_t nNonZero);
 
-  std::unique_ptr<CTCoeffStrategy> strategy_;  ///< Computes the coefficients.
+  CTCoeffStrategy strategy_;  ///< Computes the coefficients.
   /// Per multi-index: its coefficient (lazy: valid iff @ref coefficientsCurrent_ is set).
   mutable std::vector<CTCoeffType> coefficients_;
   /// Whether @ref coefficients_ belong to the current set.

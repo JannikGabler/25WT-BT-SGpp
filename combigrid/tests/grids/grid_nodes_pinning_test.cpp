@@ -96,12 +96,17 @@ DataVector expectedUnitNodes(const SGCoreAttributes& coreAttributes, const size_
   const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
   const GrowthFunction& growthFunction = coreAttributes.getGrowthFunctionForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
-  return deltaNodes
-             ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
-                                         lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0,
-                                         lvl == offset)
-             : nodeFamily->genNodes(growthFunction->nInnerNodes(lvl) + (lvl >= offset ? 2 : 0),
-                                    lvl >= offset);
+  const bool includeBoundary = deltaNodes ? lvl == offset : lvl >= offset;
+  const DataVector generated =
+      deltaNodes ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
+                                             lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0)
+                 : nodeFamily->genInnerNodes(growthFunction->nInnerNodes(lvl));
+  if (!includeBoundary) return generated;
+
+  DataVector nodes{0.0};
+  for (const double node : generated) nodes.push_back(node);
+  nodes.push_back(1.0);
+  return nodes;
 }
 
 /// Checks that every tensor grid of @p grid has the expected nodes in both coordinates, bitwise.

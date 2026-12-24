@@ -7,53 +7,51 @@
 // (CTCoeffStrategy, RegularCTCoeffStrategy), MIDownwardsClosure and CTCoeffMIClosure.
 //
 // %include'd by combigrid.i after MultiIndex.i and type_defs.hpp (LvlMI, LvlMIVec), before the
-// core attributes and the generation instructions (which take and return these types). The
-// %shared_ptr declarations of both strategy classes are at the top of combigrid.i.
+// core attributes and the generation instructions (which take and return these types).
 //
-// Differences to C++ (no typemaps for std::span, views or std::unique_ptr):
+// Differences to C++ (no typemaps for std::span and views):
 //  - Multi-index arguments are sequences of ints (list, tuple) or an LvlMI; results are copies: getMI ->
 //    LvlMI, getMIs -> LvlMIVec, getLvlSums / maxLvls / getMaximalFlags / getCoefficients -> tuple.
 //  - Every index (idx) and dimension (dim) argument is checked (IndexError), and insert /
 //    insertNeighbour / find check their preconditions (RuntimeError, std::invalid_argument through
 //    the global handler): in C++ they are assertions.
 //  - Constructors: no assumeDownwardsClosed flag and no given coefficients (both are unchecked in
-//    C++); a strategy argument is copied (CTCoeffStrategy::clone, as for closures generated from
-//    core attributes).
+//    C++).
 //  - Not wrapped: permute, sortLargestFirst, nNonZeroPrefix, currentCoefficients (the storage
-//    order of the grids), ensureIndexed, the hash-taking find / insert, defaultStrategy.
+//    order of the grids), ensureIndexed, the hash-taking find / insert.
 
 // ---------------------------------------------------------------------------
 // Strategies of the combination coefficients
 // ---------------------------------------------------------------------------
 
-// Python sees the strategies as opaque values: they are passed to SGCoreAttributes /
-// SGGenInstr.setCTCoeffStrategy and to the CTCoeffMIClosure constructors. Their computation hooks
-// take spans / output vectors of a closure, and clone returns a unique_ptr; no Python subclasses
-// (no directors: the closures call the strategy under their own synchronization).
-%ignore sgpp::combigrid::CTCoeffStrategy::compute;
-%ignore sgpp::combigrid::CTCoeffStrategy::inserted;
-%ignore sgpp::combigrid::CTCoeffStrategy::clone;
-%ignore sgpp::combigrid::RegularCTCoeffStrategy::compute;
-%ignore sgpp::combigrid::RegularCTCoeffStrategy::inserted;
-%ignore sgpp::combigrid::RegularCTCoeffStrategy::clone;
-// The ignored overrides would make SWIG treat the class as abstract (no constructor).
-%feature("notabstract") sgpp::combigrid::RegularCTCoeffStrategy;
+// CTCoeffStrategy is a value, as in C++ (SharedObject<CTCoeffStrategyBase>), bound like NodeFamily
+// (Functions.i): functions with a CTCoeffStrategy parameter (setCTCoeffStrategy, the CTCoeffMIClosure
+// constructors) also take a RegularCTCoeffStrategy directly. Python sees the strategies as opaque
+// values: their functions take spans / output vectors of a closure. No director: custom strategies
+// are C++ only.
+%ignore sgpp::combigrid::CTCoeffStrategyBase::compute;
+%ignore sgpp::combigrid::CTCoeffStrategyBase::inserted;
+%ignore sgpp::combigrid::CTCoeffStrategyBase::operator==;
+%include "combigrid/src/sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp"
 %include "combigrid/src/sgpp/combigrid/multiindices/ct_coeff_strategy.hpp"
-%include "combigrid/src/sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp"
 
-// A strategy returned as std::shared_ptr<CTCoeffStrategy> (SGCoreAttributes.getCTCoeffStrategy)
-// gets the proxy class of its concrete built-in type, so that isinstance works.
-%typemap(out) std::shared_ptr<sgpp::combigrid::CTCoeffStrategy> {
-  if (auto regular = std::dynamic_pointer_cast<sgpp::combigrid::RegularCTCoeffStrategy>($1)) {
-    $result = SWIG_NewPointerObj(
-        new std::shared_ptr<sgpp::combigrid::RegularCTCoeffStrategy>(std::move(regular)),
-        $descriptor(std::shared_ptr<sgpp::combigrid::RegularCTCoeffStrategy>*), SWIG_POINTER_OWN);
-  } else {
-    $result = SWIG_NewPointerObj(new std::shared_ptr<sgpp::combigrid::CTCoeffStrategy>($1),
-                                 $descriptor(std::shared_ptr<sgpp::combigrid::CTCoeffStrategy>*),
-                                 SWIG_POINTER_OWN);
+// The declaration leaves out the overrides of the pure virtual functions (notabstract: SWIG would
+// not wrap the constructor else).
+%feature("notabstract") sgpp::combigrid::RegularCTCoeffStrategy;
+namespace sgpp {
+namespace combigrid {
+class RegularCTCoeffStrategy : public CTCoeffStrategyBase {};
+}  // namespace combigrid
+}  // namespace sgpp
+
+%implicitconv sgpp::combigrid::SharedObject<sgpp::combigrid::CTCoeffStrategyBase>;
+%extend sgpp::combigrid::SharedObject<sgpp::combigrid::CTCoeffStrategyBase> {
+  SharedObject(const sgpp::combigrid::RegularCTCoeffStrategy& strategy) {
+    return new sgpp::combigrid::CTCoeffStrategy(strategy);
   }
+  bool __eq__(const sgpp::combigrid::CTCoeffStrategy& other) const { return *$self == other; }
 }
+%template(CTCoeffStrategy) sgpp::combigrid::SharedObject<sgpp::combigrid::CTCoeffStrategyBase>;
 
 // ---------------------------------------------------------------------------
 // MIDownwardsClosure
@@ -208,18 +206,18 @@ size_t insertCheckedMI(sgpp::combigrid::MIDownwardsClosure& closure,
 // ---------------------------------------------------------------------------
 
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(
-    size_t nDim, std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+    size_t nDim, CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(
     LvlMIVec mis, bool assumeDownwardsClosed = false,
-    std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+    CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(
     LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
-    std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+    CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(
-    MIDownwardsClosure closure, std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+    MIDownwardsClosure closure, CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(
     MIDownwardsClosure closure, std::vector<CTCoeffType> coefficients,
-    std::unique_ptr<CTCoeffStrategy> strategy = defaultStrategy());
+    CTCoeffStrategy strategy = RegularCTCoeffStrategy());
 %ignore sgpp::combigrid::CTCoeffMIClosure::CTCoeffMIClosure(CTCoeffMIClosure&&);
 %ignore sgpp::combigrid::CTCoeffMIClosure::operator=;
 %ignore sgpp::combigrid::CTCoeffMIClosure::operator[];
@@ -229,13 +227,12 @@ size_t insertCheckedMI(sgpp::combigrid::MIDownwardsClosure& closure,
 %ignore sgpp::combigrid::CTCoeffMIClosure::nNonZeroPrefix;
 %ignore sgpp::combigrid::CTCoeffMIClosure::insert;
 %ignore sgpp::combigrid::CTCoeffMIClosure::permute;
-%ignore sgpp::combigrid::CTCoeffMIClosure::defaultStrategy;
 %rename(getCoefficients) sgpp::combigrid::CTCoeffMIClosure::getCoefficientsCopy;
 %extend sgpp::combigrid::CTCoeffMIClosure {
-  // An empty closure of dimensionality nDim (regular coefficients / a copy of strategy).
+  // An empty closure of dimensionality nDim (regular coefficients / those of strategy).
   CTCoeffMIClosure(size_t nDim) { return new sgpp::combigrid::CTCoeffMIClosure(nDim); }
   CTCoeffMIClosure(size_t nDim, const sgpp::combigrid::CTCoeffStrategy& strategy) {
-    return new sgpp::combigrid::CTCoeffMIClosure(nDim, strategy.clone());
+    return new sgpp::combigrid::CTCoeffMIClosure(nDim, strategy);
   }
 
   // The downwards closure of mis (any list; duplicates are dropped) with its coefficients.
@@ -244,8 +241,7 @@ size_t insertCheckedMI(sgpp::combigrid::MIDownwardsClosure& closure,
   }
   CTCoeffMIClosure(const sgpp::combigrid::LvlMIVec& mis,
                    const sgpp::combigrid::CTCoeffStrategy& strategy) {
-    return new sgpp::combigrid::CTCoeffMIClosure(sgpp::combigrid::LvlMIVec(mis), false,
-                                                 strategy.clone());
+    return new sgpp::combigrid::CTCoeffMIClosure(sgpp::combigrid::LvlMIVec(mis), false, strategy);
   }
 
   // The set of closure (copied, same order) with its coefficients.
@@ -255,7 +251,7 @@ size_t insertCheckedMI(sgpp::combigrid::MIDownwardsClosure& closure,
   CTCoeffMIClosure(const sgpp::combigrid::MIDownwardsClosure& closure,
                    const sgpp::combigrid::CTCoeffStrategy& strategy) {
     return new sgpp::combigrid::CTCoeffMIClosure(sgpp::combigrid::MIDownwardsClosure(closure),
-                                                 strategy.clone());
+                                                 strategy);
   }
 
   std::vector<sgpp::combigrid::CTCoeffType> getCoefficientsCopy() const {

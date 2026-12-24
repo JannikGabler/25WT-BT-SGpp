@@ -70,10 +70,7 @@ std::optional<std::vector<GPCntType>> EquidistantNodes::positionsInFinerSet(
 Getters
 ******/
 
-QuadRule EquidistantNodes::getQuadRule() const {
-  static const QuadRule rule = quadrature_rules::EquidistantQuadRule();
-  return rule;
-}
+QuadRule EquidistantNodes::getQuadRule() const { return quadrature_rules::EquidistantQuadRule(); }
 
 /********
 Operators

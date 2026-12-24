@@ -139,7 +139,8 @@ BOOST_AUTO_TEST_CASE(a_family_has_to_define_its_comparison) {
   static_assert(!std::is_abstract_v<Complete>);
   const NodeFamily family = Complete();
   BOOST_CHECK(family == NodeFamily(family));
-  checkUnequal(family, Complete());
+  // All handles of a class without data members share one object
+  BOOST_CHECK(family == NodeFamily(Complete()));
 }
 
 BOOST_AUTO_TEST_CASE(core_attributes_compare_families_and_grids_compare_nodes) {

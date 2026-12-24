@@ -52,8 +52,8 @@ namespace combigrid {
  *  public:
  *   explicit PowerNodes(double p) : p_(p) {}
  *   void genInnerNodes(std::span<double> out) const override {
- *     for (size_t i = 0; i < out.size(); i++) out[i] = std::pow((i + 1.0) / (out.size() + 1.0),
- * p_);
+ *     const double n = out.size();
+ *     for (size_t i = 0; i < out.size(); i++) out[i] = std::pow((i + 1.0) / (n + 1.0), p_);
  *   }
  *   QuadRule getQuadRule() const override { return MidpointCells(); }  // see QuadRuleBase
  *   bool operator==(const NodeFamilyBase& other) const override {
@@ -76,44 +76,6 @@ class NodeFamilyBase {
   /// @{
 
   /**
-   * @brief Generates @p nNodes nodes (with or without boundary nodes) into a span of exactly
-   * @p nNodes entries.
-   *
-   * Dispatches to @ref genNodesWithBoundary or @ref genInnerNodes
-   * depending on @p includeBoundary.
-   *
-   * @param nNodes          Number of inner (resp. inner+boundary) nodes.
-   * @param out             Output, @c out.size() == @p nNodes.
-   * @param includeBoundary Whether to include the @c 0 / @c 1 boundary nodes.
-   */
-  void genNodes(GPCntType nNodes, std::span<double> out, bool includeBoundary) const;
-
-  /**
-   * @brief Out-of-place variant of @ref genNodes.
-   * @param nNodes          Number of nodes.
-   * @param includeBoundary Whether to include boundary nodes.
-   * @return Newly allocated node vector.
-   * @note Allocates memory; avoid in hot loops.
-   */
-  base::DataVector genNodes(GPCntType nNodes, bool includeBoundary) const;
-
-  /**
-   * @brief Generates the node sequence with boundary nodes: @c 0, the @p nNodes - 2 nodes of
-   * @ref genInnerNodes, @c 1 (@p nNodes = 1: the midpoint @c 0.5; 2: @c 0 and @c 1),
-   * into a span of exactly @p nNodes entries.
-   * @param nNodes Total number of nodes (including boundaries).
-   * @param out    Output, @c out.size() == @p nNodes.
-   */
-  void genNodesWithBoundary(GPCntType nNodes, std::span<double> out) const;
-
-  /**
-   * @brief Out-of-place variant of @ref genNodesWithBoundary.
-   * @param nNodes Number of nodes.
-   * @return Newly allocated node vector.
-   */
-  base::DataVector genNodesWithBoundary(GPCntType nNodes) const;
-
-  /**
    * @brief Generates the set of @c out.size() inner nodes (without 0 and 1) in ascending order.
    *
    * The one function that defines the nodes of a family. The set with boundary nodes is always
@@ -124,11 +86,19 @@ class NodeFamilyBase {
   virtual void genInnerNodes(std::span<double> out) const = 0;
 
   /**
-   * @brief Out-of-place variant of @ref genInnerNodes.
-   * @param nNodes Number of inner nodes.
-   * @return Newly allocated node vector.
+   * @brief Returns the @p nNodes inner nodes of @ref genInnerNodes(std::span<double>) const.
+   * @note Allocates; meant for users and tests.
    */
   base::DataVector genInnerNodes(GPCntType nNodes) const;
+
+  /**
+   * @brief Returns a node set with @p nNodes nodes: inner nodes only or, with the boundary nodes,
+   * @c 0, @p nNodes - 2 inner nodes and @c 1 (one node: the midpoint @c 0.5).
+   * @param nNodes          Total number of nodes.
+   * @param includeBoundary Whether the set includes the boundary nodes.
+   * @note Allocates; meant for users and tests.
+   */
+  base::DataVector genNodes(GPCntType nNodes, bool includeBoundary) const;
 
   /// @}
 
@@ -175,61 +145,12 @@ class NodeFamilyBase {
                              std::span<double> out) const;
 
   /**
-   * @brief Out-of-place variant of @ref genDeltaNodes.
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @return Newly allocated node vector.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
+   * @brief Returns the delta nodes of @ref genDeltaNodes(GPCntType, GPCntType, std::span<double>)
+   * const.
+   * @note Allocates; meant for users and tests.
+   * @throws std::invalid_argument if the coarser set is not a subset of the set (not nested).
    */
   base::DataVector genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet) const;
-
-  /**
-   * @brief Generates the delta nodes of the pair of node sets (@p nInnerNodes,
-   * @p nInnerNodesOfCoarserSet), with or without the boundary nodes.
-   *
-   * Dispatches to @ref genDeltaNodesWithBoundary or the overload without the choice.
-   *
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @param out                     Output, @c out.size() == @p nInnerNodes -
-   *                                @p nInnerNodesOfCoarserSet (+ 2 with the boundary nodes).
-   * @param includeBoundary         Whether to frame the delta nodes by @c 0 and @c 1.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
-   */
-  void genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
-                     std::span<double> out, bool includeBoundary) const;
-
-  /**
-   * @brief Out-of-place variant of @ref genDeltaNodes.
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @param includeBoundary         Whether to frame the delta nodes by @c 0 and @c 1.
-   * @return Newly allocated node vector.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
-   */
-  base::DataVector genDeltaNodes(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
-                                 bool includeBoundary) const;
-
-  /**
-   * @brief Generates @c 0, the delta nodes (@ref genDeltaNodes) and @c 1.
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @param out                     Output, @c out.size() == @p nInnerNodes -
-   *                                @p nInnerNodesOfCoarserSet + 2.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
-   */
-  void genDeltaNodesWithBoundary(GPCntType nInnerNodes, GPCntType nInnerNodesOfCoarserSet,
-                                 std::span<double> out) const;
-
-  /**
-   * @brief Out-of-place variant of @ref genDeltaNodesWithBoundary.
-   * @param nInnerNodes             Number of inner nodes of the node set.
-   * @param nInnerNodesOfCoarserSet Number of inner nodes of the coarser node set.
-   * @return Newly allocated node vector.
-   * @throws std::invalid_argument if the coarser set is not a subset of the set.
-   */
-  base::DataVector genDeltaNodesWithBoundary(GPCntType nInnerNodes,
-                                             GPCntType nInnerNodesOfCoarserSet) const;
 
   /// @}
 
@@ -240,8 +161,7 @@ class NodeFamilyBase {
    * @brief Returns the recommended quadrature rule for the family, valid for all its node sets
    * (with and without the boundary nodes, every count).
    *
-   * The built-in families return copies of one shared rule (no allocation). A custom family returns
-   * a rule that fits its nodes, e.g. one of its own (see @c QuadRuleBase).
+   * A custom family returns a rule that fits its nodes, e.g. one of its own (see @c QuadRuleBase).
    *
    * @return The rule.
    */
@@ -253,8 +173,7 @@ class NodeFamilyBase {
    *
    * The default is the barycentric formula with weights computed from the nodes
    * (@c global_interpolation::BarycentricFormula, @f$O(n^2)@f$ once per node set and grid); the
-   * Chebyshev families return formulas with closed-form weights. All built-in methods are copies
-   * of shared objects (no allocation).
+   * Chebyshev families return formulas with closed-form weights.
    *
    * @return The method.
    */
@@ -289,7 +208,8 @@ class NodeFamilyBase {
    * @c this @c == @c &other: then only copies of one handle are equal.
    *
    * The built-in families equal every object of exactly the same class. An object of a class
-   * derived from them equals only itself, unless the class overrides the operator.
+   * derived from them equals only itself, unless the class overrides the operator (all handles of a
+   * class without data members share one object, see @c SharedObject).
    *
    * @note Not @c = @c default: a defaulted operator compares the base classes with this one again
    * (endless recursion). Compare handles or references to @c NodeFamilyBase: for two objects of a

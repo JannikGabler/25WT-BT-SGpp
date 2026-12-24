@@ -82,7 +82,7 @@ SparseGridBase::SparseGridBase(const SGCoreAttributes& coreAttributes,
     : nDim_(coreAttributes.nDim()),
       coreAttributes_(coreAttributes),
       defaultSelection_(defaultSelection),
-      closure_(nDim_, coreAttributes.getNewCTCoeffStrategyInstance()),
+      closure_(nDim_, coreAttributes.getCTCoeffStrategy()),
       nodeHandler_(std::move(nodeHandler)) {
   assert(nodeHandler_.nDim() == 0);  // without levels
 }

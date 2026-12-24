@@ -4,7 +4,6 @@
 // sgpp.sparsegrids.org
 
 #include <algorithm>
-#include <memory>
 #include <sgpp/combigrid/functions/growth_functions/doubling_growth.hpp>
 #include <sgpp/combigrid/functions/growth_functions/growth_function.hpp>
 #include <sgpp/combigrid/grids/sparse_grid_core_attributes.hpp>
@@ -15,7 +14,6 @@
 #include <sgpp/combigrid/type_defs.hpp>
 #include <stdexcept>
 #include <string>
-#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -23,25 +21,6 @@ namespace sgpp {
 namespace combigrid {
 
 namespace {
-
-/// The default strategy, one prototype for all attributes (immutable; cloning is const).
-const std::shared_ptr<const CTCoeffStrategy>& regularStrategy() {
-  static const std::shared_ptr<const CTCoeffStrategy> prototype =
-      std::make_shared<const RegularCTCoeffStrategy>();
-  return prototype;
-}
-
-/// The default node family, one object for all attributes.
-const NodeFamily& defaultNodeFamily() {
-  static const NodeFamily family = EquidistantNodes();
-  return family;
-}
-
-/// The default growth function, one object for all attributes.
-const GrowthFunction& defaultGrowthFunction() {
-  static const GrowthFunction growthFunction = DoublingGrowth();
-  return growthFunction;
-}
 
 /// Checks a list passed to a setter.
 void checkOneEntryPerDim(const size_t nEntries, const size_t nDim) {
@@ -60,9 +39,9 @@ Constructors
 SGCoreAttributes::SGCoreAttributes(const size_t nDim)
     : boundaryLevelOffset(0),
       domain(nDim, {0, 1}),
-      nodeFamilies(nDim, defaultNodeFamily()),
-      growthFunctions(nDim, defaultGrowthFunction()),
-      ctCoeffStrategy(regularStrategy()) {}
+      nodeFamilies(nDim, EquidistantNodes()),
+      growthFunctions(nDim, DoublingGrowth()),
+      ctCoeffStrategy(RegularCTCoeffStrategy()) {}
 
 /******
 Getters
@@ -100,11 +79,7 @@ size_t SGCoreAttributes::nNodes(const size_t dim, const LvlType lvl) const {
   return size_t{growthFunctions[dim]->nInnerNodes(lvl)} + (includesBoundary(dim, lvl) ? 2 : 0);
 }
 
-const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return *ctCoeffStrategy; }
-
-std::unique_ptr<CTCoeffStrategy> SGCoreAttributes::getNewCTCoeffStrategyInstance() const {
-  return ctCoeffStrategy->clone();
-}
+const CTCoeffStrategy& SGCoreAttributes::getCTCoeffStrategy() const { return ctCoeffStrategy; }
 
 /******
 Setters
@@ -154,11 +129,8 @@ void SGCoreAttributes::setGrowthFunctions(const std::vector<GrowthFunction>& gro
   this->growthFunctions = growthFunctions;
 }
 
-void SGCoreAttributes::setCTCoeffStrategy(std::shared_ptr<const CTCoeffStrategy> strategy) {
-  if (strategy == nullptr) {
-    throw std::invalid_argument("The strategy of the combination coefficients must not be null.");
-  }
-  ctCoeffStrategy = std::move(strategy);
+void SGCoreAttributes::setCTCoeffStrategy(const CTCoeffStrategy& strategy) {
+  ctCoeffStrategy = strategy;
 }
 
 /****************
@@ -184,7 +156,7 @@ Operators
 bool SGCoreAttributes::operator==(const SGCoreAttributes& other) const {
   return boundaryLevelOffset == other.boundaryLevelOffset && domain == other.domain &&
          nodeFamilies == other.nodeFamilies && growthFunctions == other.growthFunctions &&
-         typeid(*ctCoeffStrategy) == typeid(*other.ctCoeffStrategy);
+         ctCoeffStrategy == other.ctCoeffStrategy;
 }
 
 }  // namespace combigrid

@@ -36,11 +36,10 @@ struct QuadGainScratch {
    * @param nOutputs Outputs m of a vector-valued function, 0 for a scalar one.
    */
   explicit QuadGainScratch(const size_t nDim, const size_t nOutputs = 0)
-      : rows(nDim, nOutputs), probe(nDim), support(nDim), sums(std::max<size_t>(nOutputs, 1)) {}
+      : rows(nDim, nOutputs), probe(nDim), sums(std::max<size_t>(nOutputs, 1)) {}
 
-  WeightedSumScratch rows;      ///< Row loop of the tensor-grid quadrature.
-  std::vector<LvlType> probe;   ///< The multi-index visited by the backward-box walk.
-  std::vector<size_t> support;  ///< The dimensions with a non-zero level of the multi-index.
+  WeightedSumScratch rows;     ///< Row loop of the tensor-grid quadrature.
+  std::vector<LvlType> probe;  ///< The multi-index visited by the backward-box walk.
   /// The compensated sums of the backward-box walk, one per output.
   std::vector<tools::numerics::CompensatedSum<double>> sums;
 };

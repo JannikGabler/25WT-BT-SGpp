@@ -5,16 +5,7 @@
 
 // Python bindings for the growth functions and the node families of the combigrid module.
 
-// SharedObject: only what Python needs is declared (the C++ constructor is a constrained template).
-namespace sgpp {
-namespace combigrid {
-template <typename Base>
-class SharedObject {
- public:
-  const Base* operator->() const;
-};
-}  // namespace combigrid
-}  // namespace sgpp
+// SharedObject is declared in combigrid.i.
 
 // ---------------------------------------------------------------------------
 // GrowthFunction
@@ -79,14 +70,9 @@ namespace std {
 %ignore sgpp::combigrid::NodeFamilyBase::getInterpolationMethod;
 %ignore sgpp::combigrid::NodeFamilyBase::operator==;
 // The in-place overloads writing to a std::span (no typemap) are hidden; Python uses the
-// overloads returning a DataVector (there are no in-place DataVector overloads). The delta
-// generators take the node counts of the pair of node sets:
-// genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet[, includeBoundary]).
-%ignore sgpp::combigrid::NodeFamilyBase::genNodes(GPCntType, std::span<double>, bool) const;
-%ignore sgpp::combigrid::NodeFamilyBase::genNodesWithBoundary(GPCntType, std::span<double>) const;
+// overloads returning a DataVector (there are no in-place DataVector overloads). genDeltaNodes takes
+// the node counts of the pair of node sets: genDeltaNodes(nInnerNodes, nInnerNodesOfCoarserSet).
 %ignore sgpp::combigrid::NodeFamilyBase::genInnerNodes(std::span<double>) const;
-%ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodes(GPCntType, GPCntType, std::span<double>, bool) const;
-%ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodesWithBoundary(GPCntType, GPCntType, std::span<double>) const;
 %ignore sgpp::combigrid::NodeFamilyBase::genDeltaNodes(GPCntType, GPCntType, std::span<double>) const;
 
 // positionsInFinerSet: a tuple of positions, or None if the node sets are not nested.

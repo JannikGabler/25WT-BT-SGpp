@@ -76,14 +76,11 @@ Getters
 ******/
 
 QuadRule SecondTypeChebyshevNodes::getQuadRule() const {
-  static const QuadRule rule = quadrature_rules::SecondTypeChebyshevQuadRule();
-  return rule;
+  return quadrature_rules::SecondTypeChebyshevQuadRule();
 }
 
 InterpolationMethod SecondTypeChebyshevNodes::getInterpolationMethod() const {
-  static const InterpolationMethod method =
-      global_interpolation::SecondTypeChebyshevBarycentricFormula();
-  return method;
+  return global_interpolation::SecondTypeChebyshevBarycentricFormula();
 }
 
 /********

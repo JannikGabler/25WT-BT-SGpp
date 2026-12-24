@@ -23,23 +23,26 @@ namespace combigrid {
 
 namespace {
 
-/// Generates the nodes of the unit line of @p key with the generators of its family, directly into
-/// a buffer of its final size (no zero fill, no copy).
+// Generates the nodes of the unit line of @p key: the generated nodes framed by 0 and 1, directly
+// into a buffer of its final size (no zero fill, no copy).
 misc::NodeLineData generateUnitLine(const NodeLineKey& key) {
   const size_t nNodes = key.nStoredNodes();
   auto nodes = std::make_unique_for_overwrite<double[]>(nNodes);
   const std::span<double> out(nodes.get(), nNodes);
 
+  out.front() = 0.0;
+  out.back() = 1.0;
+  const std::span<double> inner = out.subspan(1, nNodes - 2);
   if (key.isDeltaLine()) {
-    key.nodeFamily->genDeltaNodesWithBoundary(key.nInnerNodes, key.nInnerNodesOfCoarserSet, out);
+    key.nodeFamily->genDeltaNodes(key.nInnerNodes, key.nInnerNodesOfCoarserSet, inner);
   } else {
-    key.nodeFamily->genNodesWithBoundary(key.nInnerNodes + 2, out);
+    key.nodeFamily->genInnerNodes(inner);
   }
 
   return {std::move(nodes), nNodes};
 }
 
-/// Maps the unit line @p unitLine onto the interval of the domain line of @p key.
+// Maps the unit line @p unitLine onto the interval of the domain line of @p key.
 misc::NodeLineData generateDomainLine(const misc::NodeLineData& unitLine, const NodeLineKey& key) {
   const size_t nNodes = unitLine.nNodes;
   const double lower = key.interval.first;

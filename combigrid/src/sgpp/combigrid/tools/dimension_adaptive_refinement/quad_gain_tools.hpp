@@ -63,16 +63,16 @@ void tensorGridQuadrature(const VectorSourceFunc& sourceFunc, TensorGridView tg,
  * @f$\Delta_{\vec{\ell}}@f$ of m per-multi-index values (e.g. the tensor-grid quadrature of every
  * output; m = 1 for a scalar function).
  *
- * One walk over the box serves all outputs (the lookups are shared). Compensated summation
- * (@c tools::numerics::CompensatedSum, in the Gray-code order of the walk; each output as if
- * computed alone): the values are of similar size and the increment is small, a plain sum would
- * lose its leading digits. Cost: @f$2^{\mathrm{nnz}(\vec{\ell})}@f$ lookups.
+ * One walk over the box (@c tools::mi::forEachInBackwardBox) serves all outputs. Compensated
+ * summation (@c tools::numerics::CompensatedSum, in the Gray-code order of the walk; each output
+ * as if computed alone): the values are of similar size and the increment is small, a plain sum
+ * would lose its leading digits. Cost: @f$2^{\mathrm{nnz}(\vec{\ell})}@f$ lookups.
  *
  * @param closure The set (contains the backward box of @p idx; its index is built).
  * @param idx     The multi-index.
  * @param values  Per multi-index of @p closure: its m values, multi-index after multi-index (those
  *                of the box must be set).
- * @param scratch Per-thread scratch (@c probe, @c support, @c sums with at least m entries).
+ * @param scratch Per-thread scratch (@c probe, @c sums with at least m entries).
  * @param out     Output: the m increments (m = @p out.size()).
  * @throws std::length_error if the multi-index has more than 62 non-zero components.
  */

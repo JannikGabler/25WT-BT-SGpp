@@ -31,10 +31,10 @@ namespace quadrature {
  * positive, summing to 1 and exact for polynomials of degree @f$n - 1@f$ (@f$n@f$ for odd
  * @f$n@f$, by symmetry).
  *
- * With boundary nodes (@c NodeFamilyBase::genNodesWithBoundary: 0, the @f$m = n - 2@f$ first-kind
- * nodes, 1) the rule is the interpolatory rule on all @f$n@f$ nodes, i.e. the integral of the
- * polynomial interpolant of degree @f$n - 1@f$ through them (exact for degree @f$n - 1@f$, @f$n@f$
- * for odd @f$n@f$). Writing the interpolant as the one through the inner nodes plus
+ * With boundary nodes (0, the @f$m = n - 2@f$ first-kind nodes, 1) the rule is the interpolatory
+ * rule on all @f$n@f$ nodes, i.e. the integral of the polynomial interpolant of degree
+ * @f$n - 1@f$ through them (exact for degree @f$n - 1@f$, @f$n@f$ for odd @f$n@f$). Writing the
+ * interpolant as the one through the inner nodes plus
  * @f$T_m(2x - 1)(a + b x)@f$ gives the weights in closed form from Fejér's weights of the inner
  * nodes: both boundary nodes get @f$W = \tfrac14 \int_{-1}^1 (1 + t) T_m(t)\,dt@f$, which is
  * @f$O(m^{-2})@f$ and negative for @f$m \ge 2@f$, and inner node @f$k@f$ gets Fejér's weight minus
@@ -50,8 +50,7 @@ namespace quadrature {
  * @ref genFejerFirstWeightsNaive.
  *
  * @param out             Output: the weights, @c out.size() = n.
- * @param includeBoundary Whether the nodes include 0 and 1 (as
- *                        @c NodeFamilyBase::genNodesWithBoundary).
+ * @param includeBoundary Whether the nodes include 0 and 1 (as in @c NodeFamilyBase::genNodes).
  */
 void genFejerFirstWeights(std::span<double> out, bool includeBoundary);
 

@@ -23,24 +23,23 @@
 namespace sgpp {
 namespace combigrid {
 
-CTCoeffMIClosure::CTCoeffMIClosure(const size_t nDim, std::unique_ptr<CTCoeffStrategy> strategy)
+CTCoeffMIClosure::CTCoeffMIClosure(const size_t nDim, CTCoeffStrategy strategy)
     : MIDownwardsClosure(nDim),
       strategy_(std::move(strategy)),
       coefficientsCurrent_(true),
       nNonZeroPrefix_(0) {}  // the empty set is sorted
 
 CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec mis, const bool assumeDownwardsClosed,
-                                   std::unique_ptr<CTCoeffStrategy> strategy)
+                                   CTCoeffStrategy strategy)
     : CTCoeffMIClosure(MIDownwardsClosure(std::move(mis), assumeDownwardsClosed),
                        std::move(strategy)) {}
 
 CTCoeffMIClosure::CTCoeffMIClosure(LvlMIVec closedMIs, std::vector<CTCoeffType> coefficients,
-                                   std::unique_ptr<CTCoeffStrategy> strategy)
+                                   CTCoeffStrategy strategy)
     : CTCoeffMIClosure(MIDownwardsClosure(std::move(closedMIs), /*assumeDownwardsClosed=*/true),
                        std::move(coefficients), std::move(strategy)) {}
 
-CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
-                                   std::unique_ptr<CTCoeffStrategy> strategy)
+CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure, CTCoeffStrategy strategy)
     : MIDownwardsClosure(std::move(closure)),
       strategy_(std::move(strategy)),
       coefficientsCurrent_(false) {
@@ -48,8 +47,7 @@ CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
 }
 
 CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
-                                   std::vector<CTCoeffType> coefficients,
-                                   std::unique_ptr<CTCoeffStrategy> strategy)
+                                   std::vector<CTCoeffType> coefficients, CTCoeffStrategy strategy)
     : MIDownwardsClosure(std::move(closure)),
       strategy_(std::move(strategy)),
       coefficients_(std::move(coefficients)),
@@ -57,25 +55,6 @@ CTCoeffMIClosure::CTCoeffMIClosure(MIDownwardsClosure closure,
   assert(coefficients_.size() == size());
 }
 
-CTCoeffMIClosure::CTCoeffMIClosure(const CTCoeffMIClosure& other)
-    : MIDownwardsClosure(other),
-      strategy_(other.strategy_->clone()),
-      coefficients_(other.coefficients_),
-      coefficientsCurrent_(other.coefficientsCurrent_),
-      nNonZeroPrefix_(other.nNonZeroPrefix_),
-      sumLexRanges_(other.sumLexRanges_) {}
-
-/// Copies into temporaries first, so an exception leaves this object unchanged.
-CTCoeffMIClosure& CTCoeffMIClosure::operator=(const CTCoeffMIClosure& other) {
-  if (this == &other) return *this;
-
-  CTCoeffMIClosure copy(other);
-  *this = std::move(copy);
-  return *this;
-}
-
-/// Runs under the closure's once flag: concurrent readers wait, a throwing computation leaves
-/// the coefficients outdated.
 void CTCoeffMIClosure::computeCoefficients() const {
   coefficientsCurrent_.callOnce([this]() { strategy_->compute(*this, coefficients_); });
 }
@@ -175,8 +154,7 @@ bool CTCoeffMIClosure::operator==(const CTCoeffMIClosure& other) const {
 }
 
 size_t CTCoeffMIClosure::memoryBytes() const noexcept {
-  return MIDownwardsClosure::memoryBytes() + coefficients_.capacity() * sizeof(CTCoeffType) +
-         strategy_->memoryBytes();
+  return MIDownwardsClosure::memoryBytes() + coefficients_.capacity() * sizeof(CTCoeffType);
 }
 
 }  // namespace combigrid

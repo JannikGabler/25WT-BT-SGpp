@@ -9,7 +9,7 @@
  * equals the test oracle (ct_coeff_test_oracle.hpp) at the prefixes of random admissible insertion
  * sequences (d = 1 ... 50; every prefix up to d = 5), batch computation equals the incremental one,
  * initialization from known coefficients, insertion through a reference to the base class keeps
- * the coefficients in sync, the (non-zero) tensor grids, deep copies (strategy cloned), and a lazy
+ * the coefficients in sync, the (non-zero) tensor grids, deep copies (strategy shared), and a lazy
  * test strategy computes once per burst of reads.
  */
 
@@ -21,12 +21,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <ctime>
-#include <memory>
 #include <numeric>
 #include <random>
 #include <set>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
 #include <sgpp/combigrid/multiindices/regular_ct_coeff_strategy.hpp>
@@ -40,7 +39,7 @@
 
 using ct_coeff_test_oracle::ctCoeffsOf;
 using sgpp::combigrid::CTCoeffMIClosure;
-using sgpp::combigrid::CTCoeffStrategy;
+using sgpp::combigrid::CTCoeffStrategyBase;
 using sgpp::combigrid::CTCoeffType;
 using sgpp::combigrid::MIDownwardsClosure;
 using sgpp::combigrid::RegularCTCoeffStrategy;
@@ -71,25 +70,21 @@ void growByOne(CTCoeffMIClosure& closure) {
  * Lazy test strategy: leaves every insertion to the closure's next read (returns false), which
  * computes with the regular batch; counts its computations.
  */
-class LazyCountingStrategy : public CTCoeffStrategy {
+class LazyCountingStrategy : public CTCoeffStrategyBase {
  public:
   explicit LazyCountingStrategy(size_t& nComputations) : nComputations_(nComputations) {}
 
-  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override {
-    regular_.compute(closure, coefficients);
+  void compute(const MIDownwardsClosure& closure,
+               std::vector<CTCoeffType>& coefficients) const override {
+    RegularCTCoeffStrategy().compute(closure, coefficients);
     nComputations_++;
   }
-  bool inserted(const MIDownwardsClosure&, size_t, std::span<CTCoeffType>) override {
+  bool inserted(const MIDownwardsClosure&, size_t, std::span<CTCoeffType>) const override {
     return false;
   }
-
-  size_t memoryBytes() const noexcept override { return regular_.memoryBytes(); }
-  std::unique_ptr<CTCoeffStrategy> clone() const override {
-    return std::make_unique<LazyCountingStrategy>(nComputations_);
-  }
+  bool operator==(const CTCoeffStrategyBase& other) const override { return this == &other; }
 
  private:
-  RegularCTCoeffStrategy regular_;
   size_t& nComputations_;
 };
 
@@ -205,7 +200,7 @@ BOOST_AUTO_TEST_CASE(lazy_strategy_computes_once_per_burst) {
   const size_t nDim = 4;
   const std::vector<MI> order = randomAdmissibleSequence(nDim, 120, rng);
   size_t nComputations = 0;
-  CTCoeffMIClosure closure(nDim, std::make_unique<LazyCountingStrategy>(nComputations));
+  CTCoeffMIClosure closure(nDim, LazyCountingStrategy(nComputations));
   for (size_t i = 0; i < 100; i++) closure.insert(viewOf(order[i]));
   BOOST_CHECK_EQUAL(nComputations, 0U);
   for (size_t idx = 0; idx < closure.size(); idx++) closure.getCoefficient(idx);  // one burst
@@ -219,7 +214,7 @@ BOOST_AUTO_TEST_CASE(lazy_strategy_computes_once_per_burst) {
   BOOST_CHECK_EQUAL(nComputations, 2U);
   // Known coefficients are taken over (no computation); the first insertion makes them outdated
   CTCoeffMIClosure known(prefixOf(order, 50), ctCoeffsOf(prefixOf(order, 50)),
-                         std::make_unique<LazyCountingStrategy>(nComputations));
+                         LazyCountingStrategy(nComputations));
   checkAgainstComputeCTCoeffs(known);
   BOOST_CHECK_EQUAL(nComputations, 2U);
   known.insert(viewOf(order[50]));
@@ -227,7 +222,7 @@ BOOST_AUTO_TEST_CASE(lazy_strategy_computes_once_per_burst) {
   BOOST_CHECK_EQUAL(nComputations, 3U);
   // The closure of a set computes at its construction
   const CTCoeffMIClosure ofSet(prefixOf(order, 60), /*assumeDownwardsClosed=*/false,
-                               std::make_unique<LazyCountingStrategy>(nComputations));
+                               LazyCountingStrategy(nComputations));
   BOOST_CHECK_EQUAL(nComputations, 4U);
   checkAgainstComputeCTCoeffs(ofSet);
   BOOST_CHECK_EQUAL(nComputations, 4U);
@@ -256,7 +251,7 @@ BOOST_AUTO_TEST_CASE(lazy_computation_is_thread_safe) {
   std::mt19937 rng(5);
   const std::vector<MI> order = randomAdmissibleSequence(5, 400, rng);
   size_t nComputations = 0;
-  CTCoeffMIClosure closure(5, std::make_unique<LazyCountingStrategy>(nComputations));
+  CTCoeffMIClosure closure(5, LazyCountingStrategy(nComputations));
   for (const MI& mi : order) closure.insert(viewOf(mi));
   const std::vector<CTCoeffType> expected = ctCoeffsOf(closure.getMIs());
   int nWrong = 0;
@@ -284,9 +279,9 @@ BOOST_AUTO_TEST_CASE(copies_are_deep) {
   checkAgainstComputeCTCoeffs(original);
   for (size_t i = 100; i < order.size(); i++) copy.insert(order[i]);  // a copy grows on its own
   BOOST_CHECK(std::ranges::equal(copy.getCoefficients(), original.getCoefficients()));
-  // A lazy strategy is cloned with its state (here: outdated until the next read)
+  // Outdated coefficients of a lazy strategy are copied as such: computed at the copy's next read
   size_t nComputations = 0;
-  CTCoeffMIClosure lazy(5, std::make_unique<LazyCountingStrategy>(nComputations));
+  CTCoeffMIClosure lazy(5, LazyCountingStrategy(nComputations));
   for (size_t i = 0; i < 50; i++) lazy.insert(order[i]);
   const CTCoeffMIClosure lazyCopy = lazy;
   checkAgainstComputeCTCoeffs(lazyCopy);

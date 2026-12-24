@@ -6,11 +6,12 @@
 /**
  * @file full_sparse_grid_generation_test.cpp
  * @brief Boost.Test cases for the full-SG generator helpers in
- * @c tools::complete_sg_gen (multi-index enumeration, combination
- * coefficient computation).
+ * complete_sparse_grid_generation.hpp (multi-index enumeration, combination coefficients).
  */
 
 #define BOOST_TEST_DYN_LINK
+
+#include <omp.h>
 
 #include <boost/test/tools/old/interface.hpp>
 #include <boost/test/unit_test.hpp>
@@ -22,6 +23,8 @@
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "../../multiindices/ct_coeff_test_oracle.hpp"
@@ -30,88 +33,6 @@ using namespace sgpp::combigrid;
 
 static sgpp::base::RandomNumberGenerator& randGen =
     sgpp::base::RandomNumberGenerator::getInstance();
-
-BOOST_AUTO_TEST_SUITE(Tools_getBarPosOfMIIdx)
-
-BOOST_AUTO_TEST_CASE(Simple3DTest) {
-  const std::vector<size_t> nMIs{1, 1 + 3, 1 + 3 + 6};
-
-  // Sum = 0 (SumIdx = 0)
-  std::vector<size_t> barPos = tools::complete_sg_gen::getBarPosOfMIIdx(0, nMIs, 0, 1, 3);
-  std::vector<size_t> expected{0, 1};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  // Sum = 1 (SumIdx = 1)
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(1, nMIs, 1, 2, 3);
-  expected = {0, 1};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(2, nMIs, 1, 2, 3);
-  expected = {0, 2};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(3, nMIs, 1, 2, 3);
-  expected = {1, 2};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  // Sum = 2 (SumIdx = 2)
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(4, nMIs, 2, 3, 3);
-  expected = {0, 1};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(5, nMIs, 2, 3, 3);
-  expected = {0, 2};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(6, nMIs, 2, 3, 3);
-  expected = {0, 3};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(7, nMIs, 2, 3, 3);
-  expected = {1, 2};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(8, nMIs, 2, 3, 3);
-  expected = {1, 3};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-
-  barPos = tools::complete_sg_gen::getBarPosOfMIIdx(9, nMIs, 2, 3, 3);
-  expected = {2, 3};
-  BOOST_CHECK_EQUAL_COLLECTIONS(barPos.begin(), barPos.end(), expected.begin(), expected.end());
-}
-
-BOOST_AUTO_TEST_CASE(RandomTest) {
-  randGen.setSeed();
-  BOOST_TEST_CONTEXT("Seed: " + std::to_string(randGen.getSeed())) {
-    const LvlType maxLvl = (LvlType)randGen.getUniformIndexRN(10);
-    const size_t nDim = 2 + randGen.getUniformIndexRN(3);  // nDim has to be at least 2
-
-    // The sums of the non-zero coefficients: [max(0, maxLvl - (nDim - 1)), maxLvl]
-    const LvlType minSum = maxLvl - std::min(maxLvl, static_cast<LvlType>(nDim - 1));
-    const std::vector<size_t>& nMIs = tools::complete_sg_gen::getMICnts(minSum, maxLvl, nDim);
-
-    size_t miIdx = 0;
-    for (LvlType sum = minSum; sum <= maxLvl; sum++) {
-      const size_t nMIWithSum = tools::mi::numberOfMIWithComponentSum(nDim, sum);
-      const size_t maxBarPos = tools::complete_sg_gen::getMaxBarPos(sum, nDim);
-
-      std::vector<size_t> iteratedBarPos = tools::complete_sg_gen::initBarPos(nDim);
-
-      for (size_t i = 0; i < nMIWithSum; i++) {
-        const std::vector<size_t> resolvedBarPos =
-            tools::complete_sg_gen::getBarPosOfMIIdx(miIdx, nMIs, sum - minSum, maxBarPos, nDim);
-
-        BOOST_CHECK_EQUAL_COLLECTIONS(iteratedBarPos.begin(), iteratedBarPos.end(),
-                                      resolvedBarPos.begin(), resolvedBarPos.end());
-
-        tools::complete_sg_gen::incrementBarPos(iteratedBarPos, maxBarPos);
-        miIdx++;
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(Tools_genCoeffForFullSG)
 
@@ -155,7 +76,54 @@ BOOST_AUTO_TEST_CASE(RandomTest) {
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
 BOOST_AUTO_TEST_SUITE(Tools_genCompleteSGMIs_order)
+
+BOOST_AUTO_TEST_CASE(Handwritten) {
+  // d = 3, L = 2: every coefficient is non-zero
+  BOOST_CHECK(tools::genCompleteSGMIs(2, 3) == (LvlMIVec{{0, 0, 0},
+                                                         {0, 0, 1},
+                                                         {0, 1, 0},
+                                                         {1, 0, 0},
+                                                         {0, 0, 2},
+                                                         {0, 1, 1},
+                                                         {0, 2, 0},
+                                                         {1, 0, 1},
+                                                         {1, 1, 0},
+                                                         {2, 0, 0}}));
+  BOOST_CHECK(tools::genCompleteSGCoeffs(2, 3) ==
+              (std::vector<CTCoeffType>{1, -2, -2, -2, 1, 1, 1, 1, 1, 1}));
+  // d = 2, L = 3: the level sums 2 and 3 first, then those with coefficient 0
+  BOOST_CHECK(
+      tools::genCompleteSGMIs(3, 2) ==
+      (LvlMIVec{{0, 2}, {1, 1}, {2, 0}, {0, 3}, {1, 2}, {2, 1}, {3, 0}, {0, 0}, {0, 1}, {1, 0}}));
+  BOOST_CHECK(tools::genCompleteSGCoeffs(3, 2) ==
+              (std::vector<CTCoeffType>{-1, -1, -1, 1, 1, 1, 1, 0, 0, 0}));
+  // d = 1: the largest level first
+  BOOST_CHECK(tools::genCompleteSGMIs(3, 1) == (LvlMIVec{{3}, {0}, {1}, {2}}));
+  BOOST_CHECK(tools::genCompleteSGCoeffs(3, 1) == (std::vector<CTCoeffType>{1, 0, 0, 0}));
+  // No dimension: no multi-index
+  BOOST_CHECK_EQUAL(tools::genCompleteSGMIs(3, 0).size(), 0U);
+  BOOST_CHECK(tools::genCompleteSGCoeffs(3, 0).empty());
+}
+
+BOOST_AUTO_TEST_CASE(Independent_Of_The_Number_Of_Threads) {
+  // Sets on both sides of the threshold for the parallel generation, few and many dimensions
+  const std::vector<std::pair<LvlType, size_t>> settings{{3, 2},  {40, 2}, {3000, 1}, {300, 2},
+                                                         {20, 4}, {8, 10}, {3, 40},   {2, 150}};
+  const int maxThreads = omp_get_max_threads();
+  for (const auto& [maxLvl, nDim] : settings) {
+    omp_set_num_threads(1);
+    const LvlMIVec serial = tools::genCompleteSGMIs(maxLvl, nDim);
+    for (const int nThreads : {2, 3, 8, 16}) {
+      BOOST_TEST_CONTEXT("d " << nDim << ", L " << maxLvl << ", " << nThreads << " threads") {
+        omp_set_num_threads(nThreads);
+        BOOST_CHECK(tools::genCompleteSGMIs(maxLvl, nDim) == serial);
+      }
+    }
+    omp_set_num_threads(maxThreads);
+  }
+}
 
 // The multi-indices with a non-zero coefficient come first, then those with coefficient 0; each
 // part in strictly increasing sum-lex order; together all l with |l|_1 <= L (d = 1 ... 6, the

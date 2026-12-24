@@ -6,7 +6,7 @@
 /**
  * @file delta_node_families_test.cpp
  * @brief Boost.Test cases for nested node sets of the node families: the delta nodes
- * @c NodeFamilyBase::genDeltaNodes* (the nodes a set of n inner nodes adds to a coarser set of m
+ * @c NodeFamilyBase::genDeltaNodes (the nodes a set of n inner nodes adds to a coarser set of m
  * inner nodes; level l adds the nodes of the pair (n(l), n(l - 1))) and the positions of the
  * coarser nodes @c NodeFamilyBase::positionsInFinerSet.
  *
@@ -140,11 +140,6 @@ BOOST_AUTO_TEST_CASE(Equidistant_Handwritten) {
   checkNodes(ngf->genDeltaNodes(nInner(f, 1), nInnerOfCoarserSet(f, 1)), DataVector{0.25, 0.75});
   checkNodes(ngf->genDeltaNodes(nInner(f, 2), nInnerOfCoarserSet(f, 2)),
              DataVector{0.125, 0.375, 0.625, 0.875});
-
-  checkNodes(ngf->genDeltaNodesWithBoundary(nInner(f, 0), nInnerOfCoarserSet(f, 0)),
-             DataVector{0.0, 0.5, 1.0});
-  checkNodes(ngf->genDeltaNodesWithBoundary(nInner(f, 1), nInnerOfCoarserSet(f, 1)),
-             DataVector{0.0, 0.25, 0.75, 1.0});
 }
 
 BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Handwritten) {
@@ -156,11 +151,9 @@ BOOST_AUTO_TEST_CASE(Clenshaw_Curtis_Handwritten) {
   checkNodes(ngf->genDeltaNodes(nInner(f, 0), nInnerOfCoarserSet(f, 0)), DataVector{0.5});
   checkNodes(ngf->genDeltaNodes(nInner(f, 1), nInnerOfCoarserSet(f, 1)),
              DataVector{(2.0 - sqrt2) / 4.0, (2.0 + sqrt2) / 4.0});
-  checkNodes(ngf->genDeltaNodesWithBoundary(nInner(f, 1), nInnerOfCoarserSet(f, 1)),
-             DataVector{0.0, (2.0 - sqrt2) / 4.0, (2.0 + sqrt2) / 4.0, 1.0});
 }
 
-BOOST_AUTO_TEST_CASE(Without_Boundary_Are_The_New_Inner_Nodes) {
+BOOST_AUTO_TEST_CASE(Are_The_New_Inner_Nodes) {
   for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
@@ -172,22 +165,10 @@ BOOST_AUTO_TEST_CASE(Without_Boundary_Are_The_New_Inner_Nodes) {
   }
 }
 
-BOOST_AUTO_TEST_CASE(With_Boundary_Are_Framed_By_Zero_And_One) {
-  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
-    for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
-      BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
-        checkNodes(nodeFamily->genDeltaNodesWithBoundary(nInner(DoublingGrowth(), lvl),
-                                                         nInnerOfCoarserSet(DoublingGrowth(), lvl)),
-                   withBoundary(expectedInnerDeltaNodes(nodeFamily, DoublingGrowth(), lvl)));
-      }
-    }
-  }
-}
-
 BOOST_AUTO_TEST_CASE(Bitwise_The_Regular_Nodes_At_The_Even_Positions) {
   // With the doubling growth, the inner nodes of level l at the even 0-based positions are the
   // nodes level l adds to level l - 1 (all nodes at level 0). Both generators compute them with
-  // the same operations, so they agree bitwise (within one build), also with the boundary nodes.
+  // the same operations, so they agree bitwise (within one build).
   for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= 20; lvl++) {
       BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
@@ -195,37 +176,14 @@ BOOST_AUTO_TEST_CASE(Bitwise_The_Regular_Nodes_At_The_Even_Positions) {
         const DataVector regular = nodeFamily->genInnerNodes(f->nInnerNodes(lvl));
         const DataVector delta =
             nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl));
-        const DataVector deltaWithBoundary =
-            nodeFamily->genDeltaNodesWithBoundary(nInner(f, lvl), nInnerOfCoarserSet(f, lvl));
 
         BOOST_REQUIRE_EQUAL(delta.size(), (regular.size() + 1) / 2);
-        BOOST_REQUIRE_EQUAL(deltaWithBoundary.size(), delta.size() + 2);
         size_t nMismatches = 0;
         for (size_t i = 0; i < delta.size(); i++) {
           nMismatches +=
               std::bit_cast<uint64_t>(delta[i]) != std::bit_cast<uint64_t>(regular[2 * i]);
-          nMismatches += std::bit_cast<uint64_t>(deltaWithBoundary[i + 1]) !=
-                         std::bit_cast<uint64_t>(delta[i]);
         }
         BOOST_CHECK_EQUAL(nMismatches, size_t{0});
-        BOOST_CHECK_EQUAL(deltaWithBoundary.front(), 0.0);
-        BOOST_CHECK_EQUAL(deltaWithBoundary.back(), 1.0);
-      }
-    }
-  }
-}
-
-BOOST_AUTO_TEST_CASE(Boundary_Flag_Selects_Variant) {
-  for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
-    for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
-      BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
-        const GrowthFunction f = DoublingGrowth();
-
-        checkNodes(nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl), false),
-                   nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl)));
-        checkNodes(
-            nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl), true),
-            nodeFamily->genDeltaNodesWithBoundary(nInner(f, lvl), nInnerOfCoarserSet(f, lvl)));
       }
     }
   }
@@ -236,24 +194,19 @@ BOOST_AUTO_TEST_CASE(In_Place_Variant_Writes_Only_Into_The_Span) {
 
   for (const NodeFamily& nodeFamily : nestedNodeFamilies()) {
     for (LvlType lvl = 0; lvl <= MAX_LVL; lvl++) {
-      for (const bool includeBoundary : {false, true}) {
-        BOOST_TEST_CONTEXT(nameOf(nodeFamily)
-                           << " nodes, level " << lvl << ", boundary: " << includeBoundary) {
-          const GrowthFunction f = DoublingGrowth();
-          const size_t nNodes =
-              nInner(f, lvl) - nInnerOfCoarserSet(f, lvl) + (includeBoundary ? 2 : 0);
+      BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes, level " << lvl) {
+        const GrowthFunction f = DoublingGrowth();
+        const size_t nNodes = nInner(f, lvl) - nInnerOfCoarserSet(f, lvl);
 
-          // The span is surrounded by one sentinel on each side
-          std::vector<double> buffer(nNodes + 2, SENTINEL);
-          nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl),
-                                    std::span(buffer).subspan(1, nNodes), includeBoundary);
+        // The span is surrounded by one sentinel on each side
+        std::vector<double> buffer(nNodes + 2, SENTINEL);
+        nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl),
+                                  std::span(buffer).subspan(1, nNodes));
 
-          BOOST_CHECK_EQUAL(buffer.front(), SENTINEL);
-          BOOST_CHECK_EQUAL(buffer.back(), SENTINEL);
-          checkNodes(DataVector(std::vector<double>(buffer.begin() + 1, buffer.end() - 1)),
-                     nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl),
-                                               includeBoundary));
-        }
+        BOOST_CHECK_EQUAL(buffer.front(), SENTINEL);
+        BOOST_CHECK_EQUAL(buffer.back(), SENTINEL);
+        checkNodes(DataVector(std::vector<double>(buffer.begin() + 1, buffer.end() - 1)),
+                   nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl)));
       }
     }
   }
@@ -277,8 +230,9 @@ BOOST_AUTO_TEST_CASE(Delta_Nodes_Of_All_Levels_Partition_The_Finest_Level) {
           size_t nForeignNodes = 0;
 
           for (LvlType lvl = 0; lvl <= maxLvl; lvl++) {
-            for (const double node : nodeFamily->genDeltaNodes(
-                     nInner(f, lvl), nInnerOfCoarserSet(f, lvl), lvl == boundaryLvlOffset)) {
+            const DataVector delta =
+                nodeFamily->genDeltaNodes(nInner(f, lvl), nInnerOfCoarserSet(f, lvl));
+            for (const double node : lvl == boundaryLvlOffset ? withBoundary(delta) : delta) {
               bool found = false;
 
               for (size_t i = 0; i < finestNodes.size(); i++) {
@@ -323,9 +277,6 @@ BOOST_AUTO_TEST_CASE(Non_Nested_Nodes_Throw) {
         const GPCntType n = nInner(f, lvl);
         const GPCntType m = nInnerOfCoarserSet(f, lvl);
         BOOST_CHECK_THROW(nodeFamily->genDeltaNodes(n, m), std::invalid_argument);
-        BOOST_CHECK_THROW(nodeFamily->genDeltaNodesWithBoundary(n, m), std::invalid_argument);
-        BOOST_CHECK_THROW(nodeFamily->genDeltaNodes(n, m, false), std::invalid_argument);
-        BOOST_CHECK_THROW(nodeFamily->genDeltaNodes(n, m, true), std::invalid_argument);
       }
     }
   }
@@ -336,8 +287,6 @@ BOOST_AUTO_TEST_CASE(Coarser_Set_Larger_Than_The_Set_Throws) {
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_THROW(nodeFamily->genDeltaNodes(3, 7), std::invalid_argument);
-      BOOST_CHECK_THROW(nodeFamily->genDeltaNodesWithBoundary(3, 7), std::invalid_argument);
-      BOOST_CHECK_THROW(nodeFamily->genDeltaNodes(3, 7, true), std::invalid_argument);
     }
   }
 }
@@ -363,8 +312,6 @@ BOOST_AUTO_TEST_CASE(Empty_Coarser_Set_Gives_The_Regular_Nodes) {
         for (size_t i = 0; i < delta.size(); i++) {
           BOOST_CHECK_EQUAL(std::bit_cast<uint64_t>(delta[i]), std::bit_cast<uint64_t>(regular[i]));
         }
-        BOOST_CHECK_EQUAL(nodeFamily->genDeltaNodesWithBoundary(n, 0).size(),
-                          static_cast<size_t>(n) + 2);
       }
     }
   }
@@ -375,7 +322,6 @@ BOOST_AUTO_TEST_CASE(Equal_Counts_Give_No_Delta_Node) {
        {equidistantNodes, clenshawCurtisNodes, firstTypeChebyshevNodes}) {
     BOOST_TEST_CONTEXT(nameOf(nodeFamily) << " nodes") {
       BOOST_CHECK_EQUAL(nodeFamily->genDeltaNodes(7, 7).size(), size_t{0});
-      checkNodes(nodeFamily->genDeltaNodesWithBoundary(7, 7), DataVector{0.0, 1.0});
     }
   }
 }

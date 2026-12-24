@@ -23,17 +23,18 @@ CompleteSGGenInstr::CompleteSGGenInstr(const LvlType maxLvl, const size_t nDim)
 
 void CompleteSGGenInstr::setMaxLvl(const LvlType maxLvl) { this->maxLvl = maxLvl; }
 
-/// The closed forms are the coefficients of the standard combination technique: handed over only
-/// to its strategy (exact type), any other strategy computes its own.
+// The closed forms are the coefficients of the standard combination technique: handed over only
+// to its strategy (exact type), any other strategy computes its own.
 CTCoeffMIClosure CompleteSGGenInstr::genCTCoeffMIClosure() const {
   LvlMIVec mis = tools::genCompleteSGMIs(maxLvl, nDim());
-  std::unique_ptr<CTCoeffStrategy> strategy = getNewCTCoeffStrategyInstance();
-  if (typeid(*strategy) != typeid(RegularCTCoeffStrategy)) {
-    return CTCoeffMIClosure(std::move(mis), /*assumeDownwardsClosed=*/true, std::move(strategy));
-  }
 
-  return CTCoeffMIClosure(std::move(mis), tools::genCompleteSGCoeffs(maxLvl, nDim()),
-                          std::move(strategy));
+  // The closed form only for exactly the regular strategy (not for a class derived from it)
+  if (getCTCoeffStrategy() == RegularCTCoeffStrategy()) {
+    return CTCoeffMIClosure(std::move(mis), tools::genCompleteSGCoeffs(maxLvl, nDim()),
+                            getCTCoeffStrategy());
+  } else {
+    return CTCoeffMIClosure(std::move(mis), /*assumeDownwardsClosed=*/true, getCTCoeffStrategy());
+  }
 }
 
 bool CompleteSGGenInstr::operator==(const SGGenInstr& other) const {

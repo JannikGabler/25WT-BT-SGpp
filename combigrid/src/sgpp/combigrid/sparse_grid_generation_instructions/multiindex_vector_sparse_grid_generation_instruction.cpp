@@ -32,7 +32,7 @@ bool MIVecSGGenInstr::operator==(const SGGenInstr& other) const {
 }
 
 CTCoeffMIClosure MIVecSGGenInstr::genCTCoeffMIClosure() const {
-  return CTCoeffMIClosure(closure_, getNewCTCoeffStrategyInstance());
+  return CTCoeffMIClosure(closure_, getCTCoeffStrategy());
 }
 
 }  // namespace combigrid

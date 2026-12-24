@@ -74,12 +74,16 @@ DataVector expectedNodes(const SGCoreAttributes& coreAttributes, const size_t di
   const NodeFamily nodeFamily = coreAttributes.getNodeFamilyForDim(dim);
   const GrowthFunction& growthFunction = coreAttributes.getGrowthFunctionForDim(dim);
   const LvlType offset = coreAttributes.getBoundaryLevelOffset();
-  DataVector nodes =
-      deltaNodes ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
-                                             lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0,
-                                             lvl == offset)
-                 : nodeFamily->genNodes(growthFunction->nInnerNodes(lvl) + (lvl >= offset ? 2 : 0),
-                                        lvl >= offset);
+  const bool includeBoundary = deltaNodes ? lvl == offset : lvl >= offset;
+  DataVector nodes;
+  if (includeBoundary) nodes.push_back(0.0);
+  for (const double node :
+       deltaNodes ? nodeFamily->genDeltaNodes(growthFunction->nInnerNodes(lvl),
+                                              lvl > 0 ? growthFunction->nInnerNodes(lvl - 1) : 0)
+                  : nodeFamily->genInnerNodes(growthFunction->nInnerNodes(lvl))) {
+    nodes.push_back(node);
+  }
+  if (includeBoundary) nodes.push_back(1.0);
   if (onDomain) {
     const auto [lower, upper] = coreAttributes.getDomainForDim(dim);
     for (double& node : nodes) node = tools::mapToDomain(node, lower, upper - lower);

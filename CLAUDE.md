@@ -49,7 +49,8 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
   `getDomainNodes(dim, lvl)`. The 1D `NodeLine`s come from a shared, lazy `NodeCache` (default `getGlobalNodeCache()`; grids take a
   `NodeCache&`); `clearGlobalCaches()` clears all process-wide data caches.
 - **Node families, rules, methods**: `NodeFamily`, `QuadRule`, `InterpolationMethod` = `SharedObject<…Base>`, an immutable object used
-  as a value, implicit from any derived object (`setNodeFamily(ClenshawCurtisNodes())`). Built-in families: `EquidistantNodes`,
+  as a value, implicit from any derived object (`setNodeFamily(ClenshawCurtisNodes())`); a class without data members has one object
+  for all its handles. Built-in families: `EquidistantNodes`,
   `FirstTypeChebyshevNodes`, `SecondTypeChebyshevNodes` (alias `ClenshawCurtisNodes`). A family names its rule and method; both compute
   `genWeights(const NodeSet&, out)` and store nothing. Per call the options' `rule` / `method` override them (`DimOverrides`: one for
   all dimensions or a list per dimension). Custom rules / methods and overrides: C++ only.
@@ -61,7 +62,8 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
   `SourceFuncCache` (in memory by default, optionally LMDB storage or adaptive; optional libraries, see §6).
 - **Cross-call operator data cache** (`SparseGridBase`): per-grid operator data kept across calls, switched by the options'
   `useCrossCallOperatorDataCache` (on by default for the DSG operators and SG `interpolate`, off for SG `quadrature`).
-- **MI sets**: `MIDownwardsClosure`, `CTCoeffMIClosure` (+ coefficients of a `CTCoeffStrategy`); MI parameters are
+- **MI sets**: `MIDownwardsClosure`, `CTCoeffMIClosure` (+ coefficients of a `CTCoeffStrategy` =
+  `SharedObject<CTCoeffStrategyBase>`; default `RegularCTCoeffStrategy()`); MI parameters are
   `std::span<const LvlType>`, returned views `LvlMIView`.
 - **Dimension-adaptive refinement**: `refine(indicator, criteria)` grows the grid in place (Gerstner–Griebel, bulk marking; SG and DSG
   grow the same set) → `DimAdaptRefStatistics`. Built-in indicators (larger = refine first): `DimAdaptRefQuadGainIndicator(f)`,
@@ -200,13 +202,14 @@ Lifetimes:
 
 Node families, rules, methods:
 - `NodeFamilyBase::operator==` of a custom family must compare its class and every parameter: equal families share lines and
-  weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). A class derived from a built-in family equals
-  only itself unless it overrides the operator, and inherits positions, delta nodes, rule and method.
+  weights, a forgotten parameter gives silently wrong nodes. No `= default` (recursion). An object of a class derived from a
+  built-in family equals only itself unless the class overrides the operator, and inherits positions, delta nodes, rule and method.
 - Nestedness: `NodeFamilyBase::positionsInFinerSet` / `genDeltaNodes` compare the nodes by default; an override of one has to agree
   with the other (the grid checks the positions only, not the generated delta nodes).
 - A rule / method that derives its weights from the counts (all built-ins except the generic barycentric formula) gives silently
   wrong results for other nodes; one override for all dimensions likewise on grids with mixed families.
-- Copying a handle counts references on a counter shared by all grids with the family / growth: no copies per (dim, level) pair or
+- Copying a handle counts references on a counter shared by all grids with the object (except classes without data members, i.e. all
+  built-ins but `LinearGrowth`): no copies per (dim, level) pair or
   in parallel loops (pass `const NodeFamily&`, `const GrowthFunction&`). Fetch rule / method handles once per call.
 - Cache lookups are linear in the number of cached custom families with the same counts (sweeps over hundreds of parameters:
   `clearGlobalCaches()` now and then).

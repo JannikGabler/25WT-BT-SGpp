@@ -18,12 +18,8 @@
 
 // According to the SWIG documentation, shared pointers have to be declared before the classes
 // themselves. The source-function cache (CachedSourceFunc.i) is shared between Python and the cached
-// functions through std::shared_ptr; so is the strategy of the combination coefficients between
-// Python and the core attributes (SGCoreAttributes::setCTCoeffStrategy; MIClosure.i). A %shared_ptr
-// class hierarchy is declared as a whole.
+// functions through std::shared_ptr.
 %shared_ptr(sgpp::combigrid::SourceFuncCache)
-%shared_ptr(sgpp::combigrid::CTCoeffStrategy)
-%shared_ptr(sgpp::combigrid::RegularCTCoeffStrategy)
 
 // ---------------------------------------------------------------------------
 // Types
@@ -34,6 +30,17 @@
 // Only needed so that SWIG resolves LvlType, GPCntType, CTCoeffType, LvlMI, GPMI, LvlMIVec
 // and HyperCubeArea in the signatures below; the aliases are not wrapped themselves.
 %include "combigrid/src/sgpp/combigrid/type_defs.hpp"
+
+// SharedObject: only what Python needs is declared (the C++ constructor is a constrained template).
+namespace sgpp {
+namespace combigrid {
+template <typename Base>
+class SharedObject {
+ public:
+  const Base* operator->() const;
+};
+}  // namespace combigrid
+}  // namespace sgpp
 
 // Multi-index sets and the strategies of the combination coefficients (MIDownwardsClosure,
 // CTCoeffMIClosure, CTCoeffStrategy, RegularCTCoeffStrategy).
@@ -153,26 +160,18 @@ namespace constants = sgpp::combigrid::constants;
 // instruction); the move constructor and the assignment operators are not wrapped.
 %ignore sgpp::combigrid::SGCoreAttributes::SGCoreAttributes(SGCoreAttributes&&);
 %ignore sgpp::combigrid::SGCoreAttributes::operator=;
-// The strategy of the combination coefficients: setCTCoeffStrategy(strategy) shares the strategy
-// object with the attributes (a std::shared_ptr; do not pass one in use elsewhere if it could
-// change, as in C++); getCTCoeffStrategy returns a copy (a new strategy of the same kind, through
-// getNewCTCoeffStrategyInstance; C++ returns a const reference to the prototype), as the proxy of
-// its concrete built-in class.
-%ignore sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategy;
-%ignore sgpp::combigrid::SGCoreAttributes::getNewCTCoeffStrategyInstance;
-%rename(getCTCoeffStrategy) sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategyCopy;
-%extend sgpp::combigrid::SGCoreAttributes {
-  std::shared_ptr<sgpp::combigrid::CTCoeffStrategy> getCTCoeffStrategyCopy() const {
-    return std::shared_ptr<sgpp::combigrid::CTCoeffStrategy>(
-        $self->getNewCTCoeffStrategyInstance());
-  }
-}
-// getNodeFamilyForDim / getGrowthFunctionForDim return copies (C++: references into the attributes).
+// getNodeFamilyForDim / getGrowthFunctionForDim / getCTCoeffStrategy return copies (C++: references
+// into the attributes).
 %ignore sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDim;
 %rename(getNodeFamilyForDim) sgpp::combigrid::SGCoreAttributes::getNodeFamilyForDimCopy;
 %ignore sgpp::combigrid::SGCoreAttributes::getGrowthFunctionForDim;
 %rename(getGrowthFunctionForDim) sgpp::combigrid::SGCoreAttributes::getGrowthFunctionForDimCopy;
+%ignore sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategy;
+%rename(getCTCoeffStrategy) sgpp::combigrid::SGCoreAttributes::getCTCoeffStrategyCopy;
 %extend sgpp::combigrid::SGCoreAttributes {
+  sgpp::combigrid::CTCoeffStrategy getCTCoeffStrategyCopy() const {
+    return $self->getCTCoeffStrategy();
+  }
   sgpp::combigrid::NodeFamily getNodeFamilyForDimCopy(size_t dim) const {
     if (dim >= $self->nDim()) throw std::out_of_range("getNodeFamilyForDim: dim out of range");
     return $self->getNodeFamilyForDim(dim);

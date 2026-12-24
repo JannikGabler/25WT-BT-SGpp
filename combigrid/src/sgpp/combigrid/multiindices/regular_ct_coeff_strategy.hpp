@@ -11,8 +11,7 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
-#include <sgpp/combigrid/multiindices/ct_coeff_strategy.hpp>
+#include <sgpp/combigrid/multiindices/ct_coeff_strategy_base.hpp>
 #include <sgpp/combigrid/multiindices/mi_downwards_closure.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -27,30 +26,20 @@ namespace combigrid {
  *
  * - Insertion of @f$\vec{\ell}@f$ (@ref inserted): @f$c_{\vec{\ell}-\vec{z}} \mathrel{+}=
  *   (-1)^{|\vec{z}|_1}@f$ over its backward box (@f$\vec{z} \le \mathrm{supp}(\vec{\ell})@f$,
- *   @f$2^{\mathrm{nnz}}@f$ entries, visited in Gray-code order: one component changes per step,
- *   so every hash is O(1) from the previous one).
+ *   @f$2^{\mathrm{nnz}}@f$ entries, @c tools::mi::forEachInBackwardBox).
  * - Batch (@ref compute): d sweeps over the set, one forward lookup per multi-index and sweep
  *   (dimensions in which every level is 0 are skipped).
  */
-class RegularCTCoeffStrategy : public CTCoeffStrategy {
+class RegularCTCoeffStrategy : public CTCoeffStrategyBase {
  public:
-  void compute(const MIDownwardsClosure& closure, std::vector<CTCoeffType>& coefficients) override;
+  void compute(const MIDownwardsClosure& closure,
+               std::vector<CTCoeffType>& coefficients) const override;
   bool inserted(const MIDownwardsClosure& closure, size_t idx,
-                std::span<CTCoeffType> coefficients) override;
-  size_t memoryBytes() const noexcept override;
-  std::unique_ptr<CTCoeffStrategy> clone() const override;
+                std::span<CTCoeffType> coefficients) const override;
 
- private:
-  /// @brief Writes the dimensions of the non-zero components of @p mi into @ref support_.
-  void collectSupport(LvlMIView mi);
-
-  /// @brief Adds @f$(-1)^{|\vec{z}|_1}@f$ to @p coefficients of the backward box of @p idx
-  /// without @p idx itself (needs @ref support_ of @p idx).
-  void addToBackwardBox(const MIDownwardsClosure& closure, size_t idx,
-                        std::span<CTCoeffType> coefficients);
-
-  std::vector<LvlType> probe_;   ///< Scratch: a member of the backward box.
-  std::vector<size_t> support_;  ///< Scratch: the non-zero dimensions.
+  /// @brief Equal to every object of exactly this class. An object of a subclass equals only
+  /// itself, unless the subclass overrides the operator.
+  bool operator==(const CTCoeffStrategyBase& other) const override;
 };
 
 }  // namespace combigrid

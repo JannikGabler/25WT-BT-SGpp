@@ -3,266 +3,131 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
+#include <omp.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
-#include <limits>
 #include <sgpp/combigrid/constants.hpp>
-#include <sgpp/combigrid/multiindices/multiindex_vector.hpp>
-#include <sgpp/combigrid/tools/concurrency.hpp>
 #include <sgpp/combigrid/tools/math/binomial.hpp>
 #include <sgpp/combigrid/tools/multiindex/multiindex_utilities.hpp>
-#include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/tools/sparse_grid_generation_instructions/complete_sparse_grid_generation.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
-#include <stdexcept>
+#include <span>
 #include <vector>
 
-// TODO: Simplify (the whole tool)? -> Complete re-write
-// Example: populateMIVec
 namespace sgpp {
 namespace combigrid {
 
 namespace tools {
 
-/// Part 1 (c != 0): the sums [lo, maxLvl], part 2 (c = 0): [0, lo - 1]; each part by increasing
-/// sum, written at its own offset by the same (parallel) stars-and-bars enumeration.
-LvlMIVec genCompleteSGMIs(const LvlType maxLvl, const size_t nDim) {
-  if (nDim == 0) {
-    return {0, 0};
-  } else if (nDim == 1) {  // Stars and bars needs at least one bar: the level maxLvl, then 0, ...
-    LvlMIVec miVec(1, static_cast<size_t>(maxLvl) + 1);
-    miVec(0, 0) = maxLvl;
-    for (size_t miIdx = 1; miIdx < miVec.nMI(); miIdx++) {
-      miVec(miIdx, 0) = static_cast<LvlType>(miIdx - 1);
+namespace {
+
+// The multi-indices of a complete sparse grid (d >= 1) as blocks of equal level sum: the sums in
+// storage order (first those with a non-zero coefficient, L - (d - 1) ... L, then the smaller
+// ones) and the position of the first multi-index of every block (+ the total number).
+struct SumBlocks {
+  std::vector<LvlType> sums;
+  std::vector<size_t> starts{0};
+
+  SumBlocks(const LvlType maxLvl, const size_t nDim) {
+    const LvlType lo = maxLvl - static_cast<LvlType>(std::min<size_t>(maxLvl, nDim - 1));
+    for (LvlType sum = lo; sum <= maxLvl; sum++) sums.push_back(sum);
+    for (LvlType sum = 0; sum < lo; sum++) sums.push_back(sum);
+
+    for (const LvlType sum : sums) {
+      starts.push_back(starts.back() + mi::numberOfMIWithComponentSum(nDim, sum));
     }
-    return miVec;
   }
+};
 
-  const LvlType lo = complete_sg_gen::minNonZeroCoeffSum(maxLvl, nDim);
-  const std::vector<size_t> nonZeroCnts = complete_sg_gen::getMICnts(lo, maxLvl, nDim);
-  const std::vector<size_t> zeroCnts =
-      (lo > 0) ? complete_sg_gen::getMICnts(0, lo - 1, nDim) : std::vector<size_t>{0};
-
-  LvlMIVec miVec(nDim, nonZeroCnts.back() + zeroCnts.back());
-  complete_sg_gen::populateMIVec(miVec, 0, lo, maxLvl, nonZeroCnts);
-  if (lo > 0) {
-    complete_sg_gen::populateMIVec(miVec, nonZeroCnts.back(), 0, lo - 1, zeroCnts);
+// Writes the multi-index at position @p pos of the lexicographic order of all multi-indices with
+// level sum @p sum: per dimension, skips the multi-indices with a smaller level there.
+void writeMIAt(size_t pos, LvlType sum, const std::span<LvlType> out) {
+  for (size_t dim = 0; dim + 1 < out.size(); dim++) {
+    LvlType lvl = 0;
+    for (;; lvl++) {
+      const size_t nMI = mi::numberOfMIWithComponentSum(out.size() - 1 - dim, sum - lvl);
+      if (pos < nMI) break;
+      pos -= nMI;
+    }
+    out[dim] = lvl;
+    sum -= lvl;
   }
+  out.back() = sum;
+}
 
-  return miVec;
+// Writes the lexicographic successor of @p mi among the multi-indices with the same level sum (it
+// must exist): one level moves from the last non-zero component to the one before it, the rest of
+// that component moves to the last one, e.g. (0, 1, 3, 0) -> (0, 2, 0, 2).
+void writeSuccessor(const LvlType* const mi, const size_t nDim, LvlType* const out) {
+  size_t last = nDim - 1;
+  while (mi[last] == 0) last--;
+  assert(last > 0);
+
+  std::copy_n(mi, nDim, out);
+  out[last] = 0;
+  out[last - 1]++;
+  out[nDim - 1] = mi[last] - 1;
+}
+
+// Writes the multi-indices with the positions [begin, end) of the storage order.
+void writeMIs(const SumBlocks& blocks, const size_t begin, const size_t end, LvlMIVec& mis) {
+  const size_t nDim = mis.nDim();
+  size_t block =
+      static_cast<size_t>(std::ranges::upper_bound(blocks.starts, begin) - blocks.starts.begin()) -
+      1;
+
+  for (size_t idx = begin; idx < end; idx++) {
+    if (idx == blocks.starts[block + 1]) block++;
+
+    LvlType* const row = mis.data() + idx * nDim;
+    if (idx == begin || idx == blocks.starts[block]) {
+      writeMIAt(idx - blocks.starts[block], blocks.sums[block], std::span(row, nDim));
+    } else {
+      writeSuccessor(row - nDim, nDim, row);
+    }
+  }
+}
+
+}  // namespace
+
+// Partitions of consecutive multi-indices, at most one per thread. Nothing in the region throws:
+// no allocations, and every binomial is at most the total number computed before.
+LvlMIVec genCompleteSGMIs(const LvlType maxLvl, const size_t nDim) {
+  if (nDim == 0) return {0, 0};
+
+  const SumBlocks blocks(maxLvl, nDim);
+  const size_t nMI = blocks.starts.back();
+  LvlMIVec mis(nDim, nMI);
+
+  const size_t nParts =
+      nMI < constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY
+          ? 1
+          : std::clamp<size_t>(nMI / constants::sg_gen_instr::FSG_MIN_MI_PER_THREAD, 1,
+                               static_cast<size_t>(omp_get_max_threads()));
+#pragma omp parallel for schedule(static) if (nParts > 1)
+  for (size_t part = 0; part < nParts; part++) {
+    writeMIs(blocks, nMI * part / nParts, nMI * (part + 1) / nParts, mis);
+  }
+  return mis;
 }
 
 std::vector<CTCoeffType> genCompleteSGCoeffs(const LvlType maxLvl, const size_t nDim) {
-  if (nDim == 0) {
-    return {};
+  if (nDim == 0) return {};
+
+  const SumBlocks blocks(maxLvl, nDim);
+  std::vector<CTCoeffType> coeffs;
+  coeffs.reserve(blocks.starts.back());
+  for (size_t block = 0; block < blocks.sums.size(); block++) {
+    const auto q = static_cast<CTCoeffType>(maxLvl - blocks.sums[block]);
+    const CTCoeffType c = binomial(static_cast<CTCoeffType>(nDim - 1), q);  // 0 for q >= d
+    coeffs.insert(coeffs.end(), blocks.starts[block + 1] - blocks.starts[block],
+                  q % 2 == 0 ? c : -c);
   }
-
-  const LvlType lo = complete_sg_gen::minNonZeroCoeffSum(maxLvl, nDim);
-  std::vector<CTCoeffType> coeffs = complete_sg_gen::genCoeffsOfSumRange(lo, maxLvl, nDim);
-  const size_t nZero = (lo > 0) ? complete_sg_gen::getMICnts(0, lo - 1, nDim).back() : 0;
-
-  coeffs.resize(coeffs.size() + nZero, 0);
   return coeffs;
 }
 
-/******************
-Internal operations
-******************/
-namespace complete_sg_gen {
-
-LvlType minNonZeroCoeffSum(const LvlType maxLvl, const size_t nDim) {
-  assert(nDim >= 1);
-  return maxLvl - std::min(maxLvl, static_cast<LvlType>(nDim - 1));
-}
-
-std::vector<size_t> getMICnts(const LvlType minSum, const LvlType maxSum, const size_t nDim) {
-  assert(maxSum >= minSum);
-  std::vector<size_t> nMIs(maxSum - minSum + 1);
-
-  size_t acc = 0;
-  for (LvlType sum = minSum; sum <= maxSum; sum++) {
-    acc += mi::numberOfMIWithComponentSum(nDim, sum);
-    nMIs[sum - minSum] = acc;
-  }
-
-  return nMIs;
-}
-
-void addBarPosAsMI(LvlMIVec& miVec, const size_t miIdx, const std::vector<size_t>& barPos,
-                   const size_t maxBarPos) {
-  assert(barPos.size() >= 1);
-
-  miVec(miIdx, 0) = static_cast<LvlType>(barPos[0]);
-
-  for (size_t dim = 1; dim < miVec.nDim() - 1; dim++) {
-    miVec(miIdx, dim) = static_cast<LvlType>(barPos[dim] - barPos[dim - 1] - 1);
-  }
-
-  miVec(miIdx, miVec.nDim() - 1) = static_cast<LvlType>(maxBarPos - barPos[miVec.nDim() - 2]);
-}
-
-/*
-nMIs: #MIs with at most sum of the idx
-*/
-size_t getSumIdxOfMIIdx(const size_t miIdx, const std::vector<size_t>& nMIs) {
-  assert(nMIs.size() >= 1);
-
-  for (size_t sumIdx = 0; sumIdx < nMIs.size(); sumIdx++) {
-    if (miIdx < nMIs[sumIdx]) {
-      return sumIdx;
-    }
-  }
-
-  throw std::out_of_range("Specified mi idx is out of range (>= total number of mis)!");
-}
-
-size_t getMaxBarPos(const LvlType sum, const size_t nDim) {
-  assert(sum + nDim >= 2);
-
-  return sum + nDim - 2;
-}
-
-std::vector<size_t> initBarPos(const size_t nDim) {
-  assert(nDim >= 1);
-
-  std::vector<size_t> barPos(nDim - 1, 0);
-
-  for (size_t dim = 0; dim < nDim - 1; dim++) {
-    barPos[dim] = dim;
-  }
-
-  return barPos;
-}
-
-void incrementBarPos(std::vector<size_t>& barPos, const size_t maxBarPos) {
-  for (size_t barIdx = barPos.size() - 1; barIdx != std::numeric_limits<size_t>::max(); barIdx--) {
-    const size_t mostRightPos = maxBarPos - (barPos.size() - 1 - barIdx);
-
-    if (barPos[barIdx] < mostRightPos) {
-      barPos[barIdx]++;
-
-      for (size_t rightBarIdx = barIdx + 1; rightBarIdx < barPos.size(); rightBarIdx++) {
-        barPos[rightBarIdx] = barPos[rightBarIdx - 1] + 1;
-      }
-      return;
-    }
-  }
-}
-
-/*
-Writes into barPos
-nMIs: #MIs with at most sum of the idx
-*/
-std::vector<size_t> getBarPosOfMIIdx(const size_t miIdx, const std::vector<size_t>& nMIs,
-                                     const size_t sumIdx, const size_t maxBarPos,
-                                     const size_t nDim) {
-  std::vector<size_t> barPos(nDim - 1);
-  size_t miIdxLeft = miIdx - (sumIdx == 0 ? 0 : nMIs[sumIdx - 1]);
-
-  size_t minCurBarPos = 0;
-  for (size_t barIdx = 0; barIdx < barPos.size(); barIdx++) {
-    const size_t barsToTheRight = barPos.size() - 1 - barIdx;
-    const size_t maxCurBarPos = maxBarPos - barsToTheRight;
-
-    for (size_t curBarPos = minCurBarPos; curBarPos <= maxCurBarPos; curBarPos++) {
-      const size_t slotsLeftForTheRight = maxBarPos - curBarPos;
-      const size_t nMIForCurSelection = binomial(slotsLeftForTheRight, barsToTheRight);
-
-      if (miIdxLeft < nMIForCurSelection ||
-          curBarPos == maxCurBarPos) {  // Did we find the pos of the bar with idx 'barIdx'?
-        minCurBarPos = curBarPos + 1;
-        barPos[barIdx] = curBarPos;
-        break;
-      } else {
-        miIdxLeft -= nMIForCurSelection;
-      }
-    }
-  }
-
-  return barPos;
-}
-
-/*
-Based on the mathematical stars and bars concept. The partitions go to the whole team (a
-num_threads clause with fewer threads would make libgomp end the surplus threads of its pool,
-which the next full-team region then creates again); each partition starts from the bar positions
-of its first multi-index, so the result does not depend on the partitioning.
-*/
-void populateMIVec(LvlMIVec& miVec, const size_t offset, const LvlType minSum, const LvlType maxSum,
-                   const std::vector<size_t>& nMIs) {
-  const size_t totalNumberOfMIs = nMIs[nMIs.size() - 1];
-  const std::vector<size_t> part = tools::partitionRangeForConcurrency(
-      totalNumberOfMIs, constants::sg_gen_instr::CSG_MIN_MI_FOR_CONCURRENCY,
-      constants::sg_gen_instr::FSG_MIN_MI_PER_THREAD);
-  const size_t nPartitions = part.size() - 1;
-
-  parallel::ParallelExceptionCapture exceptions;  // Exceptions must not leave the region
-
-#pragma omp parallel for schedule(static) if (nPartitions > 1)
-  for (size_t partIdx = 0; partIdx < nPartitions; partIdx++) {
-    exceptions.run([&]() {
-      populateMIVecSerial(miVec, offset, part[partIdx], part[partIdx + 1] - 1, minSum, nMIs);
-    });
-  }
-  exceptions.rethrowIfFailed();
-}
-
-void populateMIVecSerial(LvlMIVec& miVec, const size_t offset, const size_t startIdx,
-                         const size_t endIdx, const LvlType minSum,
-                         const std::vector<size_t>& nMIs) {
-  size_t sumIdx = getSumIdxOfMIIdx(startIdx, nMIs);
-  size_t maxBarPos = getMaxBarPos(minSum + static_cast<LvlType>(sumIdx), miVec.nDim());
-  std::vector<size_t> barPos = getBarPosOfMIIdx(startIdx, nMIs, sumIdx, maxBarPos, miVec.nDim());
-
-  for (size_t miIdx = startIdx; miIdx <= endIdx; miIdx++) {
-    if (miIdx >= nMIs[sumIdx]) {  // Go to the next sum
-      sumIdx++;
-      maxBarPos++;
-      barPos = initBarPos(miVec.nDim());
-    }
-
-    addBarPosAsMI(miVec, offset + miIdx, barPos, maxBarPos);
-    incrementBarPos(barPos, maxBarPos);
-  }
-}
-
-std::vector<CTCoeffType> genCoeffsOfSumRange(const LvlType minSum, const LvlType maxSum,
-                                             const size_t nDim) {
-  const std::vector<size_t> miCnts = tools::complete_sg_gen::getMICnts(minSum, maxSum, nDim);
-  const std::vector<CTCoeffType> binomials =
-      complete_sg_gen::getBinomialsForCTCoeffs(minSum, maxSum, nDim);
-
-  std::vector<CTCoeffType> coeffs(miCnts[miCnts.size() - 1]);
-
-  for (LvlType sumIdx = 0; sumIdx <= maxSum - minSum; sumIdx++) {
-    const size_t startIdx = (sumIdx == 0) ? 0 : miCnts[sumIdx - 1];
-    const size_t endIdx = (sumIdx == maxSum - minSum) ? coeffs.size() : miCnts[sumIdx];
-
-    std::fill(coeffs.data() + startIdx, coeffs.data() + endIdx, binomials[sumIdx]);
-  }
-
-  return coeffs;
-}
-
-std::vector<CTCoeffType> getBinomialsForCTCoeffs(const LvlType minSum, const LvlType maxSum,
-                                                 const size_t nDim) {
-  std::vector<CTCoeffType> binomials(maxSum - minSum + 1);
-
-  for (LvlType sum = minSum; sum <= maxSum; sum++) {
-    const CTCoeffType distanceToMaxSum = (CTCoeffType)(maxSum - sum);
-
-    if (distanceToMaxSum % 2 == 0) {
-      binomials[sum - minSum] = tools::binomial((CTCoeffType)(nDim - 1), distanceToMaxSum);
-    } else {
-      binomials[sum - minSum] = -tools::binomial((CTCoeffType)(nDim - 1), distanceToMaxSum);
-    }
-  }
-
-  return binomials;
-}
-
-}  // namespace complete_sg_gen
 }  // namespace tools
 
 }  // namespace combigrid

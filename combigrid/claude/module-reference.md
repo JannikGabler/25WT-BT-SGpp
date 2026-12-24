@@ -188,19 +188,21 @@ multiindices/          MI<T>, MIVec<T> (flat array ~ matrix; WP-126: a plain con
                          several MIs at once (their closure, by increasing |ℓ|₁ through the primitive)
   ct_coeff_mi_closure    CTCoeffMIClosure (WP-119; Python-bound since WP-107, as is
                          RegularCTCoeffStrategy): subclass owning the CT coefficients (WP-125: its
-                         own vector; computed by a CTCoeffStrategy (ct_coeff_strategy) that holds no
-                         closure data: compute(closure, coeffs&), inserted(closure, idx, coeffs) →
-                         bool (false = lazy: recomputed at the next read, under a CopyableOnceFlag,
-                         thread-safe), memoryBytes, clone()): getCoefficients(), getCoefficient(idx),
+                         own vector; computed by a CTCoeffStrategy = SharedObject<CTCoeffStrategyBase>
+                         (ct_coeff_strategy{_base,}; WP-139d, before: unique_ptr + clone()), an immutable
+                         object shared by closures and copies: compute(closure, coeffs&) const,
+                         inserted(closure, idx, coeffs) const → bool (false = lazy: recomputed at the
+                         next read, under a CopyableOnceFlag, thread-safe), pure virtual ==):
+                         getCoefficients(), getCoefficient(idx),
                          operator[](idx) → pair (MI, coefficient), getMI(idx) (MI only, never computes)
                          (renamed from coefficients / coefficient / mi in WP-121),
                          nNonZeroPrefix() (length of the c ≠ 0 prefix after sortLargestFirst, valid
-                         until the next insertion / permutation); ctors = the base's + strategy (a
-                         set: all coefficients computed), plus (closedMIs, known coefficients,
+                         until the next insertion / permutation); ctors = the base's + strategy (default
+                         regular; a set: all coefficients computed), plus (closedMIs, known coefficients,
                          strategy) taken over as they are; WP-121: the same two from an
                          MIDownwardsClosure (its index taken over, no rehash; the LvlMIVec ctors
                          delegate to them); regular_ct_coeff_strategy:
-                         RegularCTCoeffStrategy = incremental Gray-code backward-box update, batch d
+                         RegularCTCoeffStrategy = incremental update over the backward box, batch d
                          sweeps; lazy strategies (Opticom) fit the interface. Helpers: miscellaneous/hashing/ (misc::mi_hash additive
                          hash, misc::MIHashIndex open addressing, shared with MIRecordMap)
 operators/
@@ -248,8 +250,10 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          kernels of DimAdaptRefQuadGainIndicator (quad_gain_tools: tensorGridQuadrature =
                          the SG quadrature kernel weighted_sum::sumOverRows with the indicator's
                          weights, scalar and vector overload; backwardBoxDifference = compensated
-                         Gray-code walk over the backward box, m values per MI, one walk)
-  multiindex/, multiindex_view/   MI helpers; multiindex_vector/downwards_closedness (the check
+                         sum over the backward box, m values per MI, one walk)
+  multiindex/, multiindex_view/   MI helpers; multiindex/backward_box (tools::mi::forEachInBackwardBox,
+  WP-139d: the one Gray-code walk over the backward box of a closure's MI, visit(index, sign), at most 62 non-zero
+  components; used by RegularCTCoeffStrategy::inserted and backwardBoxDifference); multiindex_vector/downwards_closedness (the check
   behind MIVecView::isDownwardsClosed: temporary MIHashIndex + misc::findNeighbourRow, d lookups
   per MI, parallel from constants::mi_vec::DWC_MIN_MI_FOR_CONCURRENCY = 256; WP-128: was 10 000). WP-126 deleted the colex
   closure generator genMIVecDownwardsClosure, paretoMaxima (incl. the pairwise algorithm for
@@ -264,7 +268,7 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
   [0,1]^d ↔ domain; normalizeDataVector throws std::invalid_argument on a point of the wrong size = the size check of all
   interpolation operators; mapToDomain = std::fma, the one unit → domain mapping of all operators),
   collections/ (vectorBytes), node_families/ (equidistant node index maps,
-  namespace tools::equidistant_nodes), os/, concurrency.hpp (range partitioning), benchmarking/
+  namespace tools::equidistant_nodes), os/, benchmarking/
   parallel/ (namespace tools::parallel: ParallelExceptionCapture, carries the first exception of
   a parallel region out of it; WP-85)
 ```
@@ -281,9 +285,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `LvlMIVec` of an `MIVecSGGenInstr` afterwards; `nDim_` is kept beside it for the inline `nDim()`),
   the whole downwards closure with coefficients (WP-120: `CTCoeffMIClosure`, `getCTCoeffMIClosure()`;
   generation hands it over: `SGGenInstr::genCTCoeffMIClosure()` (WP-124: the one generation
-  virtual; strategy = clone of the core attributes' prototype), complete = closed-form MIs +
-  coefficients taken over as closed (no lookups, index lazy; only for the exact
-  `RegularCTCoeffStrategy` type, any other strategy computes), MIVec =
+  virtual; with the strategy of the core attributes), complete = closed-form MIs +
+  coefficients taken over as closed (no lookups, index lazy; only if the
+  strategy `== RegularCTCoeffStrategy()`, any other strategy computes), MIVec =
   the instruction's closure (WP-121) + batch d sweeps of `RegularCTCoeffStrategy` (the old
   `tools::computeCTCoeffs` was removed in WP-121); each sweep parallel above
   `constants::ct_coefficients::MIN_MIS_FOR_CONCURRENCY` (256 since WP-128, was 1000), index built
@@ -474,13 +478,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   the one place that knows the offset, WP-139b2), `getVolumeOfDomain`; since WP-139d the list setters (`setDomain`, `setNodeFamilies`,
   `setGrowthFunctions`) need one entry per dimension (`std::invalid_argument`, before: silently the first entries) and the `…ForDim` setters
   check the dimension (`std::out_of_range`); `resize` and `getUniqueNodeFamilies` were removed,
-  `operator==` (node families and growths by the `operator==` of their base classes, domains with `==`,
-  strategies by `typeid`); the strategy of the CT coefficients (WP-124, owner 2026-12-10:
-  `setCTCoeffStrategy(shared_ptr<const CTCoeffStrategy>)` prototype, default a shared static
-  `RegularCTCoeffStrategy`, `getCTCoeffStrategy()`, `getNewCTCoeffStrategyInstance()` = `clone()`
-  (WP-125: strategies hold no closure data, so a prototype that has computed leaks nothing; WP-124's
-  `cloneWithoutState()` removed); C++ only;
-  copies share the prototype; the grids' empty closure and generated closures use it);
+  `operator==` (node families, growths and strategies by the `operator==` of their base classes, domains with `==`);
+  the strategy of the CT coefficients (WP-124; since WP-139d a value like the node families:
+  `setCTCoeffStrategy(const CTCoeffStrategy&)`, default `RegularCTCoeffStrategy()`, `getCTCoeffStrategy()`; custom ones C++ only;
+  the grids' closure and the generated closures share it);
   copyable, virtual destructor. Base class of `SGGenInstr`; the grids
   store a copy (`getCoreAttributes()`); the node-table generation and the operator kernels take it.
 - `SGGenInstr`
@@ -597,7 +598,10 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `BarycentricFormula`) take no arguments, are valid for every node set of the family and return
   handles (`QuadRule` / `InterpolationMethod` = `SharedObject<…Base>`, `miscellaneous/shared_object/`:
   immutable object used as a value; implicit from any derived object; `==` = same object, or `==` of the objects if the
-  base class has one (families only); built-ins return copies of one function-local static handle, no allocation). Rules and methods are
+  base class has one (families, growths, strategies). WP-139d: a class without data members (`sizeof` = one pointer) has one
+  object for all its handles, never destroyed, held by a `shared_ptr` without a control block: `X()` as a handle neither
+  allocates nor counts, copies count nothing (16 threads generating d = 100 grids: 2x the throughput); so two objects of such a
+  class are always equal, also without a comparison). Rules and methods are
   stateless: `genWeights(const NodeSet&, out)` (+ `basisValues(x, nodes, weights, out)` for methods);
   `NodeSet` ([node_families/node_set.hpp](../src/sgpp/combigrid/node_families/node_set.hpp)) =
   family (handle), inner count, boundary choice, node cache; `nodes()` fetches the line on the first
@@ -616,16 +620,17 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   rule/method getters `getXxxQuadRule()`, `getBarycentricFormula()`, `getOptBarycentricFormula()` and
   the count-taking family getters (WP-07 / WP-83) are gone.
   Families as values (WP-139b2; before: `NodeFamily*` to singletons from `get*Nodes()`): `NodeFamily` =
-  `SharedObject<NodeFamilyBase>`, one allocation per wrapped object, none per dimension (the setters and `SGCoreAttributes(nDim)`
-  copy one handle). `NodeFamilyBase::operator==(const NodeFamilyBase&)` is pure virtual (owner 2026-12-23; simplest way to make
+  `SharedObject<NodeFamilyBase>`, at most one allocation per wrapped object (none for the built-ins), none per dimension (the setters and
+  `SGCoreAttributes(nDim)` copy one handle). `NodeFamilyBase::operator==(const NodeFamilyBase&)` is pure virtual (owner 2026-12-23; simplest way to make
   every custom family define it); built-ins: both objects exactly of the built-in class (an object of a class derived from one, e.g.
-  with a parameter, equals only itself unless the class overrides the operator, else its objects would share lines). Unequal families
+  with a parameter, equals only itself unless the class overrides the operator, else its objects would share lines; without data
+  members all its handles share one object). Unequal families
   share no lines, have unequal core attributes (→ an indicator drops its data); grids compare nodes, so theirs may still be equal.
   A defaulted `operator==` in a family would call the virtual one for the base part (endless recursion). Compare handles or
   base references (two objects of one derived class: C++20 ambiguity warning). A class derived from a built-in family inherits its
   delta nodes, rule and method; without an own operator the lines of every object stay cached until `clear()`. `cond ?
-  ClenshawCurtisNodes() : EquidistantNodes()` needs an explicit `NodeFamily(…)` on one side. Copying a handle counts references
-  on a counter shared by all grids with the family: no copies per (dim, level) pair or in parallel loops (pass `const NodeFamily&`;
+  ClenshawCurtisNodes() : EquidistantNodes()` needs an explicit `NodeFamily(…)` on one side. Copying a handle of a class
+  with data members counts references on a counter shared by all grids with the family: no copies per (dim, level) pair or in parallel loops (pass `const NodeFamily&`;
   `setUnitLineKey` reuses a key). Fetch rule / method handles outside hot loops (operators: once per call, `methodsOfFamilies`).
   Weights are computed only through `genWeights`, so a `NodeSet` can become a cache key later. A rule / method that derives its
   weights from the counts (all built-ins except the generic barycentric formula) is silently wrong for other nodes.
@@ -636,8 +641,9 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   / `getWeightTable` tools). `misc::NodeWeightFuncs` turns them into numbered weight functions (equal handles share one); a
   `NodeWeightTable` row belongs to (node set, function number).
   Node generators take node counts only (WP-91). The one mandatory virtual is `genInnerNodes(std::span<double>)` (count = size of
-  the span, ascending; WP-139c); non-virtual around it: `genNodes(n, includeBoundary)`, `genNodesWithBoundary(n)` (in place or as
-  `DataVector`). A family keeps `using NodeFamilyBase::gen…` lines so the base overloads stay visible through the concrete type.
+  the span, ascending; WP-139c); around it (`DataVector`, for users and tests): `genInnerNodes(n)`,
+  `genNodes(n, includeBoundary)`, `genDeltaNodes(n, m)`. WP-139d removed the `…WithBoundary` functions, the boundary flag of
+  `genDeltaNodes` and the in-place `genNodes`: the framing by 0 and 1 is done in one place, `node_cache.cpp`. A family keeps `using NodeFamilyBase::gen…` lines so the base overloads stay visible through the concrete type.
   **Nested node sets** (WP-139c; before: `isNested(growth)`, a list of known growths, + index maps for the doubling growth):
   `positionsInFinerSet(n, nFiner)` → `std::optional` of the positions of the n nodes in the finer set (no value = not nested),
   `genDeltaNodes(n, m, out)` = the nodes of the set of n not in the set of m, bitwise the regular nodes of n at their positions
@@ -690,7 +696,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   pointers `Lvl2GPCntFunc`): `GrowthFunction` = `SharedObject<GrowthFunctionBase>` with `nInnerNodes(lvl)` (inner nodes, without 0
   and 1) and a pure virtual `operator==` (class and parameters, as for `NodeFamilyBase`). Built-in (`final`): `DoublingGrowth`
   (2^{ℓ+1}−1, default), `LinearGrowth(first = 1, step = 1)` (first + step·ℓ; step 0 = constant). No lambdas (owner: accepted
-  price); custom ones are small classes, C++ only. Copying a handle counts references as for `NodeFamily` (no copies per
+  price); custom ones are small classes, C++ only. Copying a `LinearGrowth` handle counts references (no copies per
   (dim, level) pair or in parallel loops).
 - **Nestedness of a `DeltasSparseGrid`** (WP-139c): every pair of consecutive levels up to the maximum level of each dimension
   must be nested, for any family and growth; levels without new nodes, or with new boundary nodes only, are fine. Checked up
@@ -878,8 +884,8 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     unknown batch members + Δ in one work item (a batch member is never in another's backward box,
     so no ordering is needed; one dispatch scalar / vector per TG, the per-point loops are the
     scalar / vector kernels), then serially the ranking norm per MI (user norms need not be
-    thread-safe) and the record inserts. Δ by a compensated Gray-code
-    walk over the backward box (2^nnz closure lookups with O(1) hash updates, like the incremental
+    thread-safe) and the record inserts. Δ by a compensated sum over
+    the backward box (`forEachInBackwardBox`: 2^nnz closure lookups with O(1) hash updates, like the incremental
     CT coefficients). Q per TG = the SG quadrature kernel (`weighted_sum::sumOverRows`) on the
     context's domain tensor grid with its own weights per (dim, level) (a `misc::NodeWeightTable` that
     grows with the levels: `extend` takes over the computed rows, `computeAllRowsSerially` before the region
