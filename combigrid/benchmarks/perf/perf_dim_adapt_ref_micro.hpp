@@ -39,6 +39,10 @@
  *   refine_adds_nothing on a DeltasSparseGrid (engine with call-local regular nodes, then the
  *   grid's update with its delta nodes and canonical re-sort; added with WP-109, whose "before"
  *   snapshot ran the same steps through a subclass, as SparseGridBase::refine does them);
+ * - gain/{interp,quad}/<cfg>/n<budget>: a refine call from the root with the interpolation or the
+ *   quadrature gain, a cheap Gaussian and maxEvaluations = budget (items: requested points; counter
+ *   indicator_ns_per_point); interp_gain_weights/{cc,cheb1}/L<l>: the 1D weights of the
+ *   interpolation gain for the levels 0, ..., l of one dimension (items: nodes of all levels);
  * - micro/dsg/index_build/refined/... and micro/dsg/coeff_trie/refined/...: the data of the DSG
  *   quadrature that every closure change discards (misc::DSGQuadIndex: 1D weights in delta order
  *   + misc::CTCoeffTrie) resp. the trie alone, on the DeltasSparseGrid of the final set (WP-109).
@@ -54,17 +58,22 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_context.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_interp_gain_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+#include <sgpp/combigrid/functions/source_functions/source_function.hpp>
 #include <sgpp/combigrid/grids/deltas_sparse_grid.hpp>
 #include <sgpp/combigrid/grids/sparse_grid.hpp>
 #include <sgpp/combigrid/grids/tensor_grid_selection.hpp>
 #include <sgpp/combigrid/miscellaneous/ct_coefficient_trie/ct_coefficient_trie.hpp>
 #include <sgpp/combigrid/miscellaneous/data_contexts/deltas_sparse_grid_quadrature_index.hpp>
+#include <sgpp/combigrid/miscellaneous/dimension_adaptive_refinement/increment_weight_table.hpp>
 #include <sgpp/combigrid/miscellaneous/sparse_grid_nodes/sparse_grid_node_handler.hpp>
 #include <sgpp/combigrid/multiindices/ct_coeff_mi_closure.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/complete_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/sparse_grid_generation_instructions/multiindex_vector_sparse_grid_generation_instruction.hpp>
 #include <sgpp/combigrid/tools/dimension_adaptive_refinement/dim_adapt_ref_engine.hpp>
+#include <sgpp/combigrid/tools/dimension_adaptive_refinement/interp_gain_tools.hpp>
 #include <sgpp/combigrid/tools/parallel/parallel_exception_capture.hpp>
 #include <sgpp/combigrid/type_defs.hpp>
 #include <span>
@@ -421,6 +430,65 @@ inline void addDSGIndexCases(Suite& suite, const size_t nDim, const size_t nMI) 
   }
 }
 
+/// exp(-sum_k a_k^2 (x_k - 0.4)^2), a_k = 4 / (k + 1)^1.5: one exp per evaluation.
+inline double gaussian(const base::DataVector& x) {
+  double sum = 0.0;
+  for (size_t k = 0; k < x.size(); k++) {
+    const double a = 16.0 / (static_cast<double>(k + 1) * static_cast<double>(k + 1));
+    sum += a / static_cast<double>(k + 1) * (x[k] - 0.4) * (x[k] - 0.4);
+  }
+  return std::exp(-sum);
+}
+
+/// Refinement from the root with a gain indicator.
+template <typename Gain>
+void addGainCase(Suite& suite, const std::string& kind, const size_t nDim, const size_t budget) {
+  suite.addMicro(name("gain/" + kind, nDim, budget), [=](MicroRun& run) {
+    const CompleteSGGenInstr genInstr = rootInstr(nDim);
+    const SourceFunc func(gaussian);
+    DimAdaptRefCriteria budgetOnly;
+    budgetOnly.maxBulk = 64;
+    budgetOnly.maxEvaluations = budget;
+    DimAdaptRefStatistics stats;
+    run.measure([&]() {
+      Gain gain(func);
+      SparseGrid grid(genInstr);
+      stats = grid.refine(gain, budgetOnly);
+      doNotOptimize(grid.nTG());
+    });
+    const auto points = static_cast<double>(stats.requestedPoints);
+    run.setItems(points);
+    run.setCounter("indicator_ns_per_point", 1e9 * stats.indicatorSeconds / points);
+    run.setCounter("indicator_mib", static_cast<double>(stats.indicatorMemoryBytes) / 1048576.0);
+  });
+}
+
+/// The 1D weights of the interpolation gain at its 64 points.
+inline void addIncrementWeightCase(Suite& suite, const std::string& nodes, const LvlType maxLvl) {
+  suite.addMicro("micro/dim_adapt_ref/interp_gain_weights/" + nodes + "/L" + std::to_string(maxLvl),
+                 [=](MicroRun& run) {
+                   CompleteSGGenInstr genInstr(maxLvl, 1);
+                   configure(genInstr, nodes, 1, unitDomain(1));
+                   const SparseGrid grid(genInstr);
+                   const auto points = tools::dim_adapt_ref::uniformUnitPoints(64, 1);
+                   run.setItems(static_cast<double>(size_t{4} << maxLvl));
+                   run.measure([&]() {
+                     misc::dim_adapt_ref::IncrementWeightTable table;
+                     table.extend(grid.getCoreAttributes(), grid.getSGNodeHandler(), points);
+                     doNotOptimize(table.weights(0, maxLvl));
+                   });
+                 });
+}
+
+inline void addGainCases(Suite& suite) {
+  for (const auto& [nDim, budget] : {std::pair<size_t, size_t>{10, 200000}, {100, 1000000}}) {
+    addGainCase<DimAdaptRefInterpGainIndicator>(suite, "interp", nDim, budget);
+    addGainCase<DimAdaptRefQuadGainIndicator>(suite, "quad", nDim, budget);
+  }
+  for (const LvlType lvl : {3, 6, 7, 8, 9, 10, 12}) addIncrementWeightCase(suite, "cc", lvl);
+  for (const LvlType lvl : {3, 6, 7, 8, 9, 10}) addIncrementWeightCase(suite, "cheb1", lvl);
+}
+
 /// All micro/dim_adapt_ref cases.
 inline void addCases(Suite& suite) {
   for (const auto& [nDim, nMI] : {std::pair<size_t, size_t>{10, 4892}, {50, 17794}, {100, 22033}}) {
@@ -431,6 +499,7 @@ inline void addCases(Suite& suite) {
     addDSGRefineCases(suite, nDim, nMI);
     addDSGIndexCases(suite, nDim, nMI);
   }
+  addGainCases(suite);
   for (const size_t nMI : {2, 8, 32}) {
     for (const size_t nPoints : {32, 128, 512, 2048, 8192}) addBatchLoopCases(suite, nMI, nPoints);
   }

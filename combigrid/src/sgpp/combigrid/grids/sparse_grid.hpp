@@ -94,11 +94,12 @@ class SparseGrid : public SparseGridBase {
    * const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
    * @endcode
    *
-   * Built-in indicators for quadrature: @c DimAdaptRefQuadGainIndicator (quadrature increment, with
-   * error contributions), the cost indicators @c DimAdaptRefNewPointsIndicator and
+   * Built-in indicators: @c DimAdaptRefQuadGainIndicator for quadrature and
+   * @c DimAdaptRefInterpGainIndicator for global interpolation (size of the increment, with error
+   * contributions), the cost indicators @c DimAdaptRefNewPointsIndicator and
    * @c DimAdaptRefTGPointCountIndicator (1 / cost: cheapest first), and
    * @c DimAdaptRefCompositeProductIndicator (product of two ranking values, e.g. gain per cost).
-   * Vector-valued functions: the gain indicator ranks by a norm over the outputs, the tolerance
+   * Vector-valued functions: the gain indicators rank by a norm over the outputs, the tolerance
    * compares norms (@c VectorNorm).
    *
    * @param indicator Ranks the candidates (keeps its data across calls; see

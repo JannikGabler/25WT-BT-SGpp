@@ -222,6 +222,8 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - WP-07 (12-19): **lookup cost of shared caches** (stand-alone model + one micro run, no A/B; `results/WP-07/lookup-cost.md`):
   locked map +20–60 ns per lookup at 1 t, 2.5–7.9 µs at 16 t with all threads on one entry; `call_once` ≈ +5–15 ns, atomic
   pointer ≈ 0; `NodeStorage::getLines` hit 98 (unit) – 252 ns (unit / shifted) per key.
+- WP-110 (12-25): `textbookInterpolate` underflows for lines of ≥ 1025 nodes (owner: no issue, it is code to read) → not an oracle there; non-nested d = 3
+  oracles by differences of interpolants are too slow for the test suite.
 
 ## Test reliability (resolved by WP-35, 2026-11-26)
 
@@ -601,3 +603,10 @@ summary before letting a line shape a design, and retry or adapt an idea when th
   cache keyed by node sets (`results/WP-139d/family-hash.md`).
 - WP-139d simplifications recommended against (one class for both DSG indices, `SharedCache` → plain node cache, `MI<T>` without template, `omp parallel if` in DSG
   `interpolateLinear`, one options struct for both quadratures, …): reasons in `results/WP-139d/simplifications.md`, section "Recommended against".
+- WP-110 interpolation indicator from the hierarchical surplus at the new points × 1/new (prototype, Genz errors 0.64 vs. 0.65): equally accurate, but nested
+  nodes only, needs all values of ℓ and is not faster → one generic indicator (largest |Δ_ℓ f| over fixed points).
+- WP-110 RMS instead of the maximum over the points: equal errors, estimate less cautious (estimate / true error median 1.0 instead of 3–5) → maximum. 16 / 32 /
+  64 points: 1.11 / 1.05 / 1.00x the error of 128 → 64.
+- WP-110 exact increments of non-nested levels (cheb1) by a walk over the backward box: errors within ≈ 5 % → U_{ℓ−1} applied to the interpolant on ℓ.
+- WP-110 row buffer with block sums in the interpolation gain's kernel: 3x slower (GCC does not vectorize it).
+- WP-110 level-sized temporaries for the 1D difference weights (d2, 1M points, 16 t): refine 126 instead of 54 ms (serial page faults).

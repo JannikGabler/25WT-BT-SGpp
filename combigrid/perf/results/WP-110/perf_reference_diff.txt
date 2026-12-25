@@ -1,0 +1,2 @@
+perf_reference 1 thread(s): 195 records bitwise equal
+perf_reference 16 thread(s): 195 records bitwise equal

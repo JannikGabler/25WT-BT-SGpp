@@ -247,6 +247,30 @@ constexpr size_t DSG_SUM_CHUNK_LEAVES = 16;
 }  // namespace lin_interpolation
 
 /**
+ * @brief Constants of the indicators of the dimension-adaptive refinement.
+ */
+namespace dim_adapt_ref {
+
+/**
+ * Number of points at which @c DimAdaptRefInterpGainIndicator compares interpolants if the user
+ * gives none. In refinements of 7 test functions (d = 5, 10, 50, 6 random sets of points each),
+ * the error of the refined interpolant was 1.1x that of 128 points with 16, 1.05x with 32 and 1.0x
+ * with 64 points; the work per grid point is proportional to their number.
+ */
+constexpr size_t N_INTERP_GAIN_POINTS = 64;
+
+/**
+ * Minimum number of nodes of a level for computing its increment weights
+ * (@c misc::dim_adapt_ref::IncrementWeightTable) in parallel over the points.
+ * Measured on a Ryzen 7 5825U (8 cores, 16 threads) for 64 points, 1 vs. 4 vs. 16 threads: nested
+ * levels with 129 nodes 45 / 23 / 15 us, 2049 nodes 0.79 / 0.33 / 0.19 ms; levels that are not
+ * nested 0.31 / 0.11 / 0.06 and 75 / 25 / 13 ms. Smaller levels save only a few microseconds.
+ */
+constexpr size_t INCREMENT_WEIGHTS_MIN_NODES_FOR_CONCURRENCY = 128;
+
+}  // namespace dim_adapt_ref
+
+/**
  * @brief File format of the disk store of the source-function cache
  * (@c misc::LMDBPointValueStore): the header record (@c misc::lmdb_point_value_store::FileHeader)
  * in the sub-database @c meta. A file with another magic, version or key scheme is rejected.

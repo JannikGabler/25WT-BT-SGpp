@@ -31,7 +31,8 @@ namespace combigrid {
  * multi-index, e.g. in a @c misc::dim_adapt_ref::MIRecordMap): the engine numbers the
  * multi-indices anew in every call.
  *
- * Built-in indicators (quadrature): @c DimAdaptRefQuadGainIndicator, the cost indicators
+ * Built-in indicators: @c DimAdaptRefQuadGainIndicator (quadrature) and
+ * @c DimAdaptRefInterpGainIndicator (global interpolation), the cost indicators
  * @c DimAdaptRefNewPointsIndicator and @c DimAdaptRefTGPointCountIndicator (cheapest first) and the
  * composite @c DimAdaptRefCompositeProductIndicator.
  *
@@ -53,7 +54,7 @@ namespace combigrid {
  * allowed (they stay valid).
  *
  * <b>Vector-valued functions.</b> The ranking value is a scalar: a norm over the outputs chosen
- * by the indicator (@c DimAdaptRefQuadGainIndicator::setOutputNorm). Error contributions are per
+ * by the indicator (@c setOutputNorm of the gain indicators). Error contributions are per
  * output (@ref nErrorContributions); the engine sums them per output and the tolerance compares
  * the @c DimAdaptRefCriteria::outputNorm of that estimate with the norm of the root's
  * contributions.

@@ -174,6 +174,9 @@ those judged numbers measure the operators' own work.
     (n10k), d20 c100us cached (5 calls), d50 c1us cached with m = 4 outputs.
   - The proposal with all measured candidates and the rejected variants (other node families, b2, other integrand
     families) is `results/WP-95/proposal.md`.
+  - Interpolation gain (WP-110; `.../interp/...`, protected patch and noise entries in `results/WP-110/`): `refine/sg/cc-gauss/b1/d100/root/interp/s10/n2M/cheap` and
+    `.../d50/root/interp/s10/n1M/c1us-cached`: refinement with `DimAdaptRefInterpGainIndicator`, then phase `operator`: `interpolate` at
+    one point of the refined grid. +0.34 s per pass; 2 reference cases (195 → 197).
   - DeltasSparseGrid (WP-109; protected patch `results/WP-109/dsg-refine-cases.patch` + noise entries
     `noise-dsg-refine.patch`): `refine/dsg/.../then-quad-osc/<cost>` = the DSG counterparts of the cheap d100 s10, the
     d50 c1us cached and the d10 c100us cases (the same refined sets), then phase `operator`: the quadrature of a second
@@ -297,7 +300,7 @@ waited-for grandchildren).
 
 ## Reference check
 
-`perf_reference` computes 195 cases with exact solutions:
+`perf_reference` computes 197 cases with exact solutions:
 - coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
   d = 1–20; complete, deltas and MIVec grids;
 - 104 since the setup;
@@ -310,6 +313,7 @@ waited-for grandchildren).
     is a FAIL (functional change);
   - bitwise equal at 1 and 16 threads;
 - 3 `refine/dsg/` cases (WP-109);
+- 2 `refine/.../interp/...` cases (WP-110): refinement with the interpolation gain; values = `interpolate` at two points of the refined grid;
 - 20 cases for node sets with several inner nodes and no boundary nodes (WP-140):
   - offsets b2 / b3, equi / cc, SG / DSG: quadrature (d3 L4) and global interpolation (d3 L3);
   - `interp/{sg,dsg}/cc/bnone/d2/L5`: fails on the cc bug fixed by WP-139a;

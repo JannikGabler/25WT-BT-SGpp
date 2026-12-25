@@ -6,9 +6,9 @@
 /**
  * @file perf_dimension_adaptive_refinement.cpp
  * @brief Feature benchmarks of the dimension-adaptive refinement with the built-in quadrature
- * indicators (Genz test functions, d = 10 / 50 / 100). NOT protected.
+ * and interpolation indicators (Genz test functions, d = 10 / 50 / 100). NOT protected.
  *
- * Two modes:
+ * Modes:
  * - Pipeline cases (perf_harness, @c --list / @c --filter / @c --json / @c --threads):
  *   @c dar/<indicator>/<genz>/<cost>/<cache>/d<d>/n<budget>: one SparseGrid::refine call from the
  *   root grid (CC nodes, doubling growth, boundary offset 1, unit cube) with maxEvaluations =
@@ -29,6 +29,13 @@
  *   the complete CT (levels 0, 1, ...) and four refinement variants (gain / product, plain /
  *   cached) grown by refine calls with doubling budgets; cumulative real evaluations and wall
  *   time, |error| against the exact integral.
+ * - @c trace-interp <genz | borehole | expc> <d> <cost> [threads] [maxEvaluations] [maxLevel]: the
+ *   error of @c interpolate at 200 fixed random points along refinements (calls with doubling
+ *   budgets) with the quadrature gain and the interpolation gain, alone and times 1 / new points,
+ *   with a cached function; one JSON line per step. @c borehole: d = 8, @c expc:
+ *   exp(sum_k a_k (x_k - 0.5) / 2), a_k as osc: effects the integral does not see.
+ * - Pipeline cases @c dar/interp/...: as @c gain with DimAdaptRefInterpGainIndicator (result:
+ *   @c interpolate at one point).
  * - Vector-valued pipeline cases @c dar/vec/... vs. @c dar/scalar_x_m/... (see addVectorCases).
  *
  * Genz functions on [0, 1]^d with decaying coefficients a_k (anisotropic, low effective
@@ -266,20 +273,25 @@ struct Setup {
                    ? std::make_optional<CachedSourceFunc>(counted(genzFunc(spec.genz, spec.cost)))
                    : std::nullopt),
         gain(cached ? static_cast<const SourceFunc&>(*cached) : plain),
+        interp(cached ? static_cast<const SourceFunc&>(*cached) : plain),
         productNew(gain, newPoints),
-        productAll(gain, allPoints) {}
+        productAll(gain, allPoints),
+        interpNew(interp, newPoints) {}
 
   DimAdaptRefIndicator& indicator(const CaseSpec& spec) {
     if (spec.indicator == "gain") return gain;
+    if (spec.indicator == "interp") return interp;
+    if (spec.indicator == "interpnew") return interpNew;
     return cached ? static_cast<DimAdaptRefIndicator&>(productNew) : productAll;
   }
 
   SourceFunc plain;
   std::optional<CachedSourceFunc> cached;
   DimAdaptRefQuadGainIndicator gain;
+  DimAdaptRefInterpGainIndicator interp;
   DimAdaptRefNewPointsIndicator newPoints;
   DimAdaptRefTGPointCountIndicator allPoints;
-  DimAdaptRefCompositeProductIndicator productNew, productAll;
+  DimAdaptRefCompositeProductIndicator productNew, productAll, interpNew;
 };
 
 void setCounters(PipelineRun& run, const DimAdaptRefStatistics& stats, const double wall,
@@ -321,7 +333,12 @@ void runCase(PipelineRun& run, const CaseSpec& spec) {
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
   setCounters(run, stats, wall, probe, setup);
-  run.setResult(setup.gain.getIntegral()[0], exact);
+  if (spec.indicator == "interp") {
+    const base::DataVector point(spec.nDim, 0.4);
+    run.setResult(interpolate(setup.plain, point, grid), setup.plain.evaluate(point));
+  } else {
+    run.setResult(setup.gain.getIntegral()[0], exact);
+  }
 }
 
 std::string caseName(const CaseSpec& s) {
@@ -336,7 +353,7 @@ void addCases(Suite& suite) {
     for (const std::string genz : {"gauss", "osc", "ppeak"}) {
       for (const std::string cost : {"cheap", "c1us"}) {
         for (const std::string cache : {"plain", "cached"}) {
-          for (const std::string indicator : {"gain", "product"}) {
+          for (const std::string indicator : {"gain", "product", "interp"}) {
             const CaseSpec spec{indicator, genz, cost, cache, nDim, budget};
             suite.addPipeline(caseName(spec), [spec](PipelineRun& run) { runCase(run, spec); });
           }
@@ -579,6 +596,97 @@ int trace(const int argc, char** argv) {
   return 0;
 }
 
+/*******************************************************************************
+Trace mode: interpolation error
+*******************************************************************************/
+
+/// Borehole function on the unit hypercube (d = 8).
+double borehole(const base::DataVector& u) {
+  constexpr double LOWER[] = {0.05, 100, 63070, 990, 63.1, 700, 1120, 9855};
+  constexpr double UPPER[] = {0.15, 50000, 115600, 1110, 116, 820, 1680, 12045};
+  double x[8];
+  for (size_t k = 0; k < 8; k++) x[k] = LOWER[k] + u[k] * (UPPER[k] - LOWER[k]);
+  const double logRadii = std::log(x[1] / x[0]);
+  const double leakage = 2.0 * x[6] * x[2] / (logRadii * x[0] * x[0] * x[7]);
+  return 2.0 * M_PI * x[2] * (x[3] - x[5]) / (logRadii * (1.0 + leakage + x[2] / x[4]));
+}
+
+double centeredExp(const base::DataVector& x) {
+  double sum = 0.0;
+  for (size_t k = 0; k < x.size(); k++) sum += 0.5 * genzParams.a[k] * (x[k] - 0.5);
+  return std::exp(sum);
+}
+
+/// Maximum and root mean square of the interpolation error at 200 fixed random points.
+std::pair<double, double> interpolationErrors(const SourceFunc& func, const SparseGrid& grid) {
+  Rng rng(4711);
+  double max = 0.0, sum = 0.0;
+  constexpr size_t N = 200;
+  for (size_t p = 0; p < N; p++) {
+    base::DataVector x(grid.nDim());
+    for (double& coordinate : x) coordinate = rng.uniform();
+    const double error = std::abs(interpolate(func, x, grid) - func.evaluate(x));
+    max = std::max(max, error);
+    sum += error * error;
+  }
+  return {max, std::sqrt(sum / static_cast<double>(N))};
+}
+
+int traceInterp(const int argc, char** argv) {
+  if (argc < 5) {
+    std::fprintf(stderr,
+                 "usage: trace-interp <func> <d> <cost> [threads] [maxEvaluations] [maxLevel]\n");
+    return 2;
+  }
+  const std::string name = argv[2], cost = argv[4];
+  const size_t nDim = std::stoull(argv[3]);
+  if (argc > 5) omp_set_num_threads(std::stoi(argv[5]));
+  const size_t maxEvaluations = argc > 6 ? std::stoull(argv[6]) : 200000;
+  setGenz(name, nDim);
+  const Func func = name == "borehole" ? borehole
+                    : name == "expc"   ? centeredExp
+                                       : genzFunc(name, cost);
+
+  for (const std::string variant : {"gain", "product", "interp", "interpnew"}) {
+    const CachedSourceFunc cached(counted(func));
+    DimAdaptRefQuadGainIndicator gain(cached);
+    DimAdaptRefInterpGainIndicator interp(cached);
+    DimAdaptRefNewPointsIndicator newPoints;
+    DimAdaptRefCompositeProductIndicator gainNew(gain, newPoints), interpNew(interp, newPoints);
+    DimAdaptRefIndicator* indicator = &interpNew;
+    if (variant == "gain") indicator = &gain;
+    if (variant == "product") indicator = &gainNew;
+    if (variant == "interp") indicator = &interp;
+    SparseGrid grid = startGrid(nDim);
+    size_t requested = 1;
+    double seconds = 0.0;
+    resetCounts();
+    for (size_t budget = std::max<size_t>(32, 5 * nDim); totalCount() < maxEvaluations;
+         budget *= 2) {
+      DimAdaptRefCriteria criteria;
+      criteria.maxEvaluations = budget;
+      criteria.maxBulk = 64;
+      criteria.maxLevel = {argc > 7 ? static_cast<LvlType>(std::stoul(argv[7])) : 8};
+      const auto start = std::chrono::steady_clock::now();
+      const DimAdaptRefStatistics stats = grid.refine(*indicator, criteria);
+      seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+      requested += stats.requestedPoints;
+      const uint64_t evals = totalCount();
+      const auto [max, rms] = interpolationErrors(cached, grid);
+      std::printf(
+          "{\"func\":\"%s\",\"d\":%zu,\"variant\":\"%s\",\"evaluations\":%zu,\"requested\":%zu,"
+          "\"mis\":%zu,\"max\":%.4e,\"rms\":%.4e,\"estimate\":%.4e,\"seconds\":%.4e,"
+          "\"indicator_mib\":%.3f}\n",
+          name.c_str(), nDim, variant.c_str(), static_cast<size_t>(evals), requested, stats.nMI,
+          max, rms, stats.errorEstimate[0], seconds,
+          static_cast<double>(stats.indicatorMemoryBytes) / 1048576.0);
+      std::fflush(stdout);
+      if (stats.stopReason == DimAdaptRefStopReason::NoCandidates) break;
+    }
+  }
+  return 0;
+}
+
 }  // namespace dar
 }  // namespace perf
 }  // namespace combigrid
@@ -587,6 +695,7 @@ int trace(const int argc, char** argv) {
 int main(int argc, char** argv) {
   using namespace sgpp::combigrid::perf;  // NOLINT(build/namespaces)
   if (argc > 1 && std::string(argv[1]) == "trace") return dar::trace(argc, argv);
+  if (argc > 1 && std::string(argv[1]) == "trace-interp") return dar::traceInterp(argc, argv);
 
   Suite suite("dimension_adaptive_refinement", /*defaultSamples=*/3, /*defaultWarmups=*/1);
   dar::addCases(suite);

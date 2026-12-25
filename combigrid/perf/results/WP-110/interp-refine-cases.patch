@@ -1,0 +1,219 @@
+--- a/combigrid/benchmarks/perf/perf_e2e.cpp
++++ b/combigrid/benchmarks/perf/perf_e2e.cpp
+@@ -68,6 +68,7 @@
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
++#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_interp_gain_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
+@@ -103,6 +104,7 @@
+ using sgpp::combigrid::DimAdaptRefCompositeProductIndicator;
+ using sgpp::combigrid::DimAdaptRefCriteria;
+ using sgpp::combigrid::DimAdaptRefIndicator;
++using sgpp::combigrid::DimAdaptRefInterpGainIndicator;
+ using sgpp::combigrid::DimAdaptRefNewPointsIndicator;
+ using sgpp::combigrid::DimAdaptRefQuadGainIndicator;
+ using sgpp::combigrid::DimAdaptRefStatistics;
+@@ -465,7 +467,7 @@
+   size_t nDim;            // dimension
+   LvlType boundary;       // boundary level offset (NO_BOUNDARY: none)
+   LvlType startLvl;       // start grid: the complete grid of this level (0: the root)
+-  const char* indicator;  // "gain" or "product"
++  const char* indicator;  // "gain", "product" or "interp" (interpolation gain, scalar functions)
+   size_t calls;           // refine calls (a user loop), each with budget / calls
+   size_t budget;          // maxEvaluations (requested points) summed over the calls
+   const char* cost;       // "cheap", "c1us" or "c100us"
+@@ -537,6 +539,9 @@
+                             : std::make_unique<SourceFunc>(refineScalarFunc(s));
+       gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*scalarFunc);
+     }
++    if (std::string(s.indicator) == "interp") {
++      interp = std::make_unique<DimAdaptRefInterpGainIndicator>(*scalarFunc);
++    }
+     if (std::string(s.indicator) == "product") {
+       if (s.cached) {
+         cost = std::make_unique<DimAdaptRefNewPointsIndicator>();
+@@ -548,12 +553,14 @@
+   }
+ 
+   DimAdaptRefIndicator& indicator() {
++    if (interp) return *interp;
+     return product ? static_cast<DimAdaptRefIndicator&>(*product) : *gain;
+   }
+ 
+   std::unique_ptr<SourceFunc> scalarFunc;
+   std::unique_ptr<VectorSourceFunc> vectorFunc;
+   std::unique_ptr<DimAdaptRefQuadGainIndicator> gain;
++  std::unique_ptr<DimAdaptRefInterpGainIndicator> interp;
+   std::unique_ptr<DimAdaptRefIndicator> cost;
+   std::unique_ptr<DimAdaptRefCompositeProductIndicator> product;
+ };
+@@ -603,7 +610,16 @@
+     run.record("engine", times.engine);
+     run.record("update", times.update);
+ 
+-    run.setResult(setup->gain->getIntegral()[0], refineExact(s));
++    if (setup->interp) {  // The realistic use: the interpolant is evaluated on the refined grid
++      const DataVector point(s.nDim, 0.4);
++      double value = 0.0;
++      run.phase("operator", [&]() {
++        value = sgpp::combigrid::interpolate(*setup->scalarFunc, point, *grid);
++      });
++      run.setResult(value, setup->scalarFunc->evaluate(point));
++    } else {
++      run.setResult(setup->gain->getIntegral()[0], refineExact(s));
++    }
+     run.setCounter("nMI", static_cast<double>(grid->getCTCoeffMIClosure().size()));
+     run.setCounter("nTG", static_cast<double>(grid->nTG()));
+     run.setCounter("requested", static_cast<double>(times.requested));
+@@ -642,6 +658,9 @@
+   addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1});
+   addRefinement(suite, {"gauss", 20, 1, 0, "product", 5, 20000, "c100us", true, 1});
+   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 4});
++  // Interpolation gain (increments at 64 points), then interpolate at one point
++  addRefinement(suite, {"gauss", 100, 1, 0, "interp", 10, 2000000, "cheap", false, 1});
++  addRefinement(suite, {"gauss", 50, 1, 0, "interp", 10, 1000000, "c1us", true, 1});
+   // DeltasSparseGrid (same sets as the SparseGrid counterparts above), then a second quantity
+   addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1, "dsg", true});
+   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 1, "dsg", true});
+--- a/combigrid/benchmarks/perf/perf_reference.cpp
++++ b/combigrid/benchmarks/perf/perf_reference.cpp
+@@ -52,6 +52,7 @@
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
++#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_interp_gain_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
+ #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_tg_point_count_indicator.hpp>
+@@ -88,6 +89,7 @@
+ using sgpp::combigrid::DimAdaptRefCompositeProductIndicator;
+ using sgpp::combigrid::DimAdaptRefCriteria;
+ using sgpp::combigrid::DimAdaptRefIndicator;
++using sgpp::combigrid::DimAdaptRefInterpGainIndicator;
+ using sgpp::combigrid::DimAdaptRefNewPointsIndicator;
+ using sgpp::combigrid::DimAdaptRefQuadGainIndicator;
+ using sgpp::combigrid::DimAdaptRefTGPointCountIndicator;
+@@ -475,7 +477,7 @@
+   size_t nDim;
+   LvlType boundary;  // NO_BOUNDARY: no boundary nodes
+   LvlType startLvl;
+-  std::string indicator;  // "gain" or "product"
++  std::string indicator;  // "gain", "product" or "interp" (interpolation gain, scalar functions)
+   size_t calls;
+   size_t budget;
+   bool cached;
+@@ -522,6 +524,10 @@
+         gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*scalarFunc);
+       }
+     }
++    if (r.indicator == "interp") {
++      const SourceFunc& f = r.cached ? *cachedScalar : *scalarFunc;
++      interp = std::make_unique<DimAdaptRefInterpGainIndicator>(f);
++    }
+     if (r.indicator == "product") {
+       if (r.cached) {
+         cost = std::make_unique<DimAdaptRefNewPointsIndicator>();
+@@ -533,6 +539,7 @@
+   }
+ 
+   DimAdaptRefIndicator& indicator() {
++    if (interp) return *interp;
+     return product ? static_cast<DimAdaptRefIndicator&>(*product) : *gain;
+   }
+ 
+@@ -547,13 +554,37 @@
+   std::unique_ptr<VectorSourceFunc> vectorFunc;
+   std::unique_ptr<CachedVectorSourceFunc> cachedVector;
+   std::unique_ptr<DimAdaptRefQuadGainIndicator> gain;
++  std::unique_ptr<DimAdaptRefInterpGainIndicator> interp;
+   std::unique_ptr<DimAdaptRefIndicator> cost;
+   std::unique_ptr<DimAdaptRefCompositeProductIndicator> product;
+ };
+ 
++/// The results of a refinement: the integrals of the quadrature gain; for the interpolation gain
++/// the interpolant on the refined grid at two points.
++void addRefineValues(Record& record, const RefineRef& r, const RefineFunc& func,
++                     const sgpp::combigrid::SparseGridBase& grid) {
++  if (func.interp) {
++    double (*f)(const DataVector&) = r.genz == "cont" ? perf::genzCont : perf::genzGauss;
++    for (const double coordinate : {0.4, 0.85}) {
++      const DataVector point(r.nDim, coordinate);
++      const auto& sg = dynamic_cast<const SparseGrid&>(grid);
++      record.values.push_back(sgpp::combigrid::interpolate(SourceFunc(f), point, sg));
++      record.exact.push_back(f(point));
++      record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
++    }
++    return;
++  }
++  const DataVector integral = func.gain->getIntegral();
++  for (size_t j = 0; j < integral.size(); j++) {
++    record.values.push_back(integral[j]);
++    record.exact.push_back(genzExact(r, j));
++    record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
++  }
++}
++
+ /// Refinement from a complete start grid (cc, unit cube) in r.calls calls with a fixed bulk size
+-/// (thread-count-independent sets): the integrals of the gain indicator and the structure of the
+-/// refined grid (closure with coefficients).
++/// (thread-count-independent sets): @ref addRefineValues and the structure of the refined grid
++/// (closure with coefficients).
+ template <typename Grid>
+ CaseFunc refineCase(const std::string& name, const RefineRef& r) {
+   return [=]() {
+@@ -572,12 +603,7 @@
+     Record record;
+     record.name = name;
+     record.op = "refine";
+-    const DataVector integral = func.gain->getIntegral();
+-    for (size_t j = 0; j < integral.size(); j++) {
+-      record.values.push_back(integral[j]);
+-      record.exact.push_back(genzExact(r, j));
+-      record.magnitude = std::max(record.magnitude, std::abs(record.exact.back()));
+-    }
++    addRefineValues(record, r, func, grid);
+     if (r.dsg) {
+       record.values.push_back(sgpp::combigrid::quadrature(SourceFunc(perf::genzOsc), grid));
+       record.exact.push_back(perf::genzOscIntegral(r.nDim));
+@@ -617,6 +643,9 @@
+       {"gauss", 50, 1, 0, "product", 10, 50000, true, 1},
+       {"gauss", 10, 1, 3, "product", 1, 50000, true, 1},
+       {"gauss", 50, 1, 0, "product", 10, 50000, true, 16},
++      // Interpolation gain
++      {"gauss", 50, 1, 0, "interp", 10, 50000, true, 1},
++      {"cont", 5, 1, 0, "interp", 5, 50000, false, 1},
+       // DeltasSparseGrid counterparts (the same sets as the SparseGrid cases above)
+       {"gauss", 100, 1, 0, "product", 10, 50000, false, 1, true},
+       {"gauss", 50, 1, 0, "product", 10, 50000, true, 1, true},
+--- a/combigrid/perf/README.md
++++ b/combigrid/perf/README.md
+@@ -174,6 +174,9 @@
+     (n10k), d20 c100us cached (5 calls), d50 c1us cached with m = 4 outputs.
+   - The proposal with all measured candidates and the rejected variants (other node families, b2, other integrand
+     families) is `results/WP-95/proposal.md`.
++  - Interpolation gain (WP-110; `.../interp/...`, protected patch and noise entries in `results/WP-110/`): `refine/sg/cc-gauss/b1/d100/root/interp/s10/n2M/cheap` and
++    `.../d50/root/interp/s10/n1M/c1us-cached`: refinement with `DimAdaptRefInterpGainIndicator`, then phase `operator`: `interpolate` at
++    one point of the refined grid. +0.34 s per pass; 2 reference cases (195 → 197).
+   - DeltasSparseGrid (WP-109; protected patch `results/WP-109/dsg-refine-cases.patch` + noise entries
+     `noise-dsg-refine.patch`): `refine/dsg/.../then-quad-osc/<cost>` = the DSG counterparts of the cheap d100 s10, the
+     d50 c1us cached and the d10 c100us cases (the same refined sets), then phase `operator`: the quadrature of a second
+@@ -297,7 +300,7 @@
+ 
+ ## Reference check
+ 
+-`perf_reference` computes 195 cases with exact solutions:
++`perf_reference` computes 197 cases with exact solutions:
+ - coverage: all operators; node families equi / cc / cheb1; boundary offsets 0–3 and none; unit and shifted domains;
+   d = 1–20; complete, deltas and MIVec grids;
+ - 104 since the setup;
+@@ -310,6 +313,7 @@
+     is a FAIL (functional change);
+   - bitwise equal at 1 and 16 threads;
+ - 3 `refine/dsg/` cases (WP-109);
++- 2 `refine/.../interp/...` cases (WP-110): refinement with the interpolation gain; values = `interpolate` at two points of the refined grid;
+ - 20 cases for node sets with several inner nodes and no boundary nodes (WP-140):
+   - offsets b2 / b3, equi / cc, SG / DSG: quadrature (d3 L4) and global interpolation (d3 L3);
+   - `interp/{sg,dsg}/cc/bnone/d2/L5`: fails on the cc bug fixed by WP-139a;

@@ -1,0 +1,36 @@
+--- a/combigrid/perf/baseline/noise_e2e.json
++++ b/combigrid/perf/baseline/noise_e2e.json
+@@ -452,6 +452,16 @@
+   "total": 0.0007652180230308282,
+   "update": 0.1137718500319523
+  },
++ "refine/sg/cc-gauss/b1/d100/root/interp/s10/n2M/cheap": {
++  "engine": 0.0020439937084441332,
++  "generation": 0.060714622343278984,
++  "indicator": 0.03320379365020609,
++  "operator": 0.003325207476791691,
++  "refine": 0.010924606599366409,
++  "setup": 0.06747538983328753,
++  "total": 0.009029539629527433,
++  "update": 0.005172468595009621
++ },
+  "refine/sg/cc-gauss/b1/d100/root/product/s1/n1M/c1us": {
+   "engine": 0.013281311509750508,
+   "generation": 0.016138100636272357,
+@@ -488,6 +498,16 @@
+   "total": 0.0008708830656466572,
+   "update": 0.029833543926960707
+  },
++ "refine/sg/cc-gauss/b1/d50/root/interp/s10/n1M/c1us-cached": {
++  "engine": 0.04952918030385657,
++  "generation": 0.02694995111704471,
++  "indicator": 0.013571267256158252,
++  "operator": 0.00932136775658076,
++  "refine": 0.0167469747678064,
++  "setup": 0.06219158448870956,
++  "total": 0.01912424344584312,
++  "update": 0.01980897288027794
++ },
+  "refine/sg/cc-gauss/b1/d50/root/product/s10/n1M/c1us-cached": {
+   "engine": 0.048545424551047434,
+   "generation": 0.058579943075106784,

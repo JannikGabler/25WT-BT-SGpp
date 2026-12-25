@@ -68,6 +68,7 @@
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_composite_product_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
+#include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_interp_gain_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_new_points_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_quad_gain_indicator.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_statistics.hpp>
@@ -103,6 +104,7 @@ using sgpp::combigrid::DeltasSparseGrid;
 using sgpp::combigrid::DimAdaptRefCompositeProductIndicator;
 using sgpp::combigrid::DimAdaptRefCriteria;
 using sgpp::combigrid::DimAdaptRefIndicator;
+using sgpp::combigrid::DimAdaptRefInterpGainIndicator;
 using sgpp::combigrid::DimAdaptRefNewPointsIndicator;
 using sgpp::combigrid::DimAdaptRefQuadGainIndicator;
 using sgpp::combigrid::DimAdaptRefStatistics;
@@ -465,7 +467,7 @@ struct RefineSpec {
   size_t nDim;            // dimension
   LvlType boundary;       // boundary level offset (NO_BOUNDARY: none)
   LvlType startLvl;       // start grid: the complete grid of this level (0: the root)
-  const char* indicator;  // "gain" or "product"
+  const char* indicator;  // "gain", "product" or "interp" (interpolation gain, scalar functions)
   size_t calls;           // refine calls (a user loop), each with budget / calls
   size_t budget;          // maxEvaluations (requested points) summed over the calls
   const char* cost;       // "cheap", "c1us" or "c100us"
@@ -537,6 +539,9 @@ struct RefineSetup {
                             : std::make_unique<SourceFunc>(refineScalarFunc(s));
       gain = std::make_unique<DimAdaptRefQuadGainIndicator>(*scalarFunc);
     }
+    if (std::string(s.indicator) == "interp") {
+      interp = std::make_unique<DimAdaptRefInterpGainIndicator>(*scalarFunc);
+    }
     if (std::string(s.indicator) == "product") {
       if (s.cached) {
         cost = std::make_unique<DimAdaptRefNewPointsIndicator>();
@@ -548,12 +553,14 @@ struct RefineSetup {
   }
 
   DimAdaptRefIndicator& indicator() {
+    if (interp) return *interp;
     return product ? static_cast<DimAdaptRefIndicator&>(*product) : *gain;
   }
 
   std::unique_ptr<SourceFunc> scalarFunc;
   std::unique_ptr<VectorSourceFunc> vectorFunc;
   std::unique_ptr<DimAdaptRefQuadGainIndicator> gain;
+  std::unique_ptr<DimAdaptRefInterpGainIndicator> interp;
   std::unique_ptr<DimAdaptRefIndicator> cost;
   std::unique_ptr<DimAdaptRefCompositeProductIndicator> product;
 };
@@ -603,7 +610,16 @@ void addRefinement(Suite& suite, const RefineSpec& s) {
     run.record("engine", times.engine);
     run.record("update", times.update);
 
-    run.setResult(setup->gain->getIntegral()[0], refineExact(s));
+    if (setup->interp) {  // The realistic use: the interpolant is evaluated on the refined grid
+      const DataVector point(s.nDim, 0.4);
+      double value = 0.0;
+      run.phase("operator", [&]() {
+        value = sgpp::combigrid::interpolate(*setup->scalarFunc, point, *grid);
+      });
+      run.setResult(value, setup->scalarFunc->evaluate(point));
+    } else {
+      run.setResult(setup->gain->getIntegral()[0], refineExact(s));
+    }
     run.setCounter("nMI", static_cast<double>(grid->getCTCoeffMIClosure().size()));
     run.setCounter("nTG", static_cast<double>(grid->nTG()));
     run.setCounter("requested", static_cast<double>(times.requested));
@@ -642,6 +658,9 @@ void addRefinementCases(Suite& suite) {
   addRefinement(suite, {"gauss", 10, 1, 0, "product", 1, 10000, "c100us", false, 1});
   addRefinement(suite, {"gauss", 20, 1, 0, "product", 5, 20000, "c100us", true, 1});
   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 4});
+  // Interpolation gain (increments at 64 points), then interpolate at one point
+  addRefinement(suite, {"gauss", 100, 1, 0, "interp", 10, 2000000, "cheap", false, 1});
+  addRefinement(suite, {"gauss", 50, 1, 0, "interp", 10, 1000000, "c1us", true, 1});
   // DeltasSparseGrid (same sets as the SparseGrid counterparts above), then a second quantity
   addRefinement(suite, {"gauss", 100, 1, 0, "product", 10, 2000000, "cheap", false, 1, "dsg", true});
   addRefinement(suite, {"gauss", 50, 1, 0, "product", 10, 1000000, "c1us", true, 1, "dsg", true});

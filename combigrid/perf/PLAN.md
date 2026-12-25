@@ -316,7 +316,6 @@ lower ranks are low / unsized (see their entries).
 | – | WP-142 | `NodeWeightTable`: row-mutex sleeps on tiny grids (from WP-141) | planned · low priority | unsized; µs per tiny SG `quadrature` call at ≥ 2 t; judged 0 |
 | – | WP-139c | Re-design part 3: nestedness by node positions + `GrowthFunction` (absorbs WP-63) | **accepted** (owner 2026-12-24; feature + clean-up; incl. the micro costs) | result: DSG for every nested family × growth, suite 1.001x, 195 reference cases bitwise |
 | – | WP-139d | Simplification review of the complete module | **accepted** (owner 2026-12-24; refactoring / clean-up; three groups) | result: `src` −2,982 lines (8 %), suite 0.998x, all other groups 1.000–1.004x, 195 reference cases bitwise, memory 0.989; d100 generation 1.1–1.2x, shared instruction at 16 t 2.0–2.2x |
-| next | WP-110 | R7: interpolation indicators (from WP-102) | ready · **owner-placed** · D9 in-session | feature |
 | – | WP-143 | `MI` / `MIView` / `MIRef`: one set of comparisons (from WP-139d, item 14) | planned · **unranked** (owner places it) | ≈ −200 lines; neutral |
 | – | WP-07 | Generic barycentric formula: global weight cache as a `SharedCache` instance (before WP-110) | **accepted** (owner 2026-12-20; optimization; polishing → WP-138) | result: basis values 15–48x, generic calls up to 12.5x (1 t) / 30x (16 t), 4 judged cases −17.6 ms, suite 0.998x, bitwise |
 | – | WP-137 | `SharedCache`: optimization of lookup / concurrency (only if the measurements of WP-136 / WP-07 justify it) (from WP-07) | planned · low priority | unsized; hit 74–77 ns since WP-136, no contention in a library path |
@@ -339,9 +338,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; 2e09b7c97; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
 | – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; da2a4a678; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
 | – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | accepted (2026-12-14; 0b21dfceb; feature) · owner-placed | feature: vector run vs. m scalar runs 2.3–11x; scalar bitwise, scalar refinement 16 t 0.991x (owner D8: acceptable); e2e 1.002x, memory 0.999 |
-| – | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implementation (owner 2026-12-14; from WP-108) | planned · **owner-placed** (2026-12-14: after WP-110 (R7), before WP-111 (R8)) | small outputs relative instead of absolute accuracy (WP-108 example: rel. error 3.4e-6 → ≈ 1.2e-7) |
+| next | WP-129 | Vector refinement: outputs of very different magnitudes (max norm → small outputs only absolute accuracy): propose fixes (e.g. automatic per-output scaling), discuss with the owner, then implementation (owner 2026-12-14; from WP-108) | ready · **owner-placed** (2026-12-14: after WP-110 (R7), before WP-111 (R8)) | small outputs relative instead of absolute accuracy (WP-108 example: rel. error 3.4e-6 → ≈ 1.2e-7) |
 | – | WP-109 | Refinement R6: `DeltasSparseGrid::refine` (same engine) + merged WP-115 (DSG quadrature index rebuild) (from WP-102 / WP-103) | accepted (2026-12-18; 7f51fd3eb; feature) · owner-placed | result: HISTORY.md |
-| – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | planned · **owner-placed** (after WP-07) | error vs. points |
+| – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | accepted (2026-12-25; commit pending; feature) · owner-placed | result: interpolation error 1.6x smaller than with the quadrature gain (Genz), 27 → 1.3e-3 (borehole); existing cases neutral |
 | – | WP-111 | Refinement R8: tuning θ / maxBulk / chunking / work gate at 16 and 256 threads (end) (from WP-102) | planned · **owner-placed** (last of the refinement) | unsized (256-core machine) |
 | last | WP-43 | Final clean-up: phase references out of code documentation + phase leftovers | ready (always the last WP of the phase; owner 2026-11-03) | e2e nil (comments / dead code only); code docs readable without the phase's files |
 | – | D-1 | Multi-point interpolation API (evaluate once, interpolate many) | decided 2026-10-24 → WP-09 | – |
@@ -707,6 +706,8 @@ WP-139d, 110; hygiene O updated; Documentation backlog AL; LESSONS: 2 dropped li
 After WP-139d (accepted 2026-12-24; refactoring / clean-up, suite 0.998x): WP-110 → ready, next. New **WP-143** (comparisons of `MI` and its views, unranked).
 "From WP-139d" in WP-55, 98, 110, 123, 135 (scope widened: one radix sort for three users), 137, 142; hygiene B4, B5, D4, G, I, O, Z, AA, AD updated;
 Documentation backlog AM, AJ corrected; LESSONS: 3 dropped lines + 4 notes. Rule-7 counter stays 2. Numbered ranks unchanged.
+After WP-110 (accepted 2026-12-25; feature, `refine/` 1.006x): WP-129 → ready, next (one fix for both gain indicators). "From WP-110" in WP-111, 129, 137, RP-9;
+hygiene AG (test-only `MIRecordMap` functions), Documentation backlog AN; LESSONS: 5 dropped lines + 1 note. Rule-7 counter stays 2. Numbered ranks unchanged.
 
 ---
 
@@ -5528,7 +5529,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   **Tests**: surplus == difference of library interpolants (`textbookInterpolate` oracle); validation-point errors vs.
   the WP-62 NumPy model. **Benchmarks**: error vs. points at fixed-seed validation points.
 - **Dependencies**: WP-107, WP-94 (before); WP-09 optional. **Risk**: medium (surplus cost; least validated part).
-  **Status**: ready · owner-placed (next; prompt waits for the owner's go).
+  **Status**: **accepted** (owner 2026-12-25; commit pending; `summaries/WP-110-interpolation-indicators.md`). **Type**: feature.
 - **From WP-94** (accepted 2026-12-18): all `InterpolationMethod` parameters are spans → per-TG / per-MI basis values
   or interpolants come straight from the grid's node lines (`getUnitNodes(dim, lvl)`) without scratch vectors; the
   scalar `interpolate` is on no operator path today (only `basisValues`). Generic families (equi / cheb1) recompute
@@ -5557,6 +5558,13 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-139d** (accepted 2026-12-24): usable as they are: `forEachInBackwardBox` (`tools/multiindex/backward_box.hpp`; at most 62 non-zero components),
   `NodeWeightTable::extend`, `tools::parallel::forEachWithScratch` (replaces `forEachInBatch`), `GlobalInterpContext` (methods + weight table, both grid types,
   no grid reference). Afterwards decide: `MIRecordMap` functions used only by tests, and `SharedCache` as a template (one user) if WP-110 / 137 bring no second.
+- **Master's design notes for the prompt** (2026-12-24, derived, not measured): (1) nested levels: Δ_ℓ f = ⊗_k (U_{ℓ_k} − U_{ℓ_k−1}) f at the nodes of ℓ needs only the
+  values of f on the tensor grid ℓ and is 0 outside its new points → no 2^nnz tensor grids, no records of values; the 1D matrices have m_k · n(ℓ_k − 1) entries →
+  quadratic for long 1D lines (d2 deep levels) → bound the points. (2) any family: I_ℓ f at P fixed points is a vector-valued Q_ℓ (record width m · P, same
+  walk over the backward box as the gain indicator; 200 points × 22k MIs ≈ 35 MB) → may share the gain indicator's code.
+- **Result** (accepted 2026-12-25; decisions `results/WP-110/decisions.md`): one generic indicator `DimAdaptRefInterpGainIndicator(f[, points])`: max over P = 64 fixed
+  points of |Δ_ℓ f| = one weighted sum over tensor grid ℓ with 1D difference weights (U_l − U_{l−1}) U_l; no backward box, no surplus variant. Non-nested levels:
+  approximation (U_{ℓ−1} applied to the interpolant on ℓ). `interpolateLinear`: not now (owner; hat-function weights would fit, not measured).
 
 ### WP-111 — R8: tuning (end of the refinement; 256-core machine)
 - **Scope**: θ / maxBulk (fixed vs. 4 × threads), load balance + chunking of large TGs (WP-77 split model
@@ -5624,6 +5632,9 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   c100us d10 case (SG + DSG). DSG `refine` = SG `refine` within 1 ms → DSG tuning follows SG's; the next DSG operator
   call's sub-trie build is WP-21's. **Owner 2026-12-18**: buffer reuse across `refine` calls (item e) stays a measured
   option here — **weigh code complexity** (state kept between calls vs. the simple-code refinement decision).
+- **From WP-110** (accepted 2026-12-25): two judged interpolation-gain cases: d100 cheap (`refine` 141 ms: indicator 61, engine 64, update 15) and d50 1 µs cached
+  (133 ms: indicator 109). Indicator items: 1D difference weights O(P n²) once per level (2049 nodes: 75 ms serial, 13 ms at 16 t); deep 1D lines (d2, 1M points)
+  54 vs. 25 ms for the quadrature gain; vector f ≈ 0.2 µs per grid point at m = 16. It also parallelizes over the MIs of a batch → same intra-TG question.
 
 ## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
 - **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
@@ -6270,7 +6281,11 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   prior knowledge); performance neutral. **Risk**: low–medium (semantics of the tolerance; repeated calls).
 - **Dependencies**: WP-108 (accepted); after WP-110 (R7: its interpolation indicators give per-output contributions too →
   one fix for both), before WP-111 (R8: a scaling can change which MIs are refined, i.e. the tuned work profile).
-  **Status**: planned · **owner-placed** (2026-12-14: after WP-110, before WP-111).
+  **Status**: ready · **owner-placed** (2026-12-14: after WP-110, before WP-111); prompt waits for the owner's go.
+- **From WP-110** (accepted 2026-12-25): `DimAdaptRefInterpGainIndicator` has the same `setOutputNorm` and the same scalar / vector handling as the quadrature
+  gain (≈ 25 duplicated lines) → the fix should cover both; a common base of the two fits here. It keeps m values per MI (per output the largest |Δ_ℓ f_k|
+  over its points), its tolerances refer to the estimated maximum interpolation error (no volume factor). Known gap of all gain indicators, relevant for the
+  floor of a per-output scale: an output that is 0 at the root's points meets any relative tolerance at once.
 
 ## WP-128 — Review of all parallelism thresholds of the module (owner 2026-12-13; from WP-106)
 - **Source**: WP-106 summary ("Parallelism thresholds"); owner 2026-12-13: plan a WP for later that looks at **all**
@@ -6605,6 +6620,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-139b2** (accepted 2026-12-23): lookups are linear in the number of cached custom families with equal counts; optional family hash → analysis in WP-139d.
 - **From WP-139d** (accepted 2026-12-24): `SharedCache` stays a template (tested on its own; the difficult part would not shrink; ≈ 150 lines at stake); look again if
   WP-110 / 137 bring no second user. Family `hash()` not recommended: +0.35 ms for 100 different families in one d100 grid, +0.14 ms per grid after 1,000 families.
+- **From WP-110** (accepted 2026-12-25): no second user (its weights depend on the indicator's points and live with the indicator) → still one user (node lines).
 
 ## WP-138 — Node families, interpolation methods, quadrature rules: re-design exploration (owner 2026-12-20)
 - **Type**: exploration (until 2026-12-20: bug fix "custom node families can get wrong nodes from the cache"; now one
@@ -6754,7 +6770,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 ### WP-139d — Simplification review of the complete module (owner)
 - **Type**: refactoring / clean-up. **Dependencies**: 139c. First a list for the owner, then the agreed changes. Candidates: plan §4 (139d).
   Overlap with WP-54 / WP-55 (hygiene) → check the backlog there. **Status**: **accepted** (owner 2026-12-24; groups 1 / 2: 0dfaa77f3, e21a9896e;
-  group 3: commit pending; `summaries/WP-139d-simplification-review.md`).
+  group 3: 20d2bf33d; `summaries/WP-139d-simplification-review.md`).
 - **From WP-139b2** (accepted 2026-12-23), candidates: merge `tools::dim_adapt_ref::tensorGridQuadrature` and `tools::quadrature::processTensorGrid`
   (both read a `NodeWeightTable` now); `SGCoreAttributes::resize` (unused; fills new dimensions with equidistant nodes and, since 139c, doubling growth) → remove (= hygiene O).
 - **From WP-141** (accepted 2026-12-23), candidate: drop `weightsOfDim` in favour of `iterDims[dim].weights` (`results/WP-141/proto/variant-v2.patch`; fewer
@@ -6836,6 +6852,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
 - **Source**: rule 7: two accepted optimizations since RP-8 (WP-07 0.998x, WP-141 1.002x; both neutral on the suite). Due before the next optimization
   WP; master: after WP-129, before WP-111, so that the re-design and the refinement features are covered. Content as RP-8 (details with the prompt).
+- **From WP-110** (accepted 2026-12-25): first judged values of the two `refine/…/interp/…` cases (not in `rp-8` → absolute only, sums of `refine/` and `refine/
+  expensive` also without them); profile the interpolation gain (d100 cheap, d50 1 µs cached). 197 reference cases.
 - **Dependencies**: none hard. **Status**: planned.
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
@@ -7077,6 +7095,8 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   `generic_dsg_operator_context.hpp:22`, `sparse_grid_core_attributes.hpp:184` (re-check after WP-139d; the TODO in `tensor_grid_order.cpp` → WP-135).
 - **AF. From WP-139d** (master's check): CLAUDE.md §6 (OpenMP, thread numbers) names `populateMIVec` as its example; the function went away with the rewritten
   generator → **done** (2026-12-24, master on the owner's request: `genCompleteSGMIs`).
+- **AG. From WP-110**: `MIRecordMap` functions used by tests only: `find(mi)`, the non-const `find`, both single-value `insert`s, `size`, `recordWidth` (both gain
+  indicators use `find(context, idx)` and `insert(context, idx, span)`) → remove; the tests' `SyntheticIndicator` needs adapting.
 - **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
   `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
   (owner) — fold into a later API clean-up if the signature is touched again. → gone with WP-139b1 (method `interpolate` removed).
@@ -7399,3 +7419,9 @@ source in brackets and, where known, the target (manual level: new user / advanc
   `TensorGrid::getGridPoint(idx)`: the first dimension runs fastest. Points and lists of the wrong size throw `std::invalid_argument`. Sweeps over ≥ 1,000 custom
   families: `clearGlobalCaches()` between grids keeps generation at 25 µs instead of 163 µs (d5 L4). (manual: advanced user (custom classes, sweeps), developer;
   header docs mostly done.)
+- **AN. Refinement for interpolation** [WP-110]: why the quadrature gain is no substitute (exactly linear or symmetric effects integrate to 0 and are never refined;
+  borehole d8: error stuck at 27 vs. 1.3e-3; its error estimate is far too small, median 0.015 of the true error); formula of the 1D difference weights
+  (Δ_ℓ f at a point = one weighted sum over tensor grid ℓ; exact for nested nodes, approximation otherwise); the estimate is conservative (median 3–5x, d100
+  4–8x, max 44x); 64 fixed points can miss local features → own points; a function that is 0 at the root's points meets any relative tolerance at once (all gain
+  indicators); equidistant nodes follow the Runge divergence; `textbookInterpolate` underflows from 1025 nodes per line. Example: borehole function (C++ /
+  Python). (manual: new user (choice of indicator), advanced user (own points, tolerances), developer (difference weights); header docs mostly done.)

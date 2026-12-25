@@ -1,0 +1,11 @@
+== C++ bitwise: scalar [28, 1798, 2.096065585251218e-14]
+== C++ bitwise: points [28, 2049, 4.972776835818359e-15]
+== C++ bitwise: vector [28, 1798, 2.096065585251218e-14, 3.2366507487821825e-18]
+== C++ bitwise: dsg [21, 2049, 0.8782299820733682]
+== C++ bitwise: cheb1 [29, 2383, 6.767047957733486e-14]
+RuntimeError: DimAdaptRefInterpGainIndicator: points of different sizes
+RuntimeError: DimAdaptRefInterpGainIndicator: coordinate not finite
+RuntimeError: The point has 1 coordinates, but the domain has 3 dimensions.
+ZeroDivisionError: from the callable
+ZeroDivisionError: from the callable
+all checks passed

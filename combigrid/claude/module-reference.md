@@ -20,7 +20,8 @@ dimension_adaptive_refinement/  public refinement API (WP-105): DimAdaptRefIndic
                        call), DimAdaptRefBatch, DimAdaptRefCriteria, DimAdaptRefStatistics,
                        DimAdaptRefStopReason; the entry point is SparseGridBase::refine (pure virtual; SG and DSG override it). Built-in
                        indicators (WP-106): DimAdaptRefQuadGainIndicator, DimAdaptRefNewPointsIndicator,
-                       DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator.
+                       DimAdaptRefTGPointCountIndicator, DimAdaptRefCompositeProductIndicator;
+                       DimAdaptRefInterpGainIndicator (WP-110).
                        Vector-valued functions (WP-108): ranking / tolerance norms are VectorNorms
                        (type_defs.hpp, built-ins in functions/norms/).
                        Context and batch are C++-only extension types (for own indicators): not in
@@ -76,7 +77,9 @@ miscellaneous/         (namespace misc)
                          dense MI; a record = recordWidth values of T, WP-108); data of the
                          built-in indicators (WP-106): NewNodeCounts (per (dim, level) the nodes no lower level has, bitwise),
                          QuadGainScratch (per-thread row loop + backward-box walk; m compensated
-                         sums, value buffer for m outputs)
+                         sums, value buffer for m outputs); of the interpolation gain (WP-110):
+                         IncrementWeightTable (per (dim, level) and node the increment weights at P
+                         points), InterpGainScratch (its row loop, P weights per node)
   sparse_grid_nodes/     SGNodeHandler (the nodes of a sparse grid: its NodeLines, per (dim, level)
                          a unit and a domain slot = std::span<const double> into a line + the line
                          index (unitLineIdx / domainLineIdx), firstSlotOfDim, maxLvl, NodeCache&
@@ -253,7 +256,10 @@ tools/                 (namespace tools; sub-namespaces per operator, e.g. tools
                          criteria validation, and quad_gain_tools of DimAdaptRefQuadGainIndicator
                          (its Q per tensor grid = tools::quadrature::processTensorGrid, the kernel of
                          the SG quadrature, since WP-139d): backwardBoxDifference = compensated
-                         sum over the backward box, m values per MI, one walk
+                         sum over the backward box, m values per MI, one walk; of
+                         DimAdaptRefInterpGainIndicator (WP-110): increment_weights (basis values and
+                         increment weights of a level at the points), interp_gain_tools (built-in points,
+                         maxIncrement(s) = the row loop over one tensor grid)
   multiindex/, multiindex_view/   MI helpers; multiindex/backward_box (tools::mi::forEachInBackwardBox,
   WP-139d: the one Gray-code walk over the backward box of a closure's MI, visit(index, sign), at most 62 non-zero
   components; used by RegularCTCoeffStrategy::inserted and backwardBoxDifference); multiindex_vector/downwards_closedness (the check
@@ -903,6 +909,24 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     additions as before (scalar refinement bitwise unchanged, WP-108 digest). Exceptions of f: rethrown by
     `forEachWithScratch`; the kept records stay valid (the indicator stays usable; the grid may only
     be destroyed, `SparseGridBase::refine`).
+  - `DimAdaptRefInterpGainIndicator(const SourceFunc&[, points])` / `(const VectorSourceFunc&[, points])` (WP-110;
+    `results/WP-110/{options,decisions}.md`): for `interpolate`. e_k = max over P fixed points x of |Δ_ℓ f_k(x)|, ranking =
+    `setOutputNorm` norm, as the quadrature gain. Points: 64 built-in ones (`uniformUnitPoints`, SplitMix64, the same on every
+    platform; `constants::dim_adapt_ref::N_INTERP_GAIN_POINTS`) or the user's in domain coordinates (f is not evaluated there).
+    - Increment without backward box and stored Q_ℓ-like values: Δ_ℓ f(x) = Σ_j f(p_j) Π_k d_{k,ℓ_k,j_k}(x_k), one weighted sum over
+      the tensor grid ℓ, with 1D weights of (U_l − U_{l−1}) U_l (`IncrementWeightTable`). Nested levels: exactly the
+      alternating sum over the backward box (a node also on level l − 1 loses its basis value there; bitwise node match, O(P)
+      per node). Other levels: U_{l−1} applied to the interpolant on ℓ instead of f; O(P n²) per level once; the refined
+      grids were as good as with the exact increment (cheb1: mean errors within 5 %), which would need the interpolants of the whole
+      backward box at all points kept per MI.
+    - Kept across calls: only the m error contributions per MI (`MIRecordMap`) and the 1D weights (8 P bytes per node). A first
+      call on a grid it has not seen computes the active MIs and the root, not the whole closure as the quadrature gain.
+      NaN results are not kept.
+    - Kernel (`maxIncrements`): the row loop of the weighted sum with P weights per node instead of one, values added node by
+      node; P = 64 costs ≈ 17 ns per grid point and output. Buffering a row and summing blocks of points in registers was 3x slower
+      (GCC does not vectorize it).
+    - Rejected: the surplus on the new points of ℓ (nested nodes only, needs all values of ℓ in memory, weights quadratic
+      in the line length; equally good grids); the RMS over the points (equally good, estimate less cautious).
   - `DimAdaptRefTGPointCountIndicator`: ranking = 1 / `context.nGP` (saturated counts as 1.8e19).
   - `DimAdaptRefNewPointsIndicator`: ranking = 1 / Π_k m_k(ℓ_k) (+inf if 0), m_k(l) = domain nodes of (k, l) not
     bitwise present at a lower level of k (`NewNodeCounts`, recomputed per dimension when a level
@@ -929,6 +953,16 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
       nothing). Gain alone vs. gain × 1 / cost is case-dependent (which needs fewer evaluations
       for an error depends on the function); cost indicators alone refine the cheapest TGs first,
       independently of the function (baseline / warm-up; budgets only, no tolerance).
+    - Recommended for interpolation (WP-110): `DimAdaptRefInterpGainIndicator(cachedF)` alone; times
+      `DimAdaptRefNewPointsIndicator` the error at equal points was 1.2–1.5x larger (Genz, d ≥ 10).
+      `DimAdaptRefQuadGainIndicator` is **not** a substitute: effects that are linear or point-symmetric about the domain's
+      center have increments with integral 0, are never refined and are missing in the error estimate (borehole function,
+      d = 8: error stuck at 36 of a range of 300, with the interpolation gain 0.005 at the same 30 000 points; estimate /
+      true maximum error: median 0.015 vs. 2.7).
+    - Tolerance with the interpolation gain = estimated maximum error of `interpolate` (mostly 0.5–20 times the true one, median 3–5; grows
+      with d: up to 44 times at d = 100). With any gain: if f vanishes at the root's points, a relative tolerance holds at once (`minTensorGrids`).
+    - Equidistant nodes: where the interpolant diverges (Runge), the interpolation gain follows the divergence. Not made for
+      `interpolateLinear` (its own interpolant; the same weights with hat functions would give its increments).
     - `maxEvaluations` counts **requested** points (Σ nGP of the added TGs), not real evaluations:
       with a cache the real ones are ≈ 35–55 % of it. A per-call budget below the points of the
       best MI's candidates adds nothing (stop `MaxEvaluations`, `addedTensorGrids == 0`): the
@@ -1067,7 +1101,7 @@ operation machinery.
   quadrature indicators (WP-106) and their Python bindings (WP-107; built-ins only, no Python
   subclasses of `DimAdaptRefIndicator`) exist; scalar and vector-valued functions (WP-108; norms
   over the outputs: built-ins only from Python, no per-output automatic scaling),
-  no interpolation indicator (R7). Doubling growth: refining one dimension deeply needs node lines
+  an indicator for the global interpolation (WP-110), none for `interpolateLinear`. Doubling growth: refining one dimension deeply needs node lines
   of 2^(ℓ+1) nodes — bound such runs with `maxLevel`.
 - **Vector-valued source functions in Python** (WP-29d): `VectorSourceFunc` and the
   `DataVector`-returning overloads of all three operators are bound, for `SparseGrid` and

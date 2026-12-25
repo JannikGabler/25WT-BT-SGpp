@@ -67,8 +67,9 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
   `std::span<const LvlType>`, returned views `LvlMIView`.
 - **Dimension-adaptive refinement**: `refine(indicator, criteria)` grows the grid in place (Gerstner–Griebel, bulk marking; SG and DSG
   grow the same set) → `DimAdaptRefStatistics`. Built-in indicators (larger = refine first): `DimAdaptRefQuadGainIndicator(f)`,
+  `DimAdaptRefInterpGainIndicator(f[, points])` (for `interpolate`: largest |Δ_ℓ f| over 64 built-in or the given points),
   `DimAdaptRefNewPointsIndicator`, `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefCompositeProductIndicator(first, second)`;
-  recommended: gain(cached f) × new points. `DimAdaptRefCriteria`: tolerances, per-call budgets (never exceeded), `maxLevel`, bulk; at
+  recommended with a cached f: quadrature gain × new points; interpolation gain alone. `DimAdaptRefCriteria`: tolerances, per-call budgets (never exceeded), `maxLevel`, bulk; at
   least one bounding criterion. Output norms: `VectorNorm`. Custom indicators: C++ only (`dim_adapt_ref_indicator.hpp`).
 
 ```cpp
@@ -257,6 +258,8 @@ Refinement indicators:
   `beginRefinement`.
 - `maxBulk` = 0 means 4 × threads: set it for thread-count-independent results. `maxEvaluations` counts requested points; below the best
   MI's candidates nothing is added.
+- The quadrature gain is not a substitute for interpolation: effects linear or symmetric about the domain's center integrate to 0, are
+  never refined and are missing in the error estimate.
 - Output norms must not depend on the call history; scalar results must stay bitwise (a single non-negative value is returned
   unchanged).
 
@@ -264,7 +267,7 @@ Misc:
 - `.lint` / `.os` / `.gcda` files without a matching source are stale — do not resurrect sources.
 - Combigrid is only built in CI's **linux-full** job.
 - The thesis predates refactors: never copy its code without checking the API (code wins).
-- Not implemented: interpolation indicators, vector norms from Python callables, dimension-wise boundary offsets, Leja nodes.
+- Not implemented: an indicator for `interpolateLinear`, vector norms from Python callables, dimension-wise boundary offsets, Leja nodes.
 
 ## 7. Python bindings (pysgpp)
 
@@ -284,7 +287,7 @@ bindings or a bound C++ API. Essentials:
   `Unknown SWIG preprocessor directive`.
 - Node families and growths (`Functions.i`): `pysgpp.ClenshawCurtisNodes()`, `pysgpp.DoublingGrowth()`; converted implicitly as a
   single argument, but lists need `NodeFamily(…)` / `GrowthFunction(…)` elements (`setNodeFamilies([NodeFamily(EquidistantNodes()), …])`).
-- Refinement: `refine` on both grids with the four built-in indicators and built-in norms (no Python subclasses, no norms from
+- Refinement: `refine` on both grids with the five built-in indicators and built-in norms (no Python subclasses, no norms from
   Python callables); closure types return copies instead of views. A function evaluating a source function held by another object
   (`refine` via the indicator) needs a handler that finds it (indicator registry).
 - A raising Python callable: the binding records the exception and throws
