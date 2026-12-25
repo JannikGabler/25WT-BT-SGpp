@@ -338,8 +338,9 @@ lower ranks are low / unsized (see their entries).
 | – | WP-106 | Refinement R3: built-in quadrature indicators (old WP-65) + example + feature benchmarks (from WP-102) | accepted (2026-12-13; 2e09b7c97; feature) · owner-placed | feature: gauss d100 ε 1e-3 2 865 evaluations vs. 20.8 M (complete CT); cached 33–57 % of plain evaluations; judged 1.000x, bitwise |
 | – | WP-107 | Refinement R4: Python + docs (old WP-68) → **first usable release** (from WP-102) | accepted (2026-12-13; da2a4a678; feature) · owner-placed | feature: Python == C++ bitwise (9 refinement records, 1 / 16 t); judged C++ bitwise, e2e 0.999x, memory 1.010 (library floor) |
 | – | WP-108 | Refinement R5: vector values (old WP-66 vector part) (from WP-102) | accepted (2026-12-14; 0b21dfceb; feature) · owner-placed | feature: vector run vs. m scalar runs 2.3–11x; scalar bitwise, scalar refinement 16 t 0.991x (owner D8: acceptable); e2e 1.002x, memory 0.999 |
-| – | WP-129 | Vector refinement: outputs of very different magnitudes (owner 2026-12-14; from WP-108) | accepted (2026-12-25; commit pending; exploration + feature) · owner-placed | result: opt-in `relativeMaxNorm` + `estimateOutputMagnitudes`; example's worst relative error 3.4e-6 → 2.5e-7; defaults unchanged, neutral |
-| next | WP-144 | Refinement: f = 0 at the root in all outputs → a tolerance stops the call after one evaluation with 100 % error (scalar too) (owner 2026-12-25; from WP-129) | **in progress** (prompt issued 2026-12-25) · **owner-placed** (2026-12-25: before RP-9) | functional: such calls no longer stop at the root; performance neutral |
+| – | WP-129 | Vector refinement: outputs of very different magnitudes (owner 2026-12-14; from WP-108) | accepted (2026-12-25; 9ed6a19fa; exploration + feature) · owner-placed | result: opt-in `relativeMaxNorm` + `estimateOutputMagnitudes`; example's worst relative error 3.4e-6 → 2.5e-7; defaults unchanged, neutral |
+| – | WP-144 | Refinement: f = 0 at the root in all outputs → a tolerance stops the call after one evaluation with 100 % error (scalar too) (owner 2026-12-25; from WP-129) | accepted (2026-12-26; commit pending; feature) · owner-placed | result: `relTolerance` works for functions that are 0 or round-off at the center (d6: 1 evaluation / 100 % → 4,009 / 2e-8); other calls unchanged, neutral |
+| next | WP-145 | Refinement: multi-indices with contribution 0 are never refined → a tolerance is reported with a large error; + `LinearGrowth` × interpolation gain, round-off contributions (from WP-144) | ready · **owner-placed** (2026-12-26: before RP-9) | functional: fewer silent failures; costs evaluations (to be measured) |
 | – | WP-109 | Refinement R6: `DeltasSparseGrid::refine` (same engine) + merged WP-115 (DSG quadrature index rebuild) (from WP-102 / WP-103) | accepted (2026-12-18; 7f51fd3eb; feature) · owner-placed | result: HISTORY.md |
 | – | WP-110 | Refinement R7: interpolation indicators (old WP-67; D9 in-session) (from WP-102) | accepted (2026-12-25; 33b250c00; feature) · owner-placed | result: interpolation error 1.6x smaller than with the quadrature gain (Genz), 27 → 1.3e-3 (borehole); existing cases neutral |
 | – | WP-111 | Refinement R8: tuning θ / maxBulk / chunking / work gate at 16 and 256 threads (end) (from WP-102) | planned · **owner-placed** (last of the refinement) | unsized (256-core machine) |
@@ -711,6 +712,9 @@ After WP-110 (accepted 2026-12-25; feature, `refine/` 1.006x): WP-129 → ready,
 hygiene AG (test-only `MIRecordMap` functions), Documentation backlog AN; LESSONS: 5 dropped lines + 1 note. Rule-7 counter stays 2. Numbered ranks unchanged.
 After WP-129 (accepted 2026-12-25; exploration + feature, `refine/` 1.001x, defaults unchanged): new **WP-144** (f = 0 at the root; owner: before RP-9) → ready, next.
 "From WP-129" in RP-9, WP-111; hygiene AH, Documentation backlog AO; LESSONS: 5 dropped lines + 2 notes. Rule-7 counter stays 2. Numbered ranks unchanged.
+After WP-144 (accepted 2026-12-26; feature, `refine/` 1.002x, 197 cases byte-identical): new **WP-145** (contributions of 0 are never refined; owner: before RP-9, because a new ranking changes the
+refined grids that RP-9 profiles and WP-111 tunes) → ready, next. "From WP-144" in RP-9, WP-111; hygiene AI, Documentation backlog AP (AN corrected); LESSONS: 5 dropped lines + 1 note.
+Rule-7 counter stays 2. Numbered ranks unchanged.
 
 ---
 
@@ -5642,6 +5646,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   54 vs. 25 ms for the quadrature gain; vector f ≈ 0.2 µs per grid point at m = 16. It also parallelizes over the MIs of a batch → same intra-TG question.
 - **From WP-129** (accepted 2026-12-25): the scaling is opt-in, so the refined MIs and the tuned work profile of the default norms are unchanged. WP-144 (before RP-9) may
   change when a call stops, only where it stops at the root today.
+- **From WP-144** (accepted 2026-12-26): with a relative tolerance the initial batch also contains the root's neighbours (≤ d small MIs). WP-145 (before RP-9) may change the ranking → tune θ / maxBulk on its
+  result. For "engine state kept between calls": today multi-indices refined without an admissible candidate count as active again in the next call (kept state would remove that).
 
 ## WP-112 — FFT machinery: Bluestein for the closed CC rule + simplification review (from WP-84; owner 2026-12-04)
 - **Source**: WP-84 summary, follow-up 2; owner 2026-12-04: new WP that also reviews the complete FFT machinery for
@@ -6288,7 +6294,7 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   prior knowledge); performance neutral. **Risk**: low–medium (semantics of the tolerance; repeated calls).
 - **Dependencies**: WP-108 (accepted); after WP-110 (R7: its interpolation indicators give per-output contributions too →
   one fix for both), before WP-111 (R8: a scaling can change which MIs are refined, i.e. the tuned work profile).
-  **Status**: **accepted** (owner 2026-12-25; commit pending; `summaries/WP-129-output-magnitudes.md`) · **owner-placed** (2026-12-14: after WP-110, before WP-111).
+  **Status**: **accepted** (owner 2026-12-25; 9ed6a19fa; `summaries/WP-129-output-magnitudes.md`) · **owner-placed** (2026-12-14: after WP-110, before WP-111).
 - **From WP-110** (accepted 2026-12-25): `DimAdaptRefInterpGainIndicator` has the same `setOutputNorm` and the same scalar / vector handling as the quadrature
   gain (≈ 25 duplicated lines) → the fix should cover both; a common base of the two fits here. It keeps m values per MI (per output the largest |Δ_ℓ f_k|
   over its points), its tolerances refer to the estimated maximum interpolation error (no volume factor). Known gap of all gain indicators, relevant for the
@@ -6879,7 +6885,39 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
   budget below the root's candidates; f ≡ 0 and constant f; unchanged results elsewhere (existing refinement suites, 197 reference cases bitwise).
 - **Benchmarks**: `dim_adapt_ref/*` micro cases, `^refine/` e2e cases (all stop by budget, so they should not change). **Expected gain**: functional; performance neutral.
   **Risk**: low. **Effort**: ≤ 1 session.
-- **Dependencies**: WP-129 (accepted). **Status**: **in progress** (prompt issued 2026-12-25) · **owner-placed** (2026-12-25: before RP-9).
+- **Dependencies**: WP-129 (accepted). **Status**: **accepted** (owner 2026-12-26; commit pending; `summaries/WP-144-root-zero-tolerance.md`) · **owner-placed** (2026-12-25: before RP-9).
+- **Result** (accepted 2026-12-26): the owner's own rule: option (d3) with the delay of (a) for the relative criterion only; new field `relToleranceReference`. All three master's notes confirmed.
+  Options, decisions, numbers: `results/WP-144/{options,decisions,matrix,user-inputs}.md`. Remaining weaknesses → WP-145.
+
+## WP-145 — Refinement: multi-indices with contribution 0 are never refined (from WP-144; owner 2026-12-26)
+- **Type**: exploration (options with numbers → the owner decides in the session), then feature as agreed. **Source**: WP-144 summary, follow-ups 1–4, and `results/WP-144/user-inputs.md`,
+  sections 3 and 4. Owner 2026-12-26: before RP-9.
+- **Problem (a), the main one**: the engine refines the multi-indices with the largest values first (those below θ times the best are not marked) and stops when η, the sum of the active contributions,
+  meets the tolerance. A multi-index with contribution 0 is therefore never refined while others have a value, and it is invisible in η. sin(2πx₀)·exp(x₁) is 0 along x₁ at x₀ = ½: (0, 1) has the
+  value 0 and stays active, (1, 1) never becomes a candidate → `Tolerance` with 20 % error at an estimate of 1e-11. Independent of the value at the root (f + 1 behaves the same).
+- **Problem (b)**: interpolation gain with `LinearGrowth`: symmetric functions have increments of exactly 0 on every second level (levels not nested) → tolerance met with 10–40 % error. At least a
+  `@warning`, whatever is decided for (a).
+- **Problem (c)**: contributions that are only round-off: quadrature with integral 0 by symmetry (x on [−1, 1]) never meets a relative tolerance (since WP-144 also from the root) → budget used up,
+  endless without one (296 calls of the check that ended well before; 405 with ReLU and f ≡ 0). The engine cannot tell 1e-17 from a function in small units; idea of WP-144: the quadrature gain reports the round-off
+  level of its values (Σ w |f| · 2^-52), at some cost in the hot kernel.
+- **Problem (d), small**: a further call on a finished grid may refine again (1 of 135): multi-indices refined without an admissible candidate count as active again.
+- **Evidence** (WP-144): silent failures (tolerance reported, error > 100x the tolerance or > 1 %) with `relTolerance` only: sin·exp interpolation 125 of 162, quadrature 94 of 324; g-function quadrature
+  177 of 456; Ishigami interpolation 46 of 57; with `bulkThreshold` = 0: 3 / 1 / 43 / 0. Its cost on other functions: median 1.6x (d2), 2.1x (d5), 1.4x (d10), 9x (d30) evaluations. All functions that are 0 at the
+  root: 270 of 1,602 (`relTolerance` 1e-4), recommended robust settings 296 (235 before WP-144); 453 calls report the tolerance instead of the budget since WP-144, 147 of them were better before.
+- **Earlier evidence** (WP-62, prototypes): Gerstner–Griebel's weight w = 0.999 between gain and cost (the summary's suggestion) needed 4–6x the evaluations of w = 1 at d10 and did not reach 1e-4
+  at d50 (`results/WP-62/plan.md` §2, D2); the owner made it "future" in WP-102. θ = 0.1 instead of 0.5: up to +50 % evaluations. That interaction case had nonzero contributions on both axes; the
+  case here (exactly 0 on an axis) was not measured then → check whether the reason still applies, especially for a rule that touches only contributions of 0.
+- **Options to compare**: (1) documentation + robust settings only; (2) weight between gain and cost, as a composite indicator or engine option; (3) a small share of every batch for the cheapest / oldest
+  active multi-indices; (4) rules only for contributions of 0 (master's ideas, not measured): the root's d neighbours are always refined before a tolerance counts (adds up to d(d−1)/2 pairs of
+  level 1: 435 at d30, 4,950 at d100), or multi-indices with contribution 0 are refined once when the tolerance is met, and the call goes on if something appears; (5) report instead of prevent:
+  statistics field with the number of active multi-indices never looked behind. For each: silent failures, evaluations on the other functions (d = 2 … 100), code size, default or opt-in.
+- **Constraints**: values depend only on the MI and its backward box; no dependence on the call history; simple code (owner, WP-102 … 128); additive functions have contributions of 0 on all pairs (a rule that
+  keeps refining zeros explodes there). A changed default changes the refined grids: judged `refine/` cases and refinement reference cases then differ → the owner decides default vs. opt-in, and
+  protected files change by the owner's patch only.
+- **Tests**: the functions above, both gains and a composite, SG and DSG, vector f, abs / rel tolerance, budgets, repeated calls; unchanged results elsewhere (as agreed). **Benchmarks**:
+  `results/WP-144/user-inputs/` (reuse: ≈ 30 s per library), `dim_adapt_ref/*` micro, `^refine/` e2e.
+- **Expected gain**: functional; performance neutral per evaluation, evaluations as measured. **Risk**: medium (ranking of every refinement). **Effort**: 1–2 sessions.
+- **Dependencies**: WP-144 (accepted); before RP-9 and WP-111 (both depend on the refined grids). **Status**: ready · **owner-placed** (2026-12-26: before RP-9).
 
 ## RP-9 — Re-profiling after WP-07 / WP-141 (+ the node-family re-design WP-139a … d)
 - **Type**: re-profiling — success = measurements + re-ranked / new WP proposals; no source changes.
@@ -6888,6 +6926,8 @@ designed in from WP-105 on. User-defined indicators: C++ only. Order (owner): WP
 - **From WP-110** (accepted 2026-12-25): first judged values of the two `refine/…/interp/…` cases (not in `rp-8` → absolute only, sums of `refine/` and `refine/
   expensive` also without them); profile the interpolation gain (d100 cheap, d50 1 µs cached). 197 reference cases.
 - **From WP-129** (accepted 2026-12-25): neutral, no new judged cases. Owner 2026-12-25: WP-144 runs first, so RP-9 covers its stopping rule.
+- **From WP-144** (accepted 2026-12-26): neutral; the judged cases stop by budget and do not exercise the new tolerance check (its cost: `results/WP-144/tolerance_cost.cpp`, d100, 20,000 MIs: no change).
+  Owner 2026-12-26: WP-145 runs first; if it changes the default ranking, `refine/` sums are not comparable with `rp-8` (other grids) → compare per evaluation or with the old ranking.
 - **Dependencies**: none hard. **Status**: planned.
 
 ## RP-7 — Re-profiling after WP-77 / WP-127 (+ first cumulative view of the refinement groups)
@@ -7133,6 +7173,7 @@ from summaries; WP-55 verifies them; no piecemeal fixes before the clean-up WPs)
   indicators use `find(context, idx)` and `insert(context, idx, span)`) → remove; the tests' `SyntheticIndicator` needs adapting.
 - **AH. From WP-129**: `results/WP-108/python_checks.py` / `cpp_reference.cpp` use names removed in WP-138 / 139c (`ClenshawCurtisNodes()`, `setGrowthFunction` now;
   results only, cf. I, J, P, AB). The two gain indicators share ≈ 25 duplicated lines (scalar / vector handling, `setOutputNorm`) → common base if they are touched again.
+- **AI. From WP-144**: `results/WP-139c/ptest.sh` is not executable (tracked as 100644) → `git update-index --chmod=+x` or call it with `bash`.
 - **AE. From WP-94**: the multi-output `InterpolationMethod::interpolate(pos, nodes, values, nOutputs, out)` keeps
   `nOutputs` next to the sized `out` span (redundant, asserted equal); dropping it = a further public interface change
   (owner) — fold into a later API clean-up if the signature is touched again. → gone with WP-139b1 (method `interpolate` removed).
@@ -7458,8 +7499,7 @@ source in brackets and, where known, the target (manual level: new user / advanc
 - **AN. Refinement for interpolation** [WP-110]: why the quadrature gain is no substitute (exactly linear or symmetric effects integrate to 0 and are never refined;
   borehole d8: error stuck at 27 vs. 1.3e-3; its error estimate is far too small, median 0.015 of the true error); formula of the 1D difference weights
   (Δ_ℓ f at a point = one weighted sum over tensor grid ℓ; exact for nested nodes, approximation otherwise); the estimate is conservative (median 3–5x, d100
-  4–8x, max 44x); 64 fixed points can miss local features → own points; a function that is 0 at the root's points meets any relative tolerance at once (all gain
-  indicators); equidistant nodes follow the Runge divergence; `textbookInterpolate` underflows from 1025 nodes per line. Example: borehole function (C++ /
+  4–8x, max 44x); 64 fixed points can miss local features → own points; (a function that is 0 at the root's points: solved for `relTolerance` by WP-144, → AP); equidistant nodes follow the Runge divergence; `textbookInterpolate` underflows from 1025 nodes per line. Example: borehole function (C++ /
   Python). (manual: new user (choice of indicator), advanced user (own points, tolerances), developer (difference weights); header docs mostly done.)
 - **AO. Relative accuracy per output** [WP-129]: outputs of very different magnitudes need `relativeMaxNorm(estimateOutputMagnitudes(f, domain))` in both places
   (`gain.setOutputNorm`, `criteria.outputNorm`; only the stop wastes evaluations, only the ranking may stop too early); `relTolerance` stays relative to the root's
@@ -7468,3 +7508,9 @@ source in brackets and, where known, the target (manual level: new user / advanc
   output of pure round-off (≈ 1e-17) uses up the budget → set its magnitude to 0; the interpolation gain's tolerance is an estimate (true error 1.6x the tolerance in
   one test); narrow peaks can be missed by the 64 points. Rationale: why not the root's contribution or the current integral as the scale. (manual: advanced user
   (vector functions, tolerances), developer (rationale); header docs mostly done.)
+- **AP. Tolerances of the refinement** [WP-144]: the two tolerances are a logical OR on one error estimate; `absTolerance` also counts on a grid with only the root (f ≈ 0 at the center ends the call after one
+  evaluation, also next to a relative tolerance), `relTolerance` only once the root is refined, relative to the root's contribution or, if that is 0 or round-off, to the sum over its neighbours
+  (`relToleranceReference`). Many textbook functions are 0 at the center of their domain (Ishigami, sphere, Rastrigin, Griewank, Sobol' g with a₀ = 0, payoffs). Robust settings: `relTolerance`, a small
+  `absTolerance`, `minTensorGrids` = 1 for the first call, always a budget. Limits: integral 0 by symmetry never meets a relative tolerance (endless without a budget); interactions behind
+  contributions of 0 are missed (sin(2πx₀)·exp(x₁): 20 % error; check with `bulkThreshold` = 0; → WP-145); f = 0 on all axes through the center needs a larger start grid; interpolation gain with
+  `LinearGrowth` on symmetric functions (10–40 % error). (manual: new user (robust settings), advanced user (limits), developer (rationale of the reference); header docs mostly done.)

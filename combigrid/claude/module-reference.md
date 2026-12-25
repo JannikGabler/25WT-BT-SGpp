@@ -836,13 +836,13 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   a forward neighbour, asserted), candidates = (dimension, points) with points O(1) from the parent
   (n_k(ℓ+1) / n_k(ℓ), saturating) and inserted all-or-nothing (budget exceeded → it stays active,
   the call stops; `maxTensorGrids` / `maxEvaluations` never exceeded, both per call), `maxLevel` per
-  component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerance, tolerance
-  ‖η‖ ≤ max(rel · ‖e_root‖, abs) with η = Σ of the active MIs' error contributions per output and
+  component (MIs beyond it are not refined), `minTensorGrids` delays only the tolerances (either one stops; see
+  "Tolerances" below) with η = Σ of the active MIs' error contributions per output and
   ‖·‖ = `criteria.outputNorm` (WP-108, owner D4: a criteria field, default max; until WP-108 every
   output separately, which the max norm reproduces when the outputs scale like the root; owner
   12-08: no tolerance on ranking values; the norm is checked like an indicator value and called on
   nErr zeros in the validation, so a wrong-size `weightedMaxNorm` throws before any change;
-  statistics `errorEstimateNorm` / `rootErrorNorm` = the compared values), `maxSeconds` between
+  statistics `errorEstimateNorm` / `relToleranceReference` = the compared values), `maxSeconds` between
   rounds; nodes extended after a
   round that raised a maximum level (no headroom); counts of new levels from the count functions +
   boundary rule (no nodes needed). `DimAdaptRefContext` (WP-122, owner: plain struct; C++ only —
@@ -876,6 +876,23 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   `maxEvaluations` = requested points, `maxSeconds`), `maxLevel`, bulk marking (`bulkThreshold` = θ, `maxBulk`; 0 = 4 × threads,
   set it for thread-count-independent results); at least one bounding criterion is required. Repeated calls (also with another
   indicator) give the same grid as one built from the same MI set.
+- **Tolerances** (WP-144, owner's rule: `results/WP-144/{options,decisions,user-inputs}.md`): a logical OR on the same ‖η‖; 0 = off.
+  - `absTolerance`: ‖η‖ ≤ abs, checked always. On a grid with only the root, η is the size of f at the root's points: f ≈ 0 there ends the call without a refinement,
+    also with a relative tolerance next to it (intended; `minTensorGrids` = 1 for the first call avoids it).
+  - `relTolerance`: ‖η‖ ≤ rel · reference, not checked before the root is refined (an estimate of 0 at the root would meet every relative tolerance). Reference =
+    ‖e_root‖, or, if that is ≤ `UNUSABLE_ROOT_RATIO` (1e-14) times it, the norm of the sum over the root's forward neighbours (= the estimate right after the root's
+    refinement; statistics `relToleranceReference`). It depends only on f and these neighbours, not on the call history: on a larger grid the initial batch therefore
+    contains them too (with a relative tolerance only; at most d small MIs).
+  - Checked with 29 085 call sequences of 23 typical test functions and further usage patterns (`results/WP-144/user-inputs.md`). Behavior worth knowing:
+    - Many usual test functions are 0 at the center of their domain (Ishigami, sphere, Rastrigin, Griewank, Sobol' g with a₀ = 0; payoffs). They now behave like the same function + 1.
+    - Quadrature with integral 0 by symmetry (x on [−1, 1]): all contributions are round-off, a relative tolerance is never met → budget or `absTolerance`.
+    - Robust settings: `relTolerance`, a small `absTolerance`, `minTensorGrids` = 1 for the first call, a budget.
+    - A multi-index with contribution 0 is refined last (below θ times the best), so interactions with its dimension may never be seen: sin(2πx₀)·exp(x₁), Ishigami and the g-function
+      (interpolation) report the tolerance with errors of 10–100 %. General property of the ranking, not of the reference (f + 1 behaves the same). `bulkThreshold` = 0 finds most of them (evaluations
+      of other functions: median 1.0–2.1x for d ≤ 10, 9x for d = 30).
+  - Rejected: the first refinement of the call as reference (stricter with every call), always the larger of root and neighbours (stops far too early if f is small at
+    the center: error 40 %), a delay of both tolerances (the absolute one should mean what it says), a default `minTensorGrids` = 1 (counts per call: a further call on a
+    finished grid refines again).
 - **Rules for indicators**: values ≥ 0, not NaN, depending only on the MI and its backward box (the engine re-asks: cache by
   content, `MIRecordMap`); one virtual call per batch, never per point; batches run through `tools::parallel::forEachWithScratch`. The built-ins hold f,
   composites their parts **by reference** (they must outlive the indicator; no slicing of a `CachedSourceFunc`). Output norms run
@@ -963,7 +980,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
       d = 8: error stuck at 36 of a range of 300, with the interpolation gain 0.005 at the same 30 000 points; estimate /
       true maximum error: median 0.015 vs. 2.7).
     - Tolerance with the interpolation gain = estimated maximum error of `interpolate` (mostly 0.5–20 times the true one, median 3–5; grows
-      with d: up to 44 times at d = 100). With any gain: if f vanishes at the root's points, a relative tolerance holds at once (`minTensorGrids`).
+      with d: up to 44 times at d = 100).
     - Equidistant nodes: where the interpolant diverges (Runge), the interpolation gain follows the divergence. Not made for
       `interpolateLinear` (its own interpolant; the same weights with hat functions would give its increments).
     - `maxEvaluations` counts **requested** points (Σ nGP of the added TGs), not real evaluations:
@@ -1001,8 +1018,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
         recognized (a tiny magnitude may just be another unit): it takes the whole budget and the other outputs get worse than with
         the default norm (d = 6: quadrature 8e-6 → 9e-5, interpolation 4e-3 → 3e-1). Set its magnitude to 0.
       - Alternative without new evaluations: a first call with a small budget and no tolerance, then
-        `relativeMaxNorm(gain.getIntegral())` on the same grid and indicator (not for integrals ≈ 0). It also gets past a function
-        that is 0 at the root's points.
+        `relativeMaxNorm(gain.getIntegral())` on the same grid and indicator (not for integrals ≈ 0).
     - Increments near round-off: with large budgets the deep increments reach |Δ_ℓ Q| ≈ 1e-16 · |Q|
       (cancellation of Q values of similar size); their ranking is then round-off. Runs that differ
       only in the last bits of Q (e.g. scalar vs. vector kernel, other compilers) may then pick

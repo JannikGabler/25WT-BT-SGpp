@@ -261,6 +261,9 @@ Refinement indicators:
   MI's candidates nothing is added.
 - The quadrature gain is not a substitute for interpolation: effects linear or symmetric about the domain's center integrate to 0, are
   never refined and are missing in the error estimate.
+- Tolerances (either one stops): `absTolerance` also counts on a grid with only the root, so f ≈ 0 at the center ends the call at once (`minTensorGrids` = 1 for the first
+  call); `relTolerance` counts once the root is refined and refers to the root's neighbours if f is 0 there. Integrals that are 0 by symmetry never meet it: set a budget.
+- Multi-indices with contribution 0 are refined last: interactions can be missed although a tolerance is reported (check: `bulkThreshold` = 0).
 - Output norms must not depend on the call history; scalar results must stay bitwise (a single non-negative value is returned
   unchanged).
 - `relativeMaxNorm` belongs in both places, `setOutputNorm` and `criteria.outputNorm`: setting only one wastes evaluations or stops too

@@ -6,6 +6,9 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **Typical user inputs as a behavior check** (WP-144): `results/WP-144/user-inputs/run.sh` runs 29,085 refinement calls (23 functions, 6 grids, all criteria) against an old and a new library in
+  ≈ 30 s, `compare.py` lists changed calls and silent failures (tolerance reported, large error) → reuse it for every change of the ranking or the stopping rule. Build and run it without an
+  exported `LD_LIBRARY_PATH` (it overrides the run path: one comparison was void).
 - **First calibration of a session can be an outlier** (WP-129): micro 1.39 in both runs, then 0.995 / 1.003, cause unknown → repeat `perf.py calibrate` before
   any A/B; use only A/Bs made after a good one.
 - **Moving a source file is a code change for LTO** (WP-129): another directory changes the partitions, a few functions get other sizes → measure the final state
@@ -17,7 +20,7 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 - **Sharing without a counter** (WP-139d): a `shared_ptr` made by the aliasing constructor from an empty owner has no control block, copies count nothing
   (16 t on one shared d100 instruction 2.0–2.2x); only for objects that are never destroyed.
 - **Keep slow commands short** (owner 12-24, WP-139d): parallel test processes (`JOBS=12 results/WP-139c/ptest.sh 3`), short micro filters; no check is skipped.
-- **Fast test runs** (WP-139c): `results/WP-139c/ptest.sh` runs the suite in parallel processes with a passive wait policy: ≈ 20 s (normal) / 50 s (debug)
+- **Fast test runs** (WP-139c): `bash results/WP-139c/ptest.sh` (not executable) runs the suite in parallel processes with a passive wait policy: ≈ 20 s (normal) / 50 s (debug)
   instead of ≈ 6 min.
 - **A `SG_PYTHON=1` build replaces `lib/` by one without FFT** (WP-139c) → rebuild (`perf.py build normal`) before running tests or benchmarks.
 - **Snapshots older than 2064fe69c lack the 7 even-count reference cases** (WP-139c; 195 cases since) → `refcheck --snapshot` needs `--filter`.
@@ -622,3 +625,10 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-129 16 points for the output magnitudes: down to 0.05x of the true maximum (64: 0.46x, 256: 0.69x) → 64.
 - WP-129 options not chosen (owner): scaling built into indicators + engine (B; ≈ 200–300 lines, second stop rule, same accuracy), norm with a context argument (C;
   changes `VectorNorm` for one use): `results/WP-129/options.md`.
+- WP-144 only delaying the tolerance until the root is refined, or a default `minTensorGrids` = 1 (refinement, f = 0 at the root, prototype outside the library): the relative threshold stays 0 →
+  budget used up, 48k instead of 4k evaluations (quadrature d6), endless without a budget; the default also lets every later call on a finished grid refine again → new reference needed.
+- WP-144 reference from the largest instead of the summed neighbours of the root: 4.0k instead of 3.2k evaluations (interpolation d30), not simpler → sum.
+- WP-144 reference always the larger of root and neighbours: stops far too early if f is small at the center (error 40 %, off-center peak, interpolation d6).
+- WP-144 reference from the first refinement of the call (not measured): stricter with every call on a larger start grid, depends on the call history.
+- WP-144 `bulkThreshold` = 0 as a default against missed interactions: silent failures 127 → 3 of 162 (sin·exp, interpolation), but other functions need a median of 1.4–2.1x (d ≤ 10) and 9x (d30)
+  the evaluations → a check, not a default (→ WP-145).

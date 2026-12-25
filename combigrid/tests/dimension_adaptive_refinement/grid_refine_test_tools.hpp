@@ -98,16 +98,18 @@ void checkEqualsFreshGrid(const Grid& grid, const Settings& settings) {
   BOOST_CHECK(operatorResults(grid) == operatorResults(fresh));
 }
 
-/// Refines @p grid and compares everything with the reference from the same start set.
+/// Refines @p grid and compares everything with the reference from the same start set; the root's
+/// contributions are multiplied by @p rootFactor.
 template <typename Grid>
 DimAdaptRefStatistics refineAndCompare(Grid& grid, const DimAdaptRefCriteria& criteria,
-                                       const Settings& settings, const size_t nErr = 1) {
+                                       const Settings& settings, const size_t nErr = 1,
+                                       const double rootFactor = 1.0) {
   const std::set<MI> start = closureOf(grid);
-  SyntheticIndicator indicator(nErr);
+  SyntheticIndicator indicator(nErr, rootFactor);
   indicator.checkContext = true;  // while the set is small
   const DimAdaptRefStatistics stats = grid.refine(indicator, criteria);
-  ReferenceRefinement reference(start, criteria, criteria.maxBulk, nErr,
-                                settings.boundaryLvlOffset);
+  ReferenceRefinement reference(start, criteria, criteria.maxBulk, nErr, settings.boundaryLvlOffset,
+                                rootFactor);
   const ReferenceResult expected = reference.run();
 
   BOOST_CHECK(closureOf(grid) == expected.set);
@@ -121,6 +123,7 @@ DimAdaptRefStatistics refineAndCompare(Grid& grid, const DimAdaptRefCriteria& cr
   BOOST_CHECK_EQUAL(stats.nActive, expected.nActive);
   BOOST_CHECK(stats.errorEstimate == expected.estimate);
   BOOST_CHECK_EQUAL(stats.maxRankingValue, expected.maxRanking);
+  BOOST_CHECK_EQUAL(stats.relToleranceReference, expected.relToleranceReference);
   BOOST_CHECK_EQUAL(stats.addedTensorGrids, expected.set.size() - start.size());
   BOOST_CHECK_EQUAL(indicator.nBegin, 1U);
   BOOST_CHECK_EQUAL(indicator.nEnd, 1U);

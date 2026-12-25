@@ -1,0 +1,720 @@
+nobudget|ackley|2|interp|DOES NOT END | ends  <-- differs
+nobudget|ackley|2|quad|DOES NOT END | ends  <-- differs
+nobudget|ackley|2|quad x new|DOES NOT END | ends  <-- differs
+nobudget|ackley|5|interp|DOES NOT END | DOES NOT END
+nobudget|ackley|5|quad|DOES NOT END | DOES NOT END
+nobudget|ackley|5|quad x new|DOES NOT END | DOES NOT END
+nobudget|constant 0|2|interp|ends | ends
+nobudget|constant 0|2|quad|ends | ends
+nobudget|constant 0|2|quad x new|ends | ends
+nobudget|constant 0|5|interp|ends | ends
+nobudget|constant 0|5|quad|ends | ends
+nobudget|constant 0|5|quad x new|ends | ends
+nobudget|constant 1|2|interp|ends | ends
+nobudget|constant 1|2|quad|ends | ends
+nobudget|constant 1|2|quad x new|ends | ends
+nobudget|constant 1|5|interp|ends | ends
+nobudget|constant 1|5|quad|ends | ends
+nobudget|constant 1|5|quad x new|ends | ends
+nobudget|corner indicator x0,x1<0.4|2|interp|ends | ends
+nobudget|corner indicator x0,x1<0.4|2|quad|ends | ends
+nobudget|corner indicator x0,x1<0.4|2|quad x new|ends | ends
+nobudget|corner indicator x0,x1<0.4|5|interp|ends | ends
+nobudget|corner indicator x0,x1<0.4|5|quad|ends | ends
+nobudget|corner indicator x0,x1<0.4|5|quad x new|ends | ends
+nobudget|deviation f-f(center)|2|interp|ends | ends
+nobudget|deviation f-f(center)|2|quad|ends | ends
+nobudget|deviation f-f(center)|2|quad x new|ends | ends
+nobudget|deviation f-f(center)|5|interp|ends | ends
+nobudget|deviation f-f(center)|5|quad|ends | ends
+nobudget|deviation f-f(center)|5|quad x new|ends | ends
+nobudget|genz cont|2|interp|ends | ends
+nobudget|genz cont|2|quad|ends | ends
+nobudget|genz cont|2|quad x new|ends | ends
+nobudget|genz cont|5|interp|DOES NOT END | DOES NOT END
+nobudget|genz cont|5|quad|ends | ends
+nobudget|genz cont|5|quad x new|ends | ends
+nobudget|genz gauss|2|interp|ends | ends
+nobudget|genz gauss|2|quad|ends | ends
+nobudget|genz gauss|2|quad x new|ends | ends
+nobudget|genz gauss|5|interp|ends | ends
+nobudget|genz gauss|5|quad|ends | ends
+nobudget|genz gauss|5|quad x new|ends | ends
+nobudget|genz osc|2|interp|ends | ends
+nobudget|genz osc|2|quad|ends | ends
+nobudget|genz osc|2|quad x new|ends | ends
+nobudget|genz osc|5|interp|ends | ends
+nobudget|genz osc|5|quad|ends | ends
+nobudget|genz osc|5|quad x new|ends | ends
+nobudget|genz product peak|2|interp|ends | ends
+nobudget|genz product peak|2|quad|ends | ends
+nobudget|genz product peak|2|quad x new|ends | ends
+nobudget|genz product peak|5|interp|ends | ends
+nobudget|genz product peak|5|quad|ends | ends
+nobudget|genz product peak|5|quad x new|ends | ends
+nobudget|g-function a_k=k|2|interp|ends | ends
+nobudget|g-function a_k=k|2|quad|ends | ends
+nobudget|g-function a_k=k|2|quad x new|ends | ends
+nobudget|g-function a_k=k|5|interp|ends | ends
+nobudget|g-function a_k=k|5|quad|ends | ends
+nobudget|g-function a_k=k|5|quad x new|ends | ends
+nobudget|griewank|2|interp|ends | ends
+nobudget|griewank|2|quad|ends | ends
+nobudget|griewank|2|quad x new|ends | ends
+nobudget|griewank|5|interp|ends | ends
+nobudget|griewank|5|quad|ends | ends
+nobudget|griewank|5|quad x new|ends | ends
+nobudget|ishigami|3|interp|ends | ends
+nobudget|ishigami|3|quad|ends | ends
+nobudget|ishigami|3|quad x new|ends | ends
+nobudget|linear|2|interp|ends | ends
+nobudget|linear|2|quad|ends | DOES NOT END  <-- differs
+nobudget|linear|2|quad x new|ends | DOES NOT END  <-- differs
+nobudget|linear|5|interp|ends | ends
+nobudget|linear|5|quad|ends | DOES NOT END  <-- differs
+nobudget|linear|5|quad x new|ends | DOES NOT END  <-- differs
+nobudget|off-centre peak|2|interp|ends | ends
+nobudget|off-centre peak|2|quad|ends | ends
+nobudget|off-centre peak|2|quad x new|ends | ends
+nobudget|off-centre peak|5|interp|ends | ends
+nobudget|off-centre peak|5|quad|ends | ends
+nobudget|off-centre peak|5|quad x new|ends | ends
+nobudget|payoff max(mean-0.6,0)|2|interp|ends | ends
+nobudget|payoff max(mean-0.6,0)|2|quad|ends | ends
+nobudget|payoff max(mean-0.6,0)|2|quad x new|ends | ends
+nobudget|payoff max(mean-0.6,0)|3|interp|ends | DOES NOT END  <-- differs
+nobudget|payoff max(mean-0.6,0)|3|quad|ends | ends
+nobudget|payoff max(mean-0.6,0)|3|quad x new|ends | ends
+nobudget|prod sin(2 pi x)|2|interp|DOES NOT END | ends  <-- differs
+nobudget|prod sin(2 pi x)|2|quad|DOES NOT END | DOES NOT END
+nobudget|prod sin(2 pi x)|2|quad x new|DOES NOT END | DOES NOT END
+nobudget|prod sin(2 pi x)|3|interp|DOES NOT END | ends  <-- differs
+nobudget|prod sin(2 pi x)|3|quad|DOES NOT END | DOES NOT END
+nobudget|prod sin(2 pi x)|3|quad x new|DOES NOT END | DOES NOT END
+nobudget|prod x^2|2|interp|ends | ends
+nobudget|prod x^2|2|quad|ends | ends
+nobudget|prod x^2|2|quad x new|ends | ends
+nobudget|prod x^2|3|interp|ends | ends
+nobudget|prod x^2|3|quad|ends | ends
+nobudget|prod x^2|3|quad x new|ends | ends
+nobudget|rastrigin|2|interp|ends | ends
+nobudget|rastrigin|2|quad|ends | ends
+nobudget|rastrigin|2|quad x new|ends | ends
+nobudget|rastrigin|5|interp|ends | ends
+nobudget|rastrigin|5|quad|ends | ends
+nobudget|rastrigin|5|quad x new|ends | ends
+nobudget|relu|2|interp|ends | ends
+nobudget|relu|2|quad|ends | ends
+nobudget|relu|2|quad x new|ends | ends
+nobudget|relu|5|interp|ends | DOES NOT END  <-- differs
+nobudget|relu|5|quad|ends | DOES NOT END  <-- differs
+nobudget|relu|5|quad x new|ends | DOES NOT END  <-- differs
+nobudget|rosenbrock|2|interp|ends | ends
+nobudget|rosenbrock|2|quad|ends | ends
+nobudget|rosenbrock|2|quad x new|ends | ends
+nobudget|rosenbrock|5|interp|ends | ends
+nobudget|rosenbrock|5|quad|ends | ends
+nobudget|rosenbrock|5|quad x new|ends | ends
+nobudget|sin(2 pi x0) exp(x1..)|2|interp|DOES NOT END | ends  <-- differs
+nobudget|sin(2 pi x0) exp(x1..)|2|quad|DOES NOT END | ends  <-- differs
+nobudget|sin(2 pi x0) exp(x1..)|2|quad x new|DOES NOT END | ends  <-- differs
+nobudget|sin(2 pi x0) exp(x1..)|5|interp|DOES NOT END | ends  <-- differs
+nobudget|sin(2 pi x0) exp(x1..)|5|quad|ends | ends
+nobudget|sin(2 pi x0) exp(x1..)|5|quad x new|ends | ends
+nobudget|sphere|2|interp|ends | ends
+nobudget|sphere|2|quad|ends | ends
+nobudget|sphere|2|quad x new|ends | ends
+nobudget|sphere|5|interp|ends | ends
+nobudget|sphere|5|quad|ends | ends
+nobudget|sphere|5|quad x new|ends | ends
+nobudget|sum sin(2 pi x)|2|interp|DOES NOT END | ends  <-- differs
+nobudget|sum sin(2 pi x)|2|quad|DOES NOT END | DOES NOT END
+nobudget|sum sin(2 pi x)|2|quad x new|DOES NOT END | DOES NOT END
+nobudget|sum sin(2 pi x)|5|interp|DOES NOT END | ends  <-- differs
+nobudget|sum sin(2 pi x)|5|quad|DOES NOT END | DOES NOT END
+nobudget|sum sin(2 pi x)|5|quad x new|DOES NOT END | DOES NOT END
+scale|ackley|2|interp|same grid | same grid
+scale|ackley|2|quad|same grid | same grid
+scale|ackley|2|quad x new|same grid | same grid
+scale|ackley|5|interp|same grid | same grid
+scale|ackley|5|quad|same grid | same grid
+scale|ackley|5|quad x new|same grid | same grid
+scale|constant 0|2|interp|same grid | same grid
+scale|constant 0|2|quad|same grid | same grid
+scale|constant 0|2|quad x new|same grid | same grid
+scale|constant 0|5|interp|same grid | same grid
+scale|constant 0|5|quad|same grid | same grid
+scale|constant 0|5|quad x new|same grid | same grid
+scale|constant 1|2|interp|same grid | same grid
+scale|constant 1|2|quad|same grid | same grid
+scale|constant 1|2|quad x new|same grid | same grid
+scale|constant 1|5|interp|same grid | same grid
+scale|constant 1|5|quad|same grid | same grid
+scale|constant 1|5|quad x new|same grid | same grid
+scale|corner indicator x0,x1<0.4|2|interp|same grid | same grid
+scale|corner indicator x0,x1<0.4|2|quad|same grid | same grid
+scale|corner indicator x0,x1<0.4|2|quad x new|same grid | same grid
+scale|corner indicator x0,x1<0.4|5|interp|same grid | same grid
+scale|corner indicator x0,x1<0.4|5|quad|same grid | same grid
+scale|corner indicator x0,x1<0.4|5|quad x new|same grid | same grid
+scale|deviation f-f(center)|2|interp|same grid | same grid
+scale|deviation f-f(center)|2|quad|same grid | same grid
+scale|deviation f-f(center)|2|quad x new|same grid | same grid
+scale|deviation f-f(center)|5|interp|same grid | same grid
+scale|deviation f-f(center)|5|quad|same grid | same grid
+scale|deviation f-f(center)|5|quad x new|same grid | same grid
+scale|genz cont|2|interp|same grid | same grid
+scale|genz cont|2|quad|same grid | same grid
+scale|genz cont|2|quad x new|same grid | same grid
+scale|genz cont|5|interp|same grid | same grid
+scale|genz cont|5|quad|same grid | same grid
+scale|genz cont|5|quad x new|same grid | same grid
+scale|genz gauss|2|interp|same grid | same grid
+scale|genz gauss|2|quad|same grid | same grid
+scale|genz gauss|2|quad x new|same grid | same grid
+scale|genz gauss|5|interp|same grid | same grid
+scale|genz gauss|5|quad|same grid | same grid
+scale|genz gauss|5|quad x new|same grid | same grid
+scale|genz osc|2|interp|same grid | same grid
+scale|genz osc|2|quad|same grid | same grid
+scale|genz osc|2|quad x new|same grid | same grid
+scale|genz osc|5|interp|same grid | same grid
+scale|genz osc|5|quad|same grid | same grid
+scale|genz osc|5|quad x new|same grid | same grid
+scale|genz product peak|2|interp|same grid | same grid
+scale|genz product peak|2|quad|same grid | same grid
+scale|genz product peak|2|quad x new|same grid | same grid
+scale|genz product peak|5|interp|same grid | same grid
+scale|genz product peak|5|quad|same grid | same grid
+scale|genz product peak|5|quad x new|same grid | same grid
+scale|g-function a_k=k|2|interp|same grid | same grid
+scale|g-function a_k=k|2|quad|same grid | same grid
+scale|g-function a_k=k|2|quad x new|same grid | same grid
+scale|g-function a_k=k|5|interp|same grid | same grid
+scale|g-function a_k=k|5|quad|same grid | same grid
+scale|g-function a_k=k|5|quad x new|same grid | same grid
+scale|griewank|2|interp|same grid | same grid
+scale|griewank|2|quad|same grid | same grid
+scale|griewank|2|quad x new|same grid | same grid
+scale|griewank|5|interp|same grid | same grid
+scale|griewank|5|quad|same grid | same grid
+scale|griewank|5|quad x new|same grid | same grid
+scale|ishigami|3|interp|same grid | same grid
+scale|ishigami|3|quad|same grid | same grid
+scale|ishigami|3|quad x new|same grid | same grid
+scale|linear|2|interp|same grid | same grid
+scale|linear|2|quad|same grid | same grid
+scale|linear|2|quad x new|same grid | same grid
+scale|linear|5|interp|same grid | same grid
+scale|linear|5|quad|same grid | same grid
+scale|linear|5|quad x new|same grid | same grid
+scale|off-centre peak|2|interp|same grid | same grid
+scale|off-centre peak|2|quad|same grid | same grid
+scale|off-centre peak|2|quad x new|same grid | same grid
+scale|off-centre peak|5|interp|same grid | same grid
+scale|off-centre peak|5|quad|same grid | same grid
+scale|off-centre peak|5|quad x new|same grid | same grid
+scale|payoff max(mean-0.6,0)|2|interp|same grid | same grid
+scale|payoff max(mean-0.6,0)|2|quad|same grid | same grid
+scale|payoff max(mean-0.6,0)|2|quad x new|same grid | same grid
+scale|payoff max(mean-0.6,0)|3|interp|same grid | same grid
+scale|payoff max(mean-0.6,0)|3|quad|same grid | same grid
+scale|payoff max(mean-0.6,0)|3|quad x new|same grid | same grid
+scale|prod sin(2 pi x)|2|interp|same grid | same grid
+scale|prod sin(2 pi x)|2|quad|same grid | same grid
+scale|prod sin(2 pi x)|2|quad x new|same grid | same grid
+scale|prod sin(2 pi x)|3|interp|same grid | same grid
+scale|prod sin(2 pi x)|3|quad|same grid | same grid
+scale|prod sin(2 pi x)|3|quad x new|same grid | same grid
+scale|prod x^2|2|interp|same grid | same grid
+scale|prod x^2|2|quad|same grid | same grid
+scale|prod x^2|2|quad x new|same grid | same grid
+scale|prod x^2|3|interp|same grid | same grid
+scale|prod x^2|3|quad|same grid | same grid
+scale|prod x^2|3|quad x new|same grid | same grid
+scale|rastrigin|2|interp|same grid | same grid
+scale|rastrigin|2|quad|same grid | same grid
+scale|rastrigin|2|quad x new|same grid | same grid
+scale|rastrigin|5|interp|same grid | same grid
+scale|rastrigin|5|quad|same grid | same grid
+scale|rastrigin|5|quad x new|same grid | same grid
+scale|relu|2|interp|same grid | same grid
+scale|relu|2|quad|same grid | same grid
+scale|relu|2|quad x new|same grid | same grid
+scale|relu|5|interp|same grid | same grid
+scale|relu|5|quad|same grid | same grid
+scale|relu|5|quad x new|same grid | same grid
+scale|rosenbrock|2|interp|same grid | same grid
+scale|rosenbrock|2|quad|same grid | same grid
+scale|rosenbrock|2|quad x new|same grid | same grid
+scale|rosenbrock|5|interp|same grid | same grid
+scale|rosenbrock|5|quad|same grid | same grid
+scale|rosenbrock|5|quad x new|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|2|interp|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|2|quad|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|2|quad x new|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|5|interp|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|5|quad|same grid | same grid
+scale|sin(2 pi x0) exp(x1..)|5|quad x new|same grid | same grid
+scale|sphere|2|interp|same grid | same grid
+scale|sphere|2|quad|same grid | same grid
+scale|sphere|2|quad x new|same grid | same grid
+scale|sphere|5|interp|same grid | same grid
+scale|sphere|5|quad|same grid | same grid
+scale|sphere|5|quad x new|same grid | same grid
+scale|sum sin(2 pi x)|2|interp|same grid | same grid
+scale|sum sin(2 pi x)|2|quad|same grid | same grid
+scale|sum sin(2 pi x)|2|quad x new|same grid | same grid
+scale|sum sin(2 pi x)|5|interp|same grid | same grid
+scale|sum sin(2 pi x)|5|quad|same grid | same grid
+scale|sum sin(2 pi x)|5|quad x new|same grid | same grid
+threads|ackley|2|interp|same grid | same grid
+threads|ackley|2|quad|same grid | same grid
+threads|ackley|2|quad x new|same grid | same grid
+threads|ackley|5|interp|same grid | same grid
+threads|ackley|5|quad|same grid | same grid
+threads|ackley|5|quad x new|same grid | same grid
+threads|constant 0|2|interp|same grid | same grid
+threads|constant 0|2|quad|same grid | same grid
+threads|constant 0|2|quad x new|same grid | same grid
+threads|constant 0|5|interp|same grid | same grid
+threads|constant 0|5|quad|same grid | same grid
+threads|constant 0|5|quad x new|same grid | same grid
+threads|constant 1|2|interp|same grid | same grid
+threads|constant 1|2|quad|same grid | same grid
+threads|constant 1|2|quad x new|same grid | same grid
+threads|constant 1|5|interp|same grid | same grid
+threads|constant 1|5|quad|same grid | same grid
+threads|constant 1|5|quad x new|same grid | same grid
+threads|corner indicator x0,x1<0.4|2|interp|same grid | same grid
+threads|corner indicator x0,x1<0.4|2|quad|same grid | same grid
+threads|corner indicator x0,x1<0.4|2|quad x new|same grid | same grid
+threads|corner indicator x0,x1<0.4|5|interp|same grid | same grid
+threads|corner indicator x0,x1<0.4|5|quad|same grid | same grid
+threads|corner indicator x0,x1<0.4|5|quad x new|same grid | same grid
+threads|deviation f-f(center)|2|interp|same grid | same grid
+threads|deviation f-f(center)|2|quad|same grid | same grid
+threads|deviation f-f(center)|2|quad x new|same grid | same grid
+threads|deviation f-f(center)|5|interp|same grid | same grid
+threads|deviation f-f(center)|5|quad|same grid | same grid
+threads|deviation f-f(center)|5|quad x new|same grid | same grid
+threads|genz cont|2|interp|same grid | same grid
+threads|genz cont|2|quad|same grid | same grid
+threads|genz cont|2|quad x new|same grid | same grid
+threads|genz cont|5|interp|same grid | same grid
+threads|genz cont|5|quad|same grid | same grid
+threads|genz cont|5|quad x new|same grid | same grid
+threads|genz gauss|2|interp|same grid | same grid
+threads|genz gauss|2|quad|same grid | same grid
+threads|genz gauss|2|quad x new|same grid | same grid
+threads|genz gauss|5|interp|same grid | same grid
+threads|genz gauss|5|quad|same grid | same grid
+threads|genz gauss|5|quad x new|same grid | same grid
+threads|genz osc|2|interp|same grid | same grid
+threads|genz osc|2|quad|same grid | same grid
+threads|genz osc|2|quad x new|same grid | same grid
+threads|genz osc|5|interp|same grid | same grid
+threads|genz osc|5|quad|same grid | same grid
+threads|genz osc|5|quad x new|same grid | same grid
+threads|genz product peak|2|interp|same grid | same grid
+threads|genz product peak|2|quad|same grid | same grid
+threads|genz product peak|2|quad x new|same grid | same grid
+threads|genz product peak|5|interp|same grid | same grid
+threads|genz product peak|5|quad|same grid | same grid
+threads|genz product peak|5|quad x new|same grid | same grid
+threads|g-function a_k=k|2|interp|same grid | same grid
+threads|g-function a_k=k|2|quad|same grid | same grid
+threads|g-function a_k=k|2|quad x new|same grid | same grid
+threads|g-function a_k=k|5|interp|same grid | same grid
+threads|g-function a_k=k|5|quad|same grid | same grid
+threads|g-function a_k=k|5|quad x new|same grid | same grid
+threads|griewank|2|interp|same grid | same grid
+threads|griewank|2|quad|same grid | same grid
+threads|griewank|2|quad x new|same grid | same grid
+threads|griewank|5|interp|same grid | same grid
+threads|griewank|5|quad|same grid | same grid
+threads|griewank|5|quad x new|same grid | same grid
+threads|ishigami|3|interp|same grid | same grid
+threads|ishigami|3|quad|same grid | same grid
+threads|ishigami|3|quad x new|same grid | same grid
+threads|linear|2|interp|same grid | same grid
+threads|linear|2|quad|same grid | same grid
+threads|linear|2|quad x new|same grid | same grid
+threads|linear|5|interp|same grid | same grid
+threads|linear|5|quad|same grid | same grid
+threads|linear|5|quad x new|same grid | same grid
+threads|off-centre peak|2|interp|same grid | same grid
+threads|off-centre peak|2|quad|same grid | same grid
+threads|off-centre peak|2|quad x new|same grid | same grid
+threads|off-centre peak|5|interp|same grid | same grid
+threads|off-centre peak|5|quad|same grid | same grid
+threads|off-centre peak|5|quad x new|same grid | same grid
+threads|payoff max(mean-0.6,0)|2|interp|same grid | same grid
+threads|payoff max(mean-0.6,0)|2|quad|same grid | same grid
+threads|payoff max(mean-0.6,0)|2|quad x new|same grid | same grid
+threads|payoff max(mean-0.6,0)|3|interp|same grid | same grid
+threads|payoff max(mean-0.6,0)|3|quad|same grid | same grid
+threads|payoff max(mean-0.6,0)|3|quad x new|same grid | same grid
+threads|prod sin(2 pi x)|2|interp|same grid | same grid
+threads|prod sin(2 pi x)|2|quad|same grid | same grid
+threads|prod sin(2 pi x)|2|quad x new|same grid | same grid
+threads|prod sin(2 pi x)|3|interp|same grid | same grid
+threads|prod sin(2 pi x)|3|quad|same grid | same grid
+threads|prod sin(2 pi x)|3|quad x new|same grid | same grid
+threads|prod x^2|2|interp|same grid | same grid
+threads|prod x^2|2|quad|same grid | same grid
+threads|prod x^2|2|quad x new|same grid | same grid
+threads|prod x^2|3|interp|same grid | same grid
+threads|prod x^2|3|quad|same grid | same grid
+threads|prod x^2|3|quad x new|same grid | same grid
+threads|rastrigin|2|interp|same grid | same grid
+threads|rastrigin|2|quad|same grid | same grid
+threads|rastrigin|2|quad x new|same grid | same grid
+threads|rastrigin|5|interp|same grid | same grid
+threads|rastrigin|5|quad|same grid | same grid
+threads|rastrigin|5|quad x new|same grid | same grid
+threads|relu|2|interp|same grid | same grid
+threads|relu|2|quad|same grid | same grid
+threads|relu|2|quad x new|same grid | same grid
+threads|relu|5|interp|same grid | same grid
+threads|relu|5|quad|same grid | same grid
+threads|relu|5|quad x new|same grid | same grid
+threads|rosenbrock|2|interp|same grid | same grid
+threads|rosenbrock|2|quad|same grid | same grid
+threads|rosenbrock|2|quad x new|same grid | same grid
+threads|rosenbrock|5|interp|same grid | same grid
+threads|rosenbrock|5|quad|same grid | same grid
+threads|rosenbrock|5|quad x new|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|2|interp|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|2|quad|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|2|quad x new|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|5|interp|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|5|quad|same grid | same grid
+threads|sin(2 pi x0) exp(x1..)|5|quad x new|same grid | same grid
+threads|sphere|2|interp|same grid | same grid
+threads|sphere|2|quad|same grid | same grid
+threads|sphere|2|quad x new|same grid | same grid
+threads|sphere|5|interp|same grid | same grid
+threads|sphere|5|quad|same grid | same grid
+threads|sphere|5|quad x new|same grid | same grid
+threads|sum sin(2 pi x)|2|interp|same grid | same grid
+threads|sum sin(2 pi x)|2|quad|same grid | same grid
+threads|sum sin(2 pi x)|2|quad x new|same grid | same grid
+threads|sum sin(2 pi x)|5|interp|same grid | same grid
+threads|sum sin(2 pi x)|5|quad|same grid | same grid
+threads|sum sin(2 pi x)|5|quad x new|same grid | same grid
+tighten|ackley|2|interp|E 4609, E 9729, E 14849, budget | E 4609, E 9729, E 14849, budget
+tighten|ackley|2|quad|E 5377, E 10241, E 15361, budget | T 257, E 6145, E 10241, budget  <-- differs
+tighten|ackley|2|quad x new|E 5633, E 10753, E 15361, budget | T 257, E 6145, E 10753, budget  <-- differs
+tighten|ackley|5|interp|E 6481, E 11425, E 15649, budget | E 6481, E 11425, E 15649, budget
+tighten|ackley|5|quad|E 6561, E 10913, E 14497, budget | E 6561, E 10913, E 14497, budget
+tighten|ackley|5|quad x new|E 6433, E 10913, E 14753, budget | E 6433, E 10913, E 14753, budget
+tighten|constant 0|2|interp|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|constant 0|2|quad|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|constant 0|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|constant 0|5|interp|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|constant 0|5|quad|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|constant 0|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|constant 1|2|interp|T 9, T 9, T 9, further calls add nothing | T 9, T 9, T 9, further calls add nothing
+tighten|constant 1|2|quad|T 9, T 9, T 9, further calls add nothing | T 9, T 9, T 9, further calls add nothing
+tighten|constant 1|2|quad x new|T 9, T 9, T 9, further calls add nothing | T 9, T 9, T 9, further calls add nothing
+tighten|constant 1|5|interp|T 21, T 21, T 21, further calls add nothing | T 21, T 21, T 21, further calls add nothing
+tighten|constant 1|5|quad|T 21, T 21, T 21, further calls add nothing | T 21, T 21, T 21, further calls add nothing
+tighten|constant 1|5|quad x new|T 21, T 21, T 21, further calls add nothing | T 21, T 21, T 21, further calls add nothing
+tighten|corner indicator x0,x1<0.4|2|interp|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|corner indicator x0,x1<0.4|2|quad|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|corner indicator x0,x1<0.4|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|corner indicator x0,x1<0.4|5|interp|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|corner indicator x0,x1<0.4|5|quad|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|corner indicator x0,x1<0.4|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 21, T 21, T 21, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|2|interp|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 57, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|2|quad|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 57, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 57, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|5|interp|T 1, T 1, T 1, further calls add nothing | T 329, T 2193, T 3601, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|5|quad|T 1, T 1, T 1, further calls add nothing | T 81, T 201, T 721, further calls add nothing  <-- differs
+tighten|deviation f-f(center)|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 81, T 201, T 913, further calls add nothing  <-- differs
+tighten|genz cont|2|interp|T 1153, E 7681, E 12289, budget | T 1153, E 7681, E 12289, budget
+tighten|genz cont|2|quad|T 33, T 1537, E 8705, budget | T 33, T 1537, E 8705, budget
+tighten|genz cont|2|quad x new|T 73, T 1537, E 7169, budget | T 73, T 1537, E 7169, budget
+tighten|genz cont|5|interp|E 6977, E 13473, E 20033, budget | E 6977, E 13473, E 20033, budget
+tighten|genz cont|5|quad|T 353, E 8193, E 15137, budget | T 353, E 8193, E 15137, budget
+tighten|genz cont|5|quad x new|T 425, E 7793, E 14401, budget | T 425, E 7793, E 14401, budget
+tighten|genz gauss|2|interp|T 57, T 129, T 177, further calls add nothing | T 57, T 129, T 177, further calls add nothing
+tighten|genz gauss|2|quad|T 33, T 57, T 129, further calls add nothing | T 33, T 57, T 129, further calls add nothing
+tighten|genz gauss|2|quad x new|T 33, T 57, T 81, further calls add nothing | T 33, T 57, T 81, further calls add nothing
+tighten|genz gauss|5|interp|T 321, T 1529, T 4977, further calls add nothing | T 321, T 1529, T 4977, further calls add nothing
+tighten|genz gauss|5|quad|T 81, T 401, T 1769, further calls add nothing | T 81, T 401, T 1769, further calls add nothing
+tighten|genz gauss|5|quad x new|T 133, T 593, T 1785, further calls add nothing | T 133, T 593, T 1785, further calls add nothing
+tighten|genz osc|2|interp|T 33, T 57, T 97, further calls add nothing | T 33, T 57, T 97, further calls add nothing
+tighten|genz osc|2|quad|T 33, T 57, T 57, further calls add nothing | T 33, T 57, T 57, further calls add nothing
+tighten|genz osc|2|quad x new|T 33, T 57, T 57, further calls add nothing | T 33, T 57, T 57, further calls add nothing
+tighten|genz osc|5|interp|T 1425, T 3601, T 6265, further calls add nothing | T 1425, T 3601, T 6265, further calls add nothing
+tighten|genz osc|5|quad|T 81, T 337, T 977, further calls add nothing | T 81, T 337, T 977, further calls add nothing
+tighten|genz osc|5|quad x new|T 133, T 337, T 1177, further calls add nothing | T 133, T 337, T 1177, further calls add nothing
+tighten|genz product peak|2|interp|T 57, T 145, T 353, further calls add nothing | T 57, T 145, T 353, further calls add nothing
+tighten|genz product peak|2|quad|T 33, T 81, T 145, further calls add nothing | T 33, T 81, T 145, further calls add nothing
+tighten|genz product peak|2|quad x new|T 57, T 81, T 145, further calls add nothing | T 57, T 81, T 145, further calls add nothing
+tighten|genz product peak|5|interp|T 1105, E 6433, E 10785, budget | T 1105, E 6433, E 10785, budget
+tighten|genz product peak|5|quad|T 401, T 2153, T 6177, FURTHER CALLS ADD GRIDS | T 401, T 2153, T 6177, FURTHER CALLS ADD GRIDS
+tighten|genz product peak|5|quad x new|T 257, T 1713, T 6625, further calls add nothing | T 257, T 1713, T 6625, further calls add nothing
+tighten|g-function a_k=k|2|interp|T 1, T 1, T 1, further calls add nothing | T 133, T 2053, E 8197, budget  <-- differs
+tighten|g-function a_k=k|2|quad|T 1, T 1, T 1, further calls add nothing | T 37, T 261, T 4101, further calls add nothing  <-- differs
+tighten|g-function a_k=k|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 37, T 261, T 4101, further calls add nothing  <-- differs
+tighten|g-function a_k=k|5|interp|T 1, T 1, T 1, further calls add nothing | T 145, T 2065, E 8209, budget  <-- differs
+tighten|g-function a_k=k|5|quad|T 1, T 1, T 1, further calls add nothing | T 49, T 273, T 4113, further calls add nothing  <-- differs
+tighten|g-function a_k=k|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 49, T 273, T 4113, further calls add nothing  <-- differs
+tighten|griewank|2|interp|T 1, T 1, T 1, further calls add nothing | T 97, T 177, T 321, further calls add nothing  <-- differs
+tighten|griewank|2|quad|T 1, T 1, T 1, further calls add nothing | T 57, T 97, T 257, further calls add nothing  <-- differs
+tighten|griewank|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 81, T 97, T 257, further calls add nothing  <-- differs
+tighten|griewank|5|interp|T 1, T 1, T 1, further calls add nothing | E 5801, E 9105, E 11665, budget  <-- differs
+tighten|griewank|5|quad|T 1, T 1, T 1, further calls add nothing | T 5649, E 9681, E 13193, budget  <-- differs
+tighten|griewank|5|quad x new|T 1, T 1, T 1, further calls add nothing | E 5985, E 10065, E 13585, budget  <-- differs
+tighten|ishigami|3|interp|T 1, T 1, T 1, further calls add nothing | T 69, T 69, T 85, further calls add nothing  <-- differs
+tighten|ishigami|3|quad|T 1, T 1, T 1, further calls add nothing | T 25, T 41, T 41, further calls add nothing  <-- differs
+tighten|ishigami|3|quad x new|T 1, T 1, T 1, further calls add nothing | T 25, T 41, T 41, further calls add nothing  <-- differs
+tighten|linear|2|interp|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 33, further calls add nothing  <-- differs
+tighten|linear|2|quad|T 1, T 1, T 1, further calls add nothing | E 8289, E 16561, E 16561, budget  <-- differs
+tighten|linear|2|quad x new|T 1, T 1, T 1, further calls add nothing | E 7297, E 14337, E 17409, budget  <-- differs
+tighten|linear|5|interp|T 1, T 1, T 1, further calls add nothing | T 201, T 201, T 201, further calls add nothing  <-- differs
+tighten|linear|5|quad|T 1, T 1, T 1, further calls add nothing | E 8301, E 16573, E 16573, budget  <-- differs
+tighten|linear|5|quad x new|T 1, T 1, T 1, further calls add nothing | E 5577, E 10073, E 17433, budget  <-- differs
+tighten|off-centre peak|2|interp|T 609, T 609, T 1473, further calls add nothing | T 609, T 609, T 1473, further calls add nothing
+tighten|off-centre peak|2|quad|T 177, T 337, T 609, further calls add nothing | T 177, T 337, T 609, further calls add nothing
+tighten|off-centre peak|2|quad x new|T 177, T 481, T 609, further calls add nothing | T 177, T 481, T 609, further calls add nothing
+tighten|off-centre peak|5|interp|E 6081, E 10433, E 13577, budget | E 6081, E 10433, E 13577, budget
+tighten|off-centre peak|5|quad|E 5601, E 9673, E 13513, budget | E 5601, E 9673, E 13513, budget
+tighten|off-centre peak|5|quad x new|E 5161, E 9201, E 12881, budget | E 5161, E 9201, E 12881, budget
+tighten|payoff max(mean-0.6,0)|2|interp|T 1, T 1, T 1, further calls add nothing | T 1153, E 6273, E 10497, budget  <-- differs
+tighten|payoff max(mean-0.6,0)|2|quad|T 1, T 1, T 1, further calls add nothing | T 257, T 2561, E 6657, budget  <-- differs
+tighten|payoff max(mean-0.6,0)|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 449, T 2561, E 7425, budget  <-- differs
+tighten|payoff max(mean-0.6,0)|3|interp|T 1, T 1, T 1, further calls add nothing | E 3553, E 6849, E 9665, budget  <-- differs
+tighten|payoff max(mean-0.6,0)|3|quad|T 1, T 1, T 1, further calls add nothing | T 137, E 3681, E 7809, budget  <-- differs
+tighten|payoff max(mean-0.6,0)|3|quad x new|T 1, T 1, T 1, further calls add nothing | T 137, E 5121, E 8833, budget  <-- differs
+tighten|prod sin(2 pi x)|2|interp|E 5121, E 8705, E 12801, budget | T 97, T 321, T 321, further calls add nothing  <-- differs
+tighten|prod sin(2 pi x)|2|quad|E 5505, E 9985, E 13569, budget | E 5505, E 9985, E 13569, budget
+tighten|prod sin(2 pi x)|2|quad x new|E 5121, E 9985, E 13569, budget | E 5121, E 9985, E 13569, budget
+tighten|prod sin(2 pi x)|3|interp|E 3425, E 6593, E 9409, budget | T 753, E 3937, T 4961, further calls add nothing  <-- differs
+tighten|prod sin(2 pi x)|3|quad|E 4001, E 7489, E 10049, budget | E 4001, E 7489, E 10049, budget
+tighten|prod sin(2 pi x)|3|quad x new|E 4001, E 7745, E 9153, budget | E 4001, E 7745, E 9153, budget
+tighten|prod x^2|2|interp|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|prod x^2|2|quad|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|prod x^2|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 9, T 9, T 9, further calls add nothing  <-- differs
+tighten|prod x^2|3|interp|T 1, T 1, T 1, further calls add nothing | T 13, T 13, T 13, further calls add nothing  <-- differs
+tighten|prod x^2|3|quad|T 1, T 1, T 1, further calls add nothing | T 13, T 13, T 13, further calls add nothing  <-- differs
+tighten|prod x^2|3|quad x new|T 1, T 1, T 1, further calls add nothing | T 13, T 13, T 13, further calls add nothing  <-- differs
+tighten|rastrigin|2|interp|T 1, T 1, T 1, further calls add nothing | T 273, T 273, T 273, further calls add nothing  <-- differs
+tighten|rastrigin|2|quad|T 1, T 1, T 1, further calls add nothing | T 145, T 145, T 273, further calls add nothing  <-- differs
+tighten|rastrigin|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 145, T 145, T 273, further calls add nothing  <-- differs
+tighten|rastrigin|5|interp|T 1, T 1, T 1, further calls add nothing | T 801, T 801, T 801, further calls add nothing  <-- differs
+tighten|rastrigin|5|quad|T 1, T 1, T 1, further calls add nothing | T 481, T 481, T 801, further calls add nothing  <-- differs
+tighten|rastrigin|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 481, T 481, T 801, further calls add nothing  <-- differs
+tighten|relu|2|interp|T 1, T 1, T 1, further calls add nothing | T 2497, E 7425, E 12289, budget  <-- differs
+tighten|relu|2|quad|T 1, T 1, T 1, further calls add nothing | T 321, E 4865, E 10241, budget  <-- differs
+tighten|relu|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 321, E 6145, E 10753, budget  <-- differs
+tighten|relu|5|interp|T 1, T 1, T 1, further calls add nothing | E 6105, E 10257, E 15249, budget  <-- differs
+tighten|relu|5|quad|T 1, T 1, T 1, further calls add nothing | E 6457, E 10961, E 14417, budget  <-- differs
+tighten|relu|5|quad x new|T 1, T 1, T 1, further calls add nothing | E 6433, E 11041, E 15457, budget  <-- differs
+tighten|rosenbrock|2|interp|T 33, T 33, T 33, further calls add nothing | T 33, T 33, T 33, further calls add nothing
+tighten|rosenbrock|2|quad|T 33, T 33, T 33, further calls add nothing | T 33, T 33, T 33, further calls add nothing
+tighten|rosenbrock|2|quad x new|T 33, T 33, T 33, further calls add nothing | T 33, T 33, T 33, further calls add nothing
+tighten|rosenbrock|5|interp|T 201, T 201, T 201, further calls add nothing | T 201, T 201, T 201, further calls add nothing
+tighten|rosenbrock|5|quad|T 201, T 201, T 201, further calls add nothing | T 201, T 201, T 201, further calls add nothing
+tighten|rosenbrock|5|quad x new|T 201, T 201, T 201, further calls add nothing | T 201, T 201, T 201, further calls add nothing
+tighten|sin(2 pi x0) exp(x1..)|2|interp|E 8197, E 16389, E 16389, budget | T 21, T 37, T 37, further calls add nothing  <-- differs
+tighten|sin(2 pi x0) exp(x1..)|2|quad|E 8197, E 16389, E 16389, budget | T 21, T 21, T 37, further calls add nothing  <-- differs
+tighten|sin(2 pi x0) exp(x1..)|2|quad x new|E 8201, E 16393, E 24585, budget | T 21, T 21, T 37, further calls add nothing  <-- differs
+tighten|sin(2 pi x0) exp(x1..)|5|interp|E 8209, E 16401, E 16401, budget | T 33, T 49, T 49, further calls add nothing  <-- differs
+tighten|sin(2 pi x0) exp(x1..)|5|quad|E 8209, E 16401, E 16401, budget | T 33, T 33, T 49, further calls add nothing  <-- differs
+tighten|sin(2 pi x0) exp(x1..)|5|quad x new|E 8617, E 16809, E 16809, budget | T 33, T 33, T 49, further calls add nothing  <-- differs
+tighten|sphere|2|interp|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 33, further calls add nothing  <-- differs
+tighten|sphere|2|quad|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 33, further calls add nothing  <-- differs
+tighten|sphere|2|quad x new|T 1, T 1, T 1, further calls add nothing | T 33, T 33, T 33, further calls add nothing  <-- differs
+tighten|sphere|5|interp|T 1, T 1, T 1, further calls add nothing | T 201, T 201, T 201, further calls add nothing  <-- differs
+tighten|sphere|5|quad|T 1, T 1, T 1, further calls add nothing | T 201, T 201, T 201, further calls add nothing  <-- differs
+tighten|sphere|5|quad x new|T 1, T 1, T 1, further calls add nothing | T 201, T 201, T 201, further calls add nothing  <-- differs
+tighten|sum sin(2 pi x)|2|interp|E 8209, E 16401, E 24593, budget | T 49, T 81, T 81, further calls add nothing  <-- differs
+tighten|sum sin(2 pi x)|2|quad|E 7873, E 15041, E 19137, budget | E 7873, E 15041, E 19137, budget
+tighten|sum sin(2 pi x)|2|quad x new|E 5121, E 11777, E 14849, budget | E 5121, E 11777, E 14849, budget
+tighten|sum sin(2 pi x)|5|interp|E 9409, E 17601, E 25793, budget | T 241, T 321, T 321, further calls add nothing  <-- differs
+tighten|sum sin(2 pi x)|5|quad|E 5201, E 10193, E 14289, budget | E 5201, E 10193, E 14289, budget
+tighten|sum sin(2 pi x)|5|quad x new|E 6641, E 12721, E 18737, budget | E 6641, E 12721, E 18737, budget
+vector|ackley|2|interp, default norm|E, 4673 evaluations, errors 5e-04 6e-05 | E, 4673 evaluations, errors 5e-04 6e-05
+vector|ackley|2|interp, relative norm|E, 4673 evaluations, errors 5e-04 6e-05 | E, 4673 evaluations, errors 5e-04 6e-05
+vector|ackley|2|quad, default norm|E, 5441 evaluations, errors 7e-05 6e-07 | E, 5441 evaluations, errors 7e-05 6e-07
+vector|ackley|2|quad, relative norm|E, 5441 evaluations, errors 7e-05 6e-07 | E, 5441 evaluations, errors 7e-05 6e-07
+vector|ackley|5|interp, default norm|E, 6545 evaluations, errors 3e-01 1e-01 | E, 6545 evaluations, errors 3e-01 1e-01
+vector|ackley|5|interp, relative norm|E, 6545 evaluations, errors 3e-01 1e-01 | E, 6545 evaluations, errors 3e-01 1e-01
+vector|ackley|5|quad, default norm|E, 6625 evaluations, errors 2e-02 4e-02 | E, 6625 evaluations, errors 2e-02 4e-02
+vector|ackley|5|quad, relative norm|E, 6625 evaluations, errors 2e-02 4e-02 | E, 6625 evaluations, errors 2e-02 4e-02
+vector|constant 0|2|interp, default norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 73 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|2|interp, relative norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 73 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|2|quad, default norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 73 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|2|quad, relative norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 73 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|5|interp, default norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 85 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|5|interp, relative norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 85 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|5|quad, default norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 85 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 0|5|quad, relative norm|T, 65 evaluations, errors 0e+00 0e+00 | T, 85 evaluations, errors 0e+00 0e+00  <-- differs
+vector|constant 1|2|interp, default norm|T, 73 evaluations, errors 4e-16 4e-16 | T, 73 evaluations, errors 4e-16 4e-16
+vector|constant 1|2|interp, relative norm|T, 73 evaluations, errors 4e-16 4e-16 | T, 73 evaluations, errors 4e-16 4e-16
+vector|constant 1|2|quad, default norm|T, 73 evaluations, errors 3e-15 1e-15 | T, 73 evaluations, errors 3e-15 1e-15
+vector|constant 1|2|quad, relative norm|T, 73 evaluations, errors 3e-15 1e-15 | T, 73 evaluations, errors 3e-15 1e-15
+vector|constant 1|5|interp, default norm|T, 85 evaluations, errors 7e-16 6e-16 | T, 85 evaluations, errors 7e-16 6e-16
+vector|constant 1|5|interp, relative norm|T, 85 evaluations, errors 7e-16 6e-16 | T, 85 evaluations, errors 7e-16 6e-16
+vector|constant 1|5|quad, default norm|T, 85 evaluations, errors 6e-16 4e-16 | T, 85 evaluations, errors 6e-16 4e-16
+vector|constant 1|5|quad, relative norm|T, 85 evaluations, errors 6e-16 4e-16 | T, 85 evaluations, errors 6e-16 4e-16
+vector|corner indicator x0,x1<0.4|2|interp, default norm|T, 65 evaluations, errors 1e+00 1e+00 | T, 73 evaluations, errors 1e+00 1e+00  <-- differs
+vector|corner indicator x0,x1<0.4|2|interp, relative norm|T, 65 evaluations, errors 1e+00 1e+00 | T, 73 evaluations, errors 1e+00 1e+00  <-- differs
+vector|corner indicator x0,x1<0.4|2|quad, default norm|T, 65 evaluations, errors 2e-01 2e-01 | T, 73 evaluations, errors 2e-01 2e-01  <-- differs
+vector|corner indicator x0,x1<0.4|2|quad, relative norm|T, 65 evaluations, errors 2e-01 2e-01 | T, 73 evaluations, errors 2e-01 2e-01  <-- differs
+vector|corner indicator x0,x1<0.4|5|interp, default norm|T, 65 evaluations, errors 1e+00 1e+00 | T, 85 evaluations, errors 1e+00 1e+00  <-- differs
+vector|corner indicator x0,x1<0.4|5|interp, relative norm|T, 65 evaluations, errors 1e+00 1e+00 | T, 85 evaluations, errors 1e+00 1e+00  <-- differs
+vector|corner indicator x0,x1<0.4|5|quad, default norm|T, 65 evaluations, errors 2e-01 2e-01 | T, 85 evaluations, errors 2e-01 2e-01  <-- differs
+vector|corner indicator x0,x1<0.4|5|quad, relative norm|T, 65 evaluations, errors 2e-01 2e-01 | T, 85 evaluations, errors 2e-01 2e-01  <-- differs
+vector|deviation f-f(center)|2|interp, default norm|T, 65 evaluations, errors 6e-01 3e-01 | T, 97 evaluations, errors 5e-06 4e-04  <-- differs
+vector|deviation f-f(center)|2|interp, relative norm|T, 65 evaluations, errors 6e-01 3e-01 | T, 121 evaluations, errors 1e-08 1e-06  <-- differs
+vector|deviation f-f(center)|2|quad, default norm|T, 65 evaluations, errors 6e-02 2e-01 | T, 97 evaluations, errors 8e-10 3e-07  <-- differs
+vector|deviation f-f(center)|2|quad, relative norm|T, 65 evaluations, errors 6e-02 2e-01 | T, 121 evaluations, errors 3e-12 1e-09  <-- differs
+vector|deviation f-f(center)|5|interp, default norm|T, 65 evaluations, errors 5e-01 2e-01 | T, 2257 evaluations, errors 5e-07 2e-05  <-- differs
+vector|deviation f-f(center)|5|interp, relative norm|T, 65 evaluations, errors 5e-01 2e-01 | T, 3665 evaluations, errors 8e-09 1e-06  <-- differs
+vector|deviation f-f(center)|5|quad, default norm|T, 65 evaluations, errors 6e-02 2e-01 | T, 265 evaluations, errors 1e-07 1e-05  <-- differs
+vector|deviation f-f(center)|5|quad, relative norm|T, 65 evaluations, errors 6e-02 2e-01 | T, 465 evaluations, errors 2e-08 1e-06  <-- differs
+vector|genz cont|2|interp, default norm|E, 6721 evaluations, errors 2e-05 9e-05 | E, 6721 evaluations, errors 2e-05 9e-05
+vector|genz cont|2|interp, relative norm|E, 6721 evaluations, errors 2e-05 9e-05 | E, 6721 evaluations, errors 2e-05 9e-05
+vector|genz cont|2|quad, default norm|T, 1601 evaluations, errors 1e-05 3e-05 | T, 1601 evaluations, errors 1e-05 3e-05
+vector|genz cont|2|quad, relative norm|T, 1217 evaluations, errors 1e-05 4e-05 | T, 1217 evaluations, errors 1e-05 4e-05
+vector|genz cont|5|interp, default norm|E, 7041 evaluations, errors 5e-04 2e-03 | E, 7041 evaluations, errors 5e-04 2e-03
+vector|genz cont|5|interp, relative norm|E, 7201 evaluations, errors 3e-04 6e-04 | E, 7201 evaluations, errors 3e-04 6e-04
+vector|genz cont|5|quad, default norm|E, 7745 evaluations, errors 3e-05 3e-04 | E, 7745 evaluations, errors 3e-05 3e-04
+vector|genz cont|5|quad, relative norm|E, 7809 evaluations, errors 1e-05 2e-04 | E, 7809 evaluations, errors 1e-05 2e-04
+vector|genz gauss|2|interp, default norm|T, 193 evaluations, errors 2e-06 4e-05 | T, 193 evaluations, errors 2e-06 4e-05
+vector|genz gauss|2|interp, relative norm|T, 209 evaluations, errors 2e-08 1e-06 | T, 209 evaluations, errors 2e-08 1e-06
+vector|genz gauss|2|quad, default norm|T, 121 evaluations, errors 2e-07 4e-07 | T, 121 evaluations, errors 2e-07 4e-07
+vector|genz gauss|2|quad, relative norm|T, 121 evaluations, errors 2e-07 4e-07 | T, 121 evaluations, errors 2e-07 4e-07
+vector|genz gauss|5|interp, default norm|T, 1593 evaluations, errors 4e-07 7e-06 | T, 1593 evaluations, errors 4e-07 7e-06
+vector|genz gauss|5|interp, relative norm|T, 3353 evaluations, errors 6e-08 7e-07 | T, 3353 evaluations, errors 6e-08 7e-07
+vector|genz gauss|5|quad, default norm|T, 465 evaluations, errors 8e-06 2e-05 | T, 465 evaluations, errors 8e-06 2e-05
+vector|genz gauss|5|quad, relative norm|T, 1121 evaluations, errors 1e-08 1e-06 | T, 1121 evaluations, errors 1e-08 1e-06
+vector|genz osc|2|interp, default norm|T, 121 evaluations, errors 4e-06 1e-04 | T, 121 evaluations, errors 4e-06 1e-04
+vector|genz osc|2|interp, relative norm|T, 209 evaluations, errors 4e-12 7e-09 | T, 209 evaluations, errors 4e-12 7e-09
+vector|genz osc|2|quad, default norm|T, 121 evaluations, errors 1e-08 3e-07 | T, 121 evaluations, errors 1e-08 3e-07
+vector|genz osc|2|quad, relative norm|T, 121 evaluations, errors 1e-08 3e-07 | T, 121 evaluations, errors 1e-08 3e-07
+vector|genz osc|5|interp, default norm|T, 3665 evaluations, errors 2e-05 1e-03 | T, 3665 evaluations, errors 2e-05 1e-03
+vector|genz osc|5|interp, relative norm|E, 5857 evaluations, errors 3e-06 8e-05 | E, 5857 evaluations, errors 3e-06 8e-05
+vector|genz osc|5|quad, default norm|T, 401 evaluations, errors 2e-05 3e-04 | T, 401 evaluations, errors 2e-05 3e-04
+vector|genz osc|5|quad, relative norm|T, 721 evaluations, errors 1e-06 2e-05 | T, 721 evaluations, errors 1e-06 2e-05
+vector|genz product peak|2|interp, default norm|T, 209 evaluations, errors 2e-06 2e-05 | T, 209 evaluations, errors 2e-06 2e-05
+vector|genz product peak|2|interp, relative norm|T, 241 evaluations, errors 2e-06 2e-05 | T, 241 evaluations, errors 2e-06 2e-05
+vector|genz product peak|2|quad, default norm|T, 145 evaluations, errors 8e-08 3e-07 | T, 145 evaluations, errors 8e-08 3e-07
+vector|genz product peak|2|quad, relative norm|T, 161 evaluations, errors 7e-08 1e-06 | T, 161 evaluations, errors 7e-08 1e-06
+vector|genz product peak|5|interp, default norm|E, 6145 evaluations, errors 6e-07 7e-06 | E, 6145 evaluations, errors 6e-07 7e-06
+vector|genz product peak|5|interp, relative norm|E, 6041 evaluations, errors 4e-06 4e-05 | E, 6041 evaluations, errors 4e-06 4e-05
+vector|genz product peak|5|quad, default norm|T, 2217 evaluations, errors 4e-06 3e-05 | T, 2217 evaluations, errors 4e-06 3e-05
+vector|genz product peak|5|quad, relative norm|T, 4953 evaluations, errors 5e-08 8e-07 | T, 4953 evaluations, errors 5e-08 8e-07
+vector|g-function a_k=k|2|interp, default norm|T, 65 evaluations, errors 8e-01 6e-01 | T, 2117 evaluations, errors 5e-01 5e-01  <-- differs
+vector|g-function a_k=k|2|interp, relative norm|T, 65 evaluations, errors 8e-01 6e-01 | T, 2117 evaluations, errors 5e-01 5e-01  <-- differs
+vector|g-function a_k=k|2|quad, default norm|T, 65 evaluations, errors 4e-01 2e-01 | T, 325 evaluations, errors 2e-01 1e-01  <-- differs
+vector|g-function a_k=k|2|quad, relative norm|T, 65 evaluations, errors 4e-01 2e-01 | T, 325 evaluations, errors 2e-01 1e-01  <-- differs
+vector|g-function a_k=k|5|interp, default norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 2129 evaluations, errors 7e-01 6e-01  <-- differs
+vector|g-function a_k=k|5|interp, relative norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 2129 evaluations, errors 7e-01 6e-01  <-- differs
+vector|g-function a_k=k|5|quad, default norm|T, 65 evaluations, errors 3e-01 9e-02 | T, 337 evaluations, errors 2e-01 9e-02  <-- differs
+vector|g-function a_k=k|5|quad, relative norm|T, 65 evaluations, errors 3e-01 9e-02 | T, 337 evaluations, errors 2e-01 9e-02  <-- differs
+vector|griewank|2|interp, default norm|T, 65 evaluations, errors 6e-01 4e-01 | T, 241 evaluations, errors 2e-04 7e-03  <-- differs
+vector|griewank|2|interp, relative norm|T, 65 evaluations, errors 6e-01 4e-01 | T, 385 evaluations, errors 4e-09 5e-05  <-- differs
+vector|griewank|2|quad, default norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 161 evaluations, errors 3e-05 7e-04  <-- differs
+vector|griewank|2|quad, relative norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 241 evaluations, errors 1e-06 5e-05  <-- differs
+vector|griewank|5|interp, default norm|T, 65 evaluations, errors 8e-01 7e-01 | E, 5865 evaluations, errors 2e-01 5e-01  <-- differs
+vector|griewank|5|interp, relative norm|T, 65 evaluations, errors 8e-01 7e-01 | E, 5849 evaluations, errors 2e-01 5e-01  <-- differs
+vector|griewank|5|quad, default norm|T, 65 evaluations, errors 7e-01 6e-01 | E, 5865 evaluations, errors 1e-02 5e-02  <-- differs
+vector|griewank|5|quad, relative norm|T, 65 evaluations, errors 7e-01 6e-01 | E, 4897 evaluations, errors 8e-02 1e-01  <-- differs
+vector|ishigami|3|interp, default norm|T, 65 evaluations, errors 6e-01 4e-01 | T, 133 evaluations, errors 4e-01 3e-01  <-- differs
+vector|ishigami|3|interp, relative norm|T, 65 evaluations, errors 6e-01 4e-01 | T, 389 evaluations, errors 4e-01 3e-01  <-- differs
+vector|ishigami|3|quad, default norm|T, 65 evaluations, errors 3e-01 2e-01 | T, 105 evaluations, errors 4e-16 7e-02  <-- differs
+vector|ishigami|3|quad, relative norm|T, 65 evaluations, errors 3e-01 2e-01 | T, 133 evaluations, errors 4e-16 6e-02  <-- differs
+vector|linear|2|interp, default norm|T, 65 evaluations, errors 9e-01 8e-01 | T, 97 evaluations, errors 2e-16 2e-16  <-- differs
+vector|linear|2|interp, relative norm|T, 65 evaluations, errors 9e-01 8e-01 | T, 97 evaluations, errors 2e-16 2e-16  <-- differs
+vector|linear|2|quad, default norm|T, 65 evaluations, errors 6e-17 3e-01 | T, 97 evaluations, errors 1e-16 7e-16  <-- differs
+vector|linear|2|quad, relative norm|T, 65 evaluations, errors 6e-17 3e-01 | T, 97 evaluations, errors 1e-16 7e-16  <-- differs
+vector|linear|5|interp, default norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 265 evaluations, errors 7e-16 2e-16  <-- differs
+vector|linear|5|interp, relative norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 905 evaluations, errors 8e-16 3e-16  <-- differs
+vector|linear|5|quad, default norm|T, 65 evaluations, errors 1e-16 3e-01 | T, 265 evaluations, errors 5e-17 5e-16  <-- differs
+vector|linear|5|quad, relative norm|T, 65 evaluations, errors 1e-16 3e-01 | T, 265 evaluations, errors 5e-17 5e-16  <-- differs
+vector|off-centre peak|2|interp, default norm|T, 673 evaluations, errors 3e-07 9e-06 | T, 673 evaluations, errors 3e-07 9e-06
+vector|off-centre peak|2|interp, relative norm|T, 1249 evaluations, errors 3e-07 9e-06 | T, 1249 evaluations, errors 3e-07 9e-06
+vector|off-centre peak|2|quad, default norm|T, 401 evaluations, errors 1e-06 2e-06 | T, 401 evaluations, errors 1e-06 2e-06
+vector|off-centre peak|2|quad, relative norm|T, 401 evaluations, errors 1e-06 2e-06 | T, 401 evaluations, errors 1e-06 2e-06
+vector|off-centre peak|5|interp, default norm|E, 6145 evaluations, errors 2e-01 6e-01 | E, 6145 evaluations, errors 2e-01 6e-01
+vector|off-centre peak|5|interp, relative norm|E, 5689 evaluations, errors 8e-02 1e-01 | E, 5689 evaluations, errors 8e-02 1e-01
+vector|off-centre peak|5|quad, default norm|E, 5665 evaluations, errors 2e-05 6e-05 | E, 5665 evaluations, errors 2e-05 6e-05
+vector|off-centre peak|5|quad, relative norm|E, 5601 evaluations, errors 8e-06 5e-05 | E, 5601 evaluations, errors 8e-06 5e-05
+vector|payoff max(mean-0.6,0)|2|interp, default norm|T, 65 evaluations, errors 7e-03 5e-05 | E, 5057 evaluations, errors 2e-03 2e-05  <-- differs
+vector|payoff max(mean-0.6,0)|2|interp, relative norm|T, 65 evaluations, errors 7e-03 5e-05 | E, 5057 evaluations, errors 2e-03 2e-05  <-- differs
+vector|payoff max(mean-0.6,0)|2|quad, default norm|T, 65 evaluations, errors 1e-01 9e-02 | T, 2625 evaluations, errors 4e-05 1e-06  <-- differs
+vector|payoff max(mean-0.6,0)|2|quad, relative norm|T, 65 evaluations, errors 1e-01 9e-02 | T, 2625 evaluations, errors 4e-05 1e-06  <-- differs
+vector|payoff max(mean-0.6,0)|3|interp, default norm|T, 65 evaluations, errors 6e-01 3e-01 | E, 3617 evaluations, errors 7e-03 4e-04  <-- differs
+vector|payoff max(mean-0.6,0)|3|interp, relative norm|T, 65 evaluations, errors 6e-01 3e-01 | E, 3617 evaluations, errors 7e-03 4e-04  <-- differs
+vector|payoff max(mean-0.6,0)|3|quad, default norm|T, 65 evaluations, errors 1e-01 7e-02 | E, 3361 evaluations, errors 5e-05 1e-04  <-- differs
+vector|payoff max(mean-0.6,0)|3|quad, relative norm|T, 65 evaluations, errors 1e-01 7e-02 | E, 3361 evaluations, errors 5e-05 1e-04  <-- differs
+vector|prod sin(2 pi x)|2|interp, default norm|E, 5185 evaluations, errors 2e-15 1e-15 | T, 385 evaluations, errors 2e-11 1e-07  <-- differs
+vector|prod sin(2 pi x)|2|interp, relative norm|E, 5185 evaluations, errors 2e-15 1e-15 | T, 385 evaluations, errors 2e-11 1e-07  <-- differs
+vector|prod sin(2 pi x)|2|quad, default norm|E, 5185 evaluations, errors 5e-18 0e+00 | E, 5185 evaluations, errors 5e-18 0e+00
+vector|prod sin(2 pi x)|2|quad, relative norm|E, 5185 evaluations, errors 5e-18 0e+00 | E, 5185 evaluations, errors 5e-18 0e+00
+vector|prod sin(2 pi x)|3|interp, default norm|E, 3489 evaluations, errors 7e-08 2e-04 | E, 3489 evaluations, errors 7e-08 2e-04
+vector|prod sin(2 pi x)|3|interp, relative norm|E, 3489 evaluations, errors 7e-08 2e-04 | E, 3489 evaluations, errors 7e-08 2e-04
+vector|prod sin(2 pi x)|3|quad, default norm|E, 3489 evaluations, errors 1e-18 2e-08 | E, 3489 evaluations, errors 1e-18 2e-08
+vector|prod sin(2 pi x)|3|quad, relative norm|E, 3489 evaluations, errors 1e-18 2e-08 | E, 3489 evaluations, errors 1e-18 2e-08
+vector|prod x^2|2|interp, default norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 73 evaluations, errors 5e-01 3e-01  <-- differs
+vector|prod x^2|2|interp, relative norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 73 evaluations, errors 5e-01 3e-01  <-- differs
+vector|prod x^2|2|quad, default norm|T, 65 evaluations, errors 1e-01 6e-02 | T, 73 evaluations, errors 1e-01 6e-02  <-- differs
+vector|prod x^2|2|quad, relative norm|T, 65 evaluations, errors 1e-01 6e-02 | T, 73 evaluations, errors 1e-01 6e-02  <-- differs
+vector|prod x^2|3|interp, default norm|T, 65 evaluations, errors 2e-01 4e-02 | T, 77 evaluations, errors 2e-01 4e-02  <-- differs
+vector|prod x^2|3|interp, relative norm|T, 65 evaluations, errors 2e-01 4e-02 | T, 77 evaluations, errors 2e-01 4e-02  <-- differs
+vector|prod x^2|3|quad, default norm|T, 65 evaluations, errors 1e-01 1e-01 | T, 77 evaluations, errors 1e-01 1e-01  <-- differs
+vector|prod x^2|3|quad, relative norm|T, 65 evaluations, errors 1e-01 1e-01 | T, 77 evaluations, errors 1e-01 1e-01  <-- differs
+vector|rastrigin|2|interp, default norm|T, 65 evaluations, errors 8e-01 6e-01 | T, 337 evaluations, errors 1e-15 3e-01  <-- differs
+vector|rastrigin|2|interp, relative norm|T, 65 evaluations, errors 8e-01 6e-01 | T, 5185 evaluations, errors 1e-15 2e-15  <-- differs
+vector|rastrigin|2|quad, default norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 209 evaluations, errors 1e-16 6e-03  <-- differs
+vector|rastrigin|2|quad, relative norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 1601 evaluations, errors 2e-16 6e-08  <-- differs
+vector|rastrigin|5|interp, default norm|T, 65 evaluations, errors 7e-01 5e-01 | T, 1825 evaluations, errors 8e-16 2e-01  <-- differs
+vector|rastrigin|5|interp, relative norm|T, 65 evaluations, errors 7e-01 5e-01 | E, 7297 evaluations, errors 1e-15 6e-02  <-- differs
+vector|rastrigin|5|quad, default norm|T, 65 evaluations, errors 6e-01 3e-01 | T, 545 evaluations, errors 2e-16 2e-03  <-- differs
+vector|rastrigin|5|quad, relative norm|T, 65 evaluations, errors 6e-01 3e-01 | E, 7297 evaluations, errors 2e-15 2e-02  <-- differs
+vector|relu|2|interp, default norm|T, 65 evaluations, errors 4e-01 2e-01 | E, 5441 evaluations, errors 8e-05 5e-06  <-- differs
+vector|relu|2|interp, relative norm|T, 65 evaluations, errors 4e-01 2e-01 | E, 5441 evaluations, errors 8e-05 5e-06  <-- differs
+vector|relu|2|quad, default norm|T, 65 evaluations, errors 2e-01 2e-01 | E, 4929 evaluations, errors 4e-05 2e-16  <-- differs
+vector|relu|2|quad, relative norm|T, 65 evaluations, errors 2e-01 2e-01 | E, 4929 evaluations, errors 4e-05 2e-16  <-- differs
+vector|relu|5|interp, default norm|T, 65 evaluations, errors 3e-01 9e-02 | E, 6169 evaluations, errors 4e-02 2e-03  <-- differs
+vector|relu|5|interp, relative norm|T, 65 evaluations, errors 3e-01 9e-02 | E, 6169 evaluations, errors 4e-02 2e-03  <-- differs
+vector|relu|5|quad, default norm|T, 65 evaluations, errors 2e-01 1e-01 | E, 6521 evaluations, errors 2e-03 3e-16  <-- differs
+vector|relu|5|quad, relative norm|T, 65 evaluations, errors 2e-01 1e-01 | E, 6521 evaluations, errors 2e-03 3e-16  <-- differs
+vector|rosenbrock|2|interp, default norm|T, 121 evaluations, errors 3e-16 2e-16 | T, 121 evaluations, errors 3e-16 2e-16
+vector|rosenbrock|2|interp, relative norm|T, 121 evaluations, errors 3e-16 2e-16 | T, 121 evaluations, errors 3e-16 2e-16
+vector|rosenbrock|2|quad, default norm|T, 121 evaluations, errors 2e-16 2e-16 | T, 121 evaluations, errors 2e-16 2e-16
+vector|rosenbrock|2|quad, relative norm|T, 121 evaluations, errors 2e-16 2e-16 | T, 121 evaluations, errors 2e-16 2e-16
+vector|rosenbrock|5|interp, default norm|T, 2201 evaluations, errors 6e-16 2e-16 | T, 2201 evaluations, errors 6e-16 2e-16
+vector|rosenbrock|5|interp, relative norm|T, 2201 evaluations, errors 6e-16 2e-16 | T, 2201 evaluations, errors 6e-16 2e-16
+vector|rosenbrock|5|quad, default norm|T, 1193 evaluations, errors 6e-16 1e-16 | T, 1193 evaluations, errors 6e-16 1e-16
+vector|rosenbrock|5|quad, relative norm|T, 1193 evaluations, errors 6e-16 1e-16 | T, 1193 evaluations, errors 6e-16 1e-16
+vector|sin(2 pi x0) exp(x1..)|2|interp, default norm|E, 8261 evaluations, errors 2e-01 2e-01 | T, 101 evaluations, errors 2e-01 2e-01  <-- differs
+vector|sin(2 pi x0) exp(x1..)|2|interp, relative norm|E, 8261 evaluations, errors 2e-01 2e-01 | T, 101 evaluations, errors 2e-01 2e-01  <-- differs
+vector|sin(2 pi x0) exp(x1..)|2|quad, default norm|E, 8261 evaluations, errors 3e-03 2e-02 | T, 85 evaluations, errors 3e-03 2e-02  <-- differs
+vector|sin(2 pi x0) exp(x1..)|2|quad, relative norm|E, 8261 evaluations, errors 3e-03 2e-02 | T, 101 evaluations, errors 3e-03 2e-02  <-- differs
+vector|sin(2 pi x0) exp(x1..)|5|interp, default norm|E, 8273 evaluations, errors 2e-01 2e-01 | T, 113 evaluations, errors 2e-01 2e-01  <-- differs
+vector|sin(2 pi x0) exp(x1..)|5|interp, relative norm|E, 8273 evaluations, errors 2e-01 2e-01 | T, 113 evaluations, errors 2e-01 2e-01  <-- differs
+vector|sin(2 pi x0) exp(x1..)|5|quad, default norm|E, 8273 evaluations, errors 4e-03 2e-02 | T, 97 evaluations, errors 4e-03 2e-02  <-- differs
+vector|sin(2 pi x0) exp(x1..)|5|quad, relative norm|E, 8273 evaluations, errors 4e-03 2e-02 | T, 113 evaluations, errors 4e-03 2e-02  <-- differs
+vector|sphere|2|interp, default norm|T, 65 evaluations, errors 7e-01 5e-01 | T, 97 evaluations, errors 2e-16 1e-16  <-- differs
+vector|sphere|2|interp, relative norm|T, 65 evaluations, errors 7e-01 5e-01 | T, 97 evaluations, errors 2e-16 1e-16  <-- differs
+vector|sphere|2|quad, default norm|T, 65 evaluations, errors 4e-01 2e-01 | T, 97 evaluations, errors 1e-16 7e-16  <-- differs
+vector|sphere|2|quad, relative norm|T, 65 evaluations, errors 4e-01 2e-01 | T, 97 evaluations, errors 1e-16 7e-16  <-- differs
+vector|sphere|5|interp, default norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 265 evaluations, errors 3e-16 1e-16  <-- differs
+vector|sphere|5|interp, relative norm|T, 65 evaluations, errors 8e-01 7e-01 | T, 905 evaluations, errors 8e-16 7e-16  <-- differs
+vector|sphere|5|quad, default norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 265 evaluations, errors 1e-15 2e-16  <-- differs
+vector|sphere|5|quad, relative norm|T, 65 evaluations, errors 5e-01 3e-01 | T, 905 evaluations, errors 1e-16 4e-16  <-- differs
+vector|sum sin(2 pi x)|2|interp, default norm|E, 9281 evaluations, errors 2e-15 5e-15 | T, 145 evaluations, errors 4e-16 2e-01  <-- differs
+vector|sum sin(2 pi x)|2|interp, relative norm|E, 7233 evaluations, errors 2e-15 1e-15 | T, 321 evaluations, errors 4e-16 8e-08  <-- differs
+vector|sum sin(2 pi x)|2|quad, default norm|E, 8273 evaluations, errors 4e-17 5e-17 | E, 8273 evaluations, errors 4e-17 5e-17
+vector|sum sin(2 pi x)|2|quad, relative norm|E, 8273 evaluations, errors 4e-17 5e-17 | T, 145 evaluations, errors 5e-17 9e-16  <-- differs
+vector|sum sin(2 pi x)|5|interp, default norm|E, 6529 evaluations, errors 9e-16 9e-13 | T, 385 evaluations, errors 3e-16 6e-02  <-- differs
+vector|sum sin(2 pi x)|5|interp, relative norm|E, 5953 evaluations, errors 9e-16 7e-13 | T, 3169 evaluations, errors 7e-16 3e-08  <-- differs
+vector|sum sin(2 pi x)|5|quad, default norm|E, 7665 evaluations, errors 1e-17 5e-16 | E, 7665 evaluations, errors 1e-17 5e-16
+vector|sum sin(2 pi x)|5|quad, relative norm|E, 8257 evaluations, errors 2e-17 6e-16 | T, 385 evaluations, errors 1e-16 5e-16  <-- differs

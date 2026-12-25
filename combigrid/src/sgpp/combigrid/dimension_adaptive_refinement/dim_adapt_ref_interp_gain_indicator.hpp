@@ -63,8 +63,8 @@ namespace combigrid {
  * @note Prefer @c ClenshawCurtisNodes. The interpolant on equidistant nodes diverges for many
  * functions, and the indicator then follows the divergence.
  *
- * @note If f is 0 at the grid points of the root multi-index, a relative tolerance is met at once:
- * set @c DimAdaptRefCriteria::minTensorGrids or an absolute tolerance.
+ * @note If f is 0 at the grid points of the root multi-index, an absolute tolerance is met at once
+ * (@c DimAdaptRefCriteria::absTolerance).
  *
  * <b>Values.</b> @f$\Delta_{\vec{\ell}} f = \bigotimes_k (U_{\ell_k} - U_{\ell_k - 1}) f@f$ with
  * the 1D interpolation @f$U_l@f$ of the node family on level l (@f$U_{-1} = 0@f$), i.e. the

@@ -267,6 +267,17 @@ constexpr size_t N_INTERP_GAIN_POINTS = 64;
 constexpr size_t N_OUTPUT_MAGNITUDE_POINTS = 64;
 
 /**
+ * The root's error contribution is not used as the reference of the relative tolerance of a
+ * refinement if it is at most this fraction of the error estimate right after the root's
+ * refinement, i.e. 0 or only round-off (e.g. sin(pi) = 1.2e-16 in double precision). A tolerance
+ * relative to such a value lies below the round-off of the other contributions, so it would only be
+ * met by using up the budget. A root that is merely small (e.g. 1e-6) stays the reference: with the
+ * larger of both as the reference, a refinement for a peak far from the center of the domain
+ * stopped after 53 evaluations with an error of 40 % instead of 1e-5.
+ */
+constexpr double UNUSABLE_ROOT_RATIO = 1e-14;
+
+/**
  * Minimum number of nodes of a level for computing its increment weights
  * (@c misc::dim_adapt_ref::IncrementWeightTable) in parallel over the points.
  * Measured on a Ryzen 7 5825U (8 cores, 16 threads) for 64 points, 1 vs. 4 vs. 16 threads: nested

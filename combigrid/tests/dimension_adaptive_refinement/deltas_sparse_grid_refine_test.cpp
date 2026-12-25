@@ -108,6 +108,7 @@ void checkSameStatistics(const DimAdaptRefStatistics& a, const DimAdaptRefStatis
   BOOST_CHECK_EQUAL(a.nActive, b.nActive);
   BOOST_CHECK(a.errorEstimate == b.errorEstimate);
   BOOST_CHECK_EQUAL(a.maxRankingValue, b.maxRankingValue);
+  BOOST_CHECK_EQUAL(a.relToleranceReference, b.relToleranceReference);
 }
 
 /// Checks that the quadrature index of @p grid equals that of a fresh grid of its set.

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <sgpp/combigrid/constants.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_criteria.hpp>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_indicator.hpp>
@@ -36,7 +37,7 @@ namespace {
 
 constexpr size_t SATURATED = std::numeric_limits<size_t>::max();
 
-/// Throws if an indicator value is negative or NaN.
+// Throws if an indicator value is negative or NaN.
 void checkIndicatorValue(const double value) {
   if (!(value >= 0.0)) {
     throw std::runtime_error("Returned a negative or NaN value.");
@@ -52,7 +53,7 @@ double normOf(const VectorNorm& norm, const std::span<const double> values) {
   return value;
 }
 
-/// Throws if @p closure cannot be refined (empty) and validates @p criteria.
+// Throws if @p closure cannot be refined (empty) and validates @p criteria.
 void checkInputs(const CTCoeffMIClosure& closure, const DimAdaptRefIndicator& indicator,
                  const DimAdaptRefCriteria& criteria) {
   if (closure.size() == 0) {
@@ -102,8 +103,8 @@ DimAdaptRefStatistics DimAdaptRefEngine::run() {
 /// @name Start of the call
 /// @{
 
-/// Active = maximal (the closure's flags; its index is built at the first refinement of a grid,
-/// then kept). Point counts in O(nnz) per multi-index (see @ref pointCount).
+// Active = maximal (the closure's flags; its index is built at the first refinement of a grid,
+// then kept). Point counts in O(nnz) per multi-index (see @ref pointCount).
 void DimAdaptRefEngine::buildState() {
   const size_t nMI = closure_.size();
 
@@ -125,8 +126,8 @@ void DimAdaptRefEngine::buildState() {
   errors_.assign(nMI * nErr_, 0.0);
 }
 
-/// The node lines come from the handler's storage; the lines it holds are reused (a no-op if the
-/// closure has no new levels, e.g. at the start of a call on a grid's own handler).
+// The node lines come from the handler's storage; the lines it holds are reused (a no-op if the
+// closure has no new levels, e.g. at the start of a call on a grid's own handler).
 void DimAdaptRefEngine::updateNodes() { nodeHandler_.update(coreAttributes_, closure_.maxLvls()); }
 
 /// Rebuilt for every hook: the views of the growing vectors move.
@@ -134,7 +135,8 @@ DimAdaptRefContext DimAdaptRefEngine::context() const noexcept {
   return {coreAttributes_, closure_, nodeHandler_, active_, pointCounts_};
 }
 
-/// The active (maximal) multi-indices and the root, the reference of the relative tolerance.
+// The active (maximal) multi-indices and the reference of the relative tolerance: the root and its
+// forward neighbours (a root that is still active has none; its refinement computes them).
 void DimAdaptRefEngine::computeInitialBatch() {
   std::vector<size_t> mis;
   for (size_t idx = 0; idx < closure_.size(); idx++) {
@@ -145,6 +147,14 @@ void DimAdaptRefEngine::computeInitialBatch() {
 
   if (active_[root_] == 0) {
     mis.push_back(root_);
+
+    for (size_t dim = 0; dim < nDim_ && criteria_.relTolerance > 0.0; dim++) {
+      const size_t idx = closure_.forwardNeighbour(root_, dim);
+
+      if (idx != CTCoeffMIClosure::NOT_FOUND && active_[idx] == 0) {
+        mis.push_back(idx);
+      }
+    }
   }
 
   stats_.initialBatchSize = mis.size();
@@ -190,7 +200,7 @@ void DimAdaptRefEngine::storeBatchValues(const std::span<const size_t> mis) {
   }
 }
 
-/// A multi-index of the grid beyond maxLevel in some component is not refined.
+// A multi-index of the grid beyond maxLevel in some component is not refined.
 bool DimAdaptRefEngine::isRefinable(const size_t idx) const noexcept {
   const LvlMIView lvls = closure_.getMI(idx);
   bool below = false;
@@ -208,7 +218,7 @@ bool DimAdaptRefEngine::isRefinable(const size_t idx) const noexcept {
 /// @name Stopping
 /// @{
 
-/// Checked before every round; budgets that a round could not fit stop first.
+// Checked before every round; budgets that a round could not fit stop first.
 std::optional<DimAdaptRefStopReason> DimAdaptRefEngine::checkStop() const {
   if (budgetStop_.has_value()) return budgetStop_;
   if (elapsedSeconds() >= criteria_.maxSeconds) return DimAdaptRefStopReason::MaxSeconds;
@@ -225,19 +235,47 @@ std::optional<DimAdaptRefStopReason> DimAdaptRefEngine::checkStop() const {
   return std::nullopt;
 }
 
+// While the root is active, the error estimate is the root's contribution itself: nothing to
+// compare it with (an estimate of 0 would hold for every relative tolerance).
 bool DimAdaptRefEngine::toleranceReached() const {
-  const double rel = criteria_.relTolerance, abs = criteria_.absTolerance;
-  if (rel <= 0.0 && abs <= 0.0) {
+  const bool absolute = criteria_.absTolerance > 0.0;
+  const bool relative = criteria_.relTolerance > 0.0 && active_[root_] == 0;
+  if (!absolute && !relative) {
     return false;
   }
 
-  return normOf(criteria_.outputNorm, errorEstimate()) <= std::max(rel * rootErrorNorm(), abs);
+  const double error = normOf(criteria_.outputNorm, errorEstimate());
+
+  return (absolute && error <= criteria_.absTolerance) ||
+         (relative && error <= criteria_.relTolerance * relToleranceReference());
 }
 
-/// Recomputed per check (the root's contributions are fixed within a call; one norm call per
-/// round).
+// Recomputed per check, like the reference (both are fixed within a call once the root is
+// refined).
 double DimAdaptRefEngine::rootErrorNorm() const {
   return normOf(criteria_.outputNorm, std::span(errors_).subspan(root_ * nErr_, nErr_));
+}
+
+double DimAdaptRefEngine::firstEstimateNorm() const {
+  std::vector<double> estimate(nErr_, 0.0);
+
+  for (size_t dim = 0; dim < nDim_; dim++) {
+    const size_t idx = closure_.forwardNeighbour(root_, dim);
+
+    if (idx != CTCoeffMIClosure::NOT_FOUND) {
+      for (size_t out = 0; out < nErr_; out++) {
+        estimate[out] += errors_[idx * nErr_ + out];
+      }
+    }
+  }
+
+  return normOf(criteria_.outputNorm, estimate);
+}
+
+double DimAdaptRefEngine::relToleranceReference() const {
+  const double root = rootErrorNorm(), firstEstimate = firstEstimateNorm();
+  return root <= constants::dim_adapt_ref::UNUSABLE_ROOT_RATIO * firstEstimate ? firstEstimate
+                                                                               : root;
 }
 
 /// Summed in index order.
@@ -480,6 +518,7 @@ void DimAdaptRefEngine::finishStatistics(const DimAdaptRefStopReason reason) {
                                          errors_.begin() + (root_ + 1) * nErr_);
     stats_.errorEstimateNorm = normOf(criteria_.outputNorm, stats_.errorEstimate);
     stats_.rootErrorNorm = rootErrorNorm();
+    stats_.relToleranceReference = criteria_.relTolerance > 0.0 ? relToleranceReference() : 0.0;
   }
 
   stats_.maxRankingValue = maxActiveRankingValue();

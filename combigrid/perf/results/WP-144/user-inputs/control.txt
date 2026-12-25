@@ -1,0 +1,57 @@
+relative tolerance only: silent / budget used up with error > 1 % / calls
+function                    gain                 old             new        old, f+1        new, f+1    new, theta=0
+ackley                      interp       0/ 123/ 171    18/ 114/ 171    18/ 114/ 171    18/ 114/ 171    12/ 120/ 171
+corner indicator x0,x1<0.4  quad       188/  36/ 228   188/  36/ 228   180/  16/ 228   180/  16/ 228   152/  42/ 228
+corner indicator x0,x1<0.4  interp      63/  18/ 114    63/  18/ 114    62/  18/ 114    62/  18/ 114    48/  33/ 114
+deviation f-f(center)       quad       276/   0/ 456     0/   0/ 456     0/   0/ 456     0/   0/ 456     0/   0/ 456
+deviation f-f(center)       interp     138/   9/ 228     0/   3/ 228     0/   0/ 228     0/   0/ 228     0/   3/ 228
+g-function a_k=k            quad       288/  96/ 456   177/ 135/ 456   195/ 113/ 456   195/ 113/ 456    43/ 181/ 456
+g-function a_k=k            interp     138/  60/ 228    70/ 110/ 228    77/ 103/ 228    77/ 103/ 228    10/ 149/ 228
+genz cont                   quad         0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324
+genz cont                   interp       3/  54/ 162     3/  54/ 162     3/  48/ 162     3/  48/ 162     0/  62/ 162
+genz gauss                  quad         0/   6/ 456     0/   6/ 456     0/   0/ 456     0/   0/ 456     0/   6/ 456
+genz gauss                  interp       0/   9/ 228     0/   9/ 228     0/   9/ 228     0/   9/ 228     0/  11/ 228
+genz osc                    quad         0/   6/ 456     0/   6/ 456     0/   6/ 456     0/   6/ 456     0/   6/ 456
+genz osc                    interp       0/  15/ 228     0/  15/ 228     0/  15/ 228     0/  15/ 228     0/  15/ 228
+genz product peak           quad         0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324
+genz product peak           interp       0/   8/ 162     0/   8/ 162     0/   6/ 162     0/   6/ 162     0/   8/ 162
+griewank                    quad       198/  60/ 324     0/ 186/ 324     0/ 177/ 324     0/ 177/ 324     0/ 204/ 324
+griewank                    interp      99/  45/ 162     9/ 108/ 162     9/ 108/ 162     9/ 108/ 162     2/ 113/ 162
+ishigami                    quad        66/   0/ 114     0/   0/ 114     0/   0/ 114     0/   0/ 114     0/   0/ 114
+ishigami                    interp      33/  18/  57    46/   3/  57    46/   3/  57    46/   3/  57     0/   6/  57
+linear                      interp     138/  12/ 228     0/   0/ 228     0/   0/ 228     0/   0/ 228     0/   0/ 228
+off-centre peak             quad         0/   6/ 324     0/   6/ 324     9/   0/ 324     9/   0/ 324     0/   9/ 324
+off-centre peak             interp       0/ 114/ 162     0/ 114/ 162    17/  25/ 162    17/  25/ 162     0/  84/ 162
+payoff max(mean-0.6,0)      quad       198/   0/ 342     0/   0/ 342     0/   0/ 342     0/   0/ 342     0/   6/ 342
+payoff max(mean-0.6,0)      interp      99/  36/ 171     6/  81/ 171     3/  33/ 171     3/  33/ 171     3/ 102/ 171
+prod sin(2 pi x)            interp       0/  24/ 171    27/   9/ 171   123/   0/ 171   123/   0/ 171     9/  24/ 171
+prod x^2                    quad       228/   0/ 342   162/   0/ 342   130/   0/ 342   130/   0/ 342   162/   0/ 342
+prod x^2                    interp     114/   3/ 171    81/   0/ 171    65/   0/ 171    65/   0/ 171    81/   0/ 171
+rastrigin                   quad       198/  18/ 342     0/  18/ 342     0/  18/ 342     0/  18/ 342     0/  51/ 342
+rastrigin                   interp      99/  21/ 171    27/  36/ 171    27/  36/ 171    27/  36/ 171    27/  36/ 171
+relu                        quad        66/   0/ 114     0/   0/ 114     0/   0/ 114     0/   0/ 114     0/   0/ 114
+relu                        interp      99/  33/ 171    27/  75/ 171    27/  69/ 171    27/  69/ 171    10/  92/ 171
+rosenbrock                  quad         0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324     0/   6/ 324
+rosenbrock                  interp       0/   3/ 162     0/   3/ 162     0/   3/ 162     0/   3/ 162     0/   4/ 162
+sin(2 pi x0) exp(x1..)      quad         0/   6/ 324    94/   6/ 324    95/   6/ 324    95/   6/ 324     1/   6/ 324
+sin(2 pi x0) exp(x1..)      interp       0/ 129/ 162   125/   3/ 162   127/   4/ 162   127/   4/ 162     3/  13/ 162
+sphere                      quad       276/   0/ 456     0/   0/ 456     0/   0/ 456     0/   0/ 456     0/   0/ 456
+sphere                      interp     138/  12/ 228     0/   0/ 228     0/   0/ 228     0/   0/ 228     0/   0/ 228
+sum sin(2 pi x)             interp       0/  51/ 162    27/   6/ 162    27/  12/ 162    27/  12/ 162    27/   8/ 162
+
+theta=0 vs 0.5, functions without this problem, d=1: evaluations median 1.00x, 90 % quantile 1.00x, tolerance no longer met within the budget 0/250
+theta=0 vs 0.5, functions without this problem, d=2: evaluations median 1.61x, 90 % quantile 3.91x, tolerance no longer met within the budget 45/444
+theta=0 vs 0.5, functions without this problem, d=5: evaluations median 2.07x, 90 % quantile 5.98x, tolerance no longer met within the budget 52/318
+theta=0 vs 0.5, functions without this problem, d=10: evaluations median 1.35x, 90 % quantile 7.90x, tolerance no longer met within the budget 4/221
+theta=0 vs 0.5, functions without this problem, d=30: evaluations median 9.04x, 90 % quantile 14.68x, tolerance no longer met within the budget 0/12
+
+abs + rel, start root, functions 0 at the root (error > 1 % reported as tolerance / calls)
+rel 1e-4                   old          silent   999/1492   integral 0: budget used up  156/256
+rel 1e-4                   new          silent   270/1492   integral 0: budget used up  256/256
+rel 1e-4                   new theta=0  silent   146/1492   integral 0: budget used up  256/256
+rel 1e-4 abs 1e-10         old          silent  1225/1492   integral 0: budget used up    0/256
+rel 1e-4 abs 1e-10         new          silent  1225/1492   integral 0: budget used up    0/256
+rel 1e-4 abs 1e-10         new theta=0  silent  1225/1492   integral 0: budget used up    0/256
+rel 1e-4 abs 1e-10 min 1   old          silent   235/1492   integral 0: budget used up    4/256
+rel 1e-4 abs 1e-10 min 1   new          silent   296/1492   integral 0: budget used up    4/256
+rel 1e-4 abs 1e-10 min 1   new theta=0  silent   176/1492   integral 0: budget used up    4/256

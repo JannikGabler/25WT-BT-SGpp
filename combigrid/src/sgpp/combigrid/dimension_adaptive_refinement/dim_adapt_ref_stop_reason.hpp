@@ -14,7 +14,8 @@ namespace combigrid {
 
 /// @brief Why a dimension-adaptive refinement call stopped (@c DimAdaptRefStatistics).
 enum class DimAdaptRefStopReason {
-  /// The tolerance was reached (and at least @c minTensorGrids multi-indices were added).
+  /// The absolute or relative tolerance was reached (and at least @c minTensorGrids
+  /// multi-indices were added).
   Tolerance,
   /// No active multi-index can be refined any more (every forward neighbour exceeds
   /// @c maxLevel).

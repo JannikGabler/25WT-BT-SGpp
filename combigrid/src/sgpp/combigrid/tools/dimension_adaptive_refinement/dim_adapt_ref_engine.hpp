@@ -94,7 +94,8 @@ class DimAdaptRefEngine {
   void updateNodes();
   /// @brief The indicator's view of the current state.
   DimAdaptRefContext context() const noexcept;
-  /// @brief Computes the values of the active multi-indices and of the root.
+  /// @brief Computes the values of the active multi-indices and of the root (with a relative
+  /// tolerance also of the root's forward neighbours).
   void computeInitialBatch();
   /// @}
 
@@ -112,10 +113,16 @@ class DimAdaptRefEngine {
   /// @{
   /// @brief The reason to stop before the next round, if any.
   std::optional<DimAdaptRefStopReason> checkStop() const;
-  /// @brief Whether the tolerance holds (norm of the error estimate against the root's).
+  /// @brief Whether one of the tolerances holds (the relative one only once the root is refined).
   bool toleranceReached() const;
   /// @brief The output norm of the root's error contributions.
   double rootErrorNorm() const;
+  /// @brief The output norm of the summed error contributions of the root's forward neighbours,
+  /// i.e. of the error estimate right after the root's refinement (0 without neighbours).
+  double firstEstimateNorm() const;
+  /// @brief The reference of the relative tolerance: @ref rootErrorNorm, or @ref firstEstimateNorm
+  /// if the root's contributions are 0 or only round-off compared with it.
+  double relToleranceReference() const;
   /// @brief Per output: the sum of the error contributions of the active multi-indices.
   std::vector<double> errorEstimate() const;
   /// @brief The largest ranking value of an active multi-index (0 if none).

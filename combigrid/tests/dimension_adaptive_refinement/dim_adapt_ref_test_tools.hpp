@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <sgpp/combigrid/dimension_adaptive_refinement/dim_adapt_ref_batch.hpp>
@@ -114,12 +115,16 @@ inline int exponentOf(const LvlMIView mi) {
   return exponent + static_cast<int>((h >> 33) % 3);
 }
 
-/// Ranking value of @p mi: a power of two (sums of them are exact).
-inline double rankingOf(const LvlMIView mi) { return std::ldexp(1.0, -exponentOf(mi)); }
+/// Ranking value of @p mi: a power of two (sums of them are exact); the root's is multiplied by
+/// @p rootFactor (0: a function that is 0 at the root).
+inline double rankingOf(const LvlMIView mi, const double rootFactor = 1.0) {
+  const bool isRoot = std::ranges::all_of(mi, [](const LvlType lvl) { return lvl == 0; });
+  return std::ldexp(isRoot ? rootFactor : 1.0, -exponentOf(mi));
+}
 
 /// Error contribution of @p mi for output @p out.
-inline double errorOf(const LvlMIView mi, const size_t out) {
-  return std::ldexp(1.0, -exponentOf(mi) - static_cast<int>(out));
+inline double errorOf(const LvlMIView mi, const size_t out, const double rootFactor = 1.0) {
+  return std::ldexp(rankingOf(mi, rootFactor), -static_cast<int>(out));
 }
 
 inline LvlMIView viewOf(const MI& mi) { return LvlMIView(mi.data(), mi.size()); }
@@ -131,7 +136,8 @@ inline LvlMIView viewOf(const MI& mi) { return LvlMIView(mi.data(), mi.size()); 
  */
 class SyntheticIndicator : public DimAdaptRefIndicator {
  public:
-  explicit SyntheticIndicator(const size_t nErr = 1) : nErr_(nErr) {}
+  explicit SyntheticIndicator(const size_t nErr = 1, const double rootFactor = 1.0)
+      : nErr_(nErr), rootFactor_(rootFactor) {}
 
   size_t nErrorContributions() const override { return nErr_; }
   void beginRefinement(const DimAdaptRefContext& context) override {
@@ -186,9 +192,10 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
             const size_t pos) const {
     const LvlMIView mi = context.closure.getMI(batch.mis[pos]);
     const bool nan = nanAt.has_value() && mi == viewOf(*nanAt);
-    batch.rankingValues[pos] = nan ? std::numeric_limits<double>::quiet_NaN() : rankingOf(mi);
+    batch.rankingValues[pos] =
+        nan ? std::numeric_limits<double>::quiet_NaN() : rankingOf(mi, rootFactor_);
     for (size_t out = 0; out < nErr_; out++) {
-      batch.errorContributions[pos * nErr_ + out] = errorOf(mi, out);
+      batch.errorContributions[pos * nErr_ + out] = errorOf(mi, out, rootFactor_);
     }
   }
 
@@ -233,6 +240,7 @@ class SyntheticIndicator : public DimAdaptRefIndicator {
   }
 
   size_t nErr_;
+  double rootFactor_;
   sgpp::combigrid::misc::dim_adapt_ref::MIRecordMap<int> cache_;
 };
 
@@ -262,6 +270,7 @@ struct ReferenceResult {
   size_t added = 0, requested = 0, rounds = 0, nActive = 0;
   std::vector<double> estimate;
   double maxRanking = 0.0;
+  double relToleranceReference = 0.0;
 };
 
 /**
@@ -272,8 +281,13 @@ struct ReferenceResult {
 class ReferenceRefinement {
  public:
   ReferenceRefinement(const std::set<MI>& start, const DimAdaptRefCriteria& criteria,
-                      const size_t maxBulk, const size_t nErr, const LvlType offset)
-      : criteria_(criteria), maxBulk_(maxBulk), nErr_(nErr), offset_(offset) {
+                      const size_t maxBulk, const size_t nErr, const LvlType offset,
+                      const double rootFactor = 1.0)
+      : criteria_(criteria),
+        maxBulk_(maxBulk),
+        nErr_(nErr),
+        offset_(offset),
+        rootFactor_(rootFactor) {
     for (const MI& mi : start) active_[mi] = isMaximal(mi, start);
     nDim_ = start.begin()->size();
     maxLevel_.assign(nDim_, std::numeric_limits<LvlType>::max());
@@ -290,6 +304,7 @@ class ReferenceRefinement {
     }
     result_.estimate = estimate();
     result_.maxRanking = maxActiveRanking();
+    result_.relToleranceReference = criteria_.relTolerance > 0 ? relToleranceReference() : 0.0;
     return result_;
   }
 
@@ -316,28 +331,45 @@ class ReferenceRefinement {
   std::vector<double> estimate() const {
     std::vector<double> sum(nErr_, 0.0);
     for (const auto& [mi, active] : active_) {
-      for (size_t out = 0; out < nErr_ && active; out++) sum[out] += errorOf(viewOf(mi), out);
+      for (size_t out = 0; out < nErr_ && active; out++) sum[out] += error(mi, out);
     }
     return sum;
+  }
+
+  double ranking(const MI& mi) const { return rankingOf(viewOf(mi), rootFactor_); }
+  double error(const MI& mi, const size_t out) const {
+    return errorOf(viewOf(mi), out, rootFactor_);
   }
 
   double maxActiveRanking() const {
     double best = 0.0;
     for (const auto& [mi, active] : active_) {
-      if (active) best = std::max(best, rankingOf(viewOf(mi)));
+      if (active) best = std::max(best, ranking(mi));
     }
     return best;
   }
 
-  bool toleranceReached() const {
-    const double rel = criteria_.relTolerance, abs = criteria_.absTolerance;
-    if (rel <= 0 && abs <= 0) return false;
-    const MI root(nDim_, 0);
-    const std::vector<double> sum = estimate();
+  /// The largest output (the default norm) of the root, or of the sum over the unit multi-indices
+  /// of the set if the root is negligible against it.
+  double relToleranceReference() const {
+    double ofRoot = 0.0, ofUnits = 0.0;
     for (size_t out = 0; out < nErr_; out++) {
-      if (sum[out] > std::max(rel * errorOf(viewOf(root), out), abs)) return false;
+      double sum = 0.0;
+      for (const auto& [mi, active] : active_) {
+        if (std::accumulate(mi.begin(), mi.end(), size_t{0}) == 1) sum += error(mi, out);
+      }
+      ofUnits = std::max(ofUnits, sum);
+      ofRoot = std::max(ofRoot, error(MI(nDim_, 0), out));
     }
-    return true;
+    return ofRoot > 1e-14 * ofUnits ? ofRoot : ofUnits;
+  }
+
+  bool toleranceReached() const {
+    const double largest = std::ranges::max(estimate());
+    if (criteria_.absTolerance > 0 && largest <= criteria_.absTolerance) return true;
+    const bool rootRefined = !active_.at(MI(nDim_, 0));
+    return criteria_.relTolerance > 0 && rootRefined &&
+           largest <= criteria_.relTolerance * relToleranceReference();
   }
 
   /// Refinable active multi-indices, best first (value descending, then lexicographic).
@@ -346,8 +378,8 @@ class ReferenceRefinement {
     for (const auto& [mi, active] : active_) {
       if (active && refinable(mi)) q.push_back(mi);
     }
-    std::ranges::stable_sort(q, [](const MI& a, const MI& b) {
-      return rankingOf(viewOf(a)) > rankingOf(viewOf(b));
+    std::ranges::stable_sort(q, [this](const MI& a, const MI& b) {
+      return ranking(a) > ranking(b);
     });  // std::map order = lexicographic, kept for ties
     return q;
   }
@@ -365,11 +397,11 @@ class ReferenceRefinement {
 
   void round() {
     const std::vector<MI> q = queue();
-    const double best = rankingOf(viewOf(q.front()));
+    const double best = ranking(q.front());
     const double threshold = criteria_.bulkThreshold > 0 ? criteria_.bulkThreshold * best : 0.0;
     size_t refined = 0;
     for (size_t pos = 0; pos < q.size() && pos < maxBulk_; pos++) {
-      if (rankingOf(viewOf(q[pos])) < threshold || !refineOne(q[pos])) break;
+      if (ranking(q[pos]) < threshold || !refineOne(q[pos])) break;
       refined++;
     }
     if (refined > 0) result_.rounds++;
@@ -415,6 +447,7 @@ class ReferenceRefinement {
   DimAdaptRefCriteria criteria_;
   size_t maxBulk_, nErr_, nDim_ = 0;
   LvlType offset_;
+  double rootFactor_;
   std::vector<LvlType> maxLevel_;
   std::map<MI, bool> active_;
   std::optional<DimAdaptRefStopReason> budgetStop_;

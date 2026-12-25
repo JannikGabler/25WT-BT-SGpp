@@ -33,6 +33,8 @@ namespace combigrid {
  *   @ref maxTensorGrids and @ref maxEvaluations are never exceeded: a selected multi-index whose
  *   refinement would exceed one is not refined, and the call stops.
  * - @ref minTensorGrids only delays the tolerance stop; the budgets always stop.
+ * - Set a budget next to a tolerance: without one, a call whose tolerance lies below the round-off
+ *   of the function values does not end.
  * - Vector-valued functions: the tolerance compares norms over the outputs (@ref outputNorm). For
  *   outputs of very different magnitudes, use @c relativeMaxNorm here and in the indicator.
  *
@@ -40,23 +42,43 @@ namespace combigrid {
  * DimAdaptRefCriteria criteria;
  * criteria.relTolerance = 1e-6;
  * criteria.maxEvaluations = 100000;
+ * criteria.absTolerance = 1e-12;
+ * // Avoid a call that ends without any refinement (e.g. the root's contributions is nearly 0).
+ * criteria.minTensorGrids = 1;
  * grid.refine(indicator, criteria);
  * @endcode
  */
 struct DimAdaptRefCriteria {
-  /// @name Tolerance (0: off)
-  /// The call stops when @f$\|\eta\| \leq \max(\mathrm{relTolerance} \cdot \|e_{\vec{0}}\|,
-  /// \mathrm{absTolerance})@f$: @f$\eta@f$ is the error estimate per output (the sum of the error
-  /// contributions of the active multi-indices), @f$e_{\vec{0}}@f$ the root's error contributions
-  /// (the first increment) and @f$\|\cdot\|@f$ the @ref outputNorm (the identity for one output,
-  /// e.g. a scalar function; the default maximum stops when every output meets the threshold of
-  /// the largest). Needs an indicator with error contributions
-  /// (@c DimAdaptRefIndicator::nErrorContributions).
+  /// @name Tolerances (0: off)
+  /// The call stops as soon as one of them holds for @f$\|\eta\|@f$: @f$\eta@f$ is the error
+  /// estimate per output (the sum of the error contributions of the active multi-indices) and
+  /// @f$\|\cdot\|@f$ the @ref outputNorm (the identity for one output, e.g. a scalar function; the
+  /// default maximum stops when every output meets the threshold of the largest). They need an
+  /// indicator with error contributions (@c DimAdaptRefIndicator::nErrorContributions).
+  ///
+  /// @warning The estimate only knows the grid points and the multi-indices refined so far. One
+  /// with the contribution 0 is refined after all others, so a tolerance may be met although a part
+  /// of the function was never seen: a function that is 0 on every line through the center parallel
+  /// to an axis (e.g. @f$x_0^2 x_1^2@f$ on @f$[-1, 1]^2@f$) ends after the first refinement, and of
+  /// @f$\sin(2 \pi x_0) \exp(x_1)@f$ on @f$[0, 1]^2@f$ the influence of @f$x_1@f$ is missed (0 for
+  /// @f$x_0 = 1/2@f$). If in doubt, compare with @ref bulkThreshold = 0, which also refines such
+  /// multi-indices (1 to 9 times the evaluations for functions without this problem).
   /// @{
 
-  /// Relative tolerance (relative to the root's error contribution).
+  /// Relative tolerance: holds if @f$\|\eta\| \leq \mathrm{relTolerance} \cdot
+  /// \|e_{\vec{0}}\|@f$ with the error contributions @f$e_{\vec{0}}@f$ of the root (the first
+  /// increment: the size of the function at the coarsest grid, e.g. its value at the center of the
+  /// domain). If the root's contributions are 0 or only round-off, it is relative to the error
+  /// estimate right after the root's refinement instead (the sum over the root's forward
+  /// neighbours). Not checked before the root is refined. The reference used is
+  /// @c DimAdaptRefStatistics::relToleranceReference.
+  /// @note Never met for quadrature if the integral is 0 by symmetry (e.g. @f$x_0@f$ on
+  /// @f$[-1, 1]@f$): all contributions are round-off. Set @ref absTolerance or a budget.
   double relTolerance = 0.0;
-  /// Absolute tolerance (the threshold is the larger of both).
+  /// Absolute tolerance: holds if @f$\|\eta\| \leq \mathrm{absTolerance}@f$.
+  /// @warning Also checked on a grid with only the root, where the estimate is the size of the
+  /// function at the root's points: if it is 0 or small there, the call ends without a refinement,
+  /// also if a relative tolerance is set. Set @ref minTensorGrids to 1 for the first call then.
   double absTolerance = 0.0;
   /// Norm over the outputs of the error estimate and of the root's contributions (not empty; it
   /// must accept @c nErrorContributions values; see @c VectorNorm). Also gives
@@ -68,7 +90,8 @@ struct DimAdaptRefCriteria {
   /// @name Budgets of the call
   /// @{
 
-  /// The tolerance does not stop the call before this many multi-indices were added by it.
+  /// The tolerances do not stop the call before this many multi-indices were added by it (counted
+  /// per call: a further call on a grid that already meets the tolerance refines it again).
   size_t minTensorGrids = 0;
   /// At most this many multi-indices are added by the call (to the downwards-closed set; a
   /// @c SparseGrid stores only those with a non-zero coefficient).

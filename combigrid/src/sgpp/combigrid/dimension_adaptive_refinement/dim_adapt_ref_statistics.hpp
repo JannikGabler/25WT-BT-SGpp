@@ -34,8 +34,8 @@ struct DimAdaptRefStatistics {
   /// @c DimAdaptRefCriteria::maxEvaluations).
   size_t requestedPoints = 0;
   /// Multi-indices the indicator was asked for at the start of the call (the active ones of the
-  /// grid and the root); an indicator that kept its data from an earlier call needs no new
-  /// evaluations for them.
+  /// grid and the root, with a relative tolerance also the root's forward neighbours); an indicator
+  /// that kept its data from an earlier call needs no new evaluations for them.
   size_t initialBatchSize = 0;
   /// Multi-indices of the downwards-closed set after the call.
   size_t nMI = 0;
@@ -45,15 +45,19 @@ struct DimAdaptRefStatistics {
   /// Error estimate after the call, per output: the sum of the error contributions of the active
   /// multi-indices (empty if the indicator provides none).
   std::vector<double> errorEstimate;
-  /// The root's error contributions, per output (reference of the relative tolerance; empty if
-  /// the indicator provides none).
+  /// The root's error contributions, per output (empty if the indicator provides none).
   std::vector<double> rootErrorContributions;
-  /// @c DimAdaptRefCriteria::outputNorm of @ref errorEstimate: the value the tolerance compares (0
+  /// @c DimAdaptRefCriteria::outputNorm of @ref errorEstimate: the value the tolerances compare (0
   /// if the indicator provides no error contributions).
   double errorEstimateNorm = 0.0;
-  /// @c DimAdaptRefCriteria::outputNorm of @ref rootErrorContributions: the reference of the
-  /// relative tolerance (0 if the indicator provides no error contributions).
+  /// @c DimAdaptRefCriteria::outputNorm of @ref rootErrorContributions (0 if the indicator provides
+  /// no error contributions).
   double rootErrorNorm = 0.0;
+  /// The reference of the relative tolerance (0 without a relative tolerance): @ref rootErrorNorm,
+  /// or the first error estimate if the root's contributions are 0 or only round-off (see
+  /// @c DimAdaptRefCriteria::relTolerance). @ref errorEstimateNorm divided by it is the estimated
+  /// relative accuracy.
+  double relToleranceReference = 0.0;
   /// Largest ranking value of the active multi-indices after the call.
   double maxRankingValue = 0.0;
 
