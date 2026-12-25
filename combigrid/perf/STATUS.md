@@ -1,6 +1,6 @@
 # Status — combigrid development phase (formerly optimization phase; master file)
 
-Last processed: WP-110 (2026-12-25; accepted, commit pending) · Next free WP number: 144 ·
+Last processed: WP-129 (2026-12-25; accepted, commit pending) · Next free WP number: 145 ·
 Last re-profiling: RP-8 (2026-12-18, 8a08a72da) · Finished WPs, results, archive: [HISTORY.md](HISTORY.md) ·
 Dropped-earlier list, measurement notes: [LESSONS.md](LESSONS.md)
 
@@ -67,9 +67,9 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 | Rank | ID | Title | Status |
 |---|---|---|---|
-| next | WP-129 | Vector refinement: outputs of very different magnitudes (propose, discuss with the owner, implement; one fix for both gain indicators) | ready · owner-placed (12-14) · prompt waits for the owner's go |
+| next | WP-144 | Refinement: f = 0 at the root in all outputs → a tolerance stops the call after one evaluation with 100 % error (scalar too) | **in progress** (prompt issued 12-25) · owner-placed (12-25: before RP-9) |
 | then | RP-9 | Re-profiling (rule 7: due before the next optimization WP) | planned · placed by the master |
-| then | WP-111 | R8: refinement tuning (needs a 256-core machine; largest item: low-d gain kernel ≈ −0.27 s = 22 % of `refine/`) | planned · owner-placed |
+| then | WP-111 | R8: refinement tuning (compute server available, fewer cores than the planned 256; largest item: low-d gain kernel ≈ −0.27 s = 22 % of `refine/`) | planned · owner-placed |
 | 1 | WP-09 | Multi-point interpolation API (proposal: gains vs. complexity; then the owner decides) | ready |
 | 3 | WP-54 | TODO inventory of combigrid (measurement) | ready (low) |
 | 4 | WP-55 | Code-hygiene exploration: verify the backlog, propose clean-up WPs | ready (low; after WP-54) |
@@ -99,12 +99,12 @@ Rows give title, status and one reason; numbers and evidence are in the PLAN.md 
 
 ## Next action
 
-**WP-129** (ready; prompt waits for the owner's go) → RP-9 → WP-111. Everything else waits for the owner's placement or its rank.
+**WP-144** (in progress, prompt issued 12-25; options to the owner first, then the implementation) → RP-9 → WP-111. Everything else waits for the owner's placement or its rank.
 Backlogs at the end of PLAN.md: code hygiene (→ WP-54 → WP-55), numerics, documentation (owner 12-05).
 
 ## Open decisions for the owner
 
-**Needs an answer** (nothing below blocks WP-129)
+**Needs an answer** (nothing below blocks WP-144)
 - **Placement**: WP-78 + WP-130 as one caching session (master: size it soon); WP-123 (RP-8 recommends it); WP-34 (+ mechanism, e.g. serial operator or
   `OMP_NUM_THREADS=1` hint); WPs 37, 39, 80, 81, 112, 132, 133, 134, 135, 143; WP-54 / 55 may move up.
 - **WP-98**: (A) `NodeFamily` sub-range virtual with serial default (master) or (B) OpenMP per family.
@@ -116,15 +116,18 @@ Backlogs at the end of PLAN.md: code hygiene (→ WP-54 → WP-55), numerics, do
 - **Opticom** (WP-118 §5): own design WP? Lazy strategy + `double` coefficients in grids (operators multiply by `int`). Strategies with parameters are possible
   since WP-139d (values with their own `operator==`).
 - **Tooling** (WP-127): micro A/Bs with 1-s rounds trip the 2 % foreign-load WARN on single blips (one round at 2.5 %, midnight logrotate) →
-  require two flagged rounds or a longer window for micro? (`perf.py` is protected.)
+  require two flagged rounds or a longer window for micro? (`perf.py` is protected.) WP-129: run the test suites of
+  `perf.py test` in a process pool (debug ≈ 200 → 56 s)?
 - **Case realism** (WP-48): tiny SG interpolation grids (nTG = 1; µs calls) are not in the suite (WP-86 closed): add a case, or leave it?
 - **Outdated files**: ANALYSIS.md WP-29c symbol names; SG++ install docs (optional Boost / xxHash, LMDB, CI `liblmdb-dev`).
 
-**Decided in their WP**: WP-129 (which fix) · WP-111 needs a 256-core machine · WP-09 (adopt the proposed interface or not).
+**Decided in their WP**: WP-144 (stopping rule, reference of `relTolerance`) · WP-111 (server with fewer than 256 cores; the owner gives its details when the prompt is due) · WP-09 (adopt the proposed interface or not).
 
 **Only if the owner wants it** (not planned)
 - CC weights with `-ffp-contract=off` (build-independent bits, ≤ 6.7e-16/m): **not now** (11-15); new evidence and options: Numerics backlog B. Revisit?
 - Refinement indicator for `interpolateLinear` (WP-110: same scheme with hat-function weights; not measured; owner 12-25: not now).
+- Per-output scaling built into the refinement engine (WP-129 option B, one switch instead of the norm in two places; ≈ 200–300 lines), if setting two norms
+  proves error-prone.
 - Public `grid.addTensorGrids(mis)` (owner's WP-102 idea); closure insert of several MIs at once (WP-119).
 - WP-33 when revived: drop / restrict / align large allocations only / keep base's `operator new` (memory −5 %, generation 1.1–1.4x; datadriven
   relies on it).
@@ -135,13 +138,17 @@ Backlogs at the end of PLAN.md: code hygiene (→ WP-54 → WP-55), numerics, do
 ## Re-profiling
 
 Last: RP-8 (2026-12-18; rp-8 = 14519d76d; accepted, 8a08a72da). Accepted optimizations since: **2** (WP-07 0.998x, WP-141 1.002x). Not counted: WP-139a (bug fix),
-WP-139b1 / b2 / d (refactorings, 0.997x / 1.000x / 0.998x), WP-139c (feature, 1.001x), WP-110 (feature, `refine/` 1.006x), WP-140 (tests). → **RP-9 is due before the next optimization WP** (planned before WP-111; WP-129 is an exploration / feature).
+WP-139b1 / b2 / d (refactorings, 0.997x / 1.000x / 0.998x), WP-139c (feature, 1.001x), WP-110 (feature, `refine/` 1.006x), WP-129 (feature, `refine/` 1.001x), WP-140 (tests). → **RP-9 is due before the next
+optimization WP** (planned after WP-144, a feature, and before WP-111).
 Rule: non-optimization WPs count only if a group changes ≥ 1.3x or a hot-spot ranking shifts. `interp/dsg`, `interplin/dsg`,
 `expensive/`, `refine/`, `refine/ expensive` have no baseline values (`expensive/` history: `results/WP-76/history/`,
 RP-6 / RP-7 / RP-8 reports; `refine/` reference point `WP-95-after`; `refine/dsg` first measured at rp-8).
 
 ## Log (newest first; older entries in HISTORY.md)
-- 2026-12-25 WP-110 **accepted** (owner; **commit pending**; feature; the owner applied the case / noise / reference patches): `DimAdaptRefInterpGainIndicator` (largest
-  |Δ_ℓ f| over 64 fixed points; every node family, SG + DSG, C++ + Python); interpolation error vs. quadrature gain 1.6x smaller (Genz), 27 → 1.3e-3 (borehole);
-  `refine/` 1.006x, `refine/ expensive` 1.000x, 195 old cases byte-identical, no `MEM±`. PLAN: 129 → ready, "From WP-110" in 111, 129, 137, RP-9; hygiene AG,
-  Docs AN; LESSONS: 5 dropped lines + 1 note. Rule-7 counter stays 2. Next: WP-129, prompt waits for the owner's go.
+- 2026-12-25 **WP-144** prompt issued, status in progress (WP-129's commit still pending at that time). Entry corrected: `minTensorGrids` already delays the tolerance, so the
+  open core is the default and the reference of `relTolerance`. Owner: the server for WP-111 is available, with somewhat fewer cores than 256; details when WP-111 is due.
+- 2026-12-25 WP-129 **accepted** (owner; commit pending; exploration + feature, option A): opt-in `relativeMaxNorm(magnitudes)` +
+  `estimateOutputMagnitudes(f, domain[, nPoints])`; default behavior unchanged; worst relative error 3.4e-6 → 2.5e-7 (example), interpolation d30 7e-2 → 2e-4;
+  `refine/` 1.001x, `refine/ expensive` 1.003x, 197 cases byte-identical, no `MEM±`. Known weak spot (documented): a pure round-off output uses up the budget.
+  PLAN: new **WP-144** (owner: before RP-9), "From WP-129" in RP-9, 111; hygiene AH, Docs AO; LESSONS: 5 dropped lines + 2 notes. Rule-7 counter stays 2.
+  Next: WP-144, prompt waits for the owner's go.

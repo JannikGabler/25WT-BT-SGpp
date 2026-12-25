@@ -31,7 +31,8 @@ functions/
   growth_functions/                     GrowthFunctionBase, handle GrowthFunction, built-in DoublingGrowth,
                                         LinearGrowth(first, step) (level → #inner nodes; WP-139c)
   norms/                                default_norms: the built-in VectorNorms maxNorm, sumNorm,
-                                        euclideanNorm, weightedMaxNorm(w) (WP-108; owner: general
+                                        euclideanNorm, weightedMaxNorm(w), relativeMaxNorm(s)
+                                        (WP-129: max |e_k| / |s_k|) (WP-108; owner: general
                                         concept, not refinement-specific; of absolute values,
                                         owner; a single non-negative value is returned bitwise
                                         unchanged)
@@ -224,6 +225,8 @@ operators/
                          (deltas_sparse_grid_quadrature.cpp); quadrature_rules/ (Clenshaw-Curtis,
                          Fejér's second rule, Fejér's first rule (cheb1), Simpson, trapezoidal,
                          getters; the last three with / without boundary nodes)
+  output_magnitudes/     estimateOutputMagnitudes(f, domain[, nPoints]) (WP-129): largest |f_k| per output at
+                         fixed points; the only operator without a grid (no SG / DSG variants, no options)
   textbook/              textbookQuadrature(), textbookInterpolate(), textbookInterpolateLinear()
                          for SparseGrid: naive per-tensor-grid reference implementations, one
                          .cpp per operator with all helpers in an anonymous namespace (WP-79)
@@ -877,7 +880,7 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
   content, `MIRecordMap`); one virtual call per batch, never per point; batches run through `tools::parallel::forEachWithScratch`. The built-ins hold f,
   composites their parts **by reference** (they must outlive the indicator; no slicing of a `CachedSourceFunc`). Output norms run
   serially (ranking: after the batch's parallel loop; tolerance: engine), are checked like indicator values and must not depend on
-  the call history; every built-in norm returns a single non-negative value bitwise unchanged (scalar results stay bitwise).
+  the call history; every built-in norm without weights / magnitudes returns a single non-negative value bitwise unchanged (scalar results stay bitwise).
 - **Built-in refinement indicators** (WP-106; names and semantics owner 12-13,
   `results/WP-106/decisions.md`; names may change in the hygiene backlog). Convention: every
   indicator ranks the better MI higher (larger = refine first), so each is usable alone; cost
@@ -980,10 +983,26 @@ optimization-phase harness, see [combigrid/perf/README.md](../perf/README.md)).
     - Vector-valued functions (WP-108; examples `vector_func_dimension_adaptive_quadrature.{cpp,py}`):
       one evaluation serves all m outputs (`CachedVectorSourceFunc` + new points recommended as for
       scalar f). The default max norm judges every output at the scale of the largest: a small
-      output (e.g. 1e-4 of the largest) gets only an absolute accuracy of relTol · ‖e_root‖ (example:
-      relative error 3.4e-6 vs. 1.2e-7 with `weightedMaxNorm(1 / magnitude)`). Use weights
-      when the magnitudes differ; a unit weight vector reproduces the scalar run of one output.
+      output (e.g. 1e-4 of the largest) gets only an absolute accuracy of relTol · ‖e_root‖.
+      A unit weight vector reproduces the scalar run of one output.
       Ranking and tolerance norm are independent (indicator setter vs. criteria field).
+    - Outputs of very different magnitudes (WP-129; `results/WP-129/{options,decisions}.md`): `const VectorNorm norm =
+      relativeMaxNorm(estimateOutputMagnitudes(f, domain))` in **both** places (opt-in; engine and indicators unchanged).
+      Example of WP-108: worst relative error 3.4e-6 → 2.5e-7 (10 801 → 13 521 evaluations).
+      - Only the stop: the ranking keeps refining for the largest output (39 k instead of 23 k evaluations); only the
+        ranking: may stop too early.
+      - Magnitude = max |f_k| at 64 fixed pseudo-random points (those of the interpolation gain): depends only on f and the domain,
+        so values stay comparable across calls. Rejected references: the root's contribution (≈ 0 by round-off at the center → the
+        budget goes into that output, the others get worse than with the default norm) and the current |Q_k| (integral ≈ 0;
+        depends on the history).
+      - `absTolerance` t = relative accuracy t of every output (quadrature: t · volume). `relTolerance` stays relative to the root's
+        contribution: stricter if f is small there.
+      - Magnitude 0 (output exactly 0 at all points) → scale of the largest output. An output of pure round-off (≈ 1e-17) is *not*
+        recognized (a tiny magnitude may just be another unit): it takes the whole budget and the other outputs get worse than with
+        the default norm (d = 6: quadrature 8e-6 → 9e-5, interpolation 4e-3 → 3e-1). Set its magnitude to 0.
+      - Alternative without new evaluations: a first call with a small budget and no tolerance, then
+        `relativeMaxNorm(gain.getIntegral())` on the same grid and indicator (not for integrals ≈ 0). It also gets past a function
+        that is 0 at the root's points.
     - Increments near round-off: with large budgets the deep increments reach |Δ_ℓ Q| ≈ 1e-16 · |Q|
       (cancellation of Q values of similar size); their ranking is then round-off. Runs that differ
       only in the last bits of Q (e.g. scalar vs. vector kernel, other compilers) may then pick

@@ -5,7 +5,8 @@
 
 /**
  * @file default_norms.hpp
- * @brief Built-in vector norms (@c VectorNorm): maximum, sum, euclidean and weighted maximum.
+ * @brief Built-in vector norms (@c VectorNorm): maximum, sum, euclidean, weighted maximum and
+ * maximum relative to given magnitudes.
  */
 #pragma once
 
@@ -20,10 +21,10 @@ namespace combigrid {
  * @brief Factories of the built-in @c VectorNorm s (e.g. over the outputs of a vector-valued
  * function).
  *
- * For a vector of one value, each returns the absolute value of that value (bitwise unchanged
- * for non-negative values; also 0, subnormal and infinite values), so a non-negative scalar
- * quantity gives the same result with every built-in norm. A NaN value gives NaN; no values
- * give 0.
+ * For a vector of one value, each norm without weights or magnitudes returns the absolute value of
+ * that value (bitwise unchanged for non-negative values; also 0, subnormal and infinite values), so
+ * a non-negative scalar quantity gives the same result with each of them. A NaN value gives NaN;
+ * no values give 0.
  *
  * In the dimension-adaptive refinement a custom norm must be deterministic and must not depend on
  * the call history (ranking values are compared across rounds and calls); it is called serially,
@@ -55,6 +56,42 @@ VectorNorm euclideanNorm();
  *         weights.
  */
 VectorNorm weightedMaxNorm(std::vector<double> weights);
+
+/**
+ * @brief @f$\max_k |e_k| / |s_k|@f$ with one magnitude @f$s_k@f$ per entry: compares the entries
+ * relative to their own size, e.g. the outputs of a function that differ by orders of magnitude.
+ *
+ * In the dimension-adaptive refinement the default @c maxNorm gives small outputs only the absolute
+ * accuracy of the largest one. For the same relative accuracy of all outputs, use this norm for the
+ * ranking @b and for the tolerance:
+ * @code
+ * const VectorNorm norm = relativeMaxNorm(estimateOutputMagnitudes(f, genInstr.getDomain()));
+ * gain.setOutputNorm(norm);
+ * criteria.outputNorm = norm;
+ * @endcode
+ *
+ * - Set only for the tolerance, the refinement keeps improving the largest output and needs many
+ *   more evaluations; set only for the ranking, it may stop before the small outputs are accurate.
+ * - @c DimAdaptRefCriteria::absTolerance then is a relative accuracy: @f$t@f$ stops the call when
+ *   the error estimate of every output is at most @f$t |s_k|@f$ (quadrature: pass @f$t@f$ times the
+ *   volume of the domain, @c SGCoreAttributes::getVolumeOfDomain). @c relTolerance is still
+ *   relative to the first increment, i.e. stricter if the function is small at the grid points of
+ *   the root multi-index.
+ * - Magnitudes can be known values, @c estimateOutputMagnitudes, or the integrals after a first
+ *   refinement call with a small budget on the same grid
+ *   (@c DimAdaptRefQuadGainIndicator::getIntegral; not for outputs with an integral near 0).
+ * - An entry with magnitude 0 (or one whose reciprocal overflows) is judged at the scale of the
+ *   largest magnitude; if all are 0, the norm is @c maxNorm.
+ *
+ * @warning An output that consists of round-off only (e.g. values around 1e-17 instead of 0) has a
+ * tiny magnitude: the refinement spends its budget on it and leaves the other outputs less accurate
+ * than with @c maxNorm. Set its magnitude to 0.
+ *
+ * @param magnitudes One magnitude per entry: finite; the signs do not matter.
+ * @throws std::invalid_argument if @p magnitudes is empty or has a non-finite entry; the returned
+ *         norm throws it if called with another number of values.
+ */
+VectorNorm relativeMaxNorm(std::vector<double> magnitudes);
 
 /// @}
 

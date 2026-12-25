@@ -125,7 +125,8 @@ class DimAdaptRefInterpGainIndicator : public DimAdaptRefIndicator {
   /**
    * @brief Sets the norm that maps the m error contributions of a multi-index to its ranking value
    * (default: @c maxNorm()); takes effect at the next refinement call. Without effect on
-   * scalar functions for the built-in norms.
+   * scalar functions for the built-in norms. Outputs of very different magnitudes:
+   * @c relativeMaxNorm, also as @c DimAdaptRefCriteria::outputNorm.
    * @throws std::invalid_argument if @p norm is empty or throws @c std::invalid_argument for m
    *         values (e.g. @c weightedMaxNorm with another number of weights).
    */

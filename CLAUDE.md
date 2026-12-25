@@ -70,7 +70,8 @@ custom / adaptive MI sets; always closed) → grid → operators `interpolate`, 
   `DimAdaptRefInterpGainIndicator(f[, points])` (for `interpolate`: largest |Δ_ℓ f| over 64 built-in or the given points),
   `DimAdaptRefNewPointsIndicator`, `DimAdaptRefTGPointCountIndicator`, `DimAdaptRefCompositeProductIndicator(first, second)`;
   recommended with a cached f: quadrature gain × new points; interpolation gain alone. `DimAdaptRefCriteria`: tolerances, per-call budgets (never exceeded), `maxLevel`, bulk; at
-  least one bounding criterion. Output norms: `VectorNorm`. Custom indicators: C++ only (`dim_adapt_ref_indicator.hpp`).
+  least one bounding criterion. Output norms: `VectorNorm`; outputs of very
+  different magnitudes: `relativeMaxNorm(estimateOutputMagnitudes(f, domain))`. Custom indicators: C++ only (`dim_adapt_ref_indicator.hpp`).
 
 ```cpp
 CompleteSGGenInstr genInstr(/*maxLvl=*/10, /*nDim=*/3);
@@ -262,6 +263,8 @@ Refinement indicators:
   never refined and are missing in the error estimate.
 - Output norms must not depend on the call history; scalar results must stay bitwise (a single non-negative value is returned
   unchanged).
+- `relativeMaxNorm` belongs in both places, `setOutputNorm` and `criteria.outputNorm`: setting only one wastes evaluations or stops too
+  early.
 
 Misc:
 - `.lint` / `.os` / `.gcda` files without a matching source are stale — do not resurrect sources.

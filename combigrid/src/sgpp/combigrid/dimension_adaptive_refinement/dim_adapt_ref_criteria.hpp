@@ -33,7 +33,8 @@ namespace combigrid {
  *   @ref maxTensorGrids and @ref maxEvaluations are never exceeded: a selected multi-index whose
  *   refinement would exceed one is not refined, and the call stops.
  * - @ref minTensorGrids only delays the tolerance stop; the budgets always stop.
- * - Vector-valued functions: the tolerance compares norms over the outputs (@ref outputNorm).
+ * - Vector-valued functions: the tolerance compares norms over the outputs (@ref outputNorm). For
+ *   outputs of very different magnitudes, use @c relativeMaxNorm here and in the indicator.
  *
  * @code
  * DimAdaptRefCriteria criteria;

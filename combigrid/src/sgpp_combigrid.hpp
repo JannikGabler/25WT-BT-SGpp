@@ -126,6 +126,9 @@
 #include <sgpp/combigrid/operators/quadrature/quadrature.hpp>
 #include <sgpp/combigrid/operators/quadrature/quadrature_options.hpp>
 
+// Operators without a grid
+#include <sgpp/combigrid/operators/output_magnitudes/estimate_output_magnitudes.hpp>
+
 // Textbook operators (SparseGrid only): plain per-tensor-grid reference implementations
 #include <sgpp/combigrid/operators/textbook/textbook_global_interpolation.hpp>
 #include <sgpp/combigrid/operators/textbook/textbook_linear_interpolation.hpp>

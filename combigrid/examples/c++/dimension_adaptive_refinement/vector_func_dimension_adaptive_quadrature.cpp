@@ -7,15 +7,16 @@
  * @file vector_func_dimension_adaptive_quadrature.cpp
  * @brief Dimension-adaptive quadrature of a vector-valued function (three 6-dimensional Gaussians
  * of very different magnitudes with different important dimensions, one evaluation gives all
- * three): the default maximum norm over the outputs vs. weights that judge every output relative
- * to its magnitude.
+ * three): the default maximum norm over the outputs vs. the maximum relative to the magnitude of
+ * every output.
  *
  * With @c VectorSourceFunc / @c CachedVectorSourceFunc, @c DimAdaptRefQuadGainIndicator reports
  * one error contribution per output and ranks a multi-index by a norm of them
  * (@c setOutputNorm); the tolerance compares the norm of the error estimate with the norm of the
  * root's contributions (@c DimAdaptRefCriteria::outputNorm). The default maximum judges every
  * output at the scale of the largest one, so a small output only gets an absolute accuracy;
- * @c weightedMaxNorm with weights 1 / magnitude asks for the same relative accuracy of all.
+ * @c relativeMaxNorm asks for the same relative accuracy of all, here with magnitudes estimated by
+ * @c estimateOutputMagnitudes (64 further evaluations).
  */
 
 #include <atomic>
@@ -121,8 +122,9 @@ void run(const char* name, const VectorNorm& norm) {
 
 int main() {
   run("max", maxNorm());
-  std::vector<double> weights(N_OUTPUTS);
-  for (size_t j = 0; j < N_OUTPUTS; j++) weights[j] = 1.0 / magnitude(j);
-  run("weighted", weightedMaxNorm(weights));
+
+  const std::vector<double> magnitudes =
+      estimateOutputMagnitudes(VectorSourceFunc(func, N_OUTPUTS), rootInstr().getDomain());
+  run("relative", relativeMaxNorm(magnitudes));
   return 0;
 }

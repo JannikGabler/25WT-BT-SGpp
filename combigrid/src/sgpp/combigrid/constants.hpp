@@ -260,6 +260,13 @@ namespace dim_adapt_ref {
 constexpr size_t N_INTERP_GAIN_POINTS = 64;
 
 /**
+ * Default number of points of @c estimateOutputMagnitudes. For sums of Gaussians in 6 and 30
+ * dimensions (20 random sets of points each), the largest absolute value at 16 / 64 / 256 points
+ * was at least 0.05 / 0.46 / 0.69 times that at 200000 points; only the order of magnitude matters.
+ */
+constexpr size_t N_OUTPUT_MAGNITUDE_POINTS = 64;
+
+/**
  * Minimum number of nodes of a level for computing its increment weights
  * (@c misc::dim_adapt_ref::IncrementWeightTable) in parallel over the points.
  * Measured on a Ryzen 7 5825U (8 cores, 16 threads) for 64 points, 1 vs. 4 vs. 16 threads: nested

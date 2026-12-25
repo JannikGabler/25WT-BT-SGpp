@@ -77,7 +77,10 @@ struct QuadGainScratch;
  * @code
  * CachedVectorSourceFunc f(myVectorFunc, nOutputs);
  * DimAdaptRefQuadGainIndicator gain(f);
- * gain.setOutputNorm(weightedMaxNorm(weights));  // optional: rank by the scaled outputs
+ * // Optional, for outputs of very different magnitudes: the same relative accuracy of all outputs
+ * const VectorNorm norm = relativeMaxNorm(estimateOutputMagnitudes(f, genInstr.getDomain()));
+ * gain.setOutputNorm(norm);
+ * criteria.outputNorm = norm;
  * grid.refine(gain, criteria);
  * const base::DataVector integrals = gain.getIntegral();  // == quadrature(f, grid)
  * @endcode
@@ -128,7 +131,8 @@ class DimAdaptRefQuadGainIndicator : public DimAdaptRefIndicator {
   /**
    * @brief Sets the norm that maps the m error contributions of a multi-index to its ranking value
    * (default: @c maxNorm()); takes effect at the next refinement call. Without effect on
-   * scalar functions for the built-in norms.
+   * scalar functions for the built-in norms. Outputs of very different magnitudes:
+   * @c relativeMaxNorm, also as @c DimAdaptRefCriteria::outputNorm.
    * @throws std::invalid_argument if @p norm is empty or throws @c std::invalid_argument for m
    *         values (e.g. @c weightedMaxNorm with another number of weights).
    */

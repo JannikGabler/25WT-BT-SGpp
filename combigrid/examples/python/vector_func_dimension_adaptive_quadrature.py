@@ -8,17 +8,18 @@
 ##
 ## Dimension-adaptive quadrature of a vector-valued function: three 6-dimensional Gaussians of very
 ## different magnitudes with different important dimensions (one evaluation gives all three). The
-## default maximum norm over the outputs vs. weights that judge every output relative to its
-## magnitude. Port of the C++ example
+## default maximum norm over the outputs vs. the maximum relative to the magnitude of every output.
+## Port of the C++ example
 ## examples/c++/dimension_adaptive_refinement/vector_func_dimension_adaptive_quadrature.cpp.
 ##
 ## With a VectorSourceFunc / CachedVectorSourceFunc, DimAdaptRefQuadGainIndicator reports one
 ## error contribution per output and ranks a multi-index by a norm of them (setOutputNorm); the
 ## tolerance compares the norm of the error estimate with the norm of the root's contributions
 ## (DimAdaptRefCriteria.outputNorm). The norms are the built-in ones (maxNorm,
-## sumNorm, euclideanNorm, weightedMaxNorm). The default maximum judges every
+## sumNorm, euclideanNorm, weightedMaxNorm, relativeMaxNorm). The default maximum judges every
 ## output at the scale of the largest one, so a small output only gets an absolute accuracy;
-## weightedMaxNorm with weights 1 / magnitude asks for the same relative accuracy of all.
+## relativeMaxNorm asks for the same relative accuracy of all, here with magnitudes estimated by
+## estimateOutputMagnitudes (64 further evaluations).
 
 import math
 
@@ -105,4 +106,6 @@ def run(name, norm):
 
 
 run("max", pysgpp.maxNorm())
-run("weighted", pysgpp.weightedMaxNorm([1.0 / magnitude(j) for j in range(N_OUTPUTS)]))
+magnitudes = pysgpp.estimateOutputMagnitudes(pysgpp.VectorSourceFunc(func, N_OUTPUTS),
+                                             root_instr().getDomain())
+run("relative", pysgpp.relativeMaxNorm(magnitudes))

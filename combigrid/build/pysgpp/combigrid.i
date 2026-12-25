@@ -570,6 +570,11 @@ COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::quadrature)
 %include "combigrid/src/sgpp/combigrid/operators/quadrature/quadrature.hpp"
 %include "combigrid/src/sgpp/combigrid/operators/quadrature/deltas_sparse_grid_quadrature.hpp"
 
+// estimateOutputMagnitudes(sourceFunc, domain[, nPoints]) -> tuple of m floats (for
+// relativeMaxNorm); no grid; domain: a list of pairs, one per dimension.
+COMBIGRID_SOURCE_FUNC_EXCEPTION(sgpp::combigrid::estimateOutputMagnitudes)
+%include "combigrid/src/sgpp/combigrid/operators/output_magnitudes/estimate_output_magnitudes.hpp"
+
 // Textbook operators (SparseGrid only; plain per-tensor-grid reference implementations). Same
 // pattern as above: the std::span overloads are hidden, the DataVector overloads cover them; their
 // internals live in anonymous namespaces of their .cpp files.

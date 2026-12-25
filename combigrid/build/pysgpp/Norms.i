@@ -5,7 +5,8 @@
 
 // Python bindings of the vector norms (WP-108): VectorNorm (type_defs.hpp; C++: a std::function)
 // is an opaque proxy made by the built-in factories maxNorm, sumNorm, euclideanNorm,
-// weightedMaxNorm(sequence) (functions/norms/default_norms.hpp); callable (norm([e0, e1, ...])).
+// weightedMaxNorm(sequence), relativeMaxNorm(sequence) (functions/norms/default_norms.hpp); callable
+// (norm([e0, e1, ...])).
 // Norms from Python callables are not offered (their exceptions would need a pending-error path
 // in every function that calls a norm, e.g. refine through its criteria).
 //

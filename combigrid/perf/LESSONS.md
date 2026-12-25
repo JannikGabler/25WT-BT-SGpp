@@ -6,6 +6,10 @@ measurement notes that are not in [README.md](README.md). Maintained by the mast
 
 ## Measurement notes
 
+- **First calibration of a session can be an outlier** (WP-129): micro 1.39 in both runs, then 0.995 / 1.003, cause unknown → repeat `perf.py calibrate` before
+  any A/B; use only A/Bs made after a good one.
+- **Moving a source file is a code change for LTO** (WP-129): another directory changes the partitions, a few functions get other sizes → measure the final state
+  again (`dim_adapt_ref/engine` d10 1.030 without any change of its code).
 - **Large gains of refinement micro cases at d100 can be allocator state** (WP-139d): a prototype's `closure_insert` 2.06x / `engine` 1.44x were 61k vs. 13k page
   faults → repeat with a fixed mmap threshold and compare instruction counts before believing them.
 - **Renamed micro cases** (WP-139d): `tg/iterate_mutable` → `tg/iterate`, `sourcefunc/eval_normalized_in_place` → `sourcefunc/evaluate` (they measure something
@@ -610,3 +614,11 @@ summary before letting a line shape a design, and retry or adapt an idea when th
 - WP-110 exact increments of non-nested levels (cheb1) by a walk over the backward box: errors within ≈ 5 % → U_{ℓ−1} applied to the interpolant on ℓ.
 - WP-110 row buffer with block sums in the interpolation gain's kernel: 3x slower (GCC does not vectorize it).
 - WP-110 level-sized temporaries for the 1D difference weights (d2, 1M points, 16 t): refine 126 instead of 54 ms (serial page faults).
+- WP-129 output scale from the root's contribution (vector refinement, prototype outside the library): an output ≈ 1e-17 at the center uses up the budget, the other
+  one gets worse than with the default norm (interpolation d6 3e-3 vs. 5e-5, quadrature d30 4e-3 vs. 7e-7); no floor separates "small" from "small at the center".
+- WP-129 output scale from the current |Q_k|: integral ≈ 0 → 40k evaluations or budget exhausted instead of 13k; depends on the call history.
+- WP-129 scaling in one place only: only the stop 39k instead of 23k evaluations (example), only the ranking may stop too early (moments 4e-6 instead of 2e-7) → the
+  same norm in both places.
+- WP-129 16 points for the output magnitudes: down to 0.05x of the true maximum (64: 0.46x, 256: 0.69x) → 64.
+- WP-129 options not chosen (owner): scaling built into indicators + engine (B; ≈ 200–300 lines, second stop rule, same accuracy), norm with a context argument (C;
+  changes `VectorNorm` for one use): `results/WP-129/options.md`.

@@ -7,7 +7,8 @@
  * @file default_norms_test.cpp
  * @brief Boost.Test cases for the built-in vector norms (@c VectorNorm): values, absolute values,
  * identity for one non-negative value (bitwise, also 0, subnormal and infinite values), scaling of
- * the euclidean norm, zero weights, NaN propagation and invalid arguments.
+ * the euclidean norm, zero weights, relative maximum (also zero magnitudes), NaN propagation and
+ * invalid arguments.
  */
 
 #define BOOST_TEST_DYN_LINK
@@ -23,6 +24,7 @@
 
 using sgpp::combigrid::euclideanNorm;
 using sgpp::combigrid::maxNorm;
+using sgpp::combigrid::relativeMaxNorm;
 using sgpp::combigrid::sumNorm;
 using sgpp::combigrid::VectorNorm;
 using sgpp::combigrid::weightedMaxNorm;
@@ -101,6 +103,33 @@ BOOST_AUTO_TEST_CASE(weighted_max_rejects_invalid_weights_and_sizes) {
   const VectorNorm norm = weightedMaxNorm({1.0, 2.0});
   BOOST_CHECK_THROW(apply(norm, {1.0}), std::invalid_argument);
   BOOST_CHECK_THROW(apply(norm, {1.0, 2.0, 3.0}), std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(relative_max_divides_by_the_magnitudes) {
+  const VectorNorm norm = relativeMaxNorm({4.0, -0.5, 0x1p-40});  // the sign does not matter
+  BOOST_CHECK_EQUAL(apply(norm, {2.0, 0.0, 0.0}), 0.5);
+  BOOST_CHECK_EQUAL(apply(norm, {2.0, -1.0, 0.0}), 2.0);
+  BOOST_CHECK_EQUAL(apply(norm, {2.0, 1.0, 0x1p-38}), 4.0);
+  BOOST_CHECK_EQUAL(apply(norm, {0.0, 0.0, 0.0}), 0.0);
+  BOOST_CHECK_EQUAL(apply(relativeMaxNorm({1e300, 1e-300}), {1e300, 0.0}), 1.0);
+  BOOST_CHECK(std::isnan(apply(norm, {1.0, NAN_VALUE, 2.0})));
+}
+
+BOOST_AUTO_TEST_CASE(relative_max_judges_zero_magnitudes_at_the_largest_one) {
+  for (const double zero : {0.0, -0.0, std::numeric_limits<double>::denorm_min()}) {
+    const VectorNorm norm = relativeMaxNorm({4.0, zero, 0.5});
+    BOOST_CHECK_EQUAL(apply(norm, {0.0, 2.0, 0.0}), 0.5);
+    BOOST_CHECK_EQUAL(apply(norm, {0.0, 2.0, 1.0}), 2.0);
+    // Only zeros: the maximum norm
+    BOOST_CHECK_EQUAL(apply(relativeMaxNorm({zero, zero}), {3.0, -5.0}), 5.0);
+  }
+}
+
+BOOST_AUTO_TEST_CASE(relative_max_rejects_invalid_magnitudes_and_sizes) {
+  BOOST_CHECK_THROW(relativeMaxNorm({}), std::invalid_argument);
+  BOOST_CHECK_THROW(relativeMaxNorm({1.0, INF}), std::invalid_argument);
+  BOOST_CHECK_THROW(relativeMaxNorm({NAN_VALUE, 1.0}), std::invalid_argument);
+  BOOST_CHECK_THROW(apply(relativeMaxNorm({1.0, 2.0}), {1.0}), std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

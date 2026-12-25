@@ -97,8 +97,9 @@ using HyperCubeArea = std::vector<std::pair<double, double>>;
  * @brief A norm on vectors of values: maps a vector (e.g. the m per-output values of a
  * vector-valued function) to one value @f$\geq 0@f$.
  *
- * Built-in norms: @c maxNorm, @c sumNorm, @c euclideanNorm, @c weightedMaxNorm
- * (@c functions/norms/default_norms.hpp); any callable with this signature can be used.
+ * Built-in norms: @c maxNorm, @c sumNorm, @c euclideanNorm, @c weightedMaxNorm,
+ * @c relativeMaxNorm (@c functions/norms/default_norms.hpp); any callable with this signature can
+ * be used.
  */
 using VectorNorm = std::function<double(std::span<const double>)>;
 

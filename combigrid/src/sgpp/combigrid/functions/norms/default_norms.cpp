@@ -3,6 +3,7 @@
 // use, please see the copyright notice provided with SG++ or at
 // sgpp.sparsegrids.org
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <sgpp/combigrid/functions/norms/default_norms.hpp>
@@ -16,7 +17,7 @@ namespace combigrid {
 
 namespace {
 
-/// The largest value; NaN if one is NaN (std::max would drop it); 0 for no values.
+// The largest value; NaN if one is NaN (std::max would drop it); 0 for no values.
 double maxOf(const std::span<const double> values) {
   double result = 0.0;
 
@@ -41,7 +42,7 @@ double sumOf(const std::span<const double> values) {
   return result;
 }
 
-/// Scaled by the largest value s: s * sqrt(sum (e_k / s)^2), exactly s for one value.
+// Scaled by the largest value s: s * sqrt(sum (e_k / s)^2), exactly s for one value.
 double euclideanOf(const std::span<const double> values) {
   const double scale = maxOf(values);
   if (scale == 0.0 || !std::isfinite(scale)) return scale;
@@ -91,6 +92,30 @@ VectorNorm weightedMaxNorm(std::vector<double> weights) {
 
     return result;
   };
+}
+
+// The reciprocals as weights; 1 / 0 = inf is replaced as documented.
+VectorNorm relativeMaxNorm(std::vector<double> magnitudes) {
+  double largest = 0.0;
+  for (double& magnitude : magnitudes) {
+    if (!std::isfinite(magnitude)) {
+      throw std::invalid_argument("Magnitudes must be finite.");
+    }
+    magnitude = std::abs(magnitude);
+    largest = std::max(largest, magnitude);
+  }
+
+  const auto reciprocalOr = [](const double magnitude, const double otherwise) {
+    const double reciprocal = 1.0 / magnitude;
+    return std::isfinite(reciprocal) ? reciprocal : otherwise;
+  };
+  const double weightOfZero = reciprocalOr(largest, 1.0);
+
+  for (double& magnitude : magnitudes) {
+    magnitude = reciprocalOr(magnitude, weightOfZero);
+  }
+
+  return weightedMaxNorm(std::move(magnitudes));
 }
 
 }  // namespace combigrid
